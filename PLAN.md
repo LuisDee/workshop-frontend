@@ -95,7 +95,7 @@ Each task is one branch and one pull request. "Done when" is the proof. Tasks in
 ### Phase 1: decisions and research
 
 - [x] **1.1 Confirm the Stripe design from Stripe's own docs.** Payment Link limit behaviour, fixed quantity, success URL, sandbox versus test mode, the restricted key permissions each script needs. Done when: `docs/decisions/<topic>.md` records each answer with its doc URL.
-- [ ] **1.2 Confirm hosting.** Cloudflare Workers static assets or Pages for Astro today, the adapter, the per-file size limit, free-plan terms for commercial use, how headers are set. Done when: recorded in `docs/decisions/<topic>.md` with URLs.
+- [x] **1.2 Confirm hosting.** Cloudflare Workers static assets or Pages for Astro today, the adapter, the per-file size limit, free-plan terms for commercial use, how headers are set. Done when: recorded in `docs/decisions/<topic>.md` with URLs.
 - [ ] **1.3 Confirm Cal.com.** Paid bookings on the free plan, the HTML embed, an API to read event types, connecting Stripe in sandbox. Done when: recorded with URLs.
 - [ ] **1.4 Design survey.** Open each reference site in a real browser at 390 and 1440 wide. Done when: screenshots and a note per site (what to take, what to reject) are in `evidence/design-survey/`.
 - [ ] **1.5 Placeholder media.** Two or three stock dance clips whose licence allows commercial use. Done when: clips are in `media/source/` with each licence URL in `media/LICENCES.md`.
@@ -103,7 +103,7 @@ Each task is one branch and one pull request. "Done when" is the proof. Tasks in
 
 ### Phase 2: foundation and hardening
 
-- [ ] **2.1 Scaffold.** Astro with the Cloudflare adapter, TypeScript strict, npm, Node version pinned. Done when: `npm run build` passes on a clean clone.
+- [x] **2.1 Scaffold.** Astro with the Cloudflare adapter, TypeScript strict, npm, Node version pinned. Done when: `npm run build` passes on a clean clone.
 - [ ] **2.2 Static checks.** ESLint (Astro and strict typescript-eslint), Prettier, `astro check`. Done when: `npm run lint` and `npm run typecheck` pass and fail on a seeded error.
 - [ ] **2.3 Environment boundary.** `astro:env` schema, parsed once. Guard: production refuses test keys, everything else refuses live keys (`sk_`, `rk_` and `pk_` prefixes all checked), and the Stripe account id, read from the account call, must equal the pinned id. `.env.example` with names only. Done when: tests show the build failing for each wrong combination.
 - [ ] **2.4 Content schema.** Collections for workshops (slug, title, start with zone, duration, venue, price in minor units, currency, capacity, Stripe lookup key, status) and site (name, contact links, booking link). Placeholder content from Q2 and Q3. Done when: a table of invalid files is rejected by tests.
