@@ -326,6 +326,13 @@ describe('render', () => {
     expect(existsSync(out)).toBe(false);
   });
 
+  test('a render that ends over budget throws and names the file', () => {
+    const out = path.join(root, 'out-heavy');
+    expect(() =>
+      renderManifest(manifest, { sourceDir, outDir: out, budgetBytes: 1000 }),
+    ).toThrow(/phone\.av1\.mp4 is \d+ B, over its budget of 1000 B/);
+  });
+
   test('refuses a missing source with one line', () => {
     const missing = manifestFor('gone', 'gone.mp4', sha);
     expect(() =>

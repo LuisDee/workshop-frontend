@@ -189,10 +189,13 @@ function verifiedSource(loop, sourceDir) {
 
 /**
  * @param {Manifest} manifest
- * @param {{ sourceDir: string; outDir: string; log?: (line: string) => void }} options
+ * @param {{ sourceDir: string; outDir: string; log?: (line: string) => void; budgetBytes?: number }} options
  * @returns {RenderResult}
  */
-export function renderManifest(manifest, { sourceDir, outDir, log }) {
+export function renderManifest(
+  manifest,
+  { sourceDir, outDir, log, budgetBytes },
+) {
   const verified = manifest.loops.map((loop) => ({
     loop,
     source: verifiedSource(loop, sourceDir),
@@ -231,6 +234,8 @@ export function renderManifest(manifest, { sourceDir, outDir, log }) {
       log?.(summary(final, width, poster.budgetBytes));
     }
   });
+  const problems = checkManifest(manifest, { outDir, sourceDir, budgetBytes });
+  if (problems.length > 0) throw new Error(problems.join('\n'));
   const known = new Set(manifest.loops.map((loop) => loop.name));
   const stale = existsSync(outDir)
     ? readdirSync(outDir, { withFileTypes: true })
@@ -323,10 +328,10 @@ export function checkPoster(file, poster, { sourceWidth } = {}) {
 
 /**
  * @param {Manifest} manifest
- * @param {{ outDir: string; sourceDir: string }} options
+ * @param {{ outDir: string; sourceDir: string; budgetBytes?: number }} options
  * @returns {string[]}
  */
-export function checkManifest(manifest, { outDir, sourceDir }) {
+export function checkManifest(manifest, { outDir, sourceDir, budgetBytes }) {
   /** @type {string[]} */
   const problems = [];
   for (const loop of manifest.loops) {
@@ -338,7 +343,10 @@ export function checkManifest(manifest, { outDir, sourceDir }) {
     const limits = sourceWidth === undefined ? {} : { sourceWidth };
     for (const row of RENDITIONS) {
       problems.push(
-        ...checkOutput(path.join(loopDir, videoFile(row)), row, limits),
+        ...checkOutput(path.join(loopDir, videoFile(row)), row, {
+          ...limits,
+          ...(budgetBytes === undefined ? {} : { budgetBytes }),
+        }),
       );
     }
     for (const poster of POSTERS) {
