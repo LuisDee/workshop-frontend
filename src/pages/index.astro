@@ -1,15 +1,50 @@
 ---
+import { getCollection } from 'astro:content';
+import { assertUniqueSlugs } from '../lib/content-schema';
+import { formatPrice } from '../lib/price';
+
+const entries = await getCollection('workshops');
+const workshops = entries.map((entry) => entry.data);
+assertUniqueSlugs(workshops);
+
+const [workshop] = workshops;
+if (!workshop) {
+  throw new Error('src/content/workshops has no workshop file');
+}
+
+const zone = workshop.start.zone;
+const day = new Intl.DateTimeFormat('en-US', {
+  timeZone: zone,
+  dateStyle: 'full',
+});
+const clock = new Intl.DateTimeFormat('en-US', {
+  timeZone: zone,
+  timeStyle: 'short',
+});
+const at = (epoch: number) => new Date(epoch * 1000);
+const price = (minorUnits: number) =>
+  formatPrice(minorUnits, workshop.currency);
+const when = `${day.format(at(workshop.start.epoch))}, ${clock.format(at(workshop.start.epoch))} to ${clock.format(at(workshop.end.epoch))} (${zone})`;
+const earlyBird = workshop.earlyBird;
+const early = earlyBird
+  ? `Early bird ${price(earlyBird.price)} until ${day.format(at(earlyBird.deadline.epoch))}, ${clock.format(at(earlyBird.deadline.epoch))}`
+  : undefined;
 ---
 
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
-    <title>Workshop</title>
+    <title>{workshop.title}</title>
   </head>
   <body>
     <main>
-      <h1>Workshop</h1>
+      <h1>{workshop.title}</h1>
+      <p>
+        <time datetime={workshop.start.at}>{when}</time>
+      </p>
+      <p>{price(workshop.price)}</p>
+      {early && <p>{early}</p>}
       <p>This page is a placeholder while the site is built.</p>
     </main>
   </body>

@@ -10,7 +10,7 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "lint": "eslint --max-warnings 0 .",
+    "lint": "astro sync && eslint --max-warnings 0 .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "astro check && tsc --noEmit",
@@ -21,13 +21,14 @@
     "test:mutation": "stryker run",
     "test:mutation:changed": "node scripts/mutation-changed.mjs",
     "test:flake": "node scripts/test-flake.mjs",
-    "secret-scan": "gitleaks git --redact --no-banner --log-opts=\"${GITLEAKS_RANGE:-origin/main..HEAD}\"",
+    "secret-scan": "gitleaks git --redact --no-banner -v --log-opts=\"${GITLEAKS_RANGE:-origin/main..HEAD}\"",
     "verify": "node scripts/verify.mjs",
     "doctor": "node scripts/doctor.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "15.0.0",
-    "astro": "7.5.1"
+    "astro": "7.5.1",
+    "temporal-polyfill": "1.0.9"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",

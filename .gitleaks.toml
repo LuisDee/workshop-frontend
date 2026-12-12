@@ -1,0 +1,11 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Stripe lookup keys are public names, not credentials"
+targetRules = ["generic-api-key"]
+paths = [
+  '''^src/content/workshops/[a-z0-9-]+\.json$''',
+  '''^tests/unit/content-schema\.test\.ts$''',
+]
+regexes = ['''["']?stripeLookupKey["']?:\s*["'][A-Za-z0-9_-]+["']''']

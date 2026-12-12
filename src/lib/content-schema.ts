@@ -1,0 +1,166 @@
+import { z } from 'astro/zod';
+import { Temporal } from 'temporal-polyfill';
+
+export type MinorUnits = number & z.$brand<'MinorUnits'>;
+export type EpochSeconds = number & z.$brand<'EpochSeconds'>;
+
+export const currencies = ['USD', 'EUR', 'GBP'] as const;
+export const statuses = [
+  'draft',
+  'on-sale',
+  'sold-out',
+  'past',
+  'cancelled',
+] as const;
+
+export const ADDRESS_TO_BE_CONFIRMED = 'to be confirmed';
+
+const text = z.string().trim().min(1);
+
+const minorUnits = z.number().int().positive().brand<'MinorUnits'>();
+
+const localDateTime = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
+
+const instant = z
+  .strictObject({
+    at: z.string().regex(localDateTime, 'use a local date-time with no offset'),
+    zone: text,
+  })
+  .transform((value, ctx) => {
+    if (/^[+-]/.test(value.zone)) {
+      ctx.issues.push({
+        code: 'custom',
+        message: 'use an IANA zone name, not a UTC offset',
+        input: value.zone,
+        path: ['zone'],
+      });
+      return z.NEVER;
+    }
+    let plain: Temporal.PlainDateTime;
+    try {
+      plain = Temporal.PlainDateTime.from(value.at);
+    } catch {
+      ctx.issues.push({
+        code: 'custom',
+        message: 'not a calendar date-time',
+        input: value.at,
+        path: ['at'],
+      });
+      return z.NEVER;
+    }
+    let zoned: Temporal.ZonedDateTime;
+    try {
+      zoned = plain.toZonedDateTime(value.zone, { disambiguation: 'reject' });
+    } catch {
+      const badZone = !isValidZone(value.zone);
+      ctx.issues.push({
+        code: 'custom',
+        message: badZone
+          ? 'unknown IANA zone'
+          : 'this local time does not exist or happens twice in the zone',
+        input: badZone ? value.zone : value.at,
+        path: [badZone ? 'zone' : 'at'],
+      });
+      return z.NEVER;
+    }
+    return {
+      at: zoned.toPlainDateTime().toString({ smallestUnit: 'second' }),
+      zone: zoned.timeZoneId,
+      epoch: Math.floor(zoned.epochMilliseconds / 1000) as EpochSeconds,
+    };
+  });
+
+function isValidZone(zone: string): boolean {
+  try {
+    Temporal.Now.zonedDateTimeISO(zone);
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+export type Instant = z.output<typeof instant>;
+
+export const workshopSchema = z
+  .strictObject({
+    slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'use kebab-case'),
+    title: text,
+    hosts: z.array(text).min(1),
+    start: instant,
+    end: instant,
+    venue: z.strictObject({ name: text, address: text }),
+    price: minorUnits,
+    currency: z.enum(currencies),
+    earlyBird: z
+      .strictObject({ price: minorUnits, deadline: instant })
+      .optional(),
+    whatToExpect: z.array(text).min(1),
+    tone: text,
+    capacity: z.number().int().positive(),
+    stripeLookupKey: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]+$/, 'letters, digits, underscore and hyphen only'),
+    status: z.enum(statuses),
+  })
+  .check((ctx) => {
+    if (ctx.issues.length > 0) {
+      return;
+    }
+    const w = ctx.value;
+    const fail = (message: string, path: (string | number)[]) => {
+      ctx.issues.push({ code: 'custom', message, input: w, path });
+    };
+    if (w.end.epoch <= w.start.epoch) {
+      fail('end must be after start', ['end']);
+    }
+    if (w.earlyBird) {
+      if (w.earlyBird.price >= w.price) {
+        fail('early price must be below price', ['earlyBird', 'price']);
+      }
+      if (w.earlyBird.deadline.epoch > w.start.epoch) {
+        fail('deadline must not be after start', ['earlyBird', 'deadline']);
+      }
+    }
+    if (
+      w.venue.address.toLowerCase() === ADDRESS_TO_BE_CONFIRMED &&
+      w.status !== 'draft'
+    ) {
+      fail('address can be to be confirmed only while draft', [
+        'venue',
+        'address',
+      ]);
+    }
+  });
+
+export type Workshop = z.output<typeof workshopSchema>;
+
+export const siteSchema = z.strictObject({
+  name: text,
+  contact: z.strictObject({
+    email: z.string().regex(/^mailto:[^\s@]+@[^\s@]+$/, 'use a mailto: link'),
+    whatsapp: z.url({ protocol: /^https$/, hostname: /^wa\.me$/ }),
+    instagram: z.url({
+      protocol: /^https$/,
+      hostname: /^(www\.)?instagram\.com$/,
+    }),
+  }),
+});
+
+export type Site = z.output<typeof siteSchema>;
+
+export function assertUniqueSlugs(workshops: readonly { slug: string }[]) {
+  const seen = new Set<string>();
+  for (const { slug } of workshops) {
+    if (seen.has(slug)) {
+      throw new z.ZodError([
+        {
+          code: 'custom',
+          message: `duplicate slug "${slug}"`,
+          input: slug,
+          path: ['slug'],
+        },
+      ]);
+    }
+    seen.add(slug);
+  }
+}

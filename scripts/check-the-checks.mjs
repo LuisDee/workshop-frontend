@@ -67,15 +67,10 @@ const FAULTS = [
     command: 'format:check',
   },
   {
-    name: 'price test loses its assertion',
-    file: 'tests/unit/price.test.ts',
-    edit: {
-      from: `    expect(formatPrice(minorUnits, code)).toBe(
-      expectedPrice(minorUnits, symbol, decimals),
-    );
-`,
-      to: '    void [minorUnits, code, symbol, decimals];\n',
-    },
+    name: 'schema tests lose their assertions',
+    file: 'tests/unit/content-schema.test.ts',
+    content:
+      "import { test } from 'vitest';\n\ntest('asserts nothing', () => {});\n",
     command: 'test:mutation',
   },
 ];
