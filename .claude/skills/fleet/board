@@ -29,6 +29,7 @@ USAGE = """You are pane {name} of a fleet building this repo. The overseer is Ov
 - When the pull request is open: `board post Overseer done <task> <link>` and stop. Stuck for ten minutes:
   `board post Overseer blocked <task> <what and where>` and stop. Never ask the person a question."""
 MAX = 240
+QUIET = int(os.environ.get("BOARD_QUIET", "150"))
 
 
 def me():
@@ -47,14 +48,9 @@ def post(to, kind, task, text):
     for field in (to, task):
         if not field or any(c in field for c in "\t\n "):
             sys.exit("board: <to> and <task> are single words")
-    pr = re.search(r"https://github\.com/\S+/pull/\d+", text) if kind == "done" else None
-    if pr:  # a pane once posted done on a pull request whose secret scan was red
-        try:
-            red = subprocess.run(["gh", "pr", "checks", pr.group()], capture_output=True, timeout=60).returncode
-        except (OSError, subprocess.TimeoutExpired):
-            red = 0
-        if red:
-            sys.exit(f"board: checks on {pr.group()} are not green. Run `gh pr checks {pr.group()} --watch`, fix what fails, then post done.")
+    pr = re.search(r"https://github\.com/(\S+?/\S+?)/pull/\d+", text) if kind == "done" else None
+    if pr and (why := not_reviewable(pr.group(), pr.group(1))):
+        sys.exit(f"board: not posted. {why} Then post done again.")
     os.makedirs(DIR, exist_ok=True)
     line = "\t".join((time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), me(), to, kind, task, text)) + "\n"
     fd = os.open(LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
@@ -62,6 +58,26 @@ def post(to, kind, task, text):
         os.write(fd, line.encode())  # one write on an O_APPEND file: lines from other posters never interleave
     finally:
         os.close(fd)
+
+
+def not_reviewable(url, repo):
+    """Why the overseer should not be woken for this pull request yet, or None. Every early `done` cost it a turn."""
+    def gh(*args):
+        return subprocess.run(["gh", *args], capture_output=True, text=True, timeout=60)
+    try:
+        view = json.loads(gh("pr", "view", url, "--json", "state,mergeable,baseRefName,headRefName").stdout or "{}")
+        if view.get("state") in ("MERGED", "CLOSED"):
+            return f"{url} is already {view['state'].lower()}, so there is nothing to report."
+        if view.get("mergeable") == "CONFLICTING":
+            return f"{url} conflicts with {view['baseRefName']}. Rebase, run `npm install`, push with --force-with-lease."
+        if view:
+            behind = gh("api", f"repos/{repo}/compare/{view['baseRefName']}...{view['headRefName']}", "-q", ".behind_by").stdout.strip()
+            if behind.isdigit() and int(behind):
+                return f"{view['baseRefName']} moved {behind} commits since you branched. Rebase, push with --force-with-lease, and let the checks rerun."
+        if gh("pr", "checks", url).returncode:
+            return f"Checks on {url} are not green. Run `gh pr checks {url} --watch` and fix what fails."
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
 
 
 def unread():
@@ -132,6 +148,10 @@ def wait(seconds):
         try:
             if os.path.getsize(LOG) > int((open(cursor).read() if os.path.exists(cursor) else "") or 0):
                 lines = unread()
+                quiet = time.time() + QUIET  # panes finish in clusters: one wake for the cluster, not one each
+                while lines and time.time() < quiet and not any(l.split()[2] in ("ask", "blocked") for l in lines):
+                    time.sleep(2)
+                    lines += unread()
                 if lines:
                     print("\n".join(lines))
                     return

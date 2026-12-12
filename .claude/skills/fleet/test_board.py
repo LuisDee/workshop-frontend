@@ -1,5 +1,5 @@
 """Run: python3 -m unittest test_board -v"""
-import json, os, subprocess, tempfile, unittest
+import json, os, subprocess, tempfile, time, unittest
 from concurrent.futures import ThreadPoolExecutor
 
 BOARD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "board")
@@ -13,16 +13,45 @@ class BoardTest(unittest.TestCase):
         env = dict(os.environ, BOARD_DIR=self.dir, BOARD_AS=who)
         return subprocess.run([BOARD, *args], input=stdin, capture_output=True, text=True, env=env)
 
-    def test_done_is_refused_while_the_pull_request_checks_are_not_green(self):
+    def done_with_fake_gh(self, view, behind="0", checks=0):
         fake = tempfile.mkdtemp()
-        for rc in (8, 0):
-            with open(os.path.join(fake, "gh"), "w") as f:
-                f.write(f"#!/bin/sh\nexit {rc}\n")
-            os.chmod(os.path.join(fake, "gh"), 0o755)
-            env = dict(os.environ, BOARD_DIR=self.dir, BOARD_AS="Tango", PATH=fake + os.pathsep + os.environ["PATH"])
-            out = subprocess.run([BOARD, "post", "Overseer", "done", "2.4", "https://github.com/o/r/pull/23"], capture_output=True, text=True, env=env)
-            self.assertEqual(out.returncode != 0, rc != 0)
+        with open(os.path.join(fake, "gh"), "w") as f:
+            f.write(f"""#!/bin/sh
+case "$1 $2" in
+  "pr view") echo '{json.dumps(view)}' ;;
+  "api "*) echo {behind} ;;
+  "pr checks") exit {checks} ;;
+esac
+""")
+        os.chmod(os.path.join(fake, "gh"), 0o755)
+        env = dict(os.environ, BOARD_DIR=self.dir, BOARD_AS="Tango", PATH=fake + os.pathsep + os.environ["PATH"])
+        return subprocess.run([BOARD, "post", "Overseer", "done", "2.4", "https://github.com/o/r/pull/23"], capture_output=True, text=True, env=env)
+
+    def test_done_reaches_the_overseer_only_when_the_pull_request_is_reviewable(self):
+        ok = {"state": "OPEN", "mergeable": "MERGEABLE", "baseRefName": "main", "headRefName": "task/x"}
+        for word, kw in (("already merged", dict(view=dict(ok, state="MERGED"))),
+                         ("conflicts", dict(view=dict(ok, mergeable="CONFLICTING"))),
+                         ("moved 3 commits", dict(view=ok, behind="3")),
+                         ("not green", dict(view=ok, checks=8))):
+            out = self.done_with_fake_gh(**kw)
+            self.assertNotEqual(out.returncode, 0, word)
+            self.assertIn(word, out.stderr)
+        self.assertEqual(self.run_as("Overseer", "read").stdout.strip(), "no unread posts")
+        self.assertEqual(self.done_with_fake_gh(view=ok).returncode, 0)
         self.assertEqual(self.run_as("Overseer", "read").stdout.count("pull/23"), 1)
+
+    def test_wait_gathers_a_cluster_of_posts_into_one_wake_but_returns_at_once_for_a_question(self):
+        import threading
+        env = dict(os.environ, BOARD_DIR=self.dir, BOARD_AS="Overseer", BOARD_QUIET="6")
+        self.run_as("Tango", "post", "Overseer", "note", "2.4", "first")
+        threading.Timer(3, lambda: self.run_as("Salsa", "post", "Overseer", "note", "2.6", "second")).start()
+        out = subprocess.run([BOARD, "wait", "30"], capture_output=True, text=True, env=env).stdout
+        self.assertIn("first", out)
+        self.assertIn("second", out)
+        self.run_as("Tango", "post", "Overseer", "ask", "2.4", "which currency")
+        start = time.time()
+        subprocess.run([BOARD, "wait", "30"], capture_output=True, text=True, env=env)
+        self.assertLess(time.time() - start, 4)
 
     def test_reader_gets_only_posts_addressed_to_it_or_to_all(self):
         self.run_as("Overseer", "post", "Tango", "note", "2.1", "rebase on main")
