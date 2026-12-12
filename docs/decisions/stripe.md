@@ -128,5 +128,9 @@ write; Checkout Sessions read):
 - `GET /v1/account` returns 403 `more_permissions_required` and names the permission: Accounts Read
   (`connected_account_read`). This settles the unconfirmed item in sections 3 and 4: the account call needs
   that permission, so the routing check (tasks 2.3, 6.3, 6.4) needs it on every key that proves its account.
+- With Accounts Read added, `GET /v1/account` (no id) returns the account id, country US and currency usd, so
+  the no-id form works with a restricted key. The key still gets 403 on Customers.
+- The sandbox key has Checkout Sessions write, which is wider than needed. The live keys follow the table in
+  section 4 exactly: Checkout Sessions read only.
 - Write calls were not tried. Task 6.3 records them.
 
