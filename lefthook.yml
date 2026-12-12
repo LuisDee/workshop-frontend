@@ -1,0 +1,16 @@
+pre-commit:
+  parallel: true
+  jobs:
+    - name: gitleaks
+      run: gitleaks git --pre-commit --staged --redact --no-banner
+      skip:
+        - run: '! command -v gitleaks >/dev/null 2>&1'
+    - name: gitleaks missing
+      run: echo "gitleaks not installed locally (brew install gitleaks); CI will still scan"
+      skip:
+        - run: 'command -v gitleaks >/dev/null 2>&1'
+    - name: eslint
+      glob: '*.{js,mjs,ts,astro}'
+      run: npx eslint --max-warnings 0 {staged_files}
+    - name: prettier
+      run: npx prettier --check --ignore-unknown {staged_files}
