@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
@@ -30,11 +30,12 @@ test('passes when every gate passes', () => {
 
 test('writes the same table to the evidence file', () => {
   const result = runGates(gates, { cwd: '.', runner });
-  const file = path.join(
-    mkdtempSync(path.join(tmpdir(), 'verify-')),
-    'a',
-    'verify.json',
-  );
-  writeEvidence(result, file);
-  expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(result);
+  const dir = mkdtempSync(path.join(tmpdir(), 'verify-'));
+  try {
+    const file = path.join(dir, 'a', 'verify.json');
+    writeEvidence(result, file);
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(result);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
