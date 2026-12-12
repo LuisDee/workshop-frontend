@@ -6,4 +6,4 @@ A one-page site for a dance teacher. Visitors buy entry to a workshop, book a pr
 - `AGENTS.md` holds the rules every agent follows in this repo.
 - `.mcp.json` and `.claude/settings.json` install the agent tooling for this project only: Astro docs, Context7, Stripe, Cloudflare and GSAP.
 
-Nothing is scaffolded yet. Task 2.1 in `PLAN.md` creates the Astro project.
+To build, use Node 22.23.4 or later, then run `npm ci && npm run build`. `npm run preview` serves the build locally.
