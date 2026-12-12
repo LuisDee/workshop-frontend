@@ -31,6 +31,27 @@ Astro (static output), TypeScript strict, GSAP with Lenis for motion, Stripe Pay
 12. Phone checks use Playwright's device list on WebKit (`devices['iPhone 17']` and the like), which gives the page the height a phone browser really leaves it. Never type a phone size by hand: `390x844` is the whole screen, and on 2026-12-12 a hero that passed at that size hid the dancers' faces on the owner's phone.
 13. A task that adds or changes something a visitor can see or do adds or updates its file under `.claude/skills/verify-workshop/features/` and runs that journey once. The first three features after the skill was written added none (2026-12-12).
 
+## What enforces each rule
+
+A rule with nothing in the right-hand column is only text, and text gets skipped. Task 2.13 closes those gaps. When you add a rule, add its row. When a check makes a mistake impossible, drop the rule.
+
+| Rule | Enforced by |
+| --- | --- |
+| 1 Buy control is a plain link | Nothing yet (no page). Planned: JavaScript-off buy test, task 6.7 |
+| 2 Facts live once | Content schema fails the build on a bad file. Nothing yet stops a price or date typed elsewhere |
+| 3 Stripe objects only by the sync script | Nothing yet. Planned: drift check, task 6.4 |
+| 4 No live key on a laptop or preview | Lands with task 2.3 (build fails on a mode mismatch); `npm run doctor` |
+| 5 No secret committed | gitleaks in pre-commit and CI |
+| 6 `DESIGN.md` is the contract | Nothing yet (no `DESIGN.md`) |
+| 7 Content visible without JavaScript | JavaScript-off test on the sample scene only |
+| 8 Reduced motion and freeze | Tests on the sample scene; scene registry |
+| 9 Done means `npm run verify` passes | One gate list drives verify and CI; the fleet board refuses `done` on a red pull request |
+| 10 Tests assert behaviour | Test lint rules, mutation gate on `src/lib`, `check:checks` seeded faults |
+| 11 Drive the real page | Nothing. The `verify-workshop` skill exists but nothing requires its use |
+| 12 Phone sizes from the device list | Nothing yet. Planned: lint in task 2.6c |
+| 13 Feature file per visible change | Nothing |
+| Git: no model or tool credit | Nothing (checked by hand: none in history on 2026-12-12) |
+
 ## Where to look things up
 
 Read current docs before writing from memory: the `astro-docs` server, Context7, the GSAP skills, the Stripe skills and the Cloudflare skills are installed for this project in `.mcp.json` and `.claude/settings.json`.
