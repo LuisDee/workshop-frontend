@@ -11,3 +11,4 @@ playwright-report/
 .lighthouseci/
 .claude/settings.local.json
 .DS_Store
+.cloudflare/
