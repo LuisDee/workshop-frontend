@@ -25,7 +25,6 @@ const skipped = new Set([
 ]);
 
 /**
- * A fault either adds a file (`content`) or rewrites one (`edit`).
  * @typedef {{ name: string; file: string; command: string } & (
  *   | { content: string; edit?: undefined }
  *   | { content?: undefined; edit: { from: string; to: string } }

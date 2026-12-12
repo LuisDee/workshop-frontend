@@ -16,11 +16,9 @@ function git(args) {
   return result.stdout;
 }
 
-// Fail loudly when the base is missing. Run `git fetch origin` first.
 git(['rev-parse', '--verify', '--quiet', base]);
 
-// Working tree against origin/main, tracked files only. A new file must be
-// added with `git add -N` to count. Deleted files are skipped.
+// git diff skips untracked files: `git add -N` a new file to count it.
 const changed = git([
   'diff',
   '--name-only',
