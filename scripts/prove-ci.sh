@@ -19,12 +19,14 @@ prove() {
   local url
   url=$(gh pr create --base "$base" --head "$branch" --title "test: seeded $name (throwaway)" --body-file "$body")
   rm -f "$body"
+  until { gh pr checks "$url" 2>/dev/null || true; } | grep -q "^$blocking"; do sleep 5; done
   gh pr checks "$url" --watch --interval 10 >/dev/null 2>&1 || true
   echo "== $name: $url"
   gh pr checks "$url" | grep -E "^(lint|secret-scan)\b" || true
-  gh pr close "$url" --delete-branch >/dev/null
+  gh pr close "$url" >/dev/null
   git switch -q "$base"
   git branch -q -D "$branch"
+  git push -q origin --delete "$branch"
 }
 
 prove secret proof/seeded-secret.mjs 'export const key = "sk_test_4eC39HqLyjWDarjtT1zdp7dc";' secret-scan
