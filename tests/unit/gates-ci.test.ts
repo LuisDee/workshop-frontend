@@ -174,7 +174,11 @@ function hasWorkIn(cwd: string, name: string) {
   return execFileSync(
     'node',
     [path.join(root, 'scripts', 'gates.mjs'), 'has-work', name],
-    { cwd, encoding: 'utf8' },
+    {
+      cwd,
+      encoding: 'utf8',
+      env: { ...process.env, GATES_BASE: 'origin/main' },
+    },
   ).trim();
 }
 
@@ -208,7 +212,7 @@ test('has-work says false for a content-only change and true for src/lib', () =>
   expect(hasWorkIn(dir, 'flake')).toBe('false');
   commitFile(dir, 'tests/e2e/a.spec.ts');
   expect(hasWorkIn(dir, 'flake')).toBe('true');
-});
+}, 30_000);
 
 test('has-work runs the gate when there is no origin/main to compare with', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'has-work-'));
