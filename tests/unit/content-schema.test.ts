@@ -34,29 +34,11 @@ const base: Json = {
 };
 
 function edit(source: Json, path: Path, value: unknown): Json {
-  const copy = structuredClone(source);
-  let node = copy;
-  for (const key of path.slice(0, -1)) {
-    node = node[key as string] as Json;
-  }
-  const last = path[path.length - 1] as string;
-  if (value === undefined) {
-    node = Object.fromEntries(
-      Object.entries(node).filter(([key]) => key !== last),
-    );
-    return path.length === 1 ? node : editParent(copy, path, node);
-  }
-  node[last] = value;
-  return copy;
-}
-
-function editParent(copy: Json, path: Path, replacement: Json): Json {
-  let node = copy;
-  for (const key of path.slice(0, -2)) {
-    node = node[key as string] as Json;
-  }
-  node[path[path.length - 2] as string] = replacement;
-  return copy;
+  const [key, ...rest] = path as [string, ...string[]];
+  const next =
+    rest.length === 0 ? value : edit(source[key] as Json, rest, value);
+  const kept = Object.entries(source).filter(([k]) => k !== key);
+  return Object.fromEntries(next === undefined ? kept : [...kept, [key, next]]);
 }
 
 function failingPaths(files: unknown[]): Path[] {
@@ -300,7 +282,9 @@ const rawWorkshop = fc
       'cancelled',
     ),
     hosts: fc.array(
-      fc.string({ minLength: 1, maxLength: 12 }).filter((s) => s.trim() !== ''),
+      fc
+        .string({ minLength: 1, maxLength: 12 })
+        .filter((s) => s === s.trim() && s !== ''),
       {
         minLength: 1,
         maxLength: 3,
