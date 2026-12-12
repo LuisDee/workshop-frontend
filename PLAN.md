@@ -12,7 +12,7 @@ The owner answers these. Until then agents use the default and do not ask again.
 |---|---|---|---|
 | Q1 | Seller's country and currency | California, United States, USD (owner, 2026-12-12) | Stripe account country, payment methods, tax, legal text |
 | Q2 | Brand name and dance style | Heels (owner, 2026-12-12). Brand name not set: the page leads with the workshop title | Design direction, copy, footage |
-| Q3 | First workshop facts | From the teacher (2026-12-12): "Beginner Heels Workshop", hosted by Deja and Steph. Price 65.00 USD, early bird 50.00 USD until 1 January 2027. What to expect: warm up; foundations and technique; across-the-floor progressions; hands-on feedback; choreography; filming. Tone: a community-building environment. Date, venue, length and places are still invented placeholders. Every fact is editable in one content file | Content file only |
+| Q3 | First workshop facts | From the teacher (2026-12-12): "Beginner Heels Workshop", hosted by Deja and Steph. Saturday 23 January 2027, 12:00 to 16:00 Pacific time, at Playground LA dance studio. 50 places. Price 65.00 USD, early bird 50.00 USD until 1 January 2027. What to expect: warm up; foundations and technique; across-the-floor progressions; hands-on feedback; choreography; filming. Tone: a community-building environment. Every fact is editable in one content file | Content file only |
 | Q4 | Stripe account | Owner's sandbox, account `acct_1UlmcvDGJ9tJxXeB` (pinned for every non-production environment). Live waits for the teacher's account | Tasks 8.2 and 8.4 |
 | Q5 | Footage | Real footage is coming later. Until then licensed dance stock clips | Task 1.5, hero variants |
 | Q6 | Git host and remote | GitHub, `LuisDee/workshop-frontend`, private (owner, 2026-12-12) | Task 2.11 needs a remote for CI |
@@ -20,6 +20,9 @@ The owner answers these. Until then agents use the default and do not ask again.
 | Q8 | Who edits content after launch | The teacher, by asking Claude: a GitHub connector limited to feature branches opens a pull request that changes content files, CI proves it, then it merges (task 8.8). No CMS | Content schema must be editable by a non-developer through an agent |
 | Q9 | Languages | English only | Content schema |
 | Q10 | Domain | None yet | Task 8.3 |
+| Q24 | Legal defaults | Owner accepted the defaults in `docs/decisions/legal.md` (2026-12-12): full refund up to 7 days before and none after, full refund if the seller cancels, required waiver checkbox at payment, email and WhatsApp shown, no postal address | Refund, terms and privacy pages; one Checkout setting |
+| Q25 | Cloudflare plan | Free plan for now (owner, 2026-12-12). Revisit terms 2.2.1(h) before launch | Task 8.1 |
+| Q26 | GitHub plan | Owner has a paid plan, so branch protection works on the private repository | Task 8.8c |
 
 ## Architecture
 
