@@ -20,7 +20,8 @@
     "test": "npm run test:unit && npm run test:e2e",
     "test:mutation": "stryker run",
     "test:mutation:changed": "node scripts/mutation-changed.mjs",
-    "test:flake": "node scripts/test-flake.mjs"
+    "test:flake": "node scripts/test-flake.mjs",
+    "secret-scan": "gitleaks git --redact --no-banner --log-opts=\"${GITLEAKS_RANGE:-origin/main..HEAD}\""
   },
   "dependencies": {
     "@astrojs/cloudflare": "15.0.0",
