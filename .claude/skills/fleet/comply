@@ -72,6 +72,10 @@ def evidence(found, playbook, waive=(), has_verify=True, tasklist=True):
             lines = sum(1 for _ in open(trial.PLAYBOOKS / f"{m.group(1)}.md")) if (trial.PLAYBOOKS / f"{m.group(1)}.md").exists() else 0
             if not inp.get("offset") and (not inp.get("limit") or inp["limit"] >= lines):
                 full.add(m.group(1))
+        if name == "Bash":  # `cat` of a whole playbook is a full read; a segment piped into head or sed is not
+            for part in re.split(r"[;\n]|&&|\|\|", str(inp.get("command"))):
+                if re.match(r"\s*cat\s", part) and "|" not in part:
+                    full |= set(re.findall(r"/playbooks/([\w-]+)\.md", part))
         if name in AGENT_TOOLS:
             kind = inp.get("subagent_type")
             agents.append(kind or "untyped")

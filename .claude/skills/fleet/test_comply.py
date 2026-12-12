@@ -107,6 +107,15 @@ class GateTest(unittest.TestCase):
         self.transcript(cut)
         self.assertIn("feature playbook", self.gate("Bash", command=PR))
 
+    def test_a_playbook_read_with_cat_counts_but_one_piped_into_head_does_not(self):
+        full = everything_the_playbook_names("feature")
+        def swap(cmd):
+            return [call("Bash", command=cmd) if e["message"]["content"][0]["input"].get("file_path", "").endswith("playbooks/feature.md") else e for e in full]
+        self.transcript(swap("cat /b/1.md; echo --; cat ~/.claude/skills/start-task/playbooks/feature.md; ls"))
+        self.assertIsNone(self.gate("Bash", command=PR))
+        self.transcript(swap("cat ~/.claude/skills/start-task/playbooks/feature.md | head -30"))
+        self.assertIn("feature playbook", self.gate("Bash", command=PR))
+
     def test_work_from_before_the_assignment_does_not_count(self):
         old = everything_the_playbook_names("feature")
         for e in old:
