@@ -51,7 +51,8 @@ export default defineConfig(({ mode }) => {
         name: 'lab-media-static',
         apply: 'build',
         closeBundle() {
-          if (!reelDir || !fs.existsSync(reelDir)) return;
+          if (!reelDir || !fs.existsSync(reelDir))
+            throw new Error('LAB_REEL_DIR is not set or does not exist');
           const to = path.resolve(here, 'dist/media/reel');
           fs.mkdirSync(to, { recursive: true });
           for (const f of fs.readdirSync(reelDir))
