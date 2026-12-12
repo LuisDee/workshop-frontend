@@ -60,15 +60,28 @@ test.describe('headers', () => {
     });
   }
 
-  test('the page carries a script policy without unsafe-inline or unsafe-eval', async ({
+  test('the page carries exactly the intended policy, hashes aside', async ({
     request,
   }) => {
     const html = await (await request.get('/')).text();
-    const policy = metaPolicy(html);
-    expect(policy).toContain("default-src 'self'");
-    expect(policy).toContain("object-src 'none'");
-    expect(policy).toMatch(/script-src [^;]*'self'/);
-    expect(policy).not.toContain('unsafe-');
+    const directives = metaPolicy(html)
+      .replace(/\s*'sha(256|384|512)-[^']*'/g, '')
+      .split(';')
+      .map((directive) => directive.trim())
+      .filter((directive) => directive !== '')
+      .sort();
+    expect(directives).toEqual(
+      [
+        "base-uri 'self'",
+        "default-src 'self'",
+        "form-action 'self'",
+        "img-src 'self' data:",
+        "media-src 'self'",
+        "object-src 'none'",
+        "script-src 'self'",
+        "style-src 'self'",
+      ].sort(),
+    );
   });
 });
 
