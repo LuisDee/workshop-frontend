@@ -113,6 +113,9 @@ def evidence(found, playbook, waive=(), has_verify=True, tasklist=True):
                 ok = ref in opened or ref in printed  # the seat and comment-sicko are checked on their own below
             if not ok and ref not in waive and ref.replace("playbook:", "") not in waive:
                 missing.append(f"step {sid}: {ref}")
+    for need in (w[1:] for w in waive if w.startswith("+")):  # skills the overseer says this task must read
+        if need not in opened and need not in printed and need not in agents:
+            missing.append(f"assignment requires: {need} (read ~/.claude/skills/{need}/SKILL.md in full)")
     hard = []
     for book in dict.fromkeys((playbook, "opening-a-pr")):  # every task ends in a pull request, whatever its playbook
         if book not in full:

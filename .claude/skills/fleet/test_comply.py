@@ -145,6 +145,14 @@ class GateTest(unittest.TestCase):
         self.transcript(everything_the_playbook_names("feature"))
         self.assertIn("title", self.gate("Bash", command=PR.replace("feat(site): add x", "Add the thing")))
 
+    def test_a_principle_the_assignment_requires_must_be_opened(self):
+        with open(os.path.join(self.state, "assignments.tsv"), "a") as f:
+            f.write("2026-12-12T09:30:00Z\tTango\t2.4\tfeature\t+principle-boundary-discipline\n")
+        self.transcript(everything_the_playbook_names("feature"))
+        self.assertIn("principle-boundary-discipline", self.gate("Bash", command=PR))
+        self.transcript(everything_the_playbook_names("feature") + [call("Read", file_path="/x/skills/principle-boundary-discipline/SKILL.md"), call("Bash", command="npm run verify")])
+        self.assertIsNone(self.gate("Bash", command=PR))
+
     def test_draft_merge_push_to_main_force_push_and_credit_lines_are_refused(self):
         self.transcript(everything_the_playbook_names("feature"))
         for cmd in (PR + " --draft", "gh pr merge 3 --squash", "git push origin main", "git push --force origin feat/x",

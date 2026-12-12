@@ -33,6 +33,10 @@ Run `fleet` from the overseer's own pane; new panes split inside that window. Gl
    hold for every task live in the session-start note (`USAGE` in `board`), not in briefs.
 2. `fleet up <Name> <colour>`, then `fleet assign <Name> <task> <playbook>`. Research tasks use `investigation`
    with the waiver `no-comments`. Code tasks use `feature` or `bug-fix`.
+   Pick the task's principles from the index in the start-task hub and pass them as `+principle-...`: tests take
+   test-behavior-not-implementation and prove-it-works; research takes find-the-idiom and attack-the-premise;
+   boundaries and schemas take boundary-discipline and type-system-discipline; scripts that write take
+   make-operations-idempotent; tooling takes build-the-lever and encode-lessons-in-structure.
 3. `env BOARD_AS=Overseer board read`, handle what it prints, then `env BOARD_AS=Overseer board wait 3600` as a
    background command. Reading first matters: a post that arrived while you were busy would otherwise end the
    next wait at once and cost a turn for work already done. It sleeps on the file's size, so waiting
@@ -64,7 +68,10 @@ Run `fleet` from the overseer's own pane; new panes split inside that window. Gl
   `comment-sicko` ran; a reviewer seat (`codex exec` or `agy --print`) ran; `npm run verify` ran after the last
   edit (once the script exists); the title is `type(scope): subject`; the body has only the worker.md headings.
 - Draft pull requests, `gh pr merge`, a push to `main`, a force-push without a lease, and credit lines.
-- A waiver is the fifth field of an assignment (`fleet assign ... <a,b>`). `+name` makes a conditional step binding.
+- The fifth field of an assignment (`fleet assign ... <a,+b>`) holds waivers and requirements. A bare name waives
+  that skill. `+name` requires it: the pane must open that skill in full, and a conditional step naming it binds.
+  Give every task the principles it should apply as `+principle-...`: a playbook names few, and Investigation
+  names none, so without this a pane reads no principles at all (seen 2026-12-12 across 13 task runs).
 
 ## What was measured (2026-12-12)
 
