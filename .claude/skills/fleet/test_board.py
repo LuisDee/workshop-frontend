@@ -13,6 +13,17 @@ class BoardTest(unittest.TestCase):
         env = dict(os.environ, BOARD_DIR=self.dir, BOARD_AS=who)
         return subprocess.run([BOARD, *args], input=stdin, capture_output=True, text=True, env=env)
 
+    def test_done_is_refused_while_the_pull_request_checks_are_not_green(self):
+        fake = tempfile.mkdtemp()
+        for rc in (8, 0):
+            with open(os.path.join(fake, "gh"), "w") as f:
+                f.write(f"#!/bin/sh\nexit {rc}\n")
+            os.chmod(os.path.join(fake, "gh"), 0o755)
+            env = dict(os.environ, BOARD_DIR=self.dir, BOARD_AS="Tango", PATH=fake + os.pathsep + os.environ["PATH"])
+            out = subprocess.run([BOARD, "post", "Overseer", "done", "2.4", "https://github.com/o/r/pull/23"], capture_output=True, text=True, env=env)
+            self.assertEqual(out.returncode != 0, rc != 0)
+        self.assertEqual(self.run_as("Overseer", "read").stdout.count("pull/23"), 1)
+
     def test_reader_gets_only_posts_addressed_to_it_or_to_all(self):
         self.run_as("Overseer", "post", "Tango", "note", "2.1", "rebase on main")
         self.run_as("Overseer", "post", "Salsa", "note", "2.2", "not for tango")

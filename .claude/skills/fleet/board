@@ -10,7 +10,7 @@
 Who "me" is comes from BOARD_AS. The board lives in BOARD_DIR. A post is at most 240 characters:
 say what happened and point at the evidence (a path, a commit, a pull request). Never paste content.
 """
-import fcntl, json, os, sys, time
+import fcntl, json, os, re, subprocess, sys, time
 
 DIR = os.environ.get("BOARD_DIR", os.path.expanduser("~/dev/workshop-fleet/state"))
 LOG = os.path.join(DIR, "board.tsv")
@@ -47,6 +47,14 @@ def post(to, kind, task, text):
     for field in (to, task):
         if not field or any(c in field for c in "\t\n "):
             sys.exit("board: <to> and <task> are single words")
+    pr = re.search(r"https://github\.com/\S+/pull/\d+", text) if kind == "done" else None
+    if pr:  # a pane once posted done on a pull request whose secret scan was red
+        try:
+            red = subprocess.run(["gh", "pr", "checks", pr.group()], capture_output=True, timeout=60).returncode
+        except (OSError, subprocess.TimeoutExpired):
+            red = 0
+        if red:
+            sys.exit(f"board: checks on {pr.group()} are not green. Run `gh pr checks {pr.group()} --watch`, fix what fails, then post done.")
     os.makedirs(DIR, exist_ok=True)
     line = "\t".join((time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), me(), to, kind, task, text)) + "\n"
     fd = os.open(LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
