@@ -7,13 +7,15 @@ import {
 function coverOf(element: Element): string | undefined {
   const box = element.getBoundingClientRect();
   const inset = 1;
-  const points = [
-    [box.left + inset, box.top + inset],
-    [box.right - inset, box.top + inset],
-    [box.left + inset, box.bottom - inset],
-    [box.right - inset, box.bottom - inset],
-    [box.left + box.width / 2, box.top + box.height / 2],
-  ] as const;
+  const points = [0, 0.5, 1].flatMap((across) =>
+    [0, 0.5, 1].map(
+      (down) =>
+        [
+          box.left + inset + across * (box.width - 2 * inset),
+          box.top + inset + down * (box.height - 2 * inset),
+        ] as const,
+    ),
+  );
   for (const [x, y] of points) {
     const hit = document.elementFromPoint(x, y);
     if (hit === null) return `nothing at ${String(x)},${String(y)}`;
