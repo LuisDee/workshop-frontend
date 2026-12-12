@@ -30,6 +30,8 @@ jobs:
     needs: gates
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      GATES_BASE: origin/${{ github.base_ref || 'main' }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.gates.outputs.matrix) }}
@@ -47,7 +49,7 @@ jobs:
         env:
           GATE_NAME: ${{ matrix.name }}
           GATE_CHANGES: ${{ join(matrix.changes, ' ') }}
-        run: echo "$GATE_NAME skipped, nothing changed against origin/main under $GATE_CHANGES"
+        run: echo "$GATE_NAME skipped, nothing changed against $GATES_BASE under $GATE_CHANGES"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.work.outputs.has_work == 'true'
         with:
