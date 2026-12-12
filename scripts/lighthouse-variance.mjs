@@ -12,18 +12,6 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { chromeFlags, chromePath } from './lighthouse.mjs';
 
-/**
- * Measure how much the Lighthouse numbers move between separate runs of the
- * built page, and how often the gate (median of `numberOfRuns` runs against a
- * budget) would fail a clean pull request by chance.
- *
- *   node scripts/lighthouse-variance.mjs [--runs 30] [--port 4398]
- *   node scripts/lighthouse-variance.mjs --from evidence/lighthouse/runs.json
- *
- * The second form skips collection and re-prints the table, with the budgets
- * now in lighthouserc.json.
- */
-
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(root, 'evidence', 'lighthouse', 'runs.json');
 const RESAMPLES = 10_000;
@@ -48,7 +36,6 @@ export function sorted(values) {
   return [...values].sort((a, b) => a - b);
 }
 
-/** Median, with the mean of the middle two for an even count. */
 /** @param {readonly number[]} values */
 export function median(values) {
   const s = sorted(values);
@@ -59,9 +46,6 @@ export function median(values) {
 }
 
 /**
- * Nearest-rank percentile: the smallest value with at least p of the sample at
- * or below it.
- *
  * @param {readonly number[]} values
  * @param {number} p between 0 and 1
  */
@@ -82,9 +66,6 @@ function random(seed) {
 }
 
 /**
- * How often the median of `size` runs, drawn with replacement from the
- * measured runs, is above the budget.
- *
  * @param {readonly number[]} values
  * @param {number} budget
  * @param {number} size

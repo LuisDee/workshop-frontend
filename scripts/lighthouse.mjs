@@ -7,9 +7,6 @@ import { chromium } from '@playwright/test';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
- * The port is pinned in lighthouserc.json. LHCI_PORT moves it, so two runs on
- * one machine do not collide.
- *
  * @returns {number | undefined}
  */
 export function portOverride() {
@@ -17,7 +14,6 @@ export function portOverride() {
   return raw === undefined || raw === '' ? undefined : Number(raw);
 }
 
-/** Chrome comes from Playwright, so CI installs one browser, not two. */
 export function chromePath() {
   return chromium.executablePath();
 }
