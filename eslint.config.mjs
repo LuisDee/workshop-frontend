@@ -17,6 +17,7 @@ export default defineConfig(
     '.cloudflare/',
     '.wrangler/',
     'node_modules/',
+    '.stryker-tmp/',
   ]),
   {
     linterOptions: { reportUnusedDisableDirectives: 'error' },

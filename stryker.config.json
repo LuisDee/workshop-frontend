@@ -1,0 +1,33 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "vitest.config.ts"
+  },
+  "mutate": ["src/lib/**/*.ts"],
+  "reporters": ["clear-text", "html"],
+  "htmlReporter": {
+    "fileName": "evidence/mutation/index.html"
+  },
+  "incrementalFile": "evidence/mutation/incremental.json",
+  "tempDirName": ".stryker-tmp",
+  "thresholds": {
+    "high": 95,
+    "low": 90,
+    "break": 90
+  },
+  "ignorePatterns": [
+    "evidence",
+    "media",
+    "docs",
+    ".playwright-mcp",
+    ".impeccable",
+    ".claude",
+    "dist",
+    ".astro",
+    ".cloudflare",
+    ".wrangler",
+    "test-results",
+    "playwright-report"
+  ]
+}

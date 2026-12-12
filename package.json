@@ -17,7 +17,9 @@
     "check:checks": "node scripts/check-the-checks.mjs",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
-    "test": "npm run test:unit && npm run test:e2e"
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:mutation": "stryker run",
+    "test:mutation:changed": "node scripts/mutation-changed.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "15.0.0",
@@ -29,6 +31,8 @@
     "@eslint/js": "10.0.1",
     "@fast-check/vitest": "0.6.2",
     "@playwright/test": "1.66.0",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "cf": "1.1.0",
     "eslint": "10.17.0",
     "eslint-plugin-astro": "3.2.3",

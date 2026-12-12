@@ -6,6 +6,7 @@ const currencies = [
   { code: 'USD', symbol: '$', decimals: 2 },
   { code: 'EUR', symbol: '€', decimals: 2 },
   { code: 'JPY', symbol: '¥', decimals: 0 },
+  { code: 'KWD', symbol: 'KWD\u00a0', decimals: 3 },
 ] as const;
 
 const group = (digits: string) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');

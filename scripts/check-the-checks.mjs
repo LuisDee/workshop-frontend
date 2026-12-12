@@ -1,14 +1,37 @@
 import { spawnSync } from 'node:child_process';
-import { cp, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const skipped = new Set(['node_modules', 'dist', '.git', '.astro']);
+const skipped = new Set([
+  'node_modules',
+  'dist',
+  '.git',
+  '.astro',
+  'evidence',
+  '.stryker-tmp',
+  '.playwright-mcp',
+]);
 
-/** @type {{ name: string; file: string; content: string; command: string }[]} */
+/**
+ * @typedef {{ name: string; file: string; command: string } & (
+ *   | { content: string; edit?: undefined }
+ *   | { content?: undefined; edit: { from: string; to: string } }
+ * )} Fault
+ */
+
+/** @type {Fault[]} */
 const FAULTS = [
   {
     name: 'unused variable',
@@ -42,6 +65,18 @@ const FAULTS = [
     content: '---\n---\n<div    class="a"   >   <p>x</p></div>\n',
     command: 'format:check',
   },
+  {
+    name: 'price test loses its assertion',
+    file: 'tests/unit/price.test.ts',
+    edit: {
+      from: `    expect(formatPrice(minorUnits, code)).toBe(
+      expectedPrice(minorUnits, symbol, decimals),
+    );
+`,
+      to: '    void [minorUnits, code, symbol, decimals];\n',
+    },
+    command: 'test:mutation',
+  },
 ];
 
 /**
@@ -60,7 +95,7 @@ function run(dir, command) {
   };
 }
 
-/** @param {(typeof FAULTS)[number]} fault */
+/** @param {Fault} fault */
 async function check(fault) {
   const dir = await mkdtemp(path.join(tmpdir(), 'check-the-checks-'));
   try {
@@ -83,8 +118,16 @@ async function check(fault) {
     }
 
     const target = path.join(dir, fault.file);
-    await mkdir(path.dirname(target), { recursive: true });
-    await writeFile(target, fault.content);
+    if (fault.edit === undefined) {
+      await mkdir(path.dirname(target), { recursive: true });
+      await writeFile(target, fault.content);
+    } else {
+      const original = await readFile(target, 'utf8');
+      if (!original.includes(fault.edit.from)) {
+        return { status: 1, ok: false, note: 'edit target not found' };
+      }
+      await writeFile(target, original.replace(fault.edit.from, fault.edit.to));
+    }
     const seeded = run(dir, fault.command);
     return { status: seeded.status, ok: seeded.status !== 0, note: '' };
   } finally {
