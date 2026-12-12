@@ -3,8 +3,8 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 /**
- * @typedef {'playwright' | 'gitleaks'} GateSetup
- * @typedef {{ name: string; script: string; setup?: GateSetup }} Gate
+ * `setup` is a space separated list of the tools CI installs: playwright, gitleaks, ffmpeg.
+ * @typedef {{ name: string; script: string; setup?: string }} Gate
  */
 
 /** @type {readonly Gate[]} */
@@ -14,7 +14,8 @@ export const GATES = [
   { name: 'typecheck', script: 'typecheck' },
   { name: 'check-the-checks', script: 'check:checks' },
   { name: 'build', script: 'build' },
-  { name: 'test', script: 'test', setup: 'playwright' },
+  { name: 'media', script: 'media:check', setup: 'ffmpeg' },
+  { name: 'test', script: 'test', setup: 'playwright ffmpeg' },
   { name: 'secret-scan', script: 'secret-scan', setup: 'gitleaks' },
 ];
 
