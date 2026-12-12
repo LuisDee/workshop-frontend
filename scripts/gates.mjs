@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url';
  * when the pull request touches one of them; a gate without it always runs.
  */
 
-/** The branch every diff-based gate compares against. */
-export const BASE = 'origin/main';
+/** The branch every diff-based gate compares against. CI sets GATES_BASE to the pull request's base branch. */
+export const BASE = process.env.GATES_BASE ?? 'origin/main';
 /** The files the incremental mutation gate looks at. */
 export const MUTATION_PATHSPEC = 'src/lib';
 /** The folder the flake gate looks at, and the files in it it repeats. */
