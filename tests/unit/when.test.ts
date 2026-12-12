@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, test as vitest } from 'vitest';
+import { describe, expect, test as vitest, vi } from 'vitest';
 import { test, fc } from '@fast-check/vitest';
 import { Temporal } from 'temporal-polyfill';
 import { workshopSchema } from '../../src/lib/content-schema';
@@ -135,16 +135,11 @@ describe('formatting does not depend on the machine zone', () => {
   ];
 
   const underMachineZone = <T>(machineZone: string, run: () => T): T => {
-    const saved = process.env.TZ;
-    process.env.TZ = machineZone;
+    vi.stubEnv('TZ', machineZone);
     try {
       return run();
     } finally {
-      if (saved === undefined) {
-        delete process.env.TZ;
-      } else {
-        process.env.TZ = saved;
-      }
+      vi.unstubAllEnvs();
     }
   };
 
