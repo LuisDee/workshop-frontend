@@ -3,6 +3,7 @@ import { test, expect } from './fixtures';
 test.describe('sample scene content without motion', () => {
   test.describe('javascript off', () => {
     test.use({ javaScriptEnabled: false });
+
     test('content and bar are visible', async ({ page }) => {
       await page.goto('/');
       await expect(
@@ -11,15 +12,16 @@ test.describe('sample scene content without motion', () => {
       await expect(
         page.getByText('The words stay put without it.'),
       ).toBeVisible();
-      await expect(page.locator('[data-bar]')).toBeVisible();
+      await expect(page.getByTestId('sample-bar')).toBeVisible();
     });
   });
 
   test.describe('reduced motion', () => {
     test.use({ reducedMotion: 'reduce' });
+
     test('content is visible, fully opaque and not moved', async ({ page }) => {
       await page.goto('/');
-      const card = page.locator('[data-card]');
+      const card = page.getByTestId('sample-card');
       await expect(card).toBeVisible();
       await expect(
         page.getByText('The words stay put without it.'),
@@ -37,12 +39,20 @@ test.describe('sample scene content without motion', () => {
 test('a frozen scene is held at the requested progress', async ({ page }) => {
   await page.goto('/?freeze=sample:0.5');
   await page.waitForFunction(() => window.__motion !== undefined);
-  const bar = page.locator('[data-bar]');
+  const bar = page.getByTestId('sample-bar');
   await expect(bar).toHaveCSS('transform', /^matrix\(0\.5, 0, 0, 1,/);
   await page.evaluate(() => {
     window.scrollBy(0, 400);
   });
-  await page.waitForTimeout(300);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(resolve);
+        });
+      }),
+  );
   await expect(bar).toHaveCSS('transform', /^matrix\(0\.5, 0, 0, 1,/);
 });
 

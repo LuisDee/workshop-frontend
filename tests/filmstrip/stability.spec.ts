@@ -6,7 +6,6 @@ import { test, expect } from '@playwright/test';
 import { filmstrip } from '../../scripts/filmstrip.mjs';
 
 test('two filmstrip runs give byte-identical contact sheets', async () => {
-  test.setTimeout(240_000);
   const base = await mkdtemp(path.join(os.tmpdir(), 'filmstrip-'));
   const first = await filmstrip({
     outDir: path.join(base, 'a'),

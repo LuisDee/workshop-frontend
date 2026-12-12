@@ -36,6 +36,7 @@ export default defineConfig({
     {
       name: 'filmstrip',
       testDir: 'tests/filmstrip',
+      timeout: 240_000,
       use: { ...devices['Desktop Chrome'] },
     },
     { name: 'sandbox', testDir: 'tests/sandbox' },
