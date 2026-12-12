@@ -11,12 +11,12 @@ The owner answers these. Until then agents use the default and do not ask again.
 | # | Question | Default in use | What the answer changes |
 |---|---|---|---|
 | Q1 | Seller's country and currency | California, United States, USD (owner, 2026-12-12) | Stripe account country, payment methods, tax, legal text |
-| Q2 | Brand name and dance style | Placeholder name "WORKSHOP". Style is heels or hip-hop, owner will confirm which: design for both, no style-specific copy | Design direction, copy, footage |
-| Q3 | First workshop facts | Invented placeholder: 8 weeks out, 5 hours, 20 places, 20.00 USD. Every fact is editable in one content file, never hard-coded (owner, 2026-12-12) | Content file only |
+| Q2 | Brand name and dance style | Heels (owner, 2026-12-12). Brand name not set: the page leads with the workshop title | Design direction, copy, footage |
+| Q3 | First workshop facts | From the teacher (2026-12-12): "Beginner Heels Workshop", hosted by Deja and Steph. Price 65.00 USD, early bird 50.00 USD until 1 January 2027. What to expect: warm up; foundations and technique; across-the-floor progressions; hands-on feedback; choreography; filming. Tone: a community-building environment. Date, venue, length and places are still invented placeholders. Every fact is editable in one content file | Content file only |
 | Q4 | Stripe account | Owner's sandbox, account `acct_1UlmcvDGJ9tJxXeB` (pinned for every non-production environment). Live waits for the teacher's account | Tasks 8.2 and 8.4 |
 | Q5 | Footage | Real footage is coming later. Until then licensed dance stock clips | Task 1.5, hero variants |
 | Q6 | Git host and remote | GitHub, `LuisDee/workshop-frontend`, private (owner, 2026-12-12) | Task 2.11 needs a remote for CI |
-| Q7 | Private lessons | Cal.com unless task 1.3 finds a more standard tool. One 60-minute lesson type, placeholder price, editable in the site content file | Task 6.10 |
+| Q7 | Private lessons | Out of scope for now (owner, 2026-12-12). Task 1.3 recorded the tool choice in `docs/decisions/booking.md` for later | Task 6.10 is deferred |
 | Q8 | Who edits content after launch | The teacher, by asking Claude: a GitHub connector limited to feature branches opens a pull request that changes content files, CI proves it, then it merges (task 8.8). No CMS | Content schema must be editable by a non-developer through an agent |
 | Q9 | Languages | English only | Content schema |
 | Q10 | Domain | None yet | Task 8.3 |
@@ -101,12 +101,14 @@ Each task is one branch and one pull request. "Done when" is the proof. Tasks in
 - [ ] **1.5 Placeholder media.** Two or three stock dance clips whose licence allows commercial use. Done when: clips are in `media/source/` with each licence URL in `media/LICENCES.md`.
 - [ ] **1.6 Legal baseline.** What a workshop sale page must show for the Q1 default (seller identity, refund terms, privacy). Done when: assumptions are listed in `docs/decisions/<topic>.md`, marked for the owner.
 
+- [ ] **1.7 Early-bird price design.** One workshop, one cap, two prices by date (50.00 until 1 January 2027, then 65.00). Settle from Stripe's docs how to do this without splitting the payment limit across two links: a coupon with `redeem_by` and a prefilled promotion code on one Payment Link, against two prices or two links. Done when: `docs/decisions/early-bird.md` names the design, what Stripe enforces by itself at the deadline, what the page must do, and the changes to tasks 2.4, 6.1, 6.3 and 6.4.
+
 ### Phase 2: foundation and hardening
 
 - [x] **2.1 Scaffold.** Astro with the Cloudflare adapter, TypeScript strict, npm, Node version pinned. Done when: `npm run build` passes on a clean clone.
 - [ ] **2.2 Static checks.** ESLint (Astro and strict typescript-eslint), Prettier, `astro check`. Done when: `npm run lint` and `npm run typecheck` pass and fail on a seeded error.
 - [ ] **2.3 Environment boundary.** `astro:env` schema, parsed once. Guard: production refuses test keys, everything else refuses live keys (`sk_`, `rk_` and `pk_` prefixes all checked), and the Stripe account id, read from the account call, must equal the pinned id. `.env.example` with names only. Done when: tests show the build failing for each wrong combination.
-- [ ] **2.4 Content schema.** Collections for workshops (slug, title, start with zone, duration, venue, price in minor units, currency, capacity, Stripe lookup key, status) and site (name, contact links, booking link). Placeholder content from Q2 and Q3. Done when: a table of invalid files is rejected by tests.
+- [ ] **2.4 Content schema.** Collections for workshops (slug, title, hosts, start with zone, duration, venue, price in minor units, currency, optional early-bird price with its deadline, what-to-expect list, tone line, capacity, Stripe lookup key, status) and site (name, contact links, booking link). Placeholder content from Q2 and Q3. Done when: a table of invalid files is rejected by tests.
 - [ ] **2.5 Ports and offline mode.** `payments` and `booking` modules, each with a real and an offline implementation, chosen by one environment flag. `npm run dev:offline`. Needs: 2.3. Done when: an end-to-end test with all outside requests blocked loads the page and records zero blocked requests.
 - [ ] **2.6 Test runners and test lint.** Vitest with `@fast-check/vitest`; Playwright projects for offline desktop, offline phone (WebKit) and sandbox; traces and video on; axe; eslint-plugin-playwright and the Vitest plugin with the rules in gate 4; changed specs repeat 20 times. Done when: a seeded sleep, a seeded `only` and a seeded assertion-free test each fail lint.
 - [ ] **2.7 Mutation gate.** StrykerJS with the Vitest runner on `src/lib/**` and the endpoint, break threshold set, incremental mode for pull requests. Done when: deleting one assertion from a sample test drops the score and fails the run.
@@ -154,7 +156,7 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 - [ ] **6.7 Buy flow, offline.** Paid, declined, cancelled, sold out, two buyers at the last place, JavaScript off, slow network, endpoint down.
 - [ ] **6.8 Buy flow, sandbox.** Real hosted Checkout with test cards (success, decline, 3-D Secure), then an API check: session paid, amount, currency, link id, account id. Stripe says Checkout has measures against automated testing (`docs/decisions/stripe.md` section 5), so start with one trial run, reviewed by hand, and record what happens. If it is stable over 20 runs, keep it nightly and before release. If it is blocked or flaky, this task becomes a scripted manual run with screen recording before each release plus the API check, and the automated flows stay on the fake (6.2).
 - [ ] **6.9 Cap experiment.** In the sandbox, open two sessions at the last place and complete both, in two real browsers by hand if automation is blocked. Also time how long `restrictions.completed_sessions.count` takes to rise after a payment. Until this reports, the page says "limited places" and never an exact number left. Done when: the result and any mitigation are recorded in `docs/decisions/<topic>.md`.
-- [ ] **6.10 Cal.com.** Event type set up, offline stub, contract check on the real link, one sandbox booking recorded as evidence. Needs: 1.3.
+- [ ] **6.10 Cal.com (deferred with private lessons, Q7).** Event type set up, offline stub, contract check on the real link, one sandbox booking recorded as evidence. Needs: 1.3.
 
 ### Phase 7: whole-site verification
 
@@ -180,4 +182,4 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 
 ## Deferred until someone asks
 
-Webhook and custom confirmation email, accounts, database, admin screen, class packs, memberships, waitlist, CMS, newsletter, second language.
+Private lessons and their booking tool (Q7), webhook and custom confirmation email, accounts, database, admin screen, class packs, memberships, waitlist, CMS, newsletter, second language.
