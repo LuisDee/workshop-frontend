@@ -3,4 +3,5 @@ import cloudflare from '@astrojs/cloudflare';
 
 export default defineConfig({
   adapter: cloudflare(),
+  prerenderConflictBehavior: 'error',
 });

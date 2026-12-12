@@ -8,7 +8,7 @@ import {
   workshopSchema,
 } from '../../src/lib/content-schema';
 
-type Path = readonly (string | number)[];
+type Path = readonly PropertyKey[];
 type Json = Record<string, unknown>;
 
 const zone = 'America/Los_Angeles';
