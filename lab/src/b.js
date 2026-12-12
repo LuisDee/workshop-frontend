@@ -4,11 +4,13 @@ import {
   ScrollTrigger,
   splitChars,
   pinScene,
+  playReel,
   freeze,
 } from './shared.js';
 
 boot(() => {
-  document.querySelector('.film video').play();
+  playReel(document.querySelector('.film'), { offsets: true });
+  playReel(document.querySelector('.scene .bg'));
   const sp = [...document.querySelectorAll('.w1, .w3')].map((w) =>
     splitChars(w),
   );
@@ -31,17 +33,6 @@ boot(() => {
       delay: 0.8,
     });
   }
-  gsap.to('.film video', {
-    scale: 1.18,
-    ease: 'none',
-    scrollTrigger: {
-      trigger: '.hero',
-      start: 'top top',
-      end: 'bottom top',
-      scrub: true,
-    },
-  });
-
   const scene = document.querySelector('[data-scene]');
   pinScene(scene, (tl, items) => {
     items.forEach((item, i) => {

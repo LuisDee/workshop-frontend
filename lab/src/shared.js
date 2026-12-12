@@ -60,3 +60,34 @@ export function splitChars(el) {
     wordsClass: 'sw',
   });
 }
+
+export function playReel(root, { offsets = false } = {}) {
+  const vids = [...root.querySelectorAll('video')];
+  vids.forEach((v) => {
+    if (v.offsetParent === null && getComputedStyle(v).display === 'none')
+      return;
+    const start = () => {
+      if (offsets && v.dataset.col) {
+        const dur = v.duration || 5.5;
+        v.currentTime = (Number(v.dataset.col) * dur) / 3;
+      }
+      v.play().catch(() => {});
+    };
+    if (v.dataset.lazy !== undefined) {
+      new IntersectionObserver(
+        (es, ob) => {
+          if (es.some((e) => e.isIntersecting)) {
+            v.preload = 'auto';
+            start();
+            ob.disconnect();
+          }
+        },
+        { rootMargin: '-10% 0px' },
+      ).observe(v);
+    } else {
+      v.preload = 'auto';
+      if (v.readyState >= 1) start();
+      else v.addEventListener('loadedmetadata', start, { once: true });
+    }
+  });
+}

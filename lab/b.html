@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <title>B. Poster over film</title>
+    <title>B. Poster over film (teacher reel)</title>
     <link
       rel="preload"
       as="font"
@@ -18,13 +18,52 @@
     <link rel="stylesheet" href="/src/b.css" />
   </head>
   <body>
-    <a class="rail" href="/">Lab / B</a>
+    <a class="rail" href="./">Lab / B</a>
     <a class="buy" href="#buy"
       >Book now <small>$50 early bird<br />until 1 January</small></a
     >
     <div class="film" aria-hidden="true">
-      <video muted loop playsinline preload="auto" poster="/media/still.jpg">
-        <source src="/media/clip.mp4" type="video/mp4" />
+      <video
+        muted
+        loop
+        playsinline
+        preload="auto"
+        data-col="0"
+        poster="media/reel/hero.poster.jpg"
+      >
+        <source
+          src="media/reel/hero.av1.mp4"
+          type='video/mp4; codecs="av01.0.05M.08"'
+        />
+        <source src="media/reel/hero.h264.mp4" type="video/mp4" />
+      </video>
+      <video
+        muted
+        loop
+        playsinline
+        preload="none"
+        data-col="1"
+        poster="media/reel/hero.poster.jpg"
+      >
+        <source
+          src="media/reel/hero.av1.mp4"
+          type='video/mp4; codecs="av01.0.05M.08"'
+        />
+        <source src="media/reel/hero.h264.mp4" type="video/mp4" />
+      </video>
+      <video
+        muted
+        loop
+        playsinline
+        preload="none"
+        data-col="2"
+        poster="media/reel/hero.poster.jpg"
+      >
+        <source
+          src="media/reel/hero.av1.mp4"
+          type='video/mp4; codecs="av01.0.05M.08"'
+        />
+        <source src="media/reel/hero.h264.mp4" type="video/mp4" />
       </video>
     </div>
 
@@ -42,6 +81,22 @@
     </header>
 
     <section class="scene" data-scene>
+      <div class="bg" aria-hidden="true">
+        <video
+          muted
+          loop
+          playsinline
+          preload="none"
+          data-lazy
+          poster="media/reel/floor.poster.jpg"
+        >
+          <source
+            src="media/reel/floor.av1.mp4"
+            type='video/mp4; codecs="av01.0.05M.08"'
+          />
+          <source src="media/reel/floor.h264.mp4" type="video/mp4" />
+        </video>
+      </div>
       <span class="label small">What to expect</span>
       <ol>
         <li class="item">

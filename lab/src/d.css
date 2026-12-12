@@ -1,0 +1,335 @@
+/* D. Marquee. Palette sampled from the teacher reel (k-means on the hero loop, the finale loop, and the brightest 0.3% of pixels). */
+:root {
+  --wall: #c03978; /* dominant magenta wall, hero loop cluster, 36% of pixels */
+  --wine: #89213b; /* shadowed wall and ceiling, hero loop cluster, 19% */
+  --night: #1b111c; /* black outfits and darkest shadow, hero loop cluster, 12% */
+  --glow: #faadb4; /* lit bulbs on the sign, finale loop cluster, 7% */
+  --hot: #e75884; /* red-lit wall at the push in, finale loop cluster, 20% */
+  --bulb: #fff9f2; /* brightest 0.3% of pixels, median of the lit bulbs */
+}
+body {
+  background: var(--night);
+  color: var(--bulb);
+}
+.buy {
+  background: var(--bulb);
+  color: var(--night);
+  border-color: var(--night);
+}
+.buy:focus-visible {
+  outline-color: var(--wall);
+}
+.rail {
+  mix-blend-mode: normal;
+  background: var(--night);
+  color: var(--bulb);
+  padding: 4px 8px;
+}
+
+.bulbs {
+  background: radial-gradient(circle, var(--bulb) 0 3px, transparent 3.5px) 0
+    0 / 16px 16px repeat-x;
+  height: 16px;
+}
+
+.hero {
+  position: relative;
+  min-height: 100svh;
+  isolation: isolate;
+  background: var(--wall);
+  display: flex;
+  flex-direction: column;
+}
+.panel {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--night);
+}
+.panel video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 64px 0 0;
+}
+.stack {
+  padding: 0 var(--pad);
+  line-height: 0.74;
+  display: grid;
+  justify-items: start;
+  gap: 1.6vw;
+}
+.w {
+  display: block;
+  white-space: nowrap;
+}
+.w i {
+  display: inline-block;
+  font-style: normal;
+  padding: 1.4vw 2.4vw 0;
+  background: var(--wine);
+  color: var(--bulb);
+}
+.w2 i {
+  background: var(--glow);
+  color: var(--night);
+  transform: skewX(-12deg);
+  padding-right: 4vw;
+}
+.w3 i {
+  background: var(--night);
+}
+.w1 {
+  font-size: 22vw;
+}
+.w2 {
+  font-size: 38vw;
+}
+.w3 {
+  font-size: 21vw;
+}
+.meta {
+  margin-top: auto;
+  display: grid;
+  gap: 12px;
+  padding: 18px var(--pad) 18px;
+  background: var(--night);
+  color: var(--bulb);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.35;
+  border-top: 16px solid transparent;
+  background-clip: padding-box;
+  position: relative;
+}
+.meta::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -16px;
+  height: 16px;
+  background: var(--night)
+    radial-gradient(circle, var(--bulb) 0 3px, transparent 3.5px) 0 0 / 16px
+    16px repeat-x;
+}
+.meta .host {
+  font: 800 13px var(--text);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--glow);
+}
+.meta b {
+  background: var(--glow);
+  color: var(--night);
+  padding: 2px 8px;
+}
+
+.strip {
+  background: var(--wine);
+  color: var(--glow);
+  border-color: var(--night);
+}
+.strip span::after {
+  content: '\2605';
+  font-size: 0.5em;
+  padding-left: 3vw;
+  vertical-align: middle;
+}
+
+.dscene {
+  background: var(--night);
+  color: var(--bulb);
+  position: relative;
+  padding: 0;
+}
+.dscene .vid {
+  display: none;
+}
+.dscene .label {
+  padding: 8vw var(--pad) 0;
+  color: var(--glow);
+}
+.dscene ol {
+  display: block;
+}
+.dscene .item {
+  display: flex;
+  padding: 7vw var(--pad);
+}
+.dscene .item:nth-child(6n + 1) {
+  background: var(--wall);
+}
+.dscene .item:nth-child(6n + 2) {
+  background: var(--night);
+}
+.dscene .item:nth-child(6n + 3) {
+  background: var(--wine);
+}
+.dscene .item:nth-child(6n + 4) {
+  background: var(--hot);
+  color: var(--night);
+}
+.dscene .item:nth-child(6n + 5) {
+  background: var(--wall);
+}
+.dscene .item:nth-child(6n + 6) {
+  background: var(--night);
+}
+.dscene.is-pinned {
+  height: 100svh;
+}
+.dscene.is-pinned .t {
+  font-size: 15vw;
+}
+.dscene.is-pinned .vid {
+  display: block;
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 42svh;
+  z-index: 0;
+  background: var(--night);
+}
+.dscene.is-pinned .vid video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 100%;
+}
+.dscene.is-pinned .label {
+  padding: 0;
+  top: 12px;
+  z-index: 3;
+  background: var(--night);
+  color: var(--bulb);
+  padding: 4px 8px;
+}
+.dscene.is-pinned .item {
+  inset: auto 0 0 0;
+  height: 58svh;
+  padding: 0 var(--pad);
+  z-index: 1;
+}
+.dscene.is-pinned .item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8px;
+  height: 16px;
+  background: radial-gradient(circle, var(--bulb) 0 3px, transparent 3.5px) 0
+    0 / 16px 16px repeat-x;
+}
+.close {
+  background: var(--hot);
+  color: var(--night);
+  padding: 18vw var(--pad);
+}
+.close .big {
+  font-size: 19vw;
+  line-height: 0.82;
+}
+.cta {
+  display: inline-block;
+  margin-top: 8vw;
+  background: var(--night);
+  color: var(--bulb);
+  text-decoration: none;
+  font-size: 9vw;
+  padding: 3vw 5vw;
+  line-height: 1;
+}
+
+@media (min-width: 900px) {
+  .hero {
+    flex-direction: row;
+    --pw: min(calc(100svh * 9 / 16), 720px);
+  }
+  .panel {
+    position: relative;
+    inset: auto;
+    z-index: 0;
+    order: 2;
+    width: var(--pw);
+    flex: none;
+    min-height: 100svh;
+  }
+  .panel::before {
+    content: '';
+    position: absolute;
+    left: -8px;
+    top: 0;
+    bottom: 0;
+    width: 16px;
+    z-index: 2;
+    background: radial-gradient(circle, var(--bulb) 0 3px, transparent 3.5px) 0
+      0 / 16px 16px repeat-y;
+  }
+  .field {
+    padding-top: 70px;
+    min-width: 0;
+  }
+  .stack {
+    --u: min(15vw, calc((100vw - var(--pw)) / 4.4));
+    gap: 0.6vw;
+  }
+  .w1,
+  .w3 {
+    font-size: var(--u);
+  }
+  .w2 {
+    font-size: calc(var(--u) * 1.7);
+  }
+  .w i {
+    padding: 0.5vw 1.2vw 0;
+  }
+  .w2 i {
+    padding-right: 2vw;
+  }
+  .meta {
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
+    gap: 3vw;
+    font-size: 16px;
+  }
+  .dscene.is-pinned .vid {
+    inset: 0 0 0 auto;
+    height: auto;
+    width: min(38vw, 720px);
+  }
+  .dscene.is-pinned .item {
+    inset: 0 auto 0 0;
+    height: auto;
+    width: calc(100% - min(38vw, 720px));
+  }
+  .dscene.is-pinned .item::before {
+    left: auto;
+    right: -8px;
+    top: 0;
+    bottom: 0;
+    width: 16px;
+    height: auto;
+    background-repeat: repeat-y;
+  }
+  .dscene .item {
+    padding: 4vw var(--pad);
+  }
+  .dscene.is-pinned .t {
+    font-size: 9.5vw;
+  }
+  .close .big {
+    font-size: 12vw;
+  }
+  .cta {
+    font-size: 4vw;
+    padding: 1.2vw 3vw;
+  }
+}
