@@ -23,8 +23,8 @@ says the cap can overshoot by a few sales, and a failed read must not turn buyer
 `LOCALE` in `src/lib/locale.ts` is fixed to `en-US`. For a second language:
 
 - `LOCALE` becomes a parameter taken from the page language. `formatPrice`, `formatWhen` and `formatInstant` take it.
-- Each function gets tests per locale. Money grouping and symbol position differ (`65,00 $` in French).
-- Zone names differ per locale: `PST` in English, `heure normale du Pacifique` in French. Short names fall back to
-  `GMT-8` style offsets where the locale has no abbreviation, so the tests must not assume an abbreviation.
+- Each function gets tests per locale. Money grouping and symbol position differ between locales.
+- Zone names differ per locale. Short names fall back to `GMT-8` style offsets where the locale has no
+  abbreviation, so the tests must not assume an abbreviation.
 - Week day and month names, the 12 or 24 hour clock and the range separator change. The page text around them
   ("limited places", "few left") is content and moves to the content files.
