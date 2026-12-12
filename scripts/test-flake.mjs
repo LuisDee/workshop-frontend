@@ -1,10 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import process from 'node:process';
+import { BASE, TEST_FILE } from './gates.mjs';
 
 const RUNS = 20;
-const BASE = 'origin/main';
-const TEST_FILE = /^tests\/.+\.(spec|test)\.ts$/;
 
 /** @param {string[]} args */
 function run(args) {
