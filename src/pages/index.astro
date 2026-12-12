@@ -36,6 +36,40 @@ const early = earlyBird
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
     <title>{workshop.title}</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+      }
+      main > h1,
+      main > p {
+        margin: 0;
+        padding: 1rem;
+      }
+      .sample {
+        height: 300svh;
+      }
+      .sample__stage {
+        position: sticky;
+        top: 0;
+        height: 100svh;
+        display: grid;
+        align-content: center;
+        gap: 1.5rem;
+        padding: 1rem;
+        overflow: hidden;
+      }
+      .sample__bar {
+        height: 0.5rem;
+        background: #111;
+        transform-origin: left center;
+      }
+      .sample__card {
+        max-width: 24rem;
+        padding: 1rem;
+        border: 2px solid #111;
+      }
+    </style>
   </head>
   <body>
     <main>
@@ -46,6 +80,20 @@ const early = earlyBird
       <p>{price(workshop.price)}</p>
       {early && <p>{early}</p>}
       <p>This page is a placeholder while the site is built.</p>
+      <section class="sample" data-scene="sample" aria-label="Motion sample">
+        <div class="sample__stage">
+          <div class="sample__bar" data-bar data-testid="sample-bar"></div>
+          <div class="sample__card" data-card data-testid="sample-card">
+            <h2>Scroll scene</h2>
+            <p>
+              This card slides as you scroll. The words stay put without it.
+            </p>
+          </div>
+        </div>
+      </section>
     </main>
+    <script>
+      import '../motion/index';
+    </script>
   </body>
 </html>
