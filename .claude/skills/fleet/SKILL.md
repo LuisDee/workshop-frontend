@@ -37,6 +37,8 @@ Run `fleet` from the overseer's own pane; new panes split inside that window. Gl
    costs no tokens, and it ends when a pane posts to Overseer.
 4. On `done`: `comply report <Name>`, then check the pull request yourself from a clean clone. Run what the brief's
    "Done when" says, check registry facts against the registry, read the diff. Merge only then. Panes never merge.
+   Stop every server you start and confirm its port is free (`lsof -nP -iTCP:<port> -sTCP:LISTEN`): on 2026-12-12 a
+   preview server left over from one check made the next pane's browser tests fail.
 5. On `blocked`, `ask` or `idle`: `fleet look <Name>`, answer with `fleet say <Name> <text>`.
 6. When a pane deviates, find why and change `comply`, `board` or the brief template so the next pane cannot.
    Add a test for the new rule in `test_comply.py` or `test_board.py`.
