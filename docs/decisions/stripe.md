@@ -1,0 +1,118 @@
+# Stripe design, confirmed from Stripe's docs
+
+Read on 2026-12-12. Task 1.1. Phase 6 is built from this file.
+Labels: **confirmed** (the page says it), **inferred** (follows from pages, not stated), **unconfirmed** (no page found).
+Every URL below was fetched today. The signed-in Stripe server was used read-only, and nothing was created.
+
+## 1. Payment limit on a Payment Link
+
+- **Confirmed.** Set with `restrictions[completed_sessions][limit]`. When the limit is reached the link deactivates
+  and buyers cannot pay. A buyer who opens it sees Stripe's default deactivated message, or our own text set with
+  `inactive_message`. https://docs.stripe.com/payment-links/customize
+- **Confirmed.** A link counts as "paid for" when `checkout.session.completed` fires.
+  https://docs.stripe.com/payment-links/customize
+- **Confirmed.** The link object returns `restrictions.completed_sessions.limit` and
+  `restrictions.completed_sessions.count`, so one read gives places taken. Places left is `limit - count`.
+  https://docs.stripe.com/api/payment-link/object
+- **Unconfirmed.** Whether two buyers racing for the last place can both pay. The docs only define the count by
+  completed sessions. **Inferred risk.** Two sessions opened before the limit is reached may both complete.
+  Task 6.9 must settle this by experiment, and the page must not promise "exactly N places".
+- **Unconfirmed.** What happens to a session already open when the link deactivates, and the delay between a
+  payment and `count` rising.
+
+## 2. Quantity, success URL, and what the success page can know
+
+- **Inferred.** Quantity is fixed when the line item has `quantity=1` and `adjustable_quantity` is not enabled.
+  Customers can change quantity only when that option is set. https://docs.stripe.com/payment-links/customize
+  The drift check should read the link's line items and fail if `adjustable_quantity.enabled` is true.
+- **Confirmed.** Set `after_completion[type]=redirect` and `after_completion[redirect][url]`. The URL may contain
+  `{CHECKOUT_SESSION_ID}`, which Stripe fills in. https://docs.stripe.com/payment-links/post-payment
+- **Confirmed.** Without a redirect, Stripe shows its own localized confirmation message.
+  https://docs.stripe.com/payment-links/post-payment
+- **Inferred.** A static success page receives only a session id in the URL. That id proves nothing, because anyone
+  can type one. Reading a session needs a secret or restricted key, which a static page cannot hold. The page
+  may thank the visitor and tell them to expect a Stripe receipt. It must not claim a paid state.
+- **Confirmed.** Stripe's own `checkout.session.completed` webhook is the documented fulfilment signal.
+  https://docs.stripe.com/payment-links/post-payment The first version has no webhook (PLAN architecture).
+
+## 3. Sandboxes versus test mode
+
+- **Confirmed.** For new integrations use a general sandbox. The older "test mode sandbox" shares settings with live
+  mode, so changes there can affect live mode. Use separate sandboxes for local development and CI. An account
+  can have up to five general sandboxes. https://docs.stripe.com/testing-use-cases and https://docs.stripe.com/sandboxes
+- **Confirmed.** Keys. Sandbox keys start `pk_test_` and `sk_test_`. Live keys start `pk_live_` and `sk_live_`.
+  Restricted keys start `rk_test_` and `rk_live_`. https://docs.stripe.com/keys and
+  https://docs.stripe.com/keys/restricted-api-keys The mode guard in 2.3 must accept `sk_` and `rk_` both.
+- **Confirmed.** Each sandbox has its own account id, separate from the live account id.
+  https://docs.stripe.com/testing-use-cases ("Copy the sandbox account ID") and
+  https://docs.stripe.com/sandboxes/dashboard/manage
+- **Observed, not in a doc page.** Retrieving the account with the key (`GET /v1/account`, no id) in our sandbox
+  returned an `acct_` id plus `country: US` and `default_currency: usd`. The returned account object has no
+  `livemode` field. The docs page for retrieve-account only shows the form with an id
+  (https://docs.stripe.com/api/accounts/retrieve), so the no-id form is **unconfirmed** in the docs.
+- **Inferred.** A script tells mode from the key prefix and account from the id of that account call. Pin both.
+  Check the call also works with the narrow keys in section 4, since the permission it needs is unknown.
+
+## 4. Smallest restricted-key permissions
+
+- **Confirmed rule.** Each resource gets None, Read or Write. GET needs read, POST and DELETE need write, and write
+  implies read. A wrong key gets a permission error whose body names the permission to add.
+  https://docs.stripe.com/keys/restricted-api-keys
+- **Inferred from the rule.**
+
+| Key | Resources | Level |
+|---|---|---|
+| Sync script (creates and updates) | Products, Prices, Payment Links | Write |
+| Drift check (read only) | Products, Prices, Payment Links | Read |
+| Availability endpoint | Payment Links | Read |
+
+- Everything else stays None. None of these is on Stripe's elevated-risk list (money movement, Connect, key
+  management, identity data). https://docs.stripe.com/keys/restricted-api-keys
+- **Unconfirmed.** The exact Dashboard label for each resource, and whether the account call in section 3 needs
+  a permission. Task 6.3 should create the keys in the sandbox, run every call, and record each 403 it sees.
+- Live restricted keys are made in live mode and never leave the host that uses them (AGENTS rule 4).
+  Sandbox keys can be revealed any time, live keys only once. https://docs.stripe.com/keys
+
+## 5. Driving hosted Checkout in an automated browser test
+
+- **Confirmed.** Stripe says Checkout and the Payment Element "have security measures in place that prevent
+  automated testing". It points to mock data and to calling the API in a sandbox instead.
+  https://docs.stripe.com/automated-testing
+- **Confirmed.** Test cards work in any sandbox payment form. Success `4242424242424242`, generic decline
+  `4000000000000002`, 3-D Secure required `4000002500003155`, any future date and any 3-digit CVC.
+  https://docs.stripe.com/testing
+- **Confirmed.** Use a different card per independent end-to-end scenario, because card state carries across tests.
+  https://docs.stripe.com/testing
+- **Unconfirmed.** Whether a Playwright run is actually blocked, and by what. Stripe says automation is blocked but
+  gives no mechanism. Task 6.8 must try it once, by hand-reviewed run, and record the result before the plan
+  depends on it. Our fake checkout (6.2) stays the only automated path until then.
+
+## 6. Tax and receipts for a USD seller
+
+- **Confirmed.** Tax is off unless `automatic_tax[enabled]=true`. Stripe Tax is a paid product. It calculates only
+  where the seller has an active registration, and otherwise returns zero tax.
+  https://docs.stripe.com/payment-links/customize and https://docs.stripe.com/tax/payment-links
+  https://docs.stripe.com/tax/zero-tax The seller's country and registrations are still Q1.
+- **Confirmed.** Stripe emails a receipt only when **Successful payments** is on under Settings, Business,
+  Customer emails, the payment has an email, and the business details hold the required support contact.
+  https://docs.stripe.com/receipts
+- **Confirmed.** Test payments never send automatic receipt emails. A receipt can be sent by hand from the
+  Dashboard. https://docs.stripe.com/receipts So no sandbox run can prove receipt delivery.
+
+## Changes to PLAN.md
+
+1. Tasks 1.1, 1.2, 1.3 and 1.6 name `docs/decisions.md`. This file is `docs/decisions/stripe.md`. Pick one layout
+   and update the plan (suggest `docs/decisions/<topic>.md`).
+2. Architecture says "Stripe ... sends the receipt". Fix to "sends the receipt once Successful payments is on and
+   business support details are set". Add both to task 8.2 and note sandbox sends none.
+3. Task 6.8 and test-strategy row 1 run real hosted Checkout from a browser test, nightly. Stripe says Checkout
+   resists automation. Fix: make 6.8 a one-off trial first. If it is blocked, drive the sandbox through the
+   API only, and keep paid, declined and cancelled flows on the fake (6.2). Release then needs a manual run.
+4. Task 6.9 completes two sessions at the last place. Use two real browsers by hand if automation is blocked.
+   Section 1 is the question it answers, and the same experiment should time the delay in `count`.
+5. Task 5.8 (success page) must not show a "paid" state from the URL. It may only thank and point to the receipt.
+6. Task 2.3 guard accepts `sk_` and `rk_`, `pk_` for the browser, and reads the account id from the account call.
+7. Task 6.3 sets `automatic_tax` explicitly, on or off, so the drift check can compare it. It also sets
+   `after_completion`, `inactive_message` and no `adjustable_quantity`. Add these fields to 6.4.
+8. Task 6.6 needs only Payment Links read. Add the table in section 4 to 6.3, 6.4 and 6.6.
+9. Test-strategy gate 3 and row 5 treat the cap as exact. Until 6.9 reports, call it "at most N, possibly more".
