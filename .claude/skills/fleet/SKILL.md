@@ -72,6 +72,9 @@ Run `fleet` from the overseer's own pane; new panes split inside that window. Gl
   that skill. `+name` requires it: the pane must open that skill in full, and a conditional step naming it binds.
   Give every task the principles it should apply as `+principle-...`: a playbook names few, and Investigation
   names none, so without this a pane reads no principles at all (seen 2026-12-12 across 13 task runs).
+  The gate refuses the first file change in the worktree until each required skill is open: with only the
+  pull-request check, panes read their principles last, after the design was fixed (seen 2026-12-12, three of
+  four panes 60 calls into a task with none read).
 
 ## What was measured (2026-12-12)
 

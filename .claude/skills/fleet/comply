@@ -196,6 +196,21 @@ def gate():
         if why := agent_fault(inp):
             deny(why)
         return
+    if name in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
+        job = assignment(pane)
+        need = [w[1:] for w in (job["waive"].split(",") if job else []) if w.startswith("+")]
+        inside = os.path.realpath(str(inp.get("file_path") or inp.get("notebook_path") or "")).startswith(os.path.realpath(event.get("cwd") or ".") + os.sep)
+        if not need or not inside:
+            return
+        project = os.path.dirname(event.get("transcript_path") or "").split("/subagents")[0]
+        project = project if os.path.basename(project).startswith("-") else os.path.dirname(project)
+        found, _, _ = calls(project, job["since"])
+        ev = evidence(found, job["playbook"], job["waive"].split(","))
+        unread = [m.split(": ", 1)[1].split(" ")[0] for m in ev["missing"] if m.startswith("assignment requires: ")]
+        if unread:
+            deny("read these in full before you change a file, so they shape the design and not only the write-up: "
+                 + ", ".join(f"~/.claude/skills/{n}/SKILL.md" for n in unread))
+        return
     cmd = str(inp.get("command")) if name == "Bash" else ""
     if re.search(r"Co-Authored-By|Generated with", cmd) and re.search(r"\bgit\b.*\bcommit\b|\bgh pr\b", cmd, re.S):
         return deny("no model or tool credit in a commit or a pull request")

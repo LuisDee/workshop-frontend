@@ -153,6 +153,16 @@ class GateTest(unittest.TestCase):
         self.transcript(everything_the_playbook_names("feature") + [call("Read", file_path="/x/skills/principle-boundary-discipline/SKILL.md"), call("Bash", command="npm run verify")])
         self.assertIsNone(self.gate("Bash", command=PR))
 
+    def test_required_principles_come_before_the_first_edit_in_the_worktree(self):
+        with open(os.path.join(self.state, "assignments.tsv"), "a") as f:
+            f.write("2026-12-12T09:30:00Z\tTango\t2.4\tfeature\t+principle-boundary-discipline\n")
+        inside, outside = os.path.join(self.cwd, "src", "a.ts"), os.path.join(self.state, "tasklists", "Tango.md")
+        self.transcript([])
+        self.assertIn("principle-boundary-discipline", self.gate("Edit", file_path=inside))
+        self.assertIsNone(self.gate("Write", file_path=outside))
+        self.transcript([call("Read", file_path="/x/skills/principle-boundary-discipline/SKILL.md")])
+        self.assertIsNone(self.gate("Edit", file_path=inside))
+
     def test_draft_merge_push_to_main_force_push_and_credit_lines_are_refused(self):
         self.transcript(everything_the_playbook_names("feature"))
         for cmd in (PR + " --draft", "gh pr merge 3 --squash", "git push origin main", "git push --force origin feat/x",
