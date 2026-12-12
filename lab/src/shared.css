@@ -242,3 +242,15 @@ a {
     font-size: 18px;
   }
 }
+
+.sep::before {
+  content: ' \00b7\00a0';
+}
+@media (min-width: 900px) {
+  .sep {
+    display: block;
+  }
+  .sep::before {
+    content: none;
+  }
+}

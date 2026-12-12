@@ -176,3 +176,41 @@ body {
     padding: 1.2vw 3vw;
   }
 }
+
+@media (max-width: 899.98px) {
+  .hero {
+    --u: min(21vw, 9.5svh);
+  }
+  .film {
+    inset: 18svh 0 0 0;
+  }
+  .film video {
+    object-position: 50% 30%;
+  }
+  .w1 {
+    font-size: var(--u);
+  }
+  .knock .w2 {
+    font-size: calc(var(--u) * 1.7);
+  }
+  .w3 {
+    font-size: calc(var(--u) * 0.95);
+  }
+  .meta {
+    gap: 4px;
+    font-size: 14px;
+  }
+  .meta br {
+    display: none;
+  }
+}
+
+@media (max-width: 899.98px) {
+  .scene .bg video {
+    object-fit: none;
+    object-position: 50% 100%;
+  }
+  .scene.is-pinned .t {
+    font-size: 15vw;
+  }
+}

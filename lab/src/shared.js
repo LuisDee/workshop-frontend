@@ -82,7 +82,7 @@ export function playReel(root, { offsets = false } = {}) {
             ob.disconnect();
           }
         },
-        { rootMargin: '-10% 0px' },
+        { rootMargin: '-25% 0px' },
       ).observe(v);
     } else {
       v.preload = 'auto';

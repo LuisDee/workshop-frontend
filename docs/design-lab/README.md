@@ -8,6 +8,8 @@ The reel shows real people. The raw file, the encoded loops and their posters st
 
 Facts come from the board note of 2026-12-12: Saturday 23 January 2027, 12 to 4pm, Playground LA, 50 places. They are typed into the lab pages only. The real site derives them from the content file.
 
+Phone means Playwright's `iPhone 17` profile (402x681 visible, DPR 3), as AGENTS.md rule 12 requires. File names and table headings that say 390 mean that profile. Hand-typed 390x844 hid the hosts' faces under the title in the first build of this task, so the phone layouts of B and D were redone.
+
 Filmstrips: `filmstrip-<variant>-<width>.jpg`. Each shows the hero and four scroll positions in the kinetic scene. B and D were re-shot on the reel. A and C are unchanged.
 
 ## A. Stacked Poster
@@ -22,16 +24,16 @@ The scene changes the flat colour field per item (ink, signal, paper, ink, signa
 ## B. Poster over film (rebuilt on the reel)
 
 Idea. Same loud type over the footage. HEELS is a paper panel with the word cut out, so the film shows through the letters (`mix-blend-mode: screen`). The hero is the 4 s hosts loop, in colour. The scene keeps a loop behind a dark layer.
-At 390 the loop is full bleed. At 1440 it is three columns of 480 px, each started at a different point of the loop, so the 720 px clip is never scaled up.
+On a phone the title sits on ink at the top and the loop starts under HEELS, so the hosts' faces sit between the title and the meta lines. The scroll scene crops the loop to the lower frame at native size. At 1440 the hero is three columns of 480 px, each started at a different point of the loop, so the 720 px clip is never scaled up.
 
 - Cost. Two videos on screen at 390, four at 1440.
-- Risk on phones. First build ran at 32 fps under throttle, see Measured. It now runs at 56 fps. The cut-out word is the weakest text: the film under the letters sets its contrast, and the worst frame is 3.3 to 3.8 against 3.0 needed.
+- Risk on phones. First build ran at 32 fps under throttle, see Measured. It now runs at 56 fps. The cut-out word is the weakest text: the film under the letters sets its contrast, and the worst frame at 1440 is 3.8 against 3.0 needed.
 - Weakness. The cut-out hides the footage that sells the class behind the word that names it. The title never reads better than the film allows.
 
 ## D. Marquee (new)
 
 Idea. Take the look from the footage and give the portrait clip a portrait window. Colour fields and bulb rows come from the studio. Words sit on solid chips, so the film never decides contrast.
-At 390 the hero loop is full bleed with chips over it. At 1440 the clip is a 9:16 panel at the right edge, at most 506 px wide for a 900 px tall window and capped at its 720 px, and the title sits on a flat magenta field at the left. The scene is a field that changes colour per item (six items, four colours) next to a window of film. At 390 the window crops to the dancers' legs and heels.
+On a phone the hero is three rows: the title chips, a band of the hero loop framed on the hosts' faces, and the meta lines. At 1440 the clip is a 9:16 panel at the right edge, at most 506 px wide for a 900 px tall window and capped at its 720 px, and the title sits on a flat magenta field at the left. The scene is a field that changes colour per item (six items, four colours) next to a window of film. At 390 the window crops to the dancers' legs and heels.
 
 Palette, sampled with k-means on 90x160 frames at 12 fps.
 
@@ -62,24 +64,24 @@ The scene shows one giant numeral per item, rolling from 01 to 06.
 
 Rig. Playwright's headless Chromium, no GPU, CPU throttled 4x, a scripted 9 s scroll through the whole page, frame times from `requestAnimationFrame`, three runs per cell, run on the built pages. Scripts are in `lab/tools/measure/`. The decision before running: a variant that falls under 50 fps median, or a hero loop over 1.5 MB, is rebuilt before it is shown.
 
-| | 390 fps (3 runs) | 1440 fps (3 runs) | Layout shift | Dropped video frames per video |
+| | Phone fps (3 runs) | 1440 fps (3 runs) | Layout shift | Dropped video frames per video |
 | --- | --- | --- | --- | --- |
-| B | 55.8, 55.7, 55.7 | 53.8, 53.7, 53.8 | 0.00004 to 0.00006 | 1 to 7 |
-| D | 55.7, 55.7, 40.8 | 57.3, 57.3, 57.3 | 0.00004 to 0.00006 | 1 to 2 |
+| B | 56.5, 56.3, 56.3 | 53.4, 53.7, 53.7 | 0 to 0.00006 | 0 to 7 |
+| D | 56.9, 56.9, 57.1 | 57.2, 57.2, 57.3 | 0 to 0.00004 | 2 |
 
-- The spread between runs is 0.1 fps, except one D run at 390 that read 40.8. Five more runs of D at 390 gave 55.7 to 55.8, so that run is treated as machine noise. The 3.5 fps gap between B and D at 1440 is real. B at 1440 plays three copies of the hero loop plus the scene loop.
+- The spread between runs is 0.3 fps or less. An earlier D run at the hand-typed 390x844 read 40.8 once and 55.7 to 55.8 in eleven others, which was noise. The 3.6 fps gap between B and D at 1440 is real. B at 1440 plays three copies of the hero loop plus the scene loop.
 - 56 to 57 fps is the ceiling of this rig, not 60. The scripted scroll does its own work each frame, and the throttle applies to it too. A and C measured 60.0 in the first lab with another scroll script, so compare B and D only to each other.
 - The first build of B ran at 32 fps. Limiter, found by switching parts off one at a time at 390: a CSS `filter` on the full-screen video plus a scroll-scrubbed `scale` on it. Each alone left B at 33 fps. Both off gave 56.2. The blend mode on HEELS did not matter. B now darkens the film with a plain overlay and does not scale it. Without a GPU this is software compositing, so a phone may behave differently.
 - Every video that had started was playing in each run (`currentTime` advanced, 0 to 7 dropped frames), so the numbers include the decode.
 
-Bytes for the hero at 390 (DPR 2, built pages, cache off, first 7 s, no scroll, no errors).
+Bytes for the hero on a phone (DPR 3, built pages, cache off, first 7 s, no scroll, no errors).
 
 | | Page total, AV1 | Page total, H.264 | Hero loop file |
 | --- | --- | --- | --- |
 | B | 782 KB | 918 KB | 548 KB AV1, 684 KB H.264 |
 | D | 840 KB | 976 KB | 548 KB AV1, 684 KB H.264 |
 
-The totals include the script, fonts and three posters. Scene loops (about 1.0 to 1.15 MB each) load when the scene is within 10% of the screen. B's extra columns at 1440 are not fetched at 390.
+The totals include the script, fonts and three posters. Scene loops (about 1.0 to 1.15 MB each) load when the scene is 25% into the screen. B's extra columns at 1440 are not fetched at 390.
 
 Loop files, 720x1280, no audio, H.264 CRF 27 and AV1 CRF 36.
 
@@ -89,19 +91,20 @@ Loop files, 720x1280, no audio, H.264 CRF 27 and AV1 CRF 36.
 | floor | 5.5 s | 1152 KB | 1040 KB |
 | low | 5.5 s | 1141 KB | 1034 KB |
 
-Legibility. For each of ten frames evenly spaced through the hero loop, at 390 and 1440, four screenshots: the page, the page with the text transparent (the backdrop), the page with the video hidden, and the same with the text transparent. The difference of the last two is the glyph mask. Each glyph pixel's contrast is its colour against the backdrop pixel behind it, by the WCAG formula. The number is the worst frame's 5th percentile glyph pixel. Titles need 3.0 (large text). The meta lines and the buy control need 4.5.
+Legibility. For each of ten frames evenly spaced through the hero loop, on a phone and at 1440, four screenshots: the page, the page with the text transparent (the backdrop), the page with the video hidden, and the same with the text transparent. The difference of the last two is the glyph mask. Each glyph pixel's contrast is its colour against the backdrop pixel behind it, by the WCAG formula. The number is the worst frame's 5th percentile glyph pixel. Titles need 3.0 (large text). The meta lines and the buy control need 4.5.
 
 | | Title | HEELS cut-out | Meta lines | Buy control |
 | --- | --- | --- | --- | --- |
-| B at 390 | 3.30 | 6.58 | 5.78 | 5.11 |
+| B on a phone | 7.73 | 9.23 | 5.46 | 5.11 |
 | B at 1440 | 4.69 | 3.77 | 8.89 | 5.11 |
-| D at 390 and 1440 | 8.57 | (none) | 8.67 | 14.14 |
+| D on a phone | 8.57 | (none) | 9.08 | 14.14 |
+| D at 1440 | 8.57 | (none) | 8.67 | 14.14 |
 
-All pass. B's title and cut-out pass by 0.3 to 0.8. Every contrast number comes from sampled frames of one 4 s loop, not from every frame. The first version of this test dropped glyph pixels that were close to the backdrop colour and so read too high (13.4 for the cut-out). It now takes the glyph shape from a render with no video.
+All pass. B's cut-out passes by 0.8 at 1440. Every contrast number comes from sampled frames of one 4 s loop, not from every frame. The first version of this test dropped glyph pixels that were close to the backdrop colour and so read too high (13.4 for the cut-out). It now takes the glyph shape from a render with no video.
 
 Phone first screens, WebKit with Playwright's `iPhone 17` (402x681), `iPhone SE (3rd gen)` (375x667) and `iPhone 17` cut to 600 px tall: in B and D the last meta line (the venue) ends 26 to 35 px above the buy bar, nothing scrolls sideways, and the hero loop plays. At 600 px the title and meta cover most of the footage. `lab/tools/measure/devices.mjs` runs it.
 
-JavaScript off and `prefers-reduced-motion: reduce`, B and D at 390 and 1440: the three title words, all six items and the buy link `#buy` are visible, every video shows its poster and none plays.
+JavaScript off and `prefers-reduced-motion: reduce`, B and D on a phone (hand-typed 390x844 and 1440 for this one check): the three title words, all six items and the buy link `#buy` are visible, every video shows its poster and none plays.
 
 The buy control is a fixed bar on phones and a fixed pill from 900 px up. It is a dead link here.
 
@@ -112,9 +115,9 @@ The buy control is a fixed bar on phones and a fixed pill from 900 px up. It is 
 | Needs footage | no | yes | no | yes |
 | Takes its colour from | the plan | the footage | the plan | the footage |
 | 1440 with a 720 px clip | n/a | three narrow columns | n/a | one panel, never scaled |
-| Weakest text contrast | not measured | 3.3 (needs 3.0) | not measured | 8.6 |
-| fps under throttle | 60 | 54 to 56 | 60 | 56 to 57 |
-| Hero bytes at 390 | none | 782 KB | none | 840 KB |
+| Weakest text contrast | not measured | 3.8 (needs 3.0) | not measured | 8.6 |
+| fps under throttle | 60 | 53 to 56 | 60 | 57 |
+| Hero bytes on a phone | none | 782 KB | none | 840 KB |
 
 ## Recommendation
 

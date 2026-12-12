@@ -347,3 +347,55 @@ body {
     padding: 1.2vw 3vw;
   }
 }
+
+@media (max-width: 899.98px) {
+  .hero {
+    --u: min(21vw, 9.5svh);
+    display: grid;
+    grid-template-rows: auto minmax(30svh, 1fr) auto;
+  }
+  .field {
+    display: contents;
+  }
+  .stack {
+    grid-row: 1;
+    padding-top: 52px;
+    gap: 1vw;
+  }
+  .w1 {
+    font-size: var(--u);
+  }
+  .w2 {
+    font-size: calc(var(--u) * 1.7);
+  }
+  .w3 {
+    font-size: calc(var(--u) * 0.95);
+  }
+  .w i {
+    padding: 0.8vw 2vw 0;
+  }
+  .panel {
+    position: relative;
+    inset: auto;
+    z-index: 0;
+    grid-row: 2;
+    min-height: 0;
+  }
+  .panel {
+    overflow: hidden;
+  }
+  .panel video {
+    position: absolute;
+    inset: 0;
+    object-position: 50% 36%;
+  }
+  .meta {
+    grid-row: 3;
+    gap: 4px;
+    padding: 14px var(--pad);
+    font-size: 14px;
+  }
+  .meta br {
+    display: none;
+  }
+}

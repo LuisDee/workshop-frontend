@@ -1,14 +1,16 @@
 /* eslint-disable -- throwaway measurement script, see README.md */
-import { chromium } from 'playwright-core';
+import { chromium, webkit, devices } from 'playwright-core';
+const ctxOpts = (w, dpr1) =>
+  w === 390
+    ? { ...devices['iPhone 17'], ...(dpr1 ? { deviceScaleFactor: 1 } : {}) }
+    : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
+
 const b = await chromium.launch();
 const out = [];
 for (const v of ['b', 'd'])
   for (const w of [390, 1440])
     for (let run = 0; run < 3; run++) {
-      const ctx = await b.newContext({
-        viewport: { width: w, height: w === 390 ? 844 : 900 },
-        deviceScaleFactor: w === 390 ? 2 : 1,
-      });
+      const ctx = await b.newContext(ctxOpts(w, false));
       const p = await ctx.newPage();
       const cdp = await ctx.newCDPSession(p);
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });

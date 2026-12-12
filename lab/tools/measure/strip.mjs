@@ -1,10 +1,16 @@
 /* eslint-disable -- throwaway measurement script, see README.md */
-import { chromium } from 'playwright-core';
-const b = await chromium.launch();
-for (const v of ['b', 'd'])
-  for (const w of [390, 1440]) {
-    const h = w === 390 ? 844 : 900;
-    const p = await b.newPage({ viewport: { width: w, height: h } });
+import { chromium, webkit, devices } from 'playwright-core';
+const ctxOpts = (w, dpr1) =>
+  w === 390
+    ? { ...devices['iPhone 17'], ...(dpr1 ? { deviceScaleFactor: 1 } : {}) }
+    : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 };
+
+const bc = await chromium.launch();
+const bw = await webkit.launch();
+for (const v of ['b'])
+  for (const w of [390]) {
+    const ctxS = await (w === 390 ? bw : bc).newContext(ctxOpts(w, true));
+    const p = await ctxS.newPage();
     await p.goto(`http://127.0.0.1:4173/${v}.html`);
     await p.waitForTimeout(3500);
     await p.screenshot({ path: `fs/${v}-${w}-0.png` });
@@ -20,4 +26,5 @@ for (const v of ['b', 'd'])
     }
     await p.close();
   }
-await b.close();
+await bc.close();
+await bw.close();
