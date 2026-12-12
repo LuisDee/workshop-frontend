@@ -1,6 +1,55 @@
-import { defineConfig, devices } from '@playwright/test';
+import {
+  defineConfig,
+  devices,
+  type PlaywrightTestProject,
+} from '@playwright/test';
+import {
+  ANDROIDS,
+  IN_APP_HEIGHT_CUT,
+  IPHONES,
+  slugOf,
+} from './scripts/phones.mjs';
 
 const { CI } = process.env;
+
+function deviceOf(key: string) {
+  const device = devices[key];
+  if (!device) throw new Error(`Playwright has no device named ${key}`);
+  return device;
+}
+
+function iphoneProjects(): PlaywrightTestProject[] {
+  return IPHONES.flatMap(({ key }) => {
+    const device = deviceOf(key);
+    const slug = slugOf(key);
+    return [
+      {
+        name: `phone-${slug}`,
+        testDir: 'tests/e2e',
+        use: { ...device, browserName: 'webkit' as const },
+      },
+      {
+        name: `phone-${slug}-in-app`,
+        testDir: 'tests/e2e',
+        tag: '@in-app',
+        use: {
+          ...device,
+          browserName: 'webkit' as const,
+          viewport: {
+            width: device.viewport.width,
+            height: device.viewport.height - IN_APP_HEIGHT_CUT,
+          },
+        },
+      },
+    ];
+  });
+}
+
+const androidProjects: PlaywrightTestProject[] = ANDROIDS.map(({ key }) => ({
+  name: `phone-${slugOf(key)}`,
+  testDir: 'tests/e2e',
+  use: { ...deviceOf(key) },
+}));
 
 export default defineConfig({
   testDir: 'tests',
@@ -28,11 +77,8 @@ export default defineConfig({
         viewport: { width: 1440, height: 900 },
       },
     },
-    {
-      name: 'offline-phone',
-      testDir: 'tests/e2e',
-      use: { ...devices['iPhone 15'], browserName: 'webkit' },
-    },
+    ...iphoneProjects(),
+    ...androidProjects,
     {
       name: 'filmstrip',
       testDir: 'tests/filmstrip',
