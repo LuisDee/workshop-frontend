@@ -83,8 +83,8 @@ the first hour). Three rules keep wakes for work only the overseer can do:
 
 - `board post ... done` with a pull request link is refused unless that pull request is open, has no
   conflicts, is not behind its base, and has green checks. The pane gets the fix in the refusal and does it
-  without the overseer. Before this, 5 of 12 wakes in an hour were for a `done` that was red, conflicting or
-  already merged.
+  without the overseer. Before this, in one hour three `done` posts were for a pull request that was red (23),
+  conflicting (24) or already merged (11), and each cost the overseer a turn to find out.
 - `board wait` gathers: after the first post it keeps listening for `BOARD_QUIET` seconds (150) and returns
   them together. `ask` and `blocked` return at once.
 - Read the board before each wait, and review from CI plus one break attempt of your own. Do not rerun gates
