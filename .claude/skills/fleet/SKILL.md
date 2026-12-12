@@ -87,6 +87,9 @@ the first hour). Three rules keep wakes for work only the overseer can do:
   conflicting (24) or already merged (11), and each cost the overseer a turn to find out.
 - `board wait` gathers: after the first post it keeps listening for `BOARD_QUIET` seconds (150) and returns
   them together. `ask` and `blocked` return at once.
+- At every wake run `fleet idle`. A pane whose pull request you merged has nothing to do until you assign
+  again: write its next brief before you merge. Never hide the output of `fleet say`: a note over 240
+  characters is refused, and a silenced refusal left a pane idle for ten minutes (2026-12-12).
 - Read the board before each wait, and review from CI plus one break attempt of your own. Do not rerun gates
   CI already ran on an up-to-date branch.
 

@@ -61,8 +61,15 @@ assign)
   ;;
 say)
   name="$2"; shift 2
-  env BOARD_AS=Overseer BOARD_DIR="$STATE" "$FLEET/board" post "$name" note - "$*"
+  env BOARD_AS=Overseer BOARD_DIR="$STATE" "$FLEET/board" post "$name" note - "$*" || { echo "fleet: NOT SENT to $name" >&2; exit 1; }
   type_into "$(field "$name" 3)" "board"   # an idle pane wakes on the prompt; its hook delivers the post
+  echo "sent to $name"
+  ;;
+idle)    # fleet idle: panes that are not working, with their last task. Run it at every wake.
+  while IFS=$'\t' read -r name colour pane sid wt; do
+    wezterm cli get-text --pane-id "$pane" | tail -n 8 | grep -q "esc to interrupt" && continue
+    echo "IDLE $name: last task $(awk -F'\t' -v n="$name" '$2==n {t=$3} END {print t}' "$STATE/assignments.tsv")"
+  done < "$STATE/panes.tsv"
   ;;
 paint)   # fleet paint: tint every pane's background again
   while IFS=$'\t' read -r name colour pane sid wt; do paint "$pane" "$colour"; done < "$STATE/panes.tsv"
