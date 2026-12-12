@@ -20,7 +20,10 @@
     "test": "npm run test:unit && npm run test:e2e",
     "test:mutation": "stryker run",
     "test:mutation:changed": "node scripts/mutation-changed.mjs",
-    "test:flake": "node scripts/test-flake.mjs"
+    "test:flake": "node scripts/test-flake.mjs",
+    "secret-scan": "gitleaks git --redact --no-banner --log-opts=\"${GITLEAKS_RANGE:-origin/main..HEAD}\"",
+    "verify": "node scripts/verify.mjs",
+    "doctor": "node scripts/doctor.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "15.0.0",
@@ -46,6 +49,7 @@
     "prettier-plugin-astro": "1.1.2",
     "typescript": "6.0.3",
     "typescript-eslint": "8.75.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
   }
 }
