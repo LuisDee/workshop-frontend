@@ -1,0 +1,244 @@
+@font-face {
+  font-family: 'Anton';
+  src: url('../node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2')
+    format('woff2');
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2')
+    format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+:root {
+  --ink: #0e0e0e;
+  --paper: #f2efe6;
+  --signal: #ff3b1f;
+  --pad: 4vw;
+  --display: 'Anton', Impact, 'Arial Narrow', sans-serif;
+  --text: 'Inter', system-ui, sans-serif;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+html {
+  background: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  font-family: var(--text);
+  color: var(--ink);
+  background: var(--paper);
+  overflow-x: clip;
+  padding-bottom: 76px;
+}
+a {
+  color: inherit;
+}
+.disp {
+  font-family: var(--display);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+.slant {
+  display: inline-block;
+  transform: skewX(-12deg);
+  transform-origin: 50% 100%;
+}
+.small {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.buy {
+  position: fixed;
+  z-index: 50;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px var(--pad) calc(14px + env(safe-area-inset-bottom));
+  background: var(--signal);
+  color: var(--ink);
+  text-decoration: none;
+  font-family: var(--display);
+  text-transform: uppercase;
+  font-size: 26px;
+  line-height: 1;
+  border-top: 3px solid var(--ink);
+}
+.buy small {
+  font-family: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+  text-align: right;
+}
+.buy:focus-visible {
+  outline: 4px solid var(--paper);
+  outline-offset: -8px;
+}
+@media (min-width: 900px) {
+  body {
+    padding-bottom: 0;
+  }
+  .buy {
+    left: auto;
+    right: 24px;
+    top: 20px;
+    bottom: auto;
+    border: 3px solid var(--ink);
+    border-radius: 999px;
+    padding: 12px 24px;
+    font-size: 24px;
+    gap: 18px;
+  }
+  .buy small {
+    text-align: left;
+  }
+}
+
+.rail {
+  position: fixed;
+  z-index: 40;
+  left: var(--pad);
+  top: 18px;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  mix-blend-mode: difference;
+  color: #fff;
+  text-decoration: none;
+}
+
+.marquee {
+  overflow: hidden;
+  border-block: 3px solid currentColor;
+  white-space: nowrap;
+}
+.marquee > div {
+  display: inline-flex;
+  animation: slide 22s linear infinite;
+}
+.marquee span {
+  font-family: var(--display);
+  text-transform: uppercase;
+  font-size: 7vw;
+  line-height: 1.1;
+  padding-right: 3vw;
+}
+@keyframes slide {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (min-width: 900px) {
+  .marquee span {
+    font-size: 4vw;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee > div {
+    animation: none;
+  }
+}
+
+.scene {
+  padding: 14vw var(--pad);
+}
+.scene .label {
+  margin-bottom: 6vw;
+  display: block;
+}
+.scene ol {
+  list-style: none;
+  display: grid;
+  gap: 4vw;
+}
+.scene .item {
+  display: flex;
+  gap: 3vw;
+  align-items: baseline;
+}
+.scene .n {
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  min-width: 2.5em;
+}
+.scene .t {
+  font-family: var(--display);
+  text-transform: uppercase;
+  font-size: 17vw;
+  line-height: 0.82;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+@media (min-width: 900px) {
+  .scene .t {
+    font-size: 10vw;
+  }
+  .scene {
+    padding: 8vw var(--pad);
+  }
+  .scene ol {
+    gap: 1.6vw;
+  }
+}
+
+.scene.is-pinned {
+  height: 100svh;
+  padding: 0;
+  position: sticky;
+  top: 0;
+  overflow: hidden;
+}
+.scene.is-pinned .label {
+  position: absolute;
+  top: 18px;
+  right: var(--pad);
+  left: auto;
+  margin: 0;
+  z-index: 3;
+}
+.scene.is-pinned ol {
+  display: block;
+  height: 100%;
+}
+.scene.is-pinned .item {
+  position: absolute;
+  inset: 0;
+  padding: 0 var(--pad);
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 2vw;
+}
+.scene.is-pinned .t {
+  font-size: 17vw;
+}
+.sw {
+  display: inline-block;
+  white-space: nowrap;
+}
+@media (min-width: 900px) {
+  .scene.is-pinned .t {
+    font-size: 13vw;
+    max-width: 92vw;
+  }
+  .scene.is-pinned .n {
+    font-size: 18px;
+  }
+}

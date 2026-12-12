@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>A. Stacked Poster</title>
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2"
+    />
+    <link rel="stylesheet" href="/src/shared.css" />
+    <link rel="stylesheet" href="/src/a.css" />
+  </head>
+  <body>
+    <a class="rail" href="/">Lab / A</a>
+    <a class="buy" href="#buy"
+      >Book now <small>$50 early bird<br />until 1 January</small></a
+    >
+
+    <header class="hero">
+      <h1 class="stack disp">
+        <span class="w w1">Beginner</span
+        ><span class="w w2"><span class="slant">Heels</span></span
+        ><span class="w w3">Workshop</span>
+      </h1>
+      <div class="meta">
+        <p class="host">Hosted by Deja and Steph</p>
+        <p class="when">Sat 23 Jan 2027<br />12 to 4pm<br />Playground LA</p>
+        <p class="price">
+          <b>$50</b> early bird until 1 January<br />then $65. 50 places.
+        </p>
+      </div>
+      <div class="marquee" aria-hidden="true">
+        <div>
+          <span>Beginners welcome /</span><span>Bring your heels /</span
+          ><span>Bring your friends /</span><span>Beginners welcome /</span
+          ><span>Bring your heels /</span><span>Bring your friends /</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="scene" data-scene>
+      <span class="label small">What to expect</span>
+      <ol>
+        <li class="item">
+          <span class="n">01</span><span class="t">Warm up</span>
+        </li>
+        <li class="item">
+          <span class="n">02</span
+          ><span class="t">Foundations and technique</span>
+        </li>
+        <li class="item">
+          <span class="n">03</span
+          ><span class="t">Across the floor progressions</span>
+        </li>
+        <li class="item">
+          <span class="n">04</span><span class="t">Hands-on feedback</span>
+        </li>
+        <li class="item">
+          <span class="n">05</span><span class="t">Choreography</span>
+        </li>
+        <li class="item">
+          <span class="n">06</span><span class="t">Filming</span>
+        </li>
+      </ol>
+    </section>
+
+    <section class="close" id="buy">
+      <p class="disp big">
+        Never danced in heels? <span class="slant">Perfect.</span>
+      </p>
+      <a class="cta disp" href="#buy">Book your place $50</a>
+    </section>
+    <script type="module" src="/src/a.js"></script>
+  </body>
+</html>
