@@ -34,7 +34,7 @@ body {
 
 .hero {
   position: relative;
-  min-height: 100svh;
+  min-height: calc(100svh - 76px);
   isolation: isolate;
   background: var(--wall);
   display: flex;
@@ -250,6 +250,7 @@ body {
 
 @media (min-width: 900px) {
   .hero {
+    min-height: 100svh;
     flex-direction: row;
     --pw: min(calc(100svh * 9 / 16), 720px);
   }
@@ -304,6 +305,19 @@ body {
     inset: 0 0 0 auto;
     height: auto;
     width: min(38vw, 720px);
+  }
+  .dscene.is-pinned .label {
+    left: var(--pad);
+    right: auto;
+    top: 60px;
+  }
+  .dscene.is-pinned .vid video {
+    inset: auto 0;
+    top: 50%;
+    height: min(62svh, 640px);
+    transform: translateY(-50%);
+    object-fit: none;
+    object-position: 50% 100%;
   }
   .dscene.is-pinned .item {
     inset: 0 auto 0 0;
