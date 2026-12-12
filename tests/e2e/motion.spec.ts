@@ -45,3 +45,10 @@ test('a frozen scene is held at the requested progress', async ({ page }) => {
   await page.waitForTimeout(300);
   await expect(bar).toHaveCSS('transform', /^matrix\(0\.5, 0, 0, 1,/);
 });
+
+test('freezing an unknown scene reports a clear error', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/?freeze=nope:0.5');
+  await expect.poll(() => errors.join('\n')).toContain('unknown scene "nope"');
+});

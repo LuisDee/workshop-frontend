@@ -1,6 +1,6 @@
-import { register } from '../registry';
+import type { Scene } from '../registry';
 
-register({
+export const sample: Scene = {
   name: 'sample',
   track: '[data-scene="sample"]',
   build(tl, root) {
@@ -21,4 +21,4 @@ register({
       0,
     );
   },
-});
+};

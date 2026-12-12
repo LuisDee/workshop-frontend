@@ -2,8 +2,8 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { parseFreeze } from './freeze';
-import { allScenes, type Scene } from './registry';
-import './scenes';
+import type { Scene } from './registry';
+import { createSceneRegistry } from './scenes';
 
 declare global {
   interface Window {
@@ -13,8 +13,13 @@ declare global {
 
 gsap.registerPlugin(ScrollTrigger);
 
-const scenes = allScenes();
+const scenes = createSceneRegistry().all();
 const freeze = parseFreeze(window.location.search);
+if (freeze !== null && !scenes.some((scene) => scene.name === freeze.name)) {
+  const message = `?freeze= names unknown scene "${freeze.name}". Registered: ${scenes.map((scene) => scene.name).join(', ')}`;
+  console.error(message);
+  throw new Error(message);
+}
 
 function trackOf(scene: Scene): HTMLElement | null {
   return document.querySelector<HTMLElement>(scene.track);

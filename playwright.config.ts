@@ -33,6 +33,11 @@ export default defineConfig({
       testDir: 'tests/e2e',
       use: { ...devices['iPhone 15'], browserName: 'webkit' },
     },
+    {
+      name: 'filmstrip',
+      testDir: 'tests/filmstrip',
+      use: { ...devices['Desktop Chrome'] },
+    },
     { name: 'sandbox', testDir: 'tests/sandbox' },
   ],
 });

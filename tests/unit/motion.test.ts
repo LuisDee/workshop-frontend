@@ -1,19 +1,19 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { parseFreeze } from '../../src/motion/freeze';
-import { allScenes, clearScenes, register } from '../../src/motion/registry';
+import { createRegistry } from '../../src/motion/registry';
 
 const scene = (name: string) => ({ name, track: '.t', build: () => undefined });
 
 describe('scene registry', () => {
-  beforeEach(clearScenes);
-
   it('keeps registered scenes', () => {
+    const { register, all } = createRegistry();
     register(scene('a'));
     register(scene('b'));
-    expect(allScenes().map((s) => s.name)).toEqual(['a', 'b']);
+    expect(all().map((s) => s.name)).toEqual(['a', 'b']);
   });
 
   it('refuses a scene without a name', () => {
+    const { register } = createRegistry();
     expect(() => {
       register(scene(''));
     }).toThrow();
@@ -23,10 +23,18 @@ describe('scene registry', () => {
   });
 
   it('refuses the same name twice', () => {
+    const { register } = createRegistry();
     register(scene('a'));
     expect(() => {
       register(scene('a'));
     }).toThrow(/already registered/);
+  });
+});
+
+describe('registries are independent', () => {
+  it('does not share scenes between calls', () => {
+    createRegistry().register(scene('a'));
+    expect(createRegistry().all()).toEqual([]);
   });
 });
 
