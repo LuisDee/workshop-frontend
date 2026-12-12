@@ -8,7 +8,7 @@ interface WorkshopFile {
   end: { at: string; zone: string };
   price: number;
   currency: string;
-  earlyBird: { price: number; deadline: { at: string; zone: string } };
+  earlyBird?: { price: number; deadline: { at: string; zone: string } };
 }
 
 const file = JSON.parse(
@@ -61,7 +61,12 @@ function clock(at: string) {
 }
 
 function money(minorUnits: number, currency: string) {
-  return `${symbols[currency] ?? ''}${(minorUnits / 100).toFixed(2)}`;
+  const whole = String(Math.floor(minorUnits / 100)).replace(
+    /\B(?=(\d{3})+(?!\d))/g,
+    ',',
+  );
+  const cents = String(minorUnits % 100).padStart(2, '0');
+  return `${symbols[currency] ?? ''}${whole}.${cents}`;
 }
 
 test('the page shows the workshop facts from the content file', async ({
@@ -74,9 +79,13 @@ test('the page shows the workshop facts from the content file', async ({
     `${longDate(file.start.at)}, ${clock(file.start.at)} to ${clock(file.end.at)} (${file.start.zone})`,
   );
   expect(text).toContain(money(file.price, file.currency));
-  expect(text).toContain(
-    `Early bird ${money(file.earlyBird.price, file.currency)} until ${longDate(file.earlyBird.deadline.at)}, ${clock(file.earlyBird.deadline.at)}`,
-  );
+  if (file.earlyBird) {
+    expect(text).toContain(
+      `Early bird ${money(file.earlyBird.price, file.currency)} until ${longDate(file.earlyBird.deadline.at)}, ${clock(file.earlyBird.deadline.at)}`,
+    );
+  } else {
+    expect(text).not.toContain('Early bird');
+  }
 });
 
 test('the page has no accessibility violations', async ({ page }) => {
