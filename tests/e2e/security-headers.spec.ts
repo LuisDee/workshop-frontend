@@ -20,7 +20,6 @@ const metaPolicy = (html: string) =>
     html,
   )?.[1] ?? '';
 
-/** Records every CSP violation event the page raises. */
 async function watchViolations(page: Page) {
   await page.addInitScript(() => {
     const seen: string[] = [];
