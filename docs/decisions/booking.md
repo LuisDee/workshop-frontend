@@ -10,7 +10,7 @@ Facts were read on 2026-12-12 from the URLs shown. `unconfirmed` means the vendo
 | | Cal.com | Calendly | Square Appointments | Acuity |
 |---|---|---|---|---|
 | Free plan | 1 user, unlimited links and bookings [1] | 1 event type, 1 calendar [5] | Free, $0 per location, unlimited staff calendars [9] | None, 7-day trial [13] |
-| Paid booking on free plan | Yes, Stripe and PayPal [1] | No. Stripe is on Standard, $10 per seat per month [5] | Prepayment listed, tier `unconfirmed` [9] | Not applicable. Starter is $16 per month billed yearly [13] |
+| Paid booking on free plan | Yes, Stripe and PayPal [1] | No. Stripe is on Standard, $10 per seat per month, billing term `unconfirmed` [5] | Prepayment listed, tier `unconfirmed` [9] | Not applicable. Starter is $16 per month billed yearly [13] |
 | Merchant of record | `unconfirmed`. Terms call payment providers third-party services [4] | `unconfirmed` [5] | `unconfirmed` | `unconfirmed` |
 | Fee on top of the payment processor | None stated on pricing or terms [1][4]. Stripe's minimum charge applies [2] | `unconfirmed` | Square only. Online 3.3% + 30 cents on Free [9] | `unconfirmed` |
 | Embed | Inline, popup, floating button script [3]. Docs page for the snippet `unconfirmed` | Inline, popup widget, popup text [6] | Booking widget and Book Now button [9] | HTML embed code from the account [14] |
