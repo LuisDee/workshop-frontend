@@ -74,7 +74,9 @@ test.describe('the policy in the browser', () => {
   }) => {
     const watch = await watchViolations(page);
     await page.goto('/');
-    await expect(page.locator('h1')).toHaveText('Workshop');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Workshop',
+    );
     expect(await watch.violations()).toEqual([]);
     expect(watch.consoleProblems).toEqual([]);
   });
@@ -122,7 +124,6 @@ test.describe('the policy in the browser', () => {
     page,
     context,
     baseURL,
-    browserName,
   }) => {
     const ours = new URL(baseURL ?? '');
     const parent = new URL(ours);
@@ -133,18 +134,20 @@ test.describe('the policy in the browser', () => {
         body: `<!doctype html><iframe src="${ours.origin}/" onload="document.title = 'framed'"></iframe>`,
       }),
     );
-    if (browserName === 'chromium') {
-      // Chromium otherwise refuses loopback to loopback frames before the policy is read.
-      await context.grantPermissions(['local-network-access'], {
-        origin: parent.origin,
-      });
-    }
+    // Chromium otherwise refuses loopback to loopback frames before the policy is read. WebKit has no such permission and rejects the call.
+    await context
+      .grantPermissions(['local-network-access'], { origin: parent.origin })
+      .catch(() => undefined);
     await page.goto(`${parent.origin}/parent`);
     await expect(page).toHaveTitle('framed');
-    await expect(page.frameLocator('iframe').locator('h1')).toHaveCount(0);
+    await expect(page.frameLocator('iframe').getByRole('heading')).toHaveCount(
+      0,
+    );
 
     await page.goto('/');
-    await expect(page.locator('h1')).toHaveText('Workshop');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Workshop',
+    );
   });
 });
 
