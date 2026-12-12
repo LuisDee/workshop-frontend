@@ -64,20 +64,20 @@ Rig. Playwright's headless Chromium, no GPU, CPU throttled 4x, a scripted 9 s sc
 
 | | 390 fps (3 runs) | 1440 fps (3 runs) | Layout shift | Dropped video frames per video |
 | --- | --- | --- | --- | --- |
-| B | 55.7, 55.8, 55.8 | 52.2, 52.3, 52.2 | 0.00004 to 0.00006 | 1 to 3 at 390, 3 to 8 at 1440 |
-| D | 55.8, 55.9, 55.8 | 55.9, 55.9, 55.9 | 0.00004 to 0.00006 | 0 to 4 |
+| B | 55.8, 55.7, 55.7 | 53.8, 53.7, 53.8 | 0.00004 to 0.00006 | 1 to 7 |
+| D | 55.7, 55.7, 40.8 | 57.3, 57.3, 57.3 | 0.00004 to 0.00006 | 1 to 2 |
 
-- The spread between runs is 0.1 fps, so the 3.7 fps gap between B and D at 1440 is real. B at 1440 plays three copies of the hero loop plus the scene loop.
-- 56 fps is the ceiling of this rig, not 60. The scripted scroll does its own work each frame, and the throttle applies to it too. A and C measured 60.0 in the first lab with another scroll script, so compare B and D only to each other.
+- The spread between runs is 0.1 fps, except one D run at 390 that read 40.8. Five more runs of D at 390 gave 55.7 to 55.8, so that run is treated as machine noise. The 3.5 fps gap between B and D at 1440 is real. B at 1440 plays three copies of the hero loop plus the scene loop.
+- 56 to 57 fps is the ceiling of this rig, not 60. The scripted scroll does its own work each frame, and the throttle applies to it too. A and C measured 60.0 in the first lab with another scroll script, so compare B and D only to each other.
 - The first build of B ran at 32 fps. Limiter, found by switching parts off one at a time at 390: a CSS `filter` on the full-screen video plus a scroll-scrubbed `scale` on it. Each alone left B at 33 fps. Both off gave 56.2. The blend mode on HEELS did not matter. B now darkens the film with a plain overlay and does not scale it. Without a GPU this is software compositing, so a phone may behave differently.
-- Every video was playing in each run (`currentTime` advanced, 0 to 8 dropped frames), so the numbers include the decode.
+- Every video that had started was playing in each run (`currentTime` advanced, 0 to 7 dropped frames), so the numbers include the decode.
 
 Bytes for the hero at 390 (DPR 2, built pages, cache off, first 7 s, no scroll, no errors).
 
 | | Page total, AV1 | Page total, H.264 | Hero loop file |
 | --- | --- | --- | --- |
-| B | 780 KB | 916 KB | 548 KB AV1, 684 KB H.264 |
-| D | 838 KB | 974 KB | 548 KB AV1, 684 KB H.264 |
+| B | 782 KB | 918 KB | 548 KB AV1, 684 KB H.264 |
+| D | 840 KB | 976 KB | 548 KB AV1, 684 KB H.264 |
 
 The totals include the script, fonts and three posters. Scene loops (about 1.0 to 1.15 MB each) load when the scene is within 10% of the screen. B's extra columns at 1440 are not fetched at 390.
 
@@ -93,11 +93,13 @@ Legibility. For each of ten frames evenly spaced through the hero loop, at 390 a
 
 | | Title | HEELS cut-out | Meta lines | Buy control |
 | --- | --- | --- | --- | --- |
-| B at 390 | 3.30 | 6.58 | 5.11 | 5.11 |
+| B at 390 | 3.30 | 6.58 | 5.78 | 5.11 |
 | B at 1440 | 4.69 | 3.77 | 8.89 | 5.11 |
 | D at 390 and 1440 | 8.57 | (none) | 8.67 | 14.14 |
 
 All pass. B's title and cut-out pass by 0.3 to 0.8. Every contrast number comes from sampled frames of one 4 s loop, not from every frame. The first version of this test dropped glyph pixels that were close to the backdrop colour and so read too high (13.4 for the cut-out). It now takes the glyph shape from a render with no video.
+
+Phone first screens, WebKit with Playwright's `iPhone 17` (402x681), `iPhone SE (3rd gen)` (375x667) and `iPhone 17` cut to 600 px tall: in B and D the last meta line (the venue) ends 26 to 35 px above the buy bar, nothing scrolls sideways, and the hero loop plays. At 600 px the title and meta cover most of the footage. `lab/tools/measure/devices.mjs` runs it.
 
 JavaScript off and `prefers-reduced-motion: reduce`, B and D at 390 and 1440: the three title words, all six items and the buy link `#buy` are visible, every video shows its poster and none plays.
 
@@ -111,8 +113,8 @@ The buy control is a fixed bar on phones and a fixed pill from 900 px up. It is 
 | Takes its colour from | the plan | the footage | the plan | the footage |
 | 1440 with a 720 px clip | n/a | three narrow columns | n/a | one panel, never scaled |
 | Weakest text contrast | not measured | 3.3 (needs 3.0) | not measured | 8.6 |
-| fps under throttle | 60 | 52 to 56 | 60 | 56 |
-| Hero bytes at 390 | none | 780 KB | none | 838 KB |
+| fps under throttle | 60 | 54 to 56 | 60 | 56 to 57 |
+| Hero bytes at 390 | none | 782 KB | none | 840 KB |
 
 ## Recommendation
 
