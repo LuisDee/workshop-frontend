@@ -8,6 +8,7 @@ import {
 } from './shared.js';
 
 boot(() => {
+  document.querySelector('.film video').play();
   const sp = [...document.querySelectorAll('.w1, .w3')].map((w) =>
     splitChars(w),
   );
@@ -73,7 +74,3 @@ boot(() => {
     tl.to({}, { duration: 1.6 });
   });
 });
-
-if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  document.querySelector('.film video').pause();
-}
