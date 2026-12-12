@@ -2,7 +2,7 @@ pre-commit:
   parallel: true
   jobs:
     - name: gitleaks
-      run: gitleaks git --pre-commit --staged --redact --no-banner
+      run: gitleaks git --pre-commit --staged --redact --no-banner -v
       skip:
         - run: '! command -v gitleaks >/dev/null 2>&1'
     - name: gitleaks missing
