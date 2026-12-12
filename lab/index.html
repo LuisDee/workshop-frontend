@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hero lab</title>
+    <style>
+      @font-face {
+        font-family: 'Anton';
+        src: url('./node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2')
+          format('woff2');
+        font-display: block;
+      }
+      body {
+        margin: 0;
+        background: #0e0e0e;
+        color: #f2efe6;
+        font-family: system-ui, sans-serif;
+        min-height: 100svh;
+        display: grid;
+        align-content: center;
+        padding: 6vw;
+      }
+      h1 {
+        font:
+          400 clamp(48px, 9vw, 120px)/0.85 'Anton',
+          Impact,
+          sans-serif;
+        text-transform: uppercase;
+        margin: 0 0 4vw;
+      }
+      p {
+        max-width: 52ch;
+        opacity: 0.7;
+        margin: 0 0 4vw;
+      }
+      a.v {
+        display: grid;
+        grid-template-columns: 3.5em 1fr;
+        gap: 12px;
+        align-items: baseline;
+        padding: 18px 0;
+        border-top: 2px solid #f2efe6;
+        color: inherit;
+        text-decoration: none;
+      }
+      a.v:last-child {
+        border-bottom: 2px solid #f2efe6;
+      }
+      a.v b {
+        font:
+          400 clamp(36px, 6vw, 72px)/1 'Anton',
+          Impact,
+          sans-serif;
+        color: #ff3b1f;
+      }
+      a.v span {
+        font-size: clamp(16px, 2vw, 22px);
+      }
+      a.v:hover,
+      a.v:focus-visible {
+        background: #ff3b1f;
+        color: #0e0e0e;
+      }
+      a.v:hover b,
+      a.v:focus-visible b {
+        color: #0e0e0e;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Hero lab</h1>
+    <p>
+      Task 3.1 prototype. Three heroes for the Beginner Heels Workshop.
+      Throwaway. Add <code>?freeze=0.5</code> to a variant to pin its scrolled
+      scene at 50%.
+    </p>
+    <a class="v" href="/a.html"
+      ><b>A</b
+      ><span
+        >Stacked Poster. Type only, flat colour fields, one slanted word.</span
+      ></a
+    >
+    <a class="v" href="/b.html"
+      ><b>B</b
+      ><span>Poster over film. The heels clip shows through one word.</span></a
+    >
+    <a class="v" href="/c.html"
+      ><b>C</b
+      ><span
+        >Ticket. The price is the display type, a number that drops from 65 to
+        50.</span
+      ></a
+    >
+  </body>
+</html>

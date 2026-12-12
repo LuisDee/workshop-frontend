@@ -1,0 +1,127 @@
+body {
+  background: var(--ink);
+  color: var(--paper);
+}
+.film {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: #000;
+}
+.film video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: grayscale(1) contrast(1.15);
+}
+.hero,
+.scene,
+.close {
+  position: relative;
+  z-index: 1;
+}
+.hero {
+  min-height: 100svh;
+  padding: 64px 0 0;
+  display: flex;
+  flex-direction: column;
+  isolation: isolate;
+}
+.stack {
+  padding: 0 var(--pad);
+  line-height: 0.74;
+}
+.w {
+  display: block;
+  white-space: nowrap;
+}
+.w1 {
+  font-size: 24vw;
+}
+.w3 {
+  font-size: 22.5vw;
+}
+.knock {
+  display: block;
+  width: fit-content;
+  padding-right: 3vw;
+  background: var(--paper);
+  mix-blend-mode: screen;
+  margin: 2vw 0;
+  padding: 1vw var(--pad) 0;
+}
+.knock .w2 {
+  font-size: 38vw;
+  color: #000;
+  line-height: 0.82;
+}
+.meta {
+  margin-top: auto;
+  padding: 5vw var(--pad);
+  display: grid;
+  gap: 14px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.meta .host {
+  font: 800 13px var(--text);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.meta b {
+  background: var(--signal);
+  color: var(--ink);
+  padding: 0 6px;
+}
+.scene {
+  color: var(--paper);
+  background: rgba(0, 0, 0, 0.55);
+}
+.close {
+  background: var(--signal);
+  color: var(--ink);
+  padding: 18vw var(--pad);
+}
+.close .big {
+  font-size: 19vw;
+  line-height: 0.82;
+}
+.cta {
+  display: inline-block;
+  margin-top: 8vw;
+  background: var(--ink);
+  color: var(--paper);
+  text-decoration: none;
+  font-size: 9vw;
+  padding: 3vw 5vw;
+  line-height: 1;
+}
+@media (min-width: 900px) {
+  .hero {
+    padding-top: 70px;
+  }
+  .w1 {
+    font-size: 15vw;
+  }
+  .w3 {
+    font-size: 15vw;
+  }
+  .knock .w2 {
+    font-size: 24vw;
+  }
+  .meta {
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
+    gap: 6vw;
+    font-size: 17px;
+  }
+  .close .big {
+    font-size: 12vw;
+  }
+  .cta {
+    font-size: 4vw;
+    padding: 1.2vw 3vw;
+  }
+}
