@@ -101,6 +101,10 @@ export default defineConfig(
     },
   },
   {
+    files: ['scripts/filmstrip.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
+  {
     files: ['**/*.astro'],
     extends: [...typed, astro.configs.recommended],
     languageOptions: {
