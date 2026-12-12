@@ -5,6 +5,7 @@ import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { chromium, webkit } from 'playwright-core';
+import { checkFfmpeg } from './video/ffmpeg.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -179,6 +180,7 @@ export const CHECKS = [
   { name: 'offline mode', run: offline },
   { name: 'no live stripe key', run: noLiveKey },
   { name: 'gitleaks', run: gitleaks },
+  { name: 'ffmpeg', run: checkFfmpeg },
 ];
 
 const entry = process.argv[1];

@@ -13,3 +13,4 @@ playwright-report/
 .DS_Store
 .cloudflare/
 .stryker-tmp/
+media/source/
