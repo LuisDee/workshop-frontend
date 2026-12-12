@@ -263,3 +263,12 @@ test('a skipped gate says why', () => {
   );
   expect(why?.run).toContain('skipped');
 });
+
+test('diff-based gates compare a pull request with its base and a push with the commit before it', () => {
+  const { jobs } = parse(ci) as {
+    jobs: Record<string, { env?: Record<string, string> }>;
+  };
+  const base = jobs.gate?.env?.GATES_BASE ?? '';
+  expect(base).toContain('github.base_ref');
+  expect(base).toContain('github.event.before');
+});

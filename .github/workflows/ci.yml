@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      GATES_BASE: origin/${{ github.base_ref || 'main' }}
+      GATES_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.gates.outputs.matrix) }}
