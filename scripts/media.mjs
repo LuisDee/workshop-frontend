@@ -2,9 +2,9 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { checkFfmpeg, ffmpegVersionLine } from './media/ffmpeg.mjs';
-import { readManifest } from './media/manifest.mjs';
-import { checkManifest, renderManifest } from './media/render.mjs';
+import { checkFfmpeg, ffmpegVersionLine } from './video/ffmpeg.mjs';
+import { readManifest } from './video/manifest.mjs';
+import { checkManifest, renderManifest } from './video/render.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

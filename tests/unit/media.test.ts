@@ -19,21 +19,21 @@ import {
   probeStreams,
   probeVideoSize,
   versionProblem,
-} from '../../scripts/media/ffmpeg.mjs';
-import { parseManifest, readManifest } from '../../scripts/media/manifest.mjs';
+} from '../../scripts/video/ffmpeg.mjs';
+import { parseManifest, readManifest } from '../../scripts/video/manifest.mjs';
 import {
   checkManifest,
   checkOutput,
   checkPoster,
   renderManifest,
   sha256File,
-} from '../../scripts/media/render.mjs';
+} from '../../scripts/video/render.mjs';
 import {
   POSTERS,
   RENDITIONS,
   sourcesFor,
   videoFile,
-} from '../../scripts/media/renditions.mjs';
+} from '../../scripts/video/renditions.mjs';
 
 const SETUP_MS = 180_000;
 const FULL_H264 = RENDITIONS.find(
