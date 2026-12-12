@@ -7,5 +7,5 @@ test.skip(
 
 test('sandbox shows the heading', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('h1')).toHaveText('Workshop');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Workshop');
 });

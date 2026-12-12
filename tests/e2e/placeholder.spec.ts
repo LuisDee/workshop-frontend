@@ -5,7 +5,7 @@ test('placeholder page shows the heading and has no accessibility violations', a
   page,
 }) => {
   await page.goto('/');
-  await expect(page.locator('h1')).toHaveText('Workshop');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Workshop');
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
 });
