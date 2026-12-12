@@ -28,6 +28,8 @@ Astro (static output), TypeScript strict, GSAP with Lenis for motion, Stripe Pay
 10. Tests assert what a visitor or Stripe can observe. Do not assert internals, and never weaken a test to make it pass. If a test looks wrong, say so and stop.
 11. Drive the real page in a real browser before you claim a visual or motion change works. Use the `verify-workshop` skill once task 2.9 has created it.
 
+12. Phone checks use Playwright's device list on WebKit (`devices['iPhone 17']` and the like), which gives the page the height a phone browser really leaves it. Never type a phone size by hand: `390x844` is the whole screen, and on 2026-12-12 a hero that passed at that size hid the dancers' faces on the owner's phone.
+
 ## Where to look things up
 
 Read current docs before writing from memory: the `astro-docs` server, Context7, the GSAP skills, the Stripe skills and the Cloudflare skills are installed for this project in `.mcp.json` and `.claude/settings.json`.
