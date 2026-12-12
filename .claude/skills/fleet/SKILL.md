@@ -70,6 +70,10 @@ Run `fleet` from the overseer's own pane; new panes split inside that window. Gl
 - Draft pull requests, `gh pr merge`, a push to `main`, a force-push without a lease, and credit lines.
 - The fifth field of an assignment (`fleet assign ... <a,+b>`) holds waivers and requirements. A bare name waives
   that skill. `+name` requires it: the pane must open that skill in full, and a conditional step naming it binds.
+  The same `+name` works for any skill, and the gate refuses the pane's first edit until it has read that
+  skill in full. A task that builds or widens a verification skill takes `+create-verification-skill` or
+  `+maintain-verification-skill`; a formal check takes `+create-formal-verification-skill` and `+statechart`
+  (the owner's instruction, 2026-12-12: read the matching skill fully before implementing it).
   Give every task the principles it should apply as `+principle-...`: a playbook names few, and Investigation
   names none, so without this a pane reads no principles at all (seen 2026-12-12 across 13 task runs).
   The gate refuses the first file change in the worktree until each required skill is open: with only the
