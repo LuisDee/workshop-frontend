@@ -13,13 +13,13 @@ class BoardTest(unittest.TestCase):
         env = dict(os.environ, BOARD_DIR=self.dir, BOARD_AS=who)
         return subprocess.run([BOARD, *args], input=stdin, capture_output=True, text=True, env=env)
 
-    def done_with_fake_gh(self, view, behind="0", checks=0):
+    def done_with_fake_gh(self, view, behind="PLAN.md .claude/skills/fleet/fleet docs/x.md", checks=0):
         fake = tempfile.mkdtemp()
         with open(os.path.join(fake, "gh"), "w") as f:
             f.write(f"""#!/bin/sh
 case "$1 $2" in
   "pr view") echo '{json.dumps(view)}' ;;
-  "api "*) echo {behind} ;;
+  "api "*) printf '%s\\n' {behind} ;;
   "pr checks") exit {checks} ;;
 esac
 """)
@@ -31,7 +31,7 @@ esac
         ok = {"state": "OPEN", "mergeable": "MERGEABLE", "baseRefName": "main", "headRefName": "task/x"}
         for word, kw in (("already merged", dict(view=dict(ok, state="MERGED"))),
                          ("conflicts", dict(view=dict(ok, mergeable="CONFLICTING"))),
-                         ("moved 3 commits", dict(view=ok, behind="3")),
+                         ("moved since you branched (src/lib/price.ts)", dict(view=ok, behind="PLAN.md src/lib/price.ts")),
                          ("not green", dict(view=ok, checks=8))):
             out = self.done_with_fake_gh(**kw)
             self.assertNotEqual(out.returncode, 0, word)

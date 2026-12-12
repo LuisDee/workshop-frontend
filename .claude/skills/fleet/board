@@ -71,9 +71,11 @@ def not_reviewable(url, repo):
         if view.get("mergeable") == "CONFLICTING":
             return f"{url} conflicts with {view['baseRefName']}. Rebase, run `npm install`, push with --force-with-lease."
         if view:
-            behind = gh("api", f"repos/{repo}/compare/{view['baseRefName']}...{view['headRefName']}", "-q", ".behind_by").stdout.strip()
-            if behind.isdigit() and int(behind):
-                return f"{view['baseRefName']} moved {behind} commits since you branched. Rebase, push with --force-with-lease, and let the checks rerun."
+            moved = gh("api", f"repos/{repo}/compare/{view['headRefName']}...{view['baseRefName']}", "-q", ".files[].filename").stdout.split()
+            moved = [f for f in moved if not re.match(r"PLAN\.md$|\.claude/skills/fleet/|docs/", f)]  # the overseer's own commits break no build
+            if moved:
+                return (f"{view['baseRefName']} moved since you branched ({', '.join(moved[:4])}{' ...' if len(moved) > 4 else ''}). "
+                        "Rebase, push with --force-with-lease, and let the checks rerun.")
         if gh("pr", "checks", url).returncode:
             return f"Checks on {url} are not green. Run `gh pr checks {url} --watch` and fix what fails."
     except (OSError, ValueError, subprocess.TimeoutExpired):
