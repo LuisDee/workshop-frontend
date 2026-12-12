@@ -158,7 +158,7 @@ test('GSAP, Lenis and a video keep working under the shipped policy', async ({
   const origin = new URL(baseURL ?? '').origin;
   const real = await request.get('/');
   const policy = metaPolicy(await real.text());
-  const csp = real.headers()['content-security-policy'];
+  const csp = real.headers()['content-security-policy'] ?? '';
 
   const page_html = `<!doctype html><html><head>
 <meta http-equiv="content-security-policy" content="${policy}">
