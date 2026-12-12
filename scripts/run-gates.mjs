@@ -1,0 +1,49 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
+/**
+ * @typedef {import('./gates.mjs').Gate} Gate
+ * @typedef {{ name: string; status: 'PASS' | 'FAIL'; seconds: number }} GateRow
+ * @typedef {(gate: Gate, cwd: string) => number} Runner
+ */
+
+/** @type {Runner} */
+export function npmRunner(gate, cwd) {
+  const result = spawnSync('npm', ['run', gate.script], {
+    cwd,
+    stdio: 'inherit',
+  });
+  return result.status ?? 1;
+}
+
+/**
+ * @param {readonly Gate[]} gates
+ * @param {{ cwd: string; runner?: Runner }} options
+ * @returns {{ ok: boolean; rows: GateRow[] }}
+ */
+export function runGates(gates, { cwd, runner = npmRunner }) {
+  /** @type {GateRow[]} */
+  const rows = [];
+  for (const gate of gates) {
+    const start = performance.now();
+    const status = runner(gate, cwd) === 0 ? 'PASS' : 'FAIL';
+    const seconds = Math.round(((performance.now() - start) / 1000) * 10) / 10;
+    rows.push({ name: gate.name, status, seconds });
+  }
+  return { ok: rows.every((row) => row.status === 'PASS'), rows };
+}
+
+/** @param {GateRow} row */
+export function formatRow(row) {
+  return `${row.status}  ${row.name}  ${row.seconds.toFixed(1)}s`;
+}
+
+/**
+ * @param {{ ok: boolean; rows: GateRow[] }} result
+ * @param {string} file
+ */
+export function writeEvidence(result, file) {
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify(result, null, 2)}\n`);
+}
