@@ -187,12 +187,15 @@ window.fixtureDone = (async () => {
     await new Promise((resolve) => {
       clip.addEventListener('loadeddata', resolve, { once: true });
       clip.addEventListener('error', resolve, { once: true });
+      setTimeout(resolve, 5000);
     });
   }
   return {
     opacity: getComputedStyle(box).opacity,
     transform: getComputedStyle(box).transform,
     scrollY: Math.round(window.scrollY),
+    readyState: clip.readyState,
+    networkState: clip.networkState,
     mediaError: clip.error ? clip.error.code : null,
   };
 })();`;
@@ -248,6 +251,8 @@ window.fixtureDone = (async () => {
             opacity: string;
             transform: string;
             scrollY: number;
+            readyState: clip.readyState;
+            networkState: clip.networkState;
             mediaError: number | null;
           }>;
         }
@@ -257,6 +262,7 @@ window.fixtureDone = (async () => {
   expect(Number(result.opacity)).toBeCloseTo(0.25);
   expect(result.transform).not.toBe('none');
   expect(result.scrollY).toBe(500);
+  console.log('DIAG', browserName, JSON.stringify(result), mp4Requests);
   expect(mp4Requests).toBeGreaterThan(0);
   expect([null, MEDIA_ERR_SRC_NOT_SUPPORTED]).toContain(result.mediaError);
   expect(await watch.violations()).toEqual([]);
