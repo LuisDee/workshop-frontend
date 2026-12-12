@@ -37,19 +37,35 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - id: work
+        name: Check whether this gate has work
+        env:
+          GATE_NAME: ${{ matrix.name }}
+        run: echo "has_work=$(node scripts/gates.mjs has-work "$GATE_NAME")" >> "$GITHUB_OUTPUT"
+      - name: Say why this gate skipped
+        if: steps.work.outputs.has_work != 'true'
+        env:
+          GATE_NAME: ${{ matrix.name }}
+          GATE_CHANGES: ${{ join(matrix.changes, ' ') }}
+        run: echo "$GATE_NAME skipped, nothing changed against origin/main under $GATE_CHANGES"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.work.outputs.has_work == 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - if: steps.work.outputs.has_work == 'true'
+        run: npm ci
       - name: Install Playwright browsers
-        if: contains(matrix.setup, 'playwright')
+        if: steps.work.outputs.has_work == 'true' && contains(matrix.setup, 'playwright')
         run: npx playwright install --with-deps
+      - name: Install Chromium
+        if: steps.work.outputs.has_work == 'true' && contains(matrix.setup, 'chromium')
+        run: npx playwright install --with-deps chromium
       - name: Install ffmpeg
-        if: contains(matrix.setup, 'ffmpeg')
+        if: steps.work.outputs.has_work == 'true' && contains(matrix.setup, 'ffmpeg')
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Install gitleaks
-        if: contains(matrix.setup, 'gitleaks')
+        if: steps.work.outputs.has_work == 'true' && contains(matrix.setup, 'gitleaks')
         env:
           GITLEAKS_VERSION: 8.30.1
           GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
@@ -61,7 +77,7 @@ jobs:
           tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP/gitleaks-bin" gitleaks
           echo "$RUNNER_TEMP/gitleaks-bin" >> "$GITHUB_PATH"
       - name: Pick the commit range to scan
-        if: contains(matrix.setup, 'gitleaks')
+        if: steps.work.outputs.has_work == 'true' && contains(matrix.setup, 'gitleaks')
         env:
           EVENT_NAME: ${{ github.event_name }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -78,4 +94,5 @@ jobs:
             RANGE="${PUSH_BEFORE}..${PUSH_AFTER}"
           fi
           echo "GITLEAKS_RANGE=$RANGE" >> "$GITHUB_ENV"
-      - run: npm run ${{ matrix.script }}
+      - if: steps.work.outputs.has_work == 'true'
+        run: npm run ${{ matrix.script }}

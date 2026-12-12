@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { parse } from 'yaml';
 import { expect, test } from 'vitest';
-import { GATES } from '../../scripts/gates.mjs';
+import { GATES, hasWork } from '../../scripts/gates.mjs';
 
 const MATRIX_RUN = 'npm run ${{ matrix.script }}';
 
@@ -98,11 +100,11 @@ jobs:
       - run: npm run \${{ matrix.script }}
   extra:
     steps:
-      - run: npm run lighthouse
+      - run: npm run deploy
 `;
 
 test('fails when CI runs a command the manifest lacks', () => {
-  expect(drift(fixture, gateScripts).runButNotGates).toEqual(['lighthouse']);
+  expect(drift(fixture, gateScripts).runButNotGates).toEqual(['deploy']);
 });
 
 test('fails when a manifest gate is not run by CI', () => {
@@ -128,4 +130,136 @@ jobs:
         run: echo 'matrix={"include":[{"name":"lint","script":"lint"}]}' >> "$GITHUB_OUTPUT"
 `;
   expect(buildsMatrixFromManifest(staticMatrix)).toBe(false);
+});
+
+const GATE_WITH_CHANGES = { name: 'g', script: 'g', changes: ['src/lib'] };
+
+test('a gate with no changes list always has work', () => {
+  expect(hasWork({ name: 'g', script: 'g' }, () => [])).toBe(true);
+});
+
+test('a gate with a changes list has work when the diff touches it', () => {
+  expect(hasWork(GATE_WITH_CHANGES, () => ['src/lib/a.ts'])).toBe(true);
+});
+
+test('a gate with a changes list skips when the diff does not touch it', () => {
+  expect(hasWork(GATE_WITH_CHANGES, () => [])).toBe(false);
+});
+
+test('a gate that cannot see its diff runs rather than skips', () => {
+  expect(hasWork(GATE_WITH_CHANGES, () => null)).toBe(true);
+});
+
+test('the manifest lists every plan gate', () => {
+  expect(GATES.map((gate) => gate.name)).toEqual(
+    expect.arrayContaining([
+      'mutation-changed',
+      'flake',
+      'audit',
+      'lighthouse',
+    ]),
+  );
+});
+
+const root = path.resolve('.');
+
+function git(cwd: string, ...args: string[]) {
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+    cwd,
+    stdio: 'pipe',
+  });
+}
+
+function hasWorkIn(cwd: string, name: string) {
+  return execFileSync(
+    'node',
+    [path.join(root, 'scripts', 'gates.mjs'), 'has-work', name],
+    { cwd, encoding: 'utf8' },
+  ).trim();
+}
+
+function repoWithBase() {
+  const dir = mkdtempSync(path.join(tmpdir(), 'has-work-'));
+  git(dir, 'init', '-q', '-b', 'main');
+  writeFileSync(path.join(dir, 'README.md'), 'base\n');
+  git(dir, 'add', '.');
+  git(dir, 'commit', '-q', '-m', 'base');
+  git(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  git(dir, 'checkout', '-q', '-b', 'topic');
+  return dir;
+}
+
+function commitFile(dir: string, file: string) {
+  mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+  writeFileSync(path.join(dir, file), 'x\n');
+  git(dir, 'add', '.');
+  git(dir, 'commit', '-q', '-m', `add ${file}`);
+}
+
+test('has-work says false for a content-only change and true for src/lib', () => {
+  const dir = repoWithBase();
+  commitFile(dir, 'src/content/workshops/a.md');
+  expect(hasWorkIn(dir, 'mutation-changed')).toBe('false');
+  expect(hasWorkIn(dir, 'flake')).toBe('false');
+  expect(hasWorkIn(dir, 'lint')).toBe('true');
+  expect(hasWorkIn(dir, 'lighthouse')).toBe('true');
+  commitFile(dir, 'src/lib/clamp.ts');
+  expect(hasWorkIn(dir, 'mutation-changed')).toBe('true');
+  expect(hasWorkIn(dir, 'flake')).toBe('false');
+  commitFile(dir, 'tests/e2e/a.spec.ts');
+  expect(hasWorkIn(dir, 'flake')).toBe('true');
+});
+
+test('has-work runs the gate when there is no origin/main to compare with', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'has-work-'));
+  expect(hasWorkIn(dir, 'flake')).toBe('true');
+});
+
+test('has-work rejects a name that is not in the manifest', () => {
+  expect(() =>
+    execFileSync('node', ['scripts/gates.mjs', 'has-work', 'nope'], {
+      stdio: 'pipe',
+    }),
+  ).toThrow();
+});
+
+interface Step {
+  id?: string;
+  if?: string;
+  run?: string;
+  uses?: string;
+}
+interface GateJob {
+  if?: string;
+  steps: Step[];
+}
+const gateJob = (parse(ci) as { jobs: { gate: GateJob } }).jobs.gate;
+const afterCheckout = gateJob.steps.slice(1);
+
+test('CI filters no pull request by path and no job by condition', () => {
+  const { on } = parse(ci) as Record<string, Record<string, unknown>>;
+  expect(on).not.toHaveProperty('pull_request.paths');
+  expect(on).not.toHaveProperty('push.paths');
+  expect(gateJob.if).toBeUndefined();
+});
+
+test('every gate step that costs time waits on has_work, so a skipped gate passes fast', () => {
+  const costly = afterCheckout.filter(
+    (step) =>
+      step.uses?.includes('setup-node') === true ||
+      step.run === 'npm ci' ||
+      /npm run|playwright install|gitleaks|GITLEAKS_RANGE/.test(step.run ?? ''),
+  );
+  expect(costly.length).toBeGreaterThanOrEqual(5);
+  const ungated = costly.filter(
+    (step) => !step.if?.includes("steps.work.outputs.has_work == 'true'"),
+  );
+  expect(ungated).toEqual([]);
+});
+
+test('a skipped gate says why', () => {
+  const why = afterCheckout.find(
+    (step) => step.if === "steps.work.outputs.has_work != 'true'",
+  );
+  expect(why?.run).toContain('skipped');
 });
