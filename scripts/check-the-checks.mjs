@@ -39,6 +39,8 @@ const STALE_MS = 60 * 60 * 1000;
  * )} MutationFault
  */
 
+const SEED_PHONE = { across: 390, down: 844 };
+
 /** @type {MutationFault[]} */
 const MUTATION_FAULTS = [
   {
@@ -311,6 +313,26 @@ const RULE_FAULTS = [
     content: pwTest(
       "  await page.goto('/');\n  await expect(page).toHaveScreenshot({ fullPage: true });",
     ),
+    rules: ['no-restricted-syntax'],
+  },
+  {
+    name: 'phone size: typed viewport in a test',
+    file: 'tests/e2e/seeded-phone-viewport.spec.ts',
+    content: pw(
+      "test.use({ viewport: { width: 390, height: 844 } });\n\ntest('seeded', async ({ page }) => {\n  await page.goto('/');\n  await expect(page).toHaveTitle('Workshop');\n});",
+    ),
+    rules: ['no-restricted-syntax'],
+  },
+  {
+    name: 'phone size: typed viewport in scripts',
+    file: 'scripts/seeded-phone-viewport.mjs',
+    content: 'export const size = { width: 390, height: 844 };\n',
+    rules: ['no-restricted-syntax'],
+  },
+  {
+    name: 'phone size: typed window-size argument in lab',
+    file: 'lab/src/seeded-phone-size.js',
+    content: `export const args = ['--window-size=${String(SEED_PHONE.across)},${String(SEED_PHONE.down)}'];\n`,
     rules: ['no-restricted-syntax'],
   },
   {

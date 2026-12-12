@@ -35,8 +35,26 @@ const expectCalls = [
   "CallExpression[callee.object.name='expect']",
 ];
 
+const typedPhoneSize =
+  'Use devices[...] or the table in scripts/phones.mjs, not a typed phone size.';
+const phoneWidth =
+  "Property[key.name='width'][value.value>=280][value.value<=500]";
+const phoneHeight =
+  "Property[key.name='height'][value.value>=500][value.value<=1000]";
+const phoneSizeString = String.raw`Literal[value=/(^|[^0-9])(2[89][0-9]|3[0-9]{2}|4[0-9]{2}|500)[x,](5[0-9]{2}|[6-9][0-9]{2}|1000)($|[^0-9])/]`;
+
+/** @type {{ selector: string; message: string }[]} */
+const phoneSizeRestrictedSyntax = [
+  {
+    selector: `ObjectExpression:has(> ${phoneWidth}):has(> ${phoneHeight})`,
+    message: typedPhoneSize,
+  },
+  { selector: phoneSizeString, message: typedPhoneSize },
+];
+
 /** @type {{ selector: string; message: string }[]} */
 const testRestrictedSyntax = [
+  ...phoneSizeRestrictedSyntax,
   {
     selector: `CallExpression[callee.name=${sleepNames}]`,
     message: 'A test must not sleep. Wait on something the page shows.',
@@ -202,6 +220,12 @@ export default defineConfig(
         tsconfigRootDir: import.meta.dirname,
         extraFileExtensions: ['.astro'],
       },
+    },
+  },
+  {
+    files: ['scripts/**/*.{js,mjs,ts}', 'lab/**/*.{js,mjs,ts}'],
+    rules: {
+      'no-restricted-syntax': ['error', ...phoneSizeRestrictedSyntax],
     },
   },
   {

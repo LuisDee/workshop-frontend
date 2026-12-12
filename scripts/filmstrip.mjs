@@ -4,12 +4,12 @@ import net from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { chromium } from '@playwright/test';
+import { chromium, devices } from '@playwright/test';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PROGRESS = [0, 0.25, 0.5, 0.75, 1];
 const SIZES = [
-  { width: 390, height: 844 },
+  { ...devices['iPhone 17'].viewport },
   { width: 1440, height: 900 },
 ];
 const COLUMNS = PROGRESS.length;
