@@ -67,8 +67,7 @@ Every URL below was fetched today. The signed-in Stripe server was used read-onl
 | Availability endpoint | Payment Links | Read |
 | Sandbox buy-flow check (6.8), sandbox only | Checkout Sessions | Read |
 
-- The 6.8 key reads `GET /v1/checkout/sessions/{id}`, which the GET rule maps to read. Its amount and link checks
-  may need more resources, which is **unconfirmed**.
+- The 6.8 key reads `GET /v1/checkout/sessions/{id}` (read). Other resources its checks need are **unconfirmed**.
 - Everything else stays None. None of these is on Stripe's elevated-risk list (money movement, Connect, key
   management, identity data). https://docs.stripe.com/keys/restricted-api-keys
 - **Unconfirmed.** The exact Dashboard label for each resource, and whether the account call in section 3 needs
