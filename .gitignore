@@ -12,3 +12,4 @@ playwright-report/
 .claude/settings.local.json
 .DS_Store
 .cloudflare/
+.stryker-tmp/

@@ -11,3 +11,4 @@ playwright-report
 .claude
 .impeccable
 *.md
+.stryker-tmp
