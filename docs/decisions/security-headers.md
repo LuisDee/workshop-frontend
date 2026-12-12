@@ -50,7 +50,7 @@ Why not one hand written header. The page's inline scripts and styles change wit
 
 ## Note for the deploy task (8.x)
 
-Local preview runs the same Workers runtime and applies `_headers`, but it is not the Cloudflare edge. On the real URL, recheck:
+Local preview runs the same Workers runtime and applies `_headers`, but it is not the Cloudflare edge. On the real URL, recheck these.
 
 1. `curl -I` the page and a `/_astro/` asset. All five headers are present with the exact values above, once each.
 2. The merged `_headers` (our rule plus the adapter's `/_astro/*` rule) is present in the deployed assets.
@@ -60,4 +60,4 @@ Local preview runs the same Workers runtime and applies `_headers`, but it is no
 6. Zero console violations on the real URL, in a real browser.
 7. Framing is refused from another origin (embed the live URL in a page on a different host).
 
-Unrelated and not to be confused with this: the Cloudflare Free plan limits and the 25 MiB per asset limit.
+The Cloudflare Free plan limits and the 25 MiB per asset limit are unrelated to this work.
