@@ -22,6 +22,8 @@
     "test:mutation": "stryker run",
     "test:mutation:changed": "node scripts/mutation-changed.mjs",
     "test:flake": "node scripts/test-flake.mjs",
+    "media": "node scripts/media.mjs",
+    "media:check": "node scripts/media.mjs --check",
     "secret-scan": "gitleaks git --redact --no-banner -v --log-opts=\"${GITLEAKS_RANGE:-origin/main..HEAD}\"",
     "verify": "node scripts/verify.mjs",
     "doctor": "node scripts/doctor.mjs"
