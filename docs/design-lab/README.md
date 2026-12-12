@@ -1,12 +1,14 @@
 # Hero lab
 
-Task 3.1. Three heroes for the Beginner Heels Workshop. The code in `lab/` is a throwaway. Nothing in it ships.
+Task 3.1 built A, B and C on stock footage. Task 3.1b rebuilt B and added D on the teacher's own reel. The code in `lab/` is a throwaway. Nothing in it ships.
 
-Run it: `cd lab && npm install && npm run dev`, then open http://127.0.0.1:5199. The clip path is read from `lab/.env` (copy `lab/.env.example`). Without the clip, variant B shows the still from `media/stills/`. Add `?freeze=0.5` to a variant to hold the scrolled scene at 50%.
+Run it: `cd lab && npm install && npm run dev`, then open http://127.0.0.1:5199. `LAB_REEL_DIR` in `lab/.env` (copy `lab/.env.example`) points at the encoded loops. `npm run build` writes every page, and the loops and posters, to `lab/dist/`. Add `?freeze=0.5` to a variant to hold the scrolled scene at 50%.
+
+The reel shows real people. The raw file, the encoded loops and their posters stay out of git. `docs/decisions/hosting.md` says nothing about video formats, so the loops are H.264 plus AV1, in `~/dev/workshop-fleet/media/encoded/`, made by `lab/tools/encode-reel.sh`. The shot list is `reel-shots.md`.
 
 Facts come from the board note of 2026-12-12: Saturday 23 January 2027, 12 to 4pm, Playground LA, 50 places. They are typed into the lab pages only. The real site derives them from the content file.
 
-Filmstrips: `filmstrip-<variant>-<width>.jpg`. Each shows the hero and four scroll positions in the kinetic scene.
+Filmstrips: `filmstrip-<variant>-<width>.jpg`. Each shows the hero and four scroll positions in the kinetic scene. B and D were re-shot on the reel. A and C are unchanged.
 
 ## A. Stacked Poster
 
@@ -17,14 +19,35 @@ The scene changes the flat colour field per item (ink, signal, paper, ink, signa
 - Risk on phones. Lowest of the three.
 - Weakness. Without footage it says little about the class itself.
 
-## B. Poster over film
+## B. Poster over film (rebuilt on the reel)
 
-Idea. Same loud type over the heels clip in black and white. HEELS is a paper panel with the word cut out, so the film shows through the letters (`mix-blend-mode: screen`).
-The scene keeps the clip fixed behind a dark scrim.
+Idea. Same loud type over the footage. HEELS is a paper panel with the word cut out, so the film shows through the letters (`mix-blend-mode: screen`). The hero is the 4 s hosts loop, in colour. The scene keeps a loop behind a dark layer.
+At 390 the loop is full bleed. At 1440 it is three columns of 480 px, each started at a different point of the loop, so the 720 px clip is never scaled up.
 
-- Cost. Strong footage. The stand-in clip is dark where HEELS sits, so the cut-out word reads as black and the film barely shows through it. The 1080p clip needs a 720p transcode under 2 MB for phones.
-- Risk on phones. A full-screen video with a blend layer. It held 60 fps in the test below, on a machine with no GPU.
-- Weakness. Quality depends on footage the teacher has not yet sent.
+- Cost. Two videos on screen at 390, four at 1440.
+- Risk on phones. First build ran at 32 fps under throttle, see Measured. It now runs at 56 fps. The cut-out word is the weakest text: the film under the letters sets its contrast, and the worst frame is 3.3 to 3.8 against 3.0 needed.
+- Weakness. The cut-out hides the footage that sells the class behind the word that names it. The title never reads better than the film allows.
+
+## D. Marquee (new)
+
+Idea. Take the look from the footage and give the portrait clip a portrait window. Colour fields and bulb rows come from the studio. Words sit on solid chips, so the film never decides contrast.
+At 390 the hero loop is full bleed with chips over it. At 1440 the clip is a 9:16 panel at the right edge, at most 506 px wide for a 900 px tall window and capped at its 720 px, and the title sits on a flat magenta field at the left. The scene is a field that changes colour per item (six items, four colours) next to a window of film. At 390 the window crops to the dancers' legs and heels.
+
+Palette, sampled with k-means on 90x160 frames at 12 fps.
+
+- Wall magenta `#C03978`. Largest cluster of the floor loop (50 to 55.5 s), 36% of pixels.
+- Wine `#89213B`. Shadowed wall, same window, 19%.
+- Night `#1B111C`. Black outfits, same window, 12%.
+- Glow `#FAADB4`. Lit bulbs on the sign, the 69 to 74.8 s window (not a shipped loop), 7%.
+- Hot `#E75884`. The red-lit wall in that window, 20%.
+- Bulb `#FFF9F2`. Median of the brightest 0.3% of pixels in the same window.
+
+Type is Anton in bulb on wine, night or magenta, and in night on glow or hot. Contrast of each pair, computed: bulb on wall 4.9, bulb on wine 8.6, bulb on night 17.6, night on glow 10.2, night on hot 5.4. Night on wall is 3.6 and is not used.
+The bulb row (a line of dots) repeats the sign. The first lab's scene was plain words on black. D uses all five recurring moves from the survey: one idea per screen, display type at 21% to 38% of the width at 390, a flat colour field that changes per item, footage beside the type, and a buy control that stays in reach on a phone.
+
+- Cost. Three videos, the two scene loops load on scroll.
+- Risk on phones. Lowest of the footage variants, see Measured.
+- Weakness. The portrait panel at 1440 leaves the page about 65% flat colour. It is honest about the footage and it is quieter than a full-bleed film.
 
 ## C. Ticket
 
@@ -37,19 +60,63 @@ The scene shows one giant numeral per item, rolling from 01 to 06.
 
 ## Measured
 
-All three variants, 390 and 1440, headless Chromium at 4x CPU throttle, a 9 s scripted scroll through the scene, frame times from `requestAnimationFrame`:
+Rig. Playwright's headless Chromium, no GPU, CPU throttled 4x, a scripted 9 s scroll through the whole page, frame times from `requestAnimationFrame`, three runs per cell, run on the built pages. Scripts are in `lab/tools/measure/`. The decision before running: a variant that falls under 50 fps median, or a hero loop over 1.5 MB, is rebuilt before it is shown.
 
-- 60.0 fps, 540 frames, p95 16.8 ms, longest frame 16.8 ms, no frame over 20 ms.
-- Layout shift 0 after load and during the scroll.
-- This is not a DevTools trace and the browser had no GPU. A phone GPU decides the video cost in B.
-- JavaScript off and `prefers-reduced-motion: reduce`: the title, all six items and the buy link `#buy` are visible. In B the video pauses under reduced motion.
+| | 390 fps (3 runs) | 1440 fps (3 runs) | Layout shift | Dropped video frames per video |
+| --- | --- | --- | --- | --- |
+| B | 55.7, 55.8, 55.8 | 52.2, 52.3, 52.2 | 0.00004 to 0.00006 | 1 to 3 at 390, 3 to 8 at 1440 |
+| D | 55.8, 55.9, 55.8 | 55.9, 55.9, 55.9 | 0.00004 to 0.00006 | 0 to 4 |
 
-The first build pinned the scene with ScrollTrigger `pin` and measured a layout shift of 1.0 at pin start and end. It now uses a CSS `position: sticky` track, which measured 0.
+- The spread between runs is 0.1 fps, so the 3.7 fps gap between B and D at 1440 is real. B at 1440 plays three copies of the hero loop plus the scene loop.
+- 56 fps is the ceiling of this rig, not 60. The scripted scroll does its own work each frame, and the throttle applies to it too. A and C measured 60.0 in the first lab with another scroll script, so compare B and D only to each other.
+- The first build of B ran at 32 fps. Limiter, found by switching parts off one at a time at 390: a CSS `filter` on the full-screen video plus a scroll-scrubbed `scale` on it. Each alone left B at 33 fps. Both off gave 56.2. The blend mode on HEELS did not matter. B now darkens the film with a plain overlay and does not scale it. Without a GPU this is software compositing, so a phone may behave differently.
+- Every video was playing in each run (`currentTime` advanced, 0 to 8 dropped frames), so the numbers include the decode.
 
-The buy control is a fixed bar on phones and a fixed pill from 900 px up in all three. It is a dead link here.
+Bytes for the hero at 390 (DPR 2, built pages, cache off, first 7 s, no scroll, no errors).
+
+| | Page total, AV1 | Page total, H.264 | Hero loop file |
+| --- | --- | --- | --- |
+| B | 780 KB | 916 KB | 548 KB AV1, 684 KB H.264 |
+| D | 838 KB | 974 KB | 548 KB AV1, 684 KB H.264 |
+
+The totals include the script, fonts and three posters. Scene loops (about 1.0 to 1.15 MB each) load when the scene is within 10% of the screen. B's extra columns at 1440 are not fetched at 390.
+
+Loop files, 720x1280, no audio, H.264 CRF 27 and AV1 CRF 36.
+
+| Loop | Length | H.264 | AV1 |
+| --- | --- | --- | --- |
+| hero | 4.0 s | 683 KB | 548 KB |
+| floor | 5.5 s | 1152 KB | 1040 KB |
+| low | 5.5 s | 1141 KB | 1034 KB |
+
+Legibility. For each of ten frames evenly spaced through the hero loop, at 390 and 1440, four screenshots: the page, the page with the text transparent (the backdrop), the page with the video hidden, and the same with the text transparent. The difference of the last two is the glyph mask. Each glyph pixel's contrast is its colour against the backdrop pixel behind it, by the WCAG formula. The number is the worst frame's 5th percentile glyph pixel. Titles need 3.0 (large text). The meta lines and the buy control need 4.5.
+
+| | Title | HEELS cut-out | Meta lines | Buy control |
+| --- | --- | --- | --- | --- |
+| B at 390 | 3.30 | 6.58 | 5.11 | 5.11 |
+| B at 1440 | 4.69 | 3.77 | 8.89 | 5.11 |
+| D at 390 and 1440 | 8.57 | (none) | 8.67 | 14.14 |
+
+All pass. B's title and cut-out pass by 0.3 to 0.8. Every contrast number comes from sampled frames of one 4 s loop, not from every frame. The first version of this test dropped glyph pixels that were close to the backdrop colour and so read too high (13.4 for the cut-out). It now takes the glyph shape from a render with no video.
+
+JavaScript off and `prefers-reduced-motion: reduce`, B and D at 390 and 1440: the three title words, all six items and the buy link `#buy` are visible, every video shows its poster and none plays.
+
+The buy control is a fixed bar on phones and a fixed pill from 900 px up. It is a dead link here.
+
+## Comparison
+
+| | A Stacked Poster | B Poster over film | C Ticket | D Marquee |
+| --- | --- | --- | --- | --- |
+| Needs footage | no | yes | no | yes |
+| Takes its colour from | the plan | the footage | the plan | the footage |
+| 1440 with a 720 px clip | n/a | three narrow columns | n/a | one panel, never scaled |
+| Weakest text contrast | not measured | 3.3 (needs 3.0) | not measured | 8.6 |
+| fps under throttle | 60 | 52 to 56 | 60 | 56 |
+| Hero bytes at 390 | none | 780 KB | none | 838 KB |
 
 ## Recommendation
 
-Pick A as the base. It is loud with no footage, it is the cheapest on phones, and the survey favoured it.
-Take one idea from C into A: show the early bird price as a large number in the hero, because it is the one fact a buyer needs before the scroll.
-Keep B as the upgrade for when the teacher's own footage arrives. Use the clip in one scene, not the hero, as the survey advised.
+Pick D as the base. It is the only variant that takes its colour from the footage, it shows the clip at its own size on a desktop, its text holds with a large margin on every sampled frame, and it costs as little as B after B's fix.
+Keep the early bird price as a large number in the hero, as C showed. Keep A as the fallback if the owner will not show the sign. Drop B: the cut-out word has the thinnest contrast margin and hides the footage behind the word that names the class.
+
+Two things need the owner. First, the studio's marquee sign reads on screen in both scroll loops and partly in the hero loop, and no 4 s window of the reel avoids it. If it must go, the options are a crop that gives up the upper half of the frame (about a 2x upscale) or a new clip. Second, the page uses the dancers' faces. The owner said every dancer agreed.
