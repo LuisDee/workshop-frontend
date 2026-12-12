@@ -124,7 +124,7 @@ Each task is one branch and one pull request. "Done when" is the proof. Tasks in
 
 ### Phase 3: design
 
-- [ ] **3.1 Three hero variants (built and merged in `lab/`, filmstrips in `docs/design-lab/`; waiting for the owner's pick, Q29; default in use: A with C's price number, film in a later scene).** Stacked Poster, Field Film and Specimen Flood behind a picker on a `/lab` route that is excluded from production. Needs: 1.4, 1.5, 2.10. Done when: filmstrips of all three exist and the owner has picked one.
+- [ ] **3.1 Three hero variants (built and merged in `lab/`, filmstrips in `docs/design-lab/`; waiting for the owner's pick, Q29; default in use: A with C's price number, film in a later scene. The teacher's own reel arrived on 2026-12-12 (720x1280, 75 s, raw file outside git at `~/dev/workshop-fleet/media/source/steph-deja-reel.mp4`); task 3.1b rebuilds B on it and adds variant D with the footage's palette).** Stacked Poster, Field Film and Specimen Flood behind a picker on a `/lab` route that is excluded from production. Needs: 1.4, 1.5, 2.10. Done when: filmstrips of all three exist and the owner has picked one.
 - [ ] **3.2 `DESIGN.md`.** Tokens, type scale, spacing, motion spec (scenes, durations, eases), imagery rules, do and do not. Needs: 3.1. Done when: the file exists and every value in it is used by 3.3.
 - [ ] **3.3 Tokens in code.** CSS custom properties, self-hosted open-licence fonts with preload, fluid type scale. Done when: a test fails if a colour or font outside the tokens appears in the built CSS.
 - [ ] **3.4 Visual baselines.** Screenshots at 390, 768 and 1440 with motion frozen and video masked. Done when: baselines are committed and a seeded one-pixel layout change fails.
