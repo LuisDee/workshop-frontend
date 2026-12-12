@@ -20,9 +20,6 @@
  */
 
 /**
- * The only place codec settings live. Budgets are for a loop of at most 6 s.
- * They come from the measured table in docs/decisions/media.md.
- * The order is the order of the `<source>` elements: AV1 first, H.264 last.
  * @type {readonly Rendition[]}
  */
 export const RENDITIONS = [
@@ -88,7 +85,6 @@ export function videoFile(rendition) {
 }
 
 /**
- * The `<source>` elements for one tier, in the order a page should list them.
  * @param {Tier} tier
  */
 export function sourcesFor(tier) {

@@ -20,11 +20,6 @@ import { POSTERS, RENDITIONS, videoFile } from './renditions.mjs';
  * @typedef {{ written: string[]; stale: string[] }} RenderResult
  */
 
-/**
- * Every flag here sits after `-i`. libvpx changed its bytes on every run when
- * `-fflags +bitexact` sat before `-i`. Bytes are stable only for one ffmpeg
- * and encoder build on one machine.
- */
 const DETERMINISTIC = [
   '-map_metadata',
   '-1',
@@ -44,8 +39,6 @@ function evenDown(width) {
 }
 
 /**
- * Never upscale: the target is the tier width or the source width, whichever
- * is smaller, rounded down to an even number for yuv420p.
  * @param {number} tierWidth
  * @param {number} sourceWidth
  */
@@ -152,9 +145,7 @@ function removeLeftoverTmp(dir) {
 }
 
 /**
- * Write to `<final>.tmp`, check the width ffprobe sees, then rename. A crash
- * leaves the old file or the new file, never half of one.
- * @param {string[]} args built with `out` set to the temporary file
+ * @param {string[]} args
  * @param {string} tmp
  * @param {string} final
  * @param {number} width
@@ -202,12 +193,14 @@ function verifiedSource(loop, sourceDir) {
  * @returns {RenderResult}
  */
 export function renderManifest(manifest, { sourceDir, outDir, log }) {
-  const sources = manifest.loops.map((loop) => verifiedSource(loop, sourceDir));
+  const verified = manifest.loops.map((loop) => ({
+    loop,
+    source: verifiedSource(loop, sourceDir),
+  }));
   removeLeftoverTmp(outDir);
   /** @type {string[]} */
   const written = [];
-  manifest.loops.forEach((loop, index) => {
-    const source = sources[index] ?? '';
+  verified.forEach(({ loop, source }) => {
     const sourceWidth = probeVideoSize(source).width;
     const loopDir = path.join(outDir, loop.name);
     mkdirSync(loopDir, { recursive: true });
@@ -258,7 +251,6 @@ function summary(file, width, budget) {
 }
 
 /**
- * Problems with one rendered clip, as one line each. An empty list passes.
  * @param {string} file
  * @param {Rendition} row
  * @param {{ sourceWidth?: number; budgetBytes?: number }} [limits]
@@ -279,13 +271,15 @@ export function checkOutput(file, row, { sourceWidth, budgetBytes } = {}) {
     );
   }
   const first = video[0];
-  if (first?.codec_name !== undefined && first.codec_name !== row.codec) {
-    problems.push(`${file} is ${first.codec_name}, wanted ${row.codec}`);
+  if (first?.codec_name !== row.codec) {
+    problems.push(
+      `${file} is ${first?.codec_name ?? 'unknown'}, wanted ${row.codec}`,
+    );
   }
   const widest = Math.min(row.width, sourceWidth ?? row.width);
-  if (first?.width !== undefined && first.width > widest) {
+  if (first?.width === undefined || first.width > widest) {
     problems.push(
-      `${file} is ${String(first.width)} wide, wider than its limit of ${String(widest)}`,
+      `${file} is ${String(first?.width ?? 'unknown')} wide, wider than its limit of ${String(widest)}`,
     );
   }
   const budget = budgetBytes ?? row.budgetBytes;

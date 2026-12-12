@@ -3,7 +3,6 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 /**
- * `setup` is a space separated list of the tools CI installs: playwright, gitleaks, ffmpeg.
  * @typedef {{ name: string; script: string; setup?: string }} Gate
  */
 

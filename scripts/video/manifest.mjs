@@ -76,7 +76,6 @@ function parseLoop(entry, index) {
 }
 
 /**
- * Parse once at the boundary. Everything past this call trusts the types.
  * @param {string} text
  * @returns {Manifest}
  */

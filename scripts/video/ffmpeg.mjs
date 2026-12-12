@@ -10,10 +10,6 @@ import { spawnSync } from 'node:child_process';
  * }} Stream
  */
 
-/**
- * ffmpeg 5.1 is the first release with libsvtav1 `-crf` and `-svtav1-params`
- * (FFmpeg commits 1dddb930a and c33b40488, both after n5.0 and inside n5.1).
- */
 export const MIN_FFMPEG = { major: 5, minor: 1 };
 export const REQUIRED_ENCODERS = ['libsvtav1', 'libx264', 'mjpeg'];
 
@@ -31,7 +27,6 @@ export function run(tool, args) {
 }
 
 /**
- * Pure. Returns the reason a version line is not good enough, or null.
  * @param {string} tool
  * @param {string} versionLine
  * @returns {string | null}
@@ -51,7 +46,6 @@ export function versionProblem(tool, versionLine) {
 }
 
 /**
- * Pure. Names the required encoders that `ffmpeg -encoders` does not list.
  * @param {string} encoderList
  */
 export function missingEncoders(encoderList) {
