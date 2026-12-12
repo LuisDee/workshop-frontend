@@ -10,6 +10,12 @@ To build, use Node 22.23.4 or later, then run `npm ci && npm run build`. `npm ru
 
 For local secret scanning in the pre-commit hook, run `brew install gitleaks`. Without it the hook prints a notice and CI still scans.
 
+## Checking a change
+
+- `npm run verify` runs every gate that CI runs, keeps going after a failure, and writes `evidence/verify.json`.
+- `npm run doctor` says whether this machine is ready to drive the page: Node, dependencies, browsers, port, offline mode, no live Stripe key.
+- To add a gate, add one entry to `scripts/gates.mjs` and its npm script. CI picks it up from the same list.
+
 ## Continuous integration
 
-Every pull request and every push to `main` runs lint, format check, typecheck, the check-the-checks proof, build, tests and a gitleaks secret scan (`.github/workflows/ci.yml`). `npm install` also installs the pre-commit hook (`lefthook.yml`) that runs gitleaks, eslint and prettier on staged files.
+Every pull request and every push to `main` runs each gate in `scripts/gates.mjs` as its own job: lint, format check, typecheck, the check-the-checks proof, build, tests and a gitleaks secret scan (`.github/workflows/ci.yml`). `npm install` also installs the pre-commit hook (`lefthook.yml`) that runs gitleaks, eslint and prettier on staged files.
