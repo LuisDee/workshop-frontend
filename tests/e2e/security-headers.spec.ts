@@ -238,7 +238,7 @@ window.fixtureDone = (async () => {
   });
 
   const watch = await watchViolations(page);
-  await page.goto(`${origin}/__fixture/`);
+  await page.goto(`${origin}/__fixture/`, { waitUntil: 'domcontentloaded' });
   const result = await page.evaluate(
     () =>
       (
