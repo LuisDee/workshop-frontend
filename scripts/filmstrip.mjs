@@ -170,13 +170,14 @@ async function sheet(browser, tiles) {
 }
 
 /**
- * Builds the site, serves it and writes one contact sheet per scene and width.
- * @param {{ outDir?: string, build?: boolean }} [options]
+ * Writes one contact sheet per scene and width. Without `origin` it builds the
+ * site and serves it itself. With `origin` it photographs the running site.
+ * @param {{ outDir?: string, origin?: string }} [options]
  * @returns {Promise<string[]>} the files written
  */
 export async function filmstrip(options = {}) {
   const outDir = options.outDir ?? path.join(root, 'evidence', 'filmstrips');
-  if (options.build ?? true) {
+  if (options.origin === undefined) {
     const built = spawnSync('npm', ['run', 'build'], {
       cwd: root,
       stdio: 'ignore',
@@ -184,7 +185,10 @@ export async function filmstrip(options = {}) {
     if (built.status !== 0) throw new Error('build failed');
   }
   await mkdir(outDir, { recursive: true });
-  const preview = await startPreview();
+  const preview =
+    options.origin === undefined
+      ? await startPreview()
+      : { origin: options.origin, stop: () => undefined };
   const browser = await chromium.launch();
   /** @type {string[]} */
   const written = [];

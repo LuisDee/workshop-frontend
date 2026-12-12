@@ -2,18 +2,20 @@ import { readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { mkdtemp } from 'node:fs/promises';
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../e2e/fixtures';
 import { filmstrip } from '../../scripts/filmstrip.mjs';
 
-test('two filmstrip runs give byte-identical contact sheets', async () => {
+test('two filmstrip runs give byte-identical contact sheets', async ({
+  baseURL,
+}) => {
   const base = await mkdtemp(path.join(os.tmpdir(), 'filmstrip-'));
   const first = await filmstrip({
     outDir: path.join(base, 'a'),
-    build: false,
+    origin: baseURL ?? '',
   });
   const second = await filmstrip({
     outDir: path.join(base, 'b'),
-    build: false,
+    origin: baseURL ?? '',
   });
   expect(first.length).toBeGreaterThanOrEqual(2);
   expect(second.map((file) => path.basename(file))).toEqual(
