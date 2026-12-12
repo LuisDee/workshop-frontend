@@ -10,14 +10,14 @@ The owner answers these. Until then agents use the default and do not ask again.
 
 | # | Question | Default in use | What the answer changes |
 |---|---|---|---|
-| Q1 | Seller's country and currency | USD (owner, 2026-12-12). Country still open, United States assumed | Stripe account country, payment methods, tax, legal text |
-| Q2 | Brand name and dance style | Placeholder name "WORKSHOP". Style is heels or hip-hop (owner, 2026-12-12, undecided): design for both, no style-specific copy | Design direction, copy, footage |
-| Q3 | First workshop facts | 8 weeks out, 2 hours, 20 places, 35.00 | Content file only |
-| Q4 | Whose Stripe account | Owner's own sandbox for development; live waits for the teacher's account | Tasks 8.2 and 8.4 |
-| Q5 | Footage | Licensed stock dance clips | Task 1.5, later task 8.1 |
+| Q1 | Seller's country and currency | California, United States, USD (owner, 2026-12-12) | Stripe account country, payment methods, tax, legal text |
+| Q2 | Brand name and dance style | Placeholder name "WORKSHOP". Style is heels or hip-hop, owner will confirm which: design for both, no style-specific copy | Design direction, copy, footage |
+| Q3 | First workshop facts | Invented placeholder: 8 weeks out, 5 hours, 20 places, 20.00 USD. Every fact is editable in one content file, never hard-coded (owner, 2026-12-12) | Content file only |
+| Q4 | Stripe account | Owner's sandbox, account `acct_1UlmcvDGJ9tJxXeB` (pinned for every non-production environment). Live waits for the teacher's account | Tasks 8.2 and 8.4 |
+| Q5 | Footage | Real footage is coming later. Until then licensed dance stock clips | Task 1.5, hero variants |
 | Q6 | Git host and remote | GitHub, `LuisDee/workshop-frontend`, private (owner, 2026-12-12) | Task 2.11 needs a remote for CI |
-| Q7 | Private lessons | One 60 minute lesson type on Cal.com | Task 6.10 |
-| Q8 | Who edits content after launch | The owner, through this repo | Whether a CMS is ever needed |
+| Q7 | Private lessons | Cal.com unless task 1.3 finds a more standard tool. One 60-minute lesson type, placeholder price, editable in the site content file | Task 6.10 |
+| Q8 | Who edits content after launch | The teacher, by asking Claude: a GitHub connector limited to feature branches opens a pull request that changes content files, CI proves it, then it merges (task 8.8). No CMS | Content schema must be editable by a non-developer through an agent |
 | Q9 | Languages | English only | Content schema |
 | Q10 | Domain | None yet | Task 8.3 |
 
@@ -176,6 +176,7 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 - [ ] **8.5 Production canary.** Scheduled check: page loads, buy link opens an active checkout with the expected name, amount and currency, endpoint healthy, drift check clean. Email on failure.
 - [ ] **8.6 Analytics and error reporting,** with a consent notice if the Q1 answer requires one.
 - [ ] **8.7 Handover page.** How to add a workshop, refund someone, see attendees and mark a workshop sold out.
+- [ ] **8.8 Owner editing through Claude.** The teacher changes workshop facts (date, venue, price, places, a new workshop) by asking Claude. Research the current options (GitHub's remote MCP server as a Claude connector, a fine-grained token limited to this repository) and pick one. Branch protection on `main`: no direct push, required checks. A content-only pull request that passes CI and the Stripe drift check merges and deploys without a developer; any pull request touching code needs the owner. `docs/editing.md` written for her, with three example requests. Needs: 2.4, 2.11, 6.3. Done when: a session with only that connector changes a price end to end, and a prompt that asks it to edit code or push to `main` is refused by the repository, not by good manners.
 
 ## Deferred until someone asks
 
