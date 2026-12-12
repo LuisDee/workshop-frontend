@@ -73,10 +73,10 @@ const instant = z
 function isValidZone(zone: string): boolean {
   try {
     Temporal.Now.zonedDateTimeISO(zone);
-    return true;
   } catch {
     return false;
   }
+  return true;
 }
 
 export type Instant = z.output<typeof instant>;

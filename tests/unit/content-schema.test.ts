@@ -179,6 +179,138 @@ describe('workshop schema rejects a wrong file on the field that is wrong', () =
   });
 });
 
+function failingIssues(files: unknown[]) {
+  const parsed = [];
+  for (const file of files) {
+    const result = workshopSchema.safeParse(file);
+    if (!result.success) {
+      return result.error.issues.map((i) => ({
+        path: i.path,
+        message: i.message,
+      }));
+    }
+    parsed.push(result.data);
+  }
+  try {
+    assertUniqueSlugs(parsed);
+  } catch (error) {
+    if (error instanceof ZodError) {
+      return error.issues.map((i) => ({ path: i.path, message: i.message }));
+    }
+    throw error;
+  }
+  return [];
+}
+
+const withStart = (at: unknown) => edit(base, ['start', 'at'], at);
+const withSlug = (slug: unknown) => edit(base, ['slug'], slug);
+
+const messages: {
+  name: string;
+  files: unknown[];
+  path: Path;
+  message: string;
+}[] = [
+  {
+    name: 'a date-time with an offset',
+    files: [withStart('2027-01-23T12:00:00-08:00')],
+    path: ['start', 'at'],
+    message: 'use a local date-time with no offset',
+  },
+  {
+    name: 'a date-time with text before it',
+    files: [withStart('x2027-01-23T12:00:00')],
+    path: ['start', 'at'],
+    message: 'use a local date-time with no offset',
+  },
+  {
+    name: 'a date-time with text after it',
+    files: [withStart('2027-01-23T12:00:00x')],
+    path: ['start', 'at'],
+    message: 'use a local date-time with no offset',
+  },
+  {
+    name: 'a day that is not on the calendar',
+    files: [withStart('2027-02-30T10:00:00')],
+    path: ['start', 'at'],
+    message: 'not a calendar date-time',
+  },
+  {
+    name: 'a zone that is a positive UTC offset',
+    files: [edit(base, ['start', 'zone'], '+05:30')],
+    path: ['start', 'zone'],
+    message: 'use an IANA zone name, not a UTC offset',
+  },
+  {
+    name: 'a zone that is a negative UTC offset',
+    files: [edit(base, ['start', 'zone'], '-08:00')],
+    path: ['start', 'zone'],
+    message: 'use an IANA zone name, not a UTC offset',
+  },
+  {
+    name: 'an unknown zone',
+    files: [edit(base, ['start', 'zone'], 'Mars/Olympus_Mons')],
+    path: ['start', 'zone'],
+    message: 'unknown IANA zone',
+  },
+  {
+    name: 'a local time that does not exist',
+    files: [withStart('2027-03-14T02:30:00')],
+    path: ['start', 'at'],
+    message: 'this local time does not exist or happens twice in the zone',
+  },
+  {
+    name: 'an end before the start',
+    files: [edit(base, ['end', 'at'], '2027-01-23T11:00:00')],
+    path: ['end'],
+    message: 'end must be after start',
+  },
+  {
+    name: 'an early price equal to the price',
+    files: [edit(base, ['earlyBird', 'price'], 6500)],
+    path: ['earlyBird', 'price'],
+    message: 'early price must be below price',
+  },
+  {
+    name: 'a deadline after the start',
+    files: [edit(base, ['earlyBird', 'deadline', 'at'], '2027-01-23T12:00:01')],
+    path: ['earlyBird', 'deadline'],
+    message: 'deadline must not be after start',
+  },
+  {
+    name: 'an address to be confirmed on sale',
+    files: [edit(base, ['venue', 'address'], 'To Be Confirmed')],
+    path: ['venue', 'address'],
+    message: 'address can be to be confirmed only while draft',
+  },
+  {
+    name: 'a repeated slug',
+    files: [base, edit(base, ['stripeLookupKey'], 'another-key')],
+    path: ['slug'],
+    message: 'duplicate slug "beginner-heels-workshop"',
+  },
+  ...['Bad_Slug', 'Bad', 'a--b', '-ab', 'ab-', 'a b', 'ab\n', '', 'a_b'].map(
+    (slug) => ({
+      name: `the slug ${JSON.stringify(slug)}`,
+      files: [withSlug(slug)],
+      path: ['slug'] as Path,
+      message: 'use kebab-case',
+    }),
+  ),
+  ...['key with space', 'key!', 'key.1', 'key\n', ''].map((key) => ({
+    name: `the lookup key ${JSON.stringify(key)}`,
+    files: [edit(base, ['stripeLookupKey'], key)],
+    path: ['stripeLookupKey'] as Path,
+    message: 'letters, digits, underscore and hyphen only',
+  })),
+];
+
+describe('workshop schema tells the author what is wrong', () => {
+  it.each(messages)('$name', ({ files, path, message }) => {
+    expect(failingIssues(files)).toEqual([{ path, message }]);
+  });
+});
+
 describe('workshop schema accepts', () => {
   it('a valid file', () => {
     expect(failingPaths([base])).toEqual([]);
@@ -221,6 +353,37 @@ describe('workshop schema accepts', () => {
 
   it('a file with no early bird', () => {
     expect(failingPaths([edit(base, ['earlyBird'], undefined)])).toEqual([]);
+  });
+
+  it('a zone name that contains a plus sign', () => {
+    const file = edit(base, ['start', 'zone'], 'Etc/GMT+8');
+    expect(failingPaths([file])).toEqual([]);
+  });
+
+  it('a slug with digits and single hyphens', () => {
+    expect(failingPaths([withSlug('a1-b2-c3')])).toEqual([]);
+    expect(failingPaths([withSlug('7')])).toEqual([]);
+  });
+
+  it('a lookup key with every allowed character', () => {
+    const file = edit(base, ['stripeLookupKey'], 'Aa09_-z');
+    expect(failingPaths([file])).toEqual([]);
+  });
+
+  it('a date-time with no seconds, written back with seconds', () => {
+    const parsed = workshopSchema.parse(withStart('2027-01-23T12:00'));
+    expect(parsed.start.at).toBe('2027-01-23T12:00:00');
+  });
+
+  it('text with surrounding spaces, stored trimmed', () => {
+    const parsed = workshopSchema.parse(
+      edit(base, ['title'], '  Beginner Heels  '),
+    );
+    expect(parsed.title).toBe('Beginner Heels');
+  });
+
+  it('rejects text that is only spaces', () => {
+    expect(failingPaths([edit(base, ['title'], '   ')])).toEqual([['title']]);
   });
 });
 
@@ -405,6 +568,75 @@ describe('site schema', () => {
   ] as const)('rejects %s', (_name, path, value) => {
     const result = siteSchema.safeParse(edit(site, path, value));
     expect(result.error?.issues.map((issue) => issue.path)).toEqual([path]);
+  });
+
+  it.each([
+    ['an email with text before mailto', ['contact', 'email'], 'xmailto:a@b.c'],
+    ['an email with a space after it', ['contact', 'email'], 'mailto:a@b.c d'],
+    ['an email with no address', ['contact', 'email'], 'mailto:'],
+    [
+      'a WhatsApp host that continues',
+      ['contact', 'whatsapp'],
+      'https://wa.me.evil.com/1',
+    ],
+    [
+      'a WhatsApp host with a prefix',
+      ['contact', 'whatsapp'],
+      'https://notwa.me/1',
+    ],
+    ['a WhatsApp link over http', ['contact', 'whatsapp'], 'http://wa.me/1'],
+    [
+      'a WhatsApp scheme with a prefix',
+      ['contact', 'whatsapp'],
+      'nothttps://wa.me/1',
+    ],
+    [
+      'a WhatsApp scheme with a suffix',
+      ['contact', 'whatsapp'],
+      'httpsx://wa.me/1',
+    ],
+    [
+      'an Instagram host with a prefix',
+      ['contact', 'instagram'],
+      'https://evilinstagram.com/x',
+    ],
+    [
+      'an Instagram host that continues',
+      ['contact', 'instagram'],
+      'https://instagram.com.evil.com/x',
+    ],
+    [
+      'an Instagram scheme with a prefix',
+      ['contact', 'instagram'],
+      'nothttps://instagram.com/x',
+    ],
+    [
+      'an Instagram scheme with a suffix',
+      ['contact', 'instagram'],
+      'httpsx://instagram.com/x',
+    ],
+  ] as const)('rejects %s', (_name, path, value) => {
+    const result = siteSchema.safeParse(edit(site, path, value));
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([path]);
+  });
+
+  it.each([['https://instagram.com/x'], ['https://www.instagram.com/x']])(
+    'accepts the Instagram link %s',
+    (value) => {
+      expect(
+        siteSchema.safeParse(edit(site, ['contact', 'instagram'], value))
+          .success,
+      ).toBe(true);
+    },
+  );
+
+  it('tells the author to use a mailto link', () => {
+    const result = siteSchema.safeParse(
+      edit(site, ['contact', 'email'], 'hello@example.com'),
+    );
+    expect(result.error?.issues.map((issue) => issue.message)).toEqual([
+      'use a mailto: link',
+    ]);
   });
 });
 
