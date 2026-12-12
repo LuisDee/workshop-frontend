@@ -10,12 +10,12 @@ The owner answers these. Until then agents use the default and do not ask again.
 
 | # | Question | Default in use | What the answer changes |
 |---|---|---|---|
-| Q1 | Seller's country and currency | EUR, chosen arbitrarily | Stripe account country, payment methods, tax, legal text |
-| Q2 | Brand name and dance style | Placeholder name "WORKSHOP", style-neutral design | Design direction, copy, footage |
+| Q1 | Seller's country and currency | USD (owner, 2026-12-12). Country still open, United States assumed | Stripe account country, payment methods, tax, legal text |
+| Q2 | Brand name and dance style | Placeholder name "WORKSHOP". Style is heels or hip-hop (owner, 2026-12-12, undecided): design for both, no style-specific copy | Design direction, copy, footage |
 | Q3 | First workshop facts | 8 weeks out, 2 hours, 20 places, 35.00 | Content file only |
 | Q4 | Whose Stripe account | Owner's own sandbox for development; live waits for the teacher's account | Tasks 8.2 and 8.4 |
 | Q5 | Footage | Licensed stock dance clips | Task 1.5, later task 8.1 |
-| Q6 | Git host and remote | Local repository only | Task 2.11 needs a remote for CI |
+| Q6 | Git host and remote | GitHub, `LuisDee/workshop-frontend`, private (owner, 2026-12-12) | Task 2.11 needs a remote for CI |
 | Q7 | Private lessons | One 60 minute lesson type on Cal.com | Task 6.10 |
 | Q8 | Who edits content after launch | The owner, through this repo | Whether a CMS is ever needed |
 | Q9 | Languages | English only | Content schema |
