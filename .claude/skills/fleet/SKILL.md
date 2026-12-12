@@ -37,9 +37,9 @@ Run `fleet` from the overseer's own pane; new panes split inside that window. Gl
    test-behavior-not-implementation and prove-it-works; research takes find-the-idiom and attack-the-premise;
    boundaries and schemas take boundary-discipline and type-system-discipline; scripts that write take
    make-operations-idempotent; tooling takes build-the-lever and encode-lessons-in-structure.
-3. `env BOARD_AS=Overseer board read`, handle what it prints, then `env BOARD_AS=Overseer board wait 3600` as a
-   background command. Reading first matters: a post that arrived while you were busy would otherwise end the
-   next wait at once and cost a turn for work already done. It sleeps on the file's size, so waiting
+3. `env BOARD_AS=Overseer board wait 3600` as a background command, by itself. It returns posts that are already
+   unread, so do not run `board read` in the same background command: its output stays hidden until the wait
+   ends, and a `done` once sat unseen for 13 minutes that way (2026-12-12).
    costs no tokens, and it ends when a pane posts to Overseer.
 4. On `done`: `comply report <Name>`, then check the pull request yourself from a clean clone. Run what the brief's
    "Done when" says, check registry facts against the registry, read the diff. Merge only then. Panes never merge.
