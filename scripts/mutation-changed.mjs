@@ -38,9 +38,11 @@ if (changed.length === 0) {
 }
 
 // Whole files, not line ranges: Stryker issue 6357.
+// The per-file gate then scores only these files: a partial report covers
+// only the changed files, so this run says nothing about the others.
 const run = spawnSync(
-  'npx',
-  ['stryker', 'run', '--incremental', '--mutate', changed.join(',')],
+  'node',
+  ['scripts/mutation-gate.mjs', '--incremental', '--mutate', changed.join(',')],
   { stdio: 'inherit' },
 );
 process.exit(run.status ?? 1);
