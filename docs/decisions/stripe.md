@@ -118,3 +118,15 @@ Every URL below was fetched today. The signed-in Stripe server was used read-onl
    `after_completion`, `inactive_message` and no `adjustable_quantity`. Add these fields to 6.4.
 8. Task 6.6 needs only Payment Links read. Add the table in section 4 to 6.3, 6.4 and 6.6.
 9. Test-strategy gate 3 and row 5 treat the cap as exact. Until 6.9 reports, call it "at most N, possibly more".
+
+## Observed with the restricted key (2026-12-12, overseer)
+
+Read-only calls with the sandbox key `workshop-dev` (Products, Prices, Payment Links, Coupons, Promotion Codes
+write; Checkout Sessions read):
+
+- List calls on all six resources return 200. Customers and Charges return 403, as intended.
+- `GET /v1/account` returns 403 `more_permissions_required` and names the permission: Accounts Read
+  (`connected_account_read`). This settles the unconfirmed item in sections 3 and 4: the account call needs
+  that permission, so the routing check (tasks 2.3, 6.3, 6.4) needs it on every key that proves its account.
+- Write calls were not tried. Task 6.3 records them.
+
