@@ -22,7 +22,8 @@
     "test:mutation:changed": "node scripts/mutation-changed.mjs",
     "test:flake": "node scripts/test-flake.mjs",
     "secret-scan": "gitleaks git --redact --no-banner --log-opts=\"${GITLEAKS_RANGE:-origin/main..HEAD}\"",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "doctor": "node scripts/doctor.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "15.0.0",
