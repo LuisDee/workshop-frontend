@@ -1,0 +1,13 @@
+dist
+.astro
+.cloudflare
+.wrangler
+node_modules
+package-lock.json
+evidence
+test-results
+playwright-report
+.lighthouseci
+.claude
+.impeccable
+*.md
