@@ -1,0 +1,8 @@
+{
+  "enabledPlugins": {
+    "context7@claude-plugins-official": true,
+    "stripe@anthropic-plugin-directory": true,
+    "cloudflare@cloudflare": true,
+    "gsap-skills@gsap-skills": true
+  }
+}

@@ -1,0 +1,182 @@
+# Plan
+
+Goal: one page where a visitor buys entry to a dance workshop. Secondary: book a private lesson, contact the teacher. The page must look and move like award-level work, and every payment must reach the right Stripe account.
+
+We are building blind. There is no brand, footage, dance style or Stripe account yet. Everything specific to the teacher lives in content files and design tokens, so replacing the placeholders is a data change (task 8.1).
+
+## Open questions and the defaults in use
+
+The owner answers these. Until then agents use the default and do not ask again.
+
+| # | Question | Default in use | What the answer changes |
+|---|---|---|---|
+| Q1 | Seller's country and currency | EUR, chosen arbitrarily | Stripe account country, payment methods, tax, legal text |
+| Q2 | Brand name and dance style | Placeholder name "WORKSHOP", style-neutral design | Design direction, copy, footage |
+| Q3 | First workshop facts | 8 weeks out, 2 hours, 20 places, 35.00 | Content file only |
+| Q4 | Whose Stripe account | Owner's own sandbox for development; live waits for the teacher's account | Tasks 8.2 and 8.4 |
+| Q5 | Footage | Licensed stock dance clips | Task 1.5, later task 8.1 |
+| Q6 | Git host and remote | Local repository only | Task 2.11 needs a remote for CI |
+| Q7 | Private lessons | One 60 minute lesson type on Cal.com | Task 6.10 |
+| Q8 | Who edits content after launch | The owner, through this repo | Whether a CMS is ever needed |
+| Q9 | Languages | English only | Content schema |
+| Q10 | Domain | None yet | Task 8.3 |
+
+## Architecture
+
+- **Site.** Astro, static output, TypeScript strict. One server endpoint for availability, deployed on Cloudflare.
+- **Payment.** A Stripe Payment Link. The buy control is a plain link. Stripe hosts the checkout, sends the receipt and holds the attendee list.
+- **Capacity.** The Payment Link's payment limit, with quantity fixed at 1.
+- **Private lessons.** A Cal.com embed with a plain-link fallback.
+- **Contact.** Email, WhatsApp and Instagram links. No form.
+- **Motion.** GSAP (SplitText, ScrollTrigger) and Lenis, added on top of a page that is complete without them.
+- **No database, no login, no webhook in the first version.** A webhook is deferred until something needs to react to a payment.
+
+Every outside dependency sits behind one module with two implementations, the real one and an offline double (task 2.5). The whole site runs and is tested with the network off.
+
+## Test strategy
+
+### What must not break, in order
+
+| # | Critical piece | What proves it |
+|---|---|---|
+| 1 | Money path: buy, pay, confirmed | End-to-end run through real hosted Checkout in the sandbox, then an API check that the session is paid, for the expected amount and currency, on the expected link (6.8) |
+| 2 | Routing: the money lands in the right account | Account id pinned per environment and asserted at build, in the drift check and in the canary (2.3, 6.4, 8.5). One real purchase and refund at launch (8.4) |
+| 3 | Stripe objects match the content file | Sync script is the only writer and is idempotent (6.3). Drift check compares Stripe to the file (6.4) |
+| 4 | Test and live never mix | Key-mode guard fails the build (2.3) |
+| 5 | Sold-out is true | Pure availability function under property and mutation tests (6.1), endpoint failure tests (6.6), cap experiment in the sandbox (6.9) |
+| 6 | The page sells when things fail | Buy works with JavaScript off, GSAP blocked, video blocked, endpoint down (7.4) |
+| 7 | Facts agree everywhere | Page, structured data and Stripe product all derive from one file; tests compare them (5.10, 6.4) |
+| 8 | Private lessons and contact | Offline double plus a contract check against the real Cal.com link (6.10); link format tests (5.6) |
+| 9 | Speed and access | Lighthouse budgets and axe in CI (7.2, 7.3) |
+| 10 | Look and motion | Screenshot baselines with motion frozen, filmstrips per scene, independent review (3.4, 2.10, 7.7) |
+
+### Offline doubles
+
+| Dependency | Real | Offline double | What keeps the double honest |
+|---|---|---|---|
+| Stripe API | Stripe SDK with a restricted key | Small stateful fake covering only the calls we make | One contract suite runs against both the fake and the sandbox (6.5). Fixtures are recorded from the sandbox, never typed by hand |
+| Hosted Checkout page | checkout.stripe.com | Local fake page with success, decline, cancel, expired and sold-out paths | Sandbox run asserts the real page shows the same name, amount and currency (6.8) |
+| Cal.com embed | Cal.com | Local stub page | Contract check on the real booking link (6.10) |
+| Video and fonts | Self-hosted files | Small fixture clip, same code path | Media budget check (4.1) |
+| Clock | System time | Playwright clock and injected `now` in pure functions | Property tests across time zones (6.1) |
+
+The official `stripe-mock` is stateless and its README says it is for basic sanity checks only, so it cannot stand in for capacity or sold-out behaviour. That is why the fake is ours, kept small, and checked by the contract suite.
+
+### Gates that stop weak tests
+
+A study of 86,156 agent-written test patches found 80.2% had weak or no real assertions, and benchmarks show agents rarely test what must not happen. Coverage does not detect this. These gates do, and each is a failing check, not advice.
+
+1. **Mutation score.** StrykerJS with the Vitest runner plants bugs in `src/lib/**` and the endpoint. The build fails under the threshold. Incremental on pull requests, full nightly (2.7).
+2. **Sabotage suite.** A folder of known bugs as patches (wrong price on the page, broken buy link, wrong account id, sold-out state removed). `npm run sabotage` applies each and the end-to-end suite must go red. Every feature task adds at least one patch (2.8). This is mutation testing for the browser layer.
+3. **Property tests.** fast-check for money, dates and availability, so cases are generated, not hand-picked (6.1).
+4. **Lint rules on tests.** eslint-plugin-playwright and the Vitest plugin: no sleeps, no `only`, no test without an assertion, no conditional assertions (2.6).
+5. **Flake gate.** New and changed specs run 20 times with no retries. One failure fails the build (2.6, 7.5).
+6. **Negative cases required.** Each feature's tests include what must not happen: declined card, cancelled checkout, sold out, wrong-mode key, endpoint down.
+7. **Failing-first evidence.** Each pull request shows the new test failing before the change and passing after.
+8. **One toolset.** Tests are TypeScript in Vitest or Playwright. No ad hoc scripts in other languages. Check scripts live in `scripts/` and are tested themselves.
+9. **Independent review.** A model from another vendor reviews the tests against rule 10 of `AGENTS.md` before merge (7.7).
+
+## Design direction
+
+Research found very few award-listed dance sites, so the direction borrows from poster, sport and type-foundry work. Three candidates, built side by side in task 3.1:
+
+1. **Stacked Poster (recommended).** Giant condensed words at tight leading carry the page, so it is loud even with stand-in footage. Ink `#0E0E0E`, paper `#F2EFE6`, signal `#FF3B1F` for the buy button and one word per screen. Anton and Inter, both open licence. Lines mask up from below, one word skewed, marquee strips between chapters. Uses only transform and mask motion, which is cheap on phones.
+2. **Field Film.** Raw footage on black and white, with the video showing through one giant word. Needs strong footage.
+3. **Specimen Flood.** One saturated colour across the page and a variable-font word that changes weight and width with scroll.
+
+The palettes are proposals, not taken from a source site. Reference sites to study in task 1.4: champions4good.club, matvoyce.tv, podium.global, solk.com, kingoholi.com, klim.co.nz, yes-dancebiennale.dk, and the Codrops piece "Choreographing Kinetic Typography on Scroll".
+
+Dropped as too costly on phones: scroll-scrubbed frame sequences and WebGL distortion.
+
+## Tasks
+
+Each task is one branch and one pull request. "Done when" is the proof. Tasks in the same phase can run in parallel unless "Needs" says otherwise.
+
+### Phase 1: decisions and research
+
+- [ ] **1.1 Confirm the Stripe design from Stripe's own docs.** Payment Link limit behaviour, fixed quantity, success URL, sandbox versus test mode, the restricted key permissions each script needs. Done when: `docs/decisions.md` records each answer with its doc URL.
+- [ ] **1.2 Confirm hosting.** Cloudflare Workers static assets or Pages for Astro today, the adapter, the per-file size limit, free-plan terms for commercial use, how headers are set. Done when: recorded in `docs/decisions.md` with URLs.
+- [ ] **1.3 Confirm Cal.com.** Paid bookings on the free plan, the HTML embed, an API to read event types, connecting Stripe in sandbox. Done when: recorded with URLs.
+- [ ] **1.4 Design survey.** Open each reference site in a real browser at 390 and 1440 wide. Done when: screenshots and a note per site (what to take, what to reject) are in `evidence/design-survey/`.
+- [ ] **1.5 Placeholder media.** Two or three stock dance clips whose licence allows commercial use. Done when: clips are in `media/source/` with each licence URL in `media/LICENCES.md`.
+- [ ] **1.6 Legal baseline.** What a workshop sale page must show for the Q1 default (seller identity, refund terms, privacy). Done when: assumptions are listed in `docs/decisions.md`, marked for the owner.
+
+### Phase 2: foundation and hardening
+
+- [ ] **2.1 Scaffold.** Astro with the Cloudflare adapter, TypeScript strict, npm, Node version pinned. Done when: `npm run build` passes on a clean clone.
+- [ ] **2.2 Static checks.** ESLint (Astro and strict typescript-eslint), Prettier, `astro check`. Done when: `npm run lint` and `npm run typecheck` pass and fail on a seeded error.
+- [ ] **2.3 Environment boundary.** `astro:env` schema, parsed once. Guard: production refuses test keys, everything else refuses live keys, and the Stripe account id must equal the pinned id. `.env.example` with names only. Done when: tests show the build failing for each wrong combination.
+- [ ] **2.4 Content schema.** Collections for workshops (slug, title, start with zone, duration, venue, price in minor units, currency, capacity, Stripe lookup key, status) and site (name, contact links, booking link). Placeholder content from Q2 and Q3. Done when: a table of invalid files is rejected by tests.
+- [ ] **2.5 Ports and offline mode.** `payments` and `booking` modules, each with a real and an offline implementation, chosen by one environment flag. `npm run dev:offline`. Needs: 2.3. Done when: an end-to-end test with all outside requests blocked loads the page and records zero blocked requests.
+- [ ] **2.6 Test runners and test lint.** Vitest with `@fast-check/vitest`; Playwright projects for offline desktop, offline phone (WebKit) and sandbox; traces and video on; axe; eslint-plugin-playwright and the Vitest plugin with the rules in gate 4; changed specs repeat 20 times. Done when: a seeded sleep, a seeded `only` and a seeded assertion-free test each fail lint.
+- [ ] **2.7 Mutation gate.** StrykerJS with the Vitest runner on `src/lib/**` and the endpoint, break threshold set, incremental mode for pull requests. Done when: deleting one assertion from a sample test drops the score and fails the run.
+- [ ] **2.8 Sabotage suite.** `scripts/sabotage/` with patches and `npm run sabotage`, which applies each patch and expects the end-to-end suite to fail. Start with three patches. Done when: the script reports every patch caught, and reports a failure when a patch is seeded that no test catches.
+- [ ] **2.9 `verify-workshop` skill.** A project skill in `.claude/skills/verify-workshop/` with Launch, Doctor, Drive, Evidence and Cleanup, plus a feature map with one file per feature. `npm run verify` runs every gate; `npm run doctor` says whether the local instance is worth driving. Done when: the skill has been run end to end once and its evidence survives cleanup.
+- [ ] **2.10 Motion freeze and filmstrips.** A test mode that freezes any scroll scene at a given progress, and `npm run filmstrip`, which writes a contact sheet per scene at five progress points for phone and desktop. Done when: filmstrips for a sample scene are byte-stable across two runs.
+- [ ] **2.11 Hooks and CI.** Git pre-commit (lint, typecheck, gitleaks). CI: lint, typecheck, unit, mutation (incremental), offline end-to-end, axe, Lighthouse budgets, build, `npm audit`. Dependency update bot. Needs: Q6. Done when: a pull request with a seeded secret and one with a seeded failing test are both blocked.
+- [ ] **2.12 Security headers.** Content security policy allowing only Stripe, Cal.com and our own origin, plus the standard headers. Done when: a test asserts the headers on a preview deploy and the page has no policy violations in the console.
+
+### Phase 3: design
+
+- [ ] **3.1 Three hero variants.** Stacked Poster, Field Film and Specimen Flood behind a picker on a `/lab` route that is excluded from production. Needs: 1.4, 1.5, 2.10. Done when: filmstrips of all three exist and the owner has picked one.
+- [ ] **3.2 `DESIGN.md`.** Tokens, type scale, spacing, motion spec (scenes, durations, eases), imagery rules, do and do not. Needs: 3.1. Done when: the file exists and every value in it is used by 3.3.
+- [ ] **3.3 Tokens in code.** CSS custom properties, self-hosted open-licence fonts with preload, fluid type scale. Done when: a test fails if a colour or font outside the tokens appears in the built CSS.
+- [ ] **3.4 Visual baselines.** Screenshots at 390, 768 and 1440 with motion frozen and video masked. Done when: baselines are committed and a seeded one-pixel layout change fails.
+
+### Phase 4: media
+
+- [ ] **4.1 Video pipeline.** `npm run media` (ffmpeg): phone and desktop renditions, no audio track, poster image, byte budgets. Done when: tests confirm no audio stream and fail on a clip over budget.
+- [ ] **4.2 Images.** Astro image component everywhere; alt text required by the schema. Done when: a content file without alt text fails the build.
+
+### Phase 5: page sections
+
+Every section task ends with offline end-to-end tests, axe, a visual baseline, a JavaScript-off check, a filmstrip where it moves, and one sabotage patch. Needs: 3.3.
+
+- [ ] **5.1 Shell.** Head, metadata, skip link, landmarks, footer.
+- [ ] **5.2 Hero.** Video with poster fallback, stacked kinetic headline, buy control. Done when: at 390 by 844 the buy control is inside the first screen at load, with JavaScript on and off.
+- [ ] **5.3 Workshop block.** Facts from the content file, price through `Intl`, date with zone, open, few-left and sold-out states. Needs: 6.1.
+- [ ] **5.4 About, gallery and marquee strips.**
+- [ ] **5.5 Private lessons.** Lazy Cal.com embed with a plain-link fallback. Needs: 6.10.
+- [ ] **5.6 Contact.** Email, WhatsApp and Instagram links. Done when: tests validate each link format.
+- [ ] **5.7 FAQ and policy pages.** Refund, privacy, terms, with placeholder text marked for the owner.
+- [ ] **5.8 Success, cancelled and not-found pages.**
+- [ ] **5.9 Motion layer.** Lenis (off for touch), SplitText reveals, marquee, mask reveals, reduced-motion versions through `gsap.matchMedia`, every scene registered with the freeze mode. Done when: the page is complete and sells with GSAP blocked.
+- [ ] **5.10 Search and sharing.** Event structured data, share image, sitemap, robots. Done when: a test parses the structured data and finds the same price and date as the content file.
+
+### Phase 6: payment, availability and booking
+
+- [ ] **6.1 Pure logic.** Money formatting, date formatting, `availability(state, now)`. Done when: unit and property tests pass and the mutation score meets the threshold.
+- [ ] **6.2 Offline payments.** Stateful fake adapter and fake checkout page with success, decline, cancel, expired and sold-out paths. Needs: 2.5.
+- [ ] **6.3 Stripe sync script.** Creates or updates product, price and Payment Link from the content file, keyed by lookup key. Dry-run diff by default. Sandbox by default; live needs an explicit flag and the pinned account id. Needs: 1.1. Done when: a second run changes nothing, against the fake and against the sandbox.
+- [ ] **6.4 Drift check.** `npm run stripe:verify` compares Stripe to the content file (name, amount, currency, limit, fixed quantity, success URL, active) and checks the account id. Done when: each field, changed by hand in the sandbox, makes the check fail.
+- [ ] **6.5 Contract suite.** One test file run against the fake and the sandbox adapters. Fixtures recorded from the sandbox. Done when: both runs pass, and a deliberate difference in the fake fails the suite.
+- [ ] **6.6 Availability endpoint.** Restricted read-only key, 60 second cache, typed response, structured log. On any failure it answers "unknown" and the buy control stays active. Done when: tests cover Stripe down, timeout and malformed data.
+- [ ] **6.7 Buy flow, offline.** Paid, declined, cancelled, sold out, two buyers at the last place, JavaScript off, slow network, endpoint down.
+- [ ] **6.8 Buy flow, sandbox.** Real hosted Checkout with test cards (success, decline, 3-D Secure), then an API check: session paid, amount, currency, link id, account id. Runs nightly and before release.
+- [ ] **6.9 Cap experiment.** In the sandbox, open two sessions at the last place and complete both. Done when: the result and any mitigation are recorded in `docs/decisions.md`.
+- [ ] **6.10 Cal.com.** Event type set up, offline stub, contract check on the real link, one sandbox booking recorded as evidence. Needs: 1.3.
+
+### Phase 7: whole-site verification
+
+- [ ] **7.1 Browser matrix.** Chromium, WebKit at phone size, Firefox. Instagram in-app browser on a real phone, by hand, with screenshots.
+- [ ] **7.2 Accessibility.** Zero axe violations in every state, keyboard path to buy, contrast of text over video, reduced motion, one manual screen-reader pass.
+- [ ] **7.3 Speed budgets.** Lighthouse CI on a phone profile: largest paint, layout shift, blocking time, script bytes, video bytes.
+- [ ] **7.4 Failure drills.** Block GSAP, video, the endpoint and Cal.com in turn, and go offline after load. Done when: the buy control reaches checkout in every drill.
+- [ ] **7.5 Flake audit.** Offline end-to-end suite 20 times. Done when: zero failures.
+- [ ] **7.6 Raise the bar.** Full mutation and sabotage runs; set thresholds two points under the measured score.
+- [ ] **7.7 Independent review.** Impeccable finish and motion reviewers on the filmstrips; another vendor's model reviews the test suite.
+- [ ] **7.8 Feature map pass.** Drive every feature in the `verify-workshop` map once and fix drift.
+
+### Phase 8: launch (needs the owner)
+
+- [ ] **8.1 Replace placeholders.** Brand, copy, footage, workshop facts. Done when: only content, media and token files changed, and baselines are re-approved.
+- [ ] **8.2 Stripe live.** Teacher's account activated, restricted keys, sync with the live flag, drift check on live, branding, receipts and owner notifications on.
+- [ ] **8.3 Deploy.** Production on Cloudflare, domain, redirects, headers checked on production.
+- [ ] **8.4 Live money test.** One real purchase and refund. Done when: the charge is on the pinned account and payouts are enabled.
+- [ ] **8.5 Production canary.** Scheduled check: page loads, buy link opens an active checkout with the expected name, amount and currency, endpoint healthy, drift check clean. Email on failure.
+- [ ] **8.6 Analytics and error reporting,** with a consent notice if the Q1 answer requires one.
+- [ ] **8.7 Handover page.** How to add a workshop, refund someone, see attendees and mark a workshop sold out.
+
+## Deferred until someone asks
+
+Webhook and custom confirmation email, accounts, database, admin screen, class packs, memberships, waitlist, CMS, newsletter, second language.
