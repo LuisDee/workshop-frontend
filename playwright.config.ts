@@ -19,7 +19,7 @@ function deviceOf(key: string) {
 }
 
 function iphoneProjects(): PlaywrightTestProject[] {
-  return IPHONES.flatMap(({ key }) => {
+  return IPHONES.flatMap((key) => {
     const device = deviceOf(key);
     const slug = slugOf(key);
     return [
@@ -45,7 +45,7 @@ function iphoneProjects(): PlaywrightTestProject[] {
   });
 }
 
-const androidProjects: PlaywrightTestProject[] = ANDROIDS.map(({ key }) => ({
+const androidProjects: PlaywrightTestProject[] = ANDROIDS.map((key) => ({
   name: `phone-${slugOf(key)}`,
   testDir: 'tests/e2e',
   use: { ...deviceOf(key) },
