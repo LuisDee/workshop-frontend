@@ -24,7 +24,7 @@ The owner answers these. Until then agents use the default and do not ask again.
 ## Architecture
 
 - **Site.** Astro, static output, TypeScript strict. One server endpoint for availability, deployed on Cloudflare.
-- **Payment.** A Stripe Payment Link. The buy control is a plain link. Stripe hosts the checkout, sends the receipt and holds the attendee list.
+- **Payment.** A Stripe Payment Link. The buy control is a plain link. Stripe hosts the checkout and holds the attendee list. It emails a receipt only once "Successful payments" is switched on and the business support details are set (task 8.2); a sandbox never sends one. Confirmed facts and their sources are in `docs/decisions/stripe.md`.
 - **Capacity.** The Payment Link's payment limit, with quantity fixed at 1.
 - **Private lessons.** A Cal.com embed with a plain-link fallback.
 - **Contact.** Email, WhatsApp and Instagram links. No form.
@@ -39,7 +39,7 @@ Every outside dependency sits behind one module with two implementations, the re
 
 | # | Critical piece | What proves it |
 |---|---|---|
-| 1 | Money path: buy, pay, confirmed | End-to-end run through real hosted Checkout in the sandbox, then an API check that the session is paid, for the expected amount and currency, on the expected link (6.8) |
+| 1 | Money path: buy, pay, confirmed | Stripe states that hosted Checkout resists automation, so the proof is layered: every flow automated against the fake (6.7); the real link's price, product, account and settings asserted through the API (6.4); one trial of a browser run through sandbox Checkout, kept nightly only if it proves stable (6.8); otherwise a recorded manual run before each release, then the API check that the session is paid for the expected amount, currency, link and account |
 | 2 | Routing: the money lands in the right account | Account id pinned per environment and asserted at build, in the drift check and in the canary (2.3, 6.4, 8.5). One real purchase and refund at launch (8.4) |
 | 3 | Stripe objects match the content file | Sync script is the only writer and is idempotent (6.3). Drift check compares Stripe to the file (6.4) |
 | 4 | Test and live never mix | Key-mode guard fails the build (2.3) |
@@ -94,18 +94,18 @@ Each task is one branch and one pull request. "Done when" is the proof. Tasks in
 
 ### Phase 1: decisions and research
 
-- [ ] **1.1 Confirm the Stripe design from Stripe's own docs.** Payment Link limit behaviour, fixed quantity, success URL, sandbox versus test mode, the restricted key permissions each script needs. Done when: `docs/decisions.md` records each answer with its doc URL.
-- [ ] **1.2 Confirm hosting.** Cloudflare Workers static assets or Pages for Astro today, the adapter, the per-file size limit, free-plan terms for commercial use, how headers are set. Done when: recorded in `docs/decisions.md` with URLs.
+- [x] **1.1 Confirm the Stripe design from Stripe's own docs.** Payment Link limit behaviour, fixed quantity, success URL, sandbox versus test mode, the restricted key permissions each script needs. Done when: `docs/decisions/<topic>.md` records each answer with its doc URL.
+- [ ] **1.2 Confirm hosting.** Cloudflare Workers static assets or Pages for Astro today, the adapter, the per-file size limit, free-plan terms for commercial use, how headers are set. Done when: recorded in `docs/decisions/<topic>.md` with URLs.
 - [ ] **1.3 Confirm Cal.com.** Paid bookings on the free plan, the HTML embed, an API to read event types, connecting Stripe in sandbox. Done when: recorded with URLs.
 - [ ] **1.4 Design survey.** Open each reference site in a real browser at 390 and 1440 wide. Done when: screenshots and a note per site (what to take, what to reject) are in `evidence/design-survey/`.
 - [ ] **1.5 Placeholder media.** Two or three stock dance clips whose licence allows commercial use. Done when: clips are in `media/source/` with each licence URL in `media/LICENCES.md`.
-- [ ] **1.6 Legal baseline.** What a workshop sale page must show for the Q1 default (seller identity, refund terms, privacy). Done when: assumptions are listed in `docs/decisions.md`, marked for the owner.
+- [ ] **1.6 Legal baseline.** What a workshop sale page must show for the Q1 default (seller identity, refund terms, privacy). Done when: assumptions are listed in `docs/decisions/<topic>.md`, marked for the owner.
 
 ### Phase 2: foundation and hardening
 
 - [ ] **2.1 Scaffold.** Astro with the Cloudflare adapter, TypeScript strict, npm, Node version pinned. Done when: `npm run build` passes on a clean clone.
 - [ ] **2.2 Static checks.** ESLint (Astro and strict typescript-eslint), Prettier, `astro check`. Done when: `npm run lint` and `npm run typecheck` pass and fail on a seeded error.
-- [ ] **2.3 Environment boundary.** `astro:env` schema, parsed once. Guard: production refuses test keys, everything else refuses live keys, and the Stripe account id must equal the pinned id. `.env.example` with names only. Done when: tests show the build failing for each wrong combination.
+- [ ] **2.3 Environment boundary.** `astro:env` schema, parsed once. Guard: production refuses test keys, everything else refuses live keys (`sk_`, `rk_` and `pk_` prefixes all checked), and the Stripe account id, read from the account call, must equal the pinned id. `.env.example` with names only. Done when: tests show the build failing for each wrong combination.
 - [ ] **2.4 Content schema.** Collections for workshops (slug, title, start with zone, duration, venue, price in minor units, currency, capacity, Stripe lookup key, status) and site (name, contact links, booking link). Placeholder content from Q2 and Q3. Done when: a table of invalid files is rejected by tests.
 - [ ] **2.5 Ports and offline mode.** `payments` and `booking` modules, each with a real and an offline implementation, chosen by one environment flag. `npm run dev:offline`. Needs: 2.3. Done when: an end-to-end test with all outside requests blocked loads the page and records zero blocked requests.
 - [ ] **2.6 Test runners and test lint.** Vitest with `@fast-check/vitest`; Playwright projects for offline desktop, offline phone (WebKit) and sandbox; traces and video on; axe; eslint-plugin-playwright and the Vitest plugin with the rules in gate 4; changed specs repeat 20 times. Done when: a seeded sleep, a seeded `only` and a seeded assertion-free test each fail lint.
@@ -139,7 +139,7 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 - [ ] **5.5 Private lessons.** Lazy Cal.com embed with a plain-link fallback. Needs: 6.10.
 - [ ] **5.6 Contact.** Email, WhatsApp and Instagram links. Done when: tests validate each link format.
 - [ ] **5.7 FAQ and policy pages.** Refund, privacy, terms, with placeholder text marked for the owner.
-- [ ] **5.8 Success, cancelled and not-found pages.**
+- [ ] **5.8 Success, cancelled and not-found pages.** The success page only thanks the buyer and points to the Stripe receipt: a session id in the URL proves nothing, so it never shows a "paid" state.
 - [ ] **5.9 Motion layer.** Lenis (off for touch), SplitText reveals, marquee, mask reveals, reduced-motion versions through `gsap.matchMedia`, every scene registered with the freeze mode. Done when: the page is complete and sells with GSAP blocked.
 - [ ] **5.10 Search and sharing.** Event structured data, share image, sitemap, robots. Done when: a test parses the structured data and finds the same price and date as the content file.
 
@@ -147,13 +147,13 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 
 - [ ] **6.1 Pure logic.** Money formatting, date formatting, `availability(state, now)`. Done when: unit and property tests pass and the mutation score meets the threshold.
 - [ ] **6.2 Offline payments.** Stateful fake adapter and fake checkout page with success, decline, cancel, expired and sold-out paths. Needs: 2.5.
-- [ ] **6.3 Stripe sync script.** Creates or updates product, price and Payment Link from the content file, keyed by lookup key. Dry-run diff by default. Sandbox by default; live needs an explicit flag and the pinned account id. Needs: 1.1. Done when: a second run changes nothing, against the fake and against the sandbox.
-- [ ] **6.4 Drift check.** `npm run stripe:verify` compares Stripe to the content file (name, amount, currency, limit, fixed quantity, success URL, active) and checks the account id. Done when: each field, changed by hand in the sandbox, makes the check fail.
+- [ ] **6.3 Stripe sync script.** Creates or updates product, price and Payment Link from the content file, keyed by lookup key. Sets `automatic_tax` explicitly, `after_completion` redirect, `inactive_message`, quantity 1 with no `adjustable_quantity`, and the payment limit. Uses the restricted-key table in `docs/decisions/stripe.md` section 4 and records every permission error it meets. Dry-run diff by default. Sandbox by default; live needs an explicit flag and the pinned account id. Needs: 1.1. Done when: a second run changes nothing, against the fake and against the sandbox.
+- [ ] **6.4 Drift check.** `npm run stripe:verify` compares Stripe to the content file (name, amount, currency, limit, fixed quantity, success URL, inactive message, automatic tax, active) and checks the account id. Done when: each field, changed by hand in the sandbox, makes the check fail.
 - [ ] **6.5 Contract suite.** One test file run against the fake and the sandbox adapters. Fixtures recorded from the sandbox. Done when: both runs pass, and a deliberate difference in the fake fails the suite.
-- [ ] **6.6 Availability endpoint.** Restricted read-only key, 60 second cache, typed response, structured log. On any failure it answers "unknown" and the buy control stays active. Done when: tests cover Stripe down, timeout and malformed data.
+- [ ] **6.6 Availability endpoint.** Restricted key with Payment Links read only; places left is `limit - count` from the link object, 60 second cache, typed response, structured log. On any failure it answers "unknown" and the buy control stays active. Done when: tests cover Stripe down, timeout and malformed data.
 - [ ] **6.7 Buy flow, offline.** Paid, declined, cancelled, sold out, two buyers at the last place, JavaScript off, slow network, endpoint down.
-- [ ] **6.8 Buy flow, sandbox.** Real hosted Checkout with test cards (success, decline, 3-D Secure), then an API check: session paid, amount, currency, link id, account id. Runs nightly and before release.
-- [ ] **6.9 Cap experiment.** In the sandbox, open two sessions at the last place and complete both. Done when: the result and any mitigation are recorded in `docs/decisions.md`.
+- [ ] **6.8 Buy flow, sandbox.** Real hosted Checkout with test cards (success, decline, 3-D Secure), then an API check: session paid, amount, currency, link id, account id. Stripe says Checkout has measures against automated testing (`docs/decisions/stripe.md` section 5), so start with one trial run, reviewed by hand, and record what happens. If it is stable over 20 runs, keep it nightly and before release. If it is blocked or flaky, this task becomes a scripted manual run with screen recording before each release plus the API check, and the automated flows stay on the fake (6.2).
+- [ ] **6.9 Cap experiment.** In the sandbox, open two sessions at the last place and complete both, in two real browsers by hand if automation is blocked. Also time how long `restrictions.completed_sessions.count` takes to rise after a payment. Until this reports, the page says "limited places" and never an exact number left. Done when: the result and any mitigation are recorded in `docs/decisions/<topic>.md`.
 - [ ] **6.10 Cal.com.** Event type set up, offline stub, contract check on the real link, one sandbox booking recorded as evidence. Needs: 1.3.
 
 ### Phase 7: whole-site verification
@@ -170,7 +170,7 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 ### Phase 8: launch (needs the owner)
 
 - [ ] **8.1 Replace placeholders.** Brand, copy, footage, workshop facts. Done when: only content, media and token files changed, and baselines are re-approved.
-- [ ] **8.2 Stripe live.** Teacher's account activated, restricted keys, sync with the live flag, drift check on live, branding, receipts and owner notifications on.
+- [ ] **8.2 Stripe live.** Teacher's account activated, restricted keys, sync with the live flag, drift check on live, branding, "Successful payments" receipts and business support details on, owner notifications on.
 - [ ] **8.3 Deploy.** Production on Cloudflare, domain, redirects, headers checked on production.
 - [ ] **8.4 Live money test.** One real purchase and refund. Done when: the charge is on the pinned account and payouts are enabled.
 - [ ] **8.5 Production canary.** Scheduled check: page loads, buy link opens an active checkout with the expected name, amount and currency, endpoint healthy, drift check clean. Email on failure.
