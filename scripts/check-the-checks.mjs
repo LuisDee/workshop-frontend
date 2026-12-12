@@ -56,6 +56,15 @@ const MUTATION_FAULTS = [
     expect: 'src/lib/price.ts',
   },
   {
+    name: 'fixed bar covers the title and buy link',
+    file: 'src/pages/index.astro',
+    edit: {
+      from: '<main>',
+      to: '<main>\n      <div style="position:fixed;top:0;left:0;right:0;height:100vh;z-index:9"></div>',
+    },
+    command: 'test:e2e',
+  },
+  {
     name: 'schema tests lose their assertions',
     file: 'tests/unit/content-schema.test.ts',
     content:

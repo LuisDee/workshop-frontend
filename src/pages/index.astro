@@ -79,8 +79,18 @@ const early = earlyBird
       </p>
       <p>{price(workshop.price)}</p>
       {early && <p>{early}</p>}
+      <p>
+        <a data-testid="buy-link" href="#motion-sample">
+          Buy a ticket
+        </a>
+      </p>
       <p>This page is a placeholder while the site is built.</p>
-      <section class="sample" data-scene="sample" aria-label="Motion sample">
+      <section
+        id="motion-sample"
+        class="sample"
+        data-scene="sample"
+        aria-label="Motion sample"
+      >
         <div class="sample__stage">
           <div class="sample__bar" data-bar data-testid="sample-bar"></div>
           <div class="sample__card" data-card data-testid="sample-card">
