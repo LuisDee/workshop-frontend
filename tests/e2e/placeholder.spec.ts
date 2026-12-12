@@ -69,23 +69,22 @@ function money(minorUnits: number, currency: string) {
   return `${symbols[currency] ?? ''}${whole}.${cents}`;
 }
 
+const earlyBirdLine = file.earlyBird
+  ? `Early bird ${money(file.earlyBird.price, file.currency)} until ${longDate(file.earlyBird.deadline.at)}, ${clock(file.earlyBird.deadline.at)}`
+  : '';
+
 test('the page shows the workshop facts from the content file', async ({
   page,
 }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(file.title);
-  const text = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
+  const text = (await page.getByRole('main').innerText()).replace(/\s+/g, ' ');
   expect(text).toContain(
     `${longDate(file.start.at)}, ${clock(file.start.at)} to ${clock(file.end.at)} (${file.start.zone})`,
   );
   expect(text).toContain(money(file.price, file.currency));
-  if (file.earlyBird) {
-    expect(text).toContain(
-      `Early bird ${money(file.earlyBird.price, file.currency)} until ${longDate(file.earlyBird.deadline.at)}, ${clock(file.earlyBird.deadline.at)}`,
-    );
-  } else {
-    expect(text).not.toContain('Early bird');
-  }
+  expect(text.includes('Early bird')).toBe(file.earlyBird !== undefined);
+  expect(text).toContain(earlyBirdLine);
 });
 
 test('the page has no accessibility violations', async ({ page }) => {

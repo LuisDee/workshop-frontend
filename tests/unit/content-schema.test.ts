@@ -517,21 +517,33 @@ function project(parsed: ReturnType<typeof workshopSchema.parse>): Json {
   };
 }
 
+const fixedOffsetWorkshop = rawWorkshop
+  .filter(({ offsetMinutes }) => offsetMinutes !== undefined)
+  .map(({ raw, offsetMinutes }) => ({
+    raw,
+    offsetMinutes: offsetMinutes ?? 0,
+  }));
+
 test.prop([rawWorkshop])(
   'any valid file parses, keeps its facts and round-trips',
-  ({ raw, offsetMinutes }) => {
+  ({ raw }) => {
     const parsed = workshopSchema.parse(raw);
     expect(project(parsed)).toEqual(raw);
     expect(workshopSchema.parse(project(parsed))).toEqual(parsed);
     expect(parsed.end.epoch).toBeGreaterThan(parsed.start.epoch);
-    if (offsetMinutes !== undefined) {
-      const [date, time] = parsed.start.at.split('T') as [string, string];
-      const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-      const [h, min] = time.split(':').map(Number) as [number, number];
-      expect(parsed.start.epoch).toBe(
-        Date.UTC(y, m - 1, d, h, min) / 1000 - offsetMinutes * 60,
-      );
-    }
+  },
+);
+
+test.prop([fixedOffsetWorkshop])(
+  'a zone with a fixed UTC offset gives the epoch seconds of its wall clock',
+  ({ raw, offsetMinutes }) => {
+    const parsed = workshopSchema.parse(raw);
+    const [date, time] = parsed.start.at.split('T') as [string, string];
+    const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+    const [h, min] = time.split(':').map(Number) as [number, number];
+    expect(parsed.start.epoch).toBe(
+      Date.UTC(y, m - 1, d, h, min) / 1000 - offsetMinutes * 60,
+    );
   },
 );
 
