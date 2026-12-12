@@ -33,7 +33,9 @@ Run `fleet` from the overseer's own pane; new panes split inside that window. Gl
    hold for every task live in the session-start note (`USAGE` in `board`), not in briefs.
 2. `fleet up <Name> <colour>`, then `fleet assign <Name> <task> <playbook>`. Research tasks use `investigation`
    with the waiver `no-comments`. Code tasks use `feature` or `bug-fix`.
-3. `env BOARD_AS=Overseer board wait 1500` as a background command. It sleeps on the file's size, so waiting
+3. `env BOARD_AS=Overseer board read`, handle what it prints, then `env BOARD_AS=Overseer board wait 3600` as a
+   background command. Reading first matters: a post that arrived while you were busy would otherwise end the
+   next wait at once and cost a turn for work already done. It sleeps on the file's size, so waiting
    costs no tokens, and it ends when a pane posts to Overseer.
 4. On `done`: `comply report <Name>`, then check the pull request yourself from a clean clone. Run what the brief's
    "Done when" says, check registry facts against the registry, read the diff. Merge only then. Panes never merge.
