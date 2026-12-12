@@ -5,16 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * @typedef {{ name: string; script: string; setup?: string; changes?: string[] }} Gate
- *
- * `changes` is a list of git pathspecs. A gate that has it has work to do only
- * when the pull request touches one of them; a gate without it always runs.
  */
 
-/** The branch every diff-based gate compares against. CI sets GATES_BASE to the pull request's base branch. */
 export const BASE = process.env.GATES_BASE ?? 'origin/main';
-/** The files the incremental mutation gate looks at. */
 export const MUTATION_PATHSPEC = 'src/lib';
-/** The folder the flake gate looks at, and the files in it it repeats. */
 export const FLAKE_PATHSPEC = 'tests';
 export const TEST_FILE = /^tests\/.+\.(spec|test)\.ts$/;
 
@@ -52,9 +46,6 @@ export function matrixJson(gates) {
 }
 
 /**
- * Files changed against the base branch under the pathspecs, or null when git
- * cannot say (no `origin/main`, no repository).
- *
  * @param {readonly string[]} pathspecs
  * @returns {string[] | null}
  */
@@ -69,12 +60,6 @@ export function changedAgainstBase(pathspecs) {
 }
 
 /**
- * A gate without `changes` always has work. One with `changes` has work when
- * the diff against the base touches them, and also when git cannot tell: a gate
- * that cannot see its diff runs rather than skips. On a push to main the diff
- * against origin/main is empty, but so is the diff the gate's own script reads,
- * so skipping there loses nothing the pull request did not already check.
- *
  * @param {Gate} gate
  * @param {(pathspecs: readonly string[]) => string[] | null} [diff]
  * @returns {boolean}
