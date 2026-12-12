@@ -1,0 +1,82 @@
+---
+name: fleet
+description: Run this repo's build as an overseer session with Sonnet panes. Launch panes, assign /start-task work, pass messages on the shared board, and gate pull requests on playbook evidence.
+disable-model-invocation: true
+---
+
+# Fleet
+
+One overseer session thinks, assigns, checks and merges. Sonnet panes in the same WezTerm window do the work,
+each in its own git worktree, each task started with `/start-task` and a brief. Three tools in this folder:
+
+| Tool | What it does |
+|---|---|
+| `fleet` | `up <Name> <colour>` splits a pane, makes the worktree, starts Sonnet, runs `/color` and tints the background. `assign <Name> <task> <playbook> [waive]` clears the session and types `/start-task` with the brief. `say`, `look`, `paint`, `down`. |
+| `board` | The shared message board. `post`, `read`, `wait`, `tail`, and `hook` for the pane hooks. |
+| `comply` | `report [Name]` lists what each pane has and has not done since its assignment. `gate` is the pane hook that refuses bad Agent calls and early pull requests. |
+
+`pane-settings.json` wires `board hook` and `comply gate` into each pane with `claude --settings`.
+
+## Set up
+
+The tools run from a fleet home outside the repo, which also holds state, briefs and raw media:
+
+    mkdir -p ~/dev/workshop-fleet/briefs
+    for f in board comply fleet pane-settings.json; do ln -sf "$PWD/.claude/skills/fleet/$f" ~/dev/workshop-fleet/$f; done
+
+Run `fleet` from the overseer's own pane; new panes split inside that window. Gleipnir must be installed
+(`~/dev/gleipnir`): `comply` reads each playbook's steps with Gleipnir's own parser, `tools/trial.py`.
+
+## The loop
+
+1. Write `briefs/<task>.md`: outcome, "Done when" as the whole bar, scope in and out. Under 40 lines. Rules that
+   hold for every task live in the session-start note (`USAGE` in `board`), not in briefs.
+2. `fleet up <Name> <colour>`, then `fleet assign <Name> <task> <playbook>`. Research tasks use `investigation`
+   with the waiver `no-comments`. Code tasks use `feature` or `bug-fix`.
+3. `env BOARD_AS=Overseer board wait 1500` as a background command. It sleeps on the file's size, so waiting
+   costs no tokens, and it ends when a pane posts to Overseer.
+4. On `done`: `comply report <Name>`, then check the pull request yourself from a clean clone. Run what the brief's
+   "Done when" says, check registry facts against the registry, read the diff. Merge only then. Panes never merge.
+5. On `blocked`, `ask` or `idle`: `fleet look <Name>`, answer with `fleet say <Name> <text>`.
+6. When a pane deviates, find why and change `comply`, `board` or the brief template so the next pane cannot.
+   Add a test for the new rule in `test_comply.py` or `test_board.py`.
+
+## Board rules
+
+- One append-only file, one line per post: time, from, to, kind, task, text. Kinds: `claim done blocked ask answer note idle`.
+- A post is 240 characters at most and points at evidence (path, commit, link). It never carries content.
+- Each reader has a cursor. A read returns only unread posts addressed to that reader or to `all`.
+- Delivery is by hook, on a tool call the pane was making anyway. A pane never polls. With nothing unread the
+  hook prints nothing. Subagents are skipped so they cannot consume the pane's posts.
+- A pane that stops with unread posts is held until it handles them. A pane that stops mid-task without a
+  `done`, `blocked` or `ask` post is reported to Overseer as `idle`, once.
+- `fleet say` posts and then types one word into the pane, which wakes an idle pane; the hook delivers the post.
+
+## What the gate refuses
+
+- An Agent call with no `subagent_type`, without the `worker.md` first line, or on a model above Sonnet.
+- `gh pr create` until: the task's playbook and Opening a PR were read to the last line; a task list file
+  exists in `state/tasklists/`; every skill and agent the playbook's steps name was opened or started;
+  `comment-sicko` ran; a reviewer seat (`codex exec` or `agy --print`) ran; `npm run verify` ran after the last
+  edit (once the script exists); the title is `type(scope): subject`; the body has only the worker.md headings.
+- Draft pull requests, `gh pr merge`, a push to `main`, a force-push without a lease, and credit lines.
+- A waiver is the fifth field of an assignment (`fleet assign ... <a,b>`). `+name` makes a conditional step binding.
+
+## What was measured (2026-12-12)
+
+- A post made while a headless session was inside a tool call reached the model on that call's result, in the
+  same number of turns as a run with no post (2 and 2). Input tokens were 92,080 with the post and 92,090
+  without, so the post's cost is below run-to-run noise. A cross-session message to an idle session starts a
+  new turn instead, which re-reads the whole context.
+- 16 board tests and 17 gate tests pass: `python3 -m unittest test_board test_comply` in this folder. They cover
+  200 concurrent posts with none lost or torn, and concurrent readers never receiving the same post.
+- Six panes ran under it at once. The first two pull requests (tasks 1.1 and 2.1) reached the gate with every
+  playbook step evidenced, and both held up when the overseer rebuilt and re-checked them from a clean clone.
+
+## Known limits
+
+- Panes have no task tool, so the task list is a file. The gate checks the file exists, not that ticks are true.
+- The gate proves a skill was opened, not that it was followed. The overseer's own check of the result is the
+  real proof.
+- `/clear` on assign forgets the session colour, so `fleet assign` sets it again.
+- Ponytail is switched off in panes (`pane-settings.json`): its least-code rule fights this repo's testing bar.

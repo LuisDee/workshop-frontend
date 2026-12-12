@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""Does a pane follow its /start-task playbook? Evidence is tool calls in its transcripts, never its prose.
+
+  comply report [Name]     what each pane has and has not done since its current assignment
+  comply gate              PreToolUse hook: refuses an Agent call or a pull request that breaks the rules
+
+What a playbook requires is read from the playbook itself with Gleipnir's own step parser (tools/trial.py),
+so a change to a playbook changes the check with it.
+"""
+import glob, importlib.util, json, os, re, sys
+
+FLEET = os.path.dirname(os.path.abspath(__file__))
+STATE = os.environ.get("BOARD_DIR", os.path.join(FLEET, "state"))
+GLEIPNIR = os.path.expanduser("~/dev/gleipnir")
+spec = importlib.util.spec_from_file_location("trial", os.path.join(GLEIPNIR, "tools", "trial.py"))
+trial = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(trial)
+AGENT_TOOLS = ("Agent", "Task")
+WORKER = re.compile(r"Read \S*/start-task/worker\.md before anything else\.")
+COSTLY = ("opus", "fable")
+
+
+def rows(name):
+    try:
+        return [l.rstrip("\n").split("\t") for l in open(os.path.join(STATE, name)) if l.strip()]
+    except FileNotFoundError:
+        return []
+
+
+def assignment(pane):
+    mine = [r for r in rows("assignments.tsv") if r[1] == pane]
+    return dict(zip(("since", "pane", "task", "playbook", "waive"), mine[-1] + [""])) if mine else None
+
+
+def project_dir(worktree):
+    return os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", worktree))
+
+
+def calls(project, since):
+    """Every tool call under a project folder since a time, oldest first: (time, is_subagent, name, input)."""
+    out, tokens, peak = [], 0, 0
+    for path in glob.glob(os.path.join(project, "**", "*.jsonl"), recursive=True):
+        sub = "/subagents/" in path
+        for line in open(path, errors="replace"):
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            m = d.get("message")
+            if not isinstance(m, dict) or m.get("role") != "assistant" or (d.get("timestamp") or "") < since:
+                continue
+            u = m.get("usage") or {}
+            tokens += u.get("output_tokens") or 0
+            if not sub:
+                peak = max(peak, sum(u.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")))
+            for c in m.get("content") or []:
+                if isinstance(c, dict) and c.get("type") == "tool_use":
+                    out.append((d.get("timestamp") or "", sub or bool(d.get("isSidechain")), c.get("name"), c.get("input") or {}))
+    return sorted(out, key=lambda c: c[0]), tokens, peak
+
+
+def evidence(found, playbook, waive=(), has_verify=True, tasklist=True):
+    """What the tool calls prove, and what the playbook's steps name that nothing proves."""
+    opened, full, agents, bad_agents = set(), set(), [], []
+    seat = 0
+    last_edit = last_verify = last_sicko = -1
+    for i, (_, sub, name, inp) in enumerate(found):
+        text = json.dumps(inp)
+        if name in ("Read", "Bash", "Grep", "Glob"):
+            opened |= set(re.findall(r"skills/([\w-]+)/SKILL\.md", text))
+        if name == "Read" and (m := re.search(r"/playbooks/([\w-]+)\.md$", str(inp.get("file_path")))):
+            lines = sum(1 for _ in open(trial.PLAYBOOKS / f"{m.group(1)}.md")) if (trial.PLAYBOOKS / f"{m.group(1)}.md").exists() else 0
+            if not inp.get("offset") and (not inp.get("limit") or inp["limit"] >= lines):
+                full.add(m.group(1))
+        if name in AGENT_TOOLS:
+            kind = inp.get("subagent_type")
+            agents.append(kind or "untyped")
+            if kind == "comment-sicko":
+                last_sicko = i
+            why = agent_fault(inp)
+            if why:
+                bad_agents.append(why)
+        path = str(inp.get("file_path"))
+        if name in ("Edit", "Write") and "/evidence/" not in path and "/tasklists/" not in path:
+            last_edit = i
+        if name == "Bash":
+            cmd = str(inp.get("command"))
+            seat += bool(re.search(r"\b(codex exec|agy --print)\b", cmd))
+            if re.search(r"\bnpm run verify\b", cmd):
+                last_verify = i
+    printed = {"unslop"}  # the /start-task hub carries it
+    for b in full:
+        printed |= set(trial.printed_in(trial.PLAYBOOKS / f"{b}.md"))
+    if "prior-art-scout" in agents:
+        printed.add("prior-art")
+    missing = []
+    for sid, text in trial.steps_of(playbook):
+        named = re.sub(r"before step \d+'s [^.]*\.", "", text)
+        for ref in trial.refs(named):
+            if text.startswith("If ") and "+" + ref not in waive:
+                continue  # a conditional step binds only when the assignment asks for it with +name
+            if ref == "control-*":
+                ok = opened & {"control-ui", "control-cli"}
+            elif ref.startswith("playbook:"):
+                ok = ref[9:] in full
+            elif ref in trial.AGENTS:
+                ok = ref in agents
+            else:
+                ok = ref in opened or ref in printed  # the seat and comment-sicko are checked on their own below
+            if not ok and ref not in waive and ref.replace("playbook:", "") not in waive:
+                missing.append(f"step {sid}: {ref}")
+    hard = []
+    for book in dict.fromkeys((playbook, "opening-a-pr")):  # every task ends in a pull request, whatever its playbook
+        if book not in full:
+            hard.append(f"the {book} playbook was not read to its last line")
+    if not tasklist:
+        hard.append("no task list was written to the fleet's tasklists folder")
+    if "comment-sicko" not in agents and "no-comments" not in waive:
+        hard.append("comment-sicko never ran (no-comments step)")
+    if not seat and "cross-review" not in waive:
+        hard.append("no reviewer seat ran (codex exec or agy --print)")
+    if has_verify and last_verify < last_edit and "verify" not in waive:
+        hard.append("`npm run verify` has not run since the last edit")
+    return dict(missing=list(dict.fromkeys(missing)), hard=hard, agents=agents, bad_agents=bad_agents, opened=sorted(opened),
+                books=sorted(full), seat=seat, tasks=tasklist, edits_after_sicko=sum(c[2] in ("Edit", "Write") for c in found[last_sicko + 1:]) if last_sicko >= 0 else None)
+
+
+def tasklist(pane, since):
+    """Panes have no task tool, so the list is a file the overseer can read. It counts once touched since the assignment."""
+    import datetime
+    try:
+        changed = datetime.datetime.fromtimestamp(os.path.getmtime(os.path.join(STATE, "tasklists", pane + ".md")), datetime.UTC)
+    except OSError:
+        return False
+    return changed.strftime("%Y-%m-%dT%H:%M:%SZ") >= since
+
+
+def has_verify(folder):
+    try:
+        return "verify" in json.load(open(os.path.join(folder, "package.json"))).get("scripts", {})
+    except (OSError, ValueError):
+        return False
+
+
+def agent_fault(inp):
+    if not inp.get("subagent_type"):
+        return "an Agent call must name subagent_type: gleipnir-agent for code or helper work, prior-art-scout, comment-sicko"
+    if not WORKER.match((inp.get("prompt") or "").lstrip()):
+        return "the first line of an agent's kickoff must be: Read ~/.claude/skills/start-task/worker.md before anything else."
+    if any(m in str(inp.get("model") or "").lower() for m in COSTLY):
+        return "subagents run on sonnet (or haiku): drop the model override"
+    return None
+
+
+HEADINGS = ["Why", "What changed", "Scope", "Tradeoffs", "Blast Radius", "Verification"]
+
+
+def body_fault(cmd, cwd):
+    """The pull request's title and body, read from the command: the format worker.md sets."""
+    body = cmd
+    if m := re.search(r"--body-file[= ]+(\S+)", cmd):
+        try:
+            body = open(os.path.join(cwd, os.path.expanduser(m.group(1).strip("'\"")))).read()
+        except OSError:
+            return None
+    heads = re.findall(r"(?:^|['\"])## +(.+?) *$", body, re.M)
+    order = [h for h in HEADINGS if h in heads]
+    if not heads or heads != order or "Why" not in heads or "Verification" not in heads:
+        return "the pull request body takes these `##` headings, in this order, empty ones dropped, and no others: " + ", ".join(HEADINGS) + ". Why and Verification are never empty."
+    if m and len(body.splitlines()) > 40:
+        return "the pull request body is 40 lines at most; link to longer evidence"
+    if (t := re.search(r"--title[= ]+(['\"])(.+?)\1", cmd)) and not re.match(r"[a-z]+(\([^)]+\))?!?: \S", t.group(2)):
+        return "the pull request title is `type(scope): subject`"
+    return None
+
+
+def deny(reason):
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                             "permissionDecisionReason": "Fleet gate: " + reason}}))
+
+
+def gate():
+    event = json.load(sys.stdin)
+    pane = os.environ.get("BOARD_AS")
+    name, inp = event.get("tool_name"), event.get("tool_input") or {}
+    if not pane:
+        return
+    if name in AGENT_TOOLS:
+        if why := agent_fault(inp):
+            deny(why)
+        return
+    cmd = str(inp.get("command")) if name == "Bash" else ""
+    if re.search(r"Co-Authored-By|Generated with", cmd) and re.search(r"\bgit\b.*\bcommit\b|\bgh pr\b", cmd, re.S):
+        return deny("no model or tool credit in a commit or a pull request")
+    if re.search(r"\bgh pr merge\b|\bgit push\b[^\n;&|]*\b(main|master)\b|\bgit push\b[^\n;&|]*--force(?!-with-lease)", cmd):
+        return deny("panes never merge, never push to main, never force-push without a lease. The overseer merges.")
+    if not re.search(r"\bgh pr create\b", cmd):
+        return
+    if "--draft" in cmd:
+        return deny("open the pull request ready for review, never as a draft")
+    if why := body_fault(cmd, event.get("cwd") or "."):
+        return deny(why)
+    job = assignment(pane)
+    if not job:
+        return deny("this pane has no assignment on record; ask Overseer on the board")
+    project = os.path.dirname(event.get("transcript_path") or "").split("/subagents")[0]
+    project = project if os.path.basename(project).startswith("-") else os.path.dirname(project)
+    found, _, _ = calls(project, job["since"])
+    ev = evidence(found, job["playbook"], job["waive"].split(","), has_verify(event.get("cwd") or "."), tasklist(pane, job["since"]))
+    problems = ev["hard"] + ev["missing"]
+    if problems:
+        deny("the pull request waits for these. Do each one, do not argue with the gate. If one truly does not apply, "
+             "post `ask` to Overseer for a waiver.\n- " + "\n- ".join(problems))
+
+
+def report(only=None):
+    for name, colour, pane_id, session, worktree in rows("panes.tsv"):
+        if only and name != only:
+            continue
+        job = assignment(name)
+        if not job:
+            print(f"{name}: no assignment")
+            continue
+        found, tokens, peak = calls(project_dir(worktree), job["since"])
+        ev = evidence(found, job["playbook"], job["waive"].split(","), has_verify(worktree), tasklist(name, job["since"]))
+        kinds = {k: ev["agents"].count(k) for k in dict.fromkeys(ev["agents"])}
+        print(f"{name} task {job['task']} ({job['playbook']}) since {job['since']}: {len(found)} calls, {tokens // 1000}k out, context peak {peak // 1000}k")
+        print(f"  playbooks read in full: {', '.join(ev['books']) or 'none'} | task list: {ev['tasks']} | agents: {kinds or 'none'} | seat runs: {ev['seat']} | edits after comment-sicko: {ev['edits_after_sicko']}")
+        for p in ev["hard"] + ev["missing"] + ev["bad_agents"]:
+            print(f"  MISSING {p}")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["gate"]:
+        gate()
+    elif sys.argv[1:2] == ["report"]:
+        report(sys.argv[2] if len(sys.argv) > 2 else None)
+    else:
+        sys.exit(__doc__)

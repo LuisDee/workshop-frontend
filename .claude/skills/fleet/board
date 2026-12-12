@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Shared message board for a fleet of Claude Code panes. One append-only file, one line per post.
+
+  board post <to> <kind> <task> <text...>   to: a pane name or "all"; kind: claim done blocked ask answer note
+  board read                                unread posts addressed to me or to all, then mark them read
+  board hook                                the same, as hook output (reads the hook's JSON on stdin)
+  board wait [seconds]                      block until a post for me arrives (or the time runs out), then print it
+  board tail [n]                            last n posts, for a person
+
+Who "me" is comes from BOARD_AS. The board lives in BOARD_DIR. A post is at most 240 characters:
+say what happened and point at the evidence (a path, a commit, a pull request). Never paste content.
+"""
+import fcntl, json, os, sys, time
+
+DIR = os.environ.get("BOARD_DIR", os.path.expanduser("~/dev/workshop-fleet/state"))
+LOG = os.path.join(DIR, "board.tsv")
+KINDS = ("claim", "done", "blocked", "ask", "answer", "note", "idle")
+USAGE = """You are pane {name} of a fleet building this repo. The overseer is Overseer; it assigns, checks and merges.
+- Board: posts for you arrive by themselves, never poll. Post with
+  `board post <Name|all> <claim|done|blocked|ask|answer|note> <task> <text, 240 chars at most>`.
+  A post points at evidence (path, commit, link) and never pastes content.
+- This session has no task tool. Keep the playbook's task list in {dir}/tasklists/{name}.md: write it before
+  your first edit and tick each step as you finish it.
+- Work on a branch `task/<id>-<slug>` cut from origin/main in this worktree. One pull request per task. You never merge.
+- Every agent you start names subagent_type (gleipnir-agent, prior-art-scout, comment-sicko) and its kickoff's first
+  line is `Read ~/.claude/skills/start-task/worker.md before anything else.` Agents stay on sonnet.
+- A gate refuses `gh pr create` until every step of your playbook has evidence in your tool calls. Do the step.
+  If one truly does not apply, post `ask` to Overseer for a waiver. Never work around the gate.
+- When the pull request is open: `board post Overseer done <task> <link>` and stop. Stuck for ten minutes:
+  `board post Overseer blocked <task> <what and where>` and stop. Never ask the person a question."""
+MAX = 240
+
+
+def me():
+    name = os.environ.get("BOARD_AS")
+    if not name:
+        sys.exit("board: BOARD_AS is not set")
+    return name
+
+
+def post(to, kind, task, text):
+    if kind not in KINDS:
+        sys.exit(f"board: kind must be one of {' '.join(KINDS)}")
+    text = " ".join(text.split())
+    if not text or len(text) > MAX:
+        sys.exit(f"board: text must be 1 to {MAX} characters, got {len(text)}. Point at a file, do not paste it.")
+    for field in (to, task):
+        if not field or any(c in field for c in "\t\n "):
+            sys.exit("board: <to> and <task> are single words")
+    os.makedirs(DIR, exist_ok=True)
+    line = "\t".join((time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), me(), to, kind, task, text)) + "\n"
+    fd = os.open(LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+    try:
+        os.write(fd, line.encode())  # one write on an O_APPEND file: lines from other posters never interleave
+    finally:
+        os.close(fd)
+
+
+def unread():
+    """Posts for me since my cursor. The cursor moves under a lock, so two readers never get the same post."""
+    name = me()
+    os.makedirs(os.path.join(DIR, "cursors"), exist_ok=True)
+    with open(os.path.join(DIR, "cursors", name), "a+") as cur:
+        fcntl.flock(cur, fcntl.LOCK_EX)
+        cur.seek(0)
+        start = int(cur.read() or 0)
+        try:
+            with open(LOG, "rb") as log:
+                log.seek(start)
+                data = log.read()
+        except FileNotFoundError:
+            return []
+        end = data.rfind(b"\n") + 1  # never consume a half-written line
+        out = []
+        for raw in data[:end].decode().splitlines():
+            ts, frm, to, kind, task, text = raw.split("\t", 5)
+            if frm != name and to in (name, "all"):
+                out.append(f"{ts[11:16]} {frm}>{to} {kind} {task}: {text}")
+        cur.seek(0)
+        cur.truncate()
+        cur.write(str(start + end))
+        return out
+
+
+def last_own_kind():
+    try:
+        mine = [l.split("\t") for l in open(LOG) if l.split("\t")[1] == me()]
+    except FileNotFoundError:
+        return None
+    return mine[-1][3] if mine else None
+
+
+def hook():
+    event = {}
+    try:
+        event = json.load(sys.stdin)
+    except ValueError:
+        pass
+    if not os.environ.get("BOARD_AS") or event.get("agent_id"):
+        return  # not a fleet pane, or a subagent: the pane itself reads its posts
+    name = event.get("hook_event_name", "PostToolUse")
+    if name == "Stop" and event.get("stop_hook_active"):
+        return
+    lines = unread()
+    text = "Board:\n" + "\n".join(lines)
+    if name == "SessionStart":
+        text = USAGE.format(name=me(), dir=DIR) + ("\n" + text if lines else "")
+    elif not lines:
+        # nothing unread: print nothing, cost nothing. A pane that stops without saying why tells the overseer.
+        if name == "Stop" and not event.get("background_tasks") and last_own_kind() in ("claim", "note", "answer"):
+            post("Overseer", "idle", "-", "stopped without a done, blocked or ask post")
+        return
+    if name == "Stop":
+        print(json.dumps({"decision": "block", "reason": text + "\nAct on these before you stop."}))
+    else:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": name, "additionalContext": text}}))
+
+
+def wait(seconds):
+    """For the overseer: sleeps on the file's size, so waiting costs no tokens."""
+    name, end = me(), time.time() + seconds
+    cursor = os.path.join(DIR, "cursors", name)
+    while time.time() < end:
+        try:
+            if os.path.getsize(LOG) > int((open(cursor).read() if os.path.exists(cursor) else "") or 0):
+                lines = unread()
+                if lines:
+                    print("\n".join(lines))
+                    return
+        except FileNotFoundError:
+            pass
+        time.sleep(2)
+    print("no posts")
+
+
+def main(argv):
+    if len(argv) >= 5 and argv[0] == "post":
+        post(argv[1], argv[2], argv[3], " ".join(argv[4:]))
+    elif argv[:1] == ["read"]:
+        print("\n".join(unread()) or "no unread posts")
+    elif argv[:1] == ["hook"]:
+        hook()
+    elif argv[:1] == ["wait"]:
+        wait(int(argv[1]) if len(argv) > 1 else 1500)
+    elif argv[:1] == ["tail"]:
+        n = int(argv[1]) if len(argv) > 1 else 20
+        try:
+            print("".join(open(LOG).readlines()[-n:]), end="")
+        except FileNotFoundError:
+            pass
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
