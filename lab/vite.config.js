@@ -32,8 +32,33 @@ function serveFile(res, file, type, req) {
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, here, '');
   const clip = env.LAB_CLIP_PATH?.replace(/^~/, process.env.HOME);
+  const reelDir = env.LAB_REEL_DIR?.replace(/^~/, process.env.HOME);
+  const reelTypes = { mp4: 'video/mp4', jpg: 'image/jpeg' };
   return {
+    base: './',
+    build: {
+      rollupOptions: {
+        input: Object.fromEntries(
+          ['index', 'a', 'b', 'c', 'd'].map((n) => [
+            n,
+            path.resolve(here, `${n}.html`),
+          ]),
+        ),
+      },
+    },
     plugins: [
+      {
+        name: 'lab-media-static',
+        apply: 'build',
+        closeBundle() {
+          if (!reelDir || !fs.existsSync(reelDir)) return;
+          const to = path.resolve(here, 'dist/media/reel');
+          fs.mkdirSync(to, { recursive: true });
+          for (const f of fs.readdirSync(reelDir))
+            if (/\.(mp4|jpg)$/.test(f))
+              fs.copyFileSync(path.join(reelDir, f), path.join(to, f));
+        },
+      },
       {
         name: 'lab-media',
         configureServer(server) {
@@ -44,6 +69,16 @@ export default defineConfig(({ mode }) => {
               return;
             }
             serveFile(res, clip, 'video/mp4', req);
+          });
+          server.middlewares.use('/media/reel', (req, res) => {
+            const name = path.basename((req.url || '').split('?')[0]);
+            const file = reelDir && path.join(reelDir, name);
+            if (!file || !fs.existsSync(file)) {
+              res.statusCode = 404;
+              res.end();
+              return;
+            }
+            serveFile(res, file, reelTypes[name.split('.').pop()], req);
           });
           server.middlewares.use('/media/still.jpg', (req, res) => {
             serveFile(res, stillPath, 'image/jpeg', req);
