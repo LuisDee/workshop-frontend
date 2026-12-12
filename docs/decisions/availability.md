@@ -5,7 +5,7 @@ cancelled, closed, sold-out, few-left and on-sale. Precedence, first match wins:
 
 1. status `draft`, then status `cancelled`.
 2. status `past`, or `now` at or after the start instant: sales are closed. The start instant itself is closed.
-3. status `sold-out`.
+3. status `sold-out`. The owner wrote it in the content file, so it wins over any places value. "Unknown never says sold out" covers a failed endpoint call, not this status.
 4. places unknown: on sale with "limited places". Never a number, never sold out.
 5. places known: `left = limit - count`. `left <= 0` is sold out (a count above the limit counts as sold out,
    because the Stripe cap may overshoot). `left <= 10` is few-left with `left`. Otherwise on sale.
