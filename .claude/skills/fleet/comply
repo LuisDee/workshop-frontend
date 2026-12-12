@@ -226,7 +226,9 @@ def report(only=None):
         kinds = {k: ev["agents"].count(k) for k in dict.fromkeys(ev["agents"])}
         print(f"{name} task {job['task']} ({job['playbook']}) since {job['since']}: {len(found)} calls, {tokens // 1000}k out, context peak {peak // 1000}k")
         print(f"  playbooks read in full: {', '.join(ev['books']) or 'none'} | task list: {ev['tasks']} | agents: {kinds or 'none'} | seat runs: {ev['seat']} | edits after comment-sicko: {ev['edits_after_sicko']}")
-        for p in ev["hard"] + ev["missing"] + ev["bad_agents"]:
+        for p in ev["bad_agents"]:
+            print(f"  REFUSED by the gate, pane had to retry: {p}")
+        for p in ev["hard"] + ev["missing"]:
             print(f"  MISSING {p}")
 
 

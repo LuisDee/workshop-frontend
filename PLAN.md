@@ -96,7 +96,7 @@ Each task is one branch and one pull request. "Done when" is the proof. Tasks in
 
 - [x] **1.1 Confirm the Stripe design from Stripe's own docs.** Payment Link limit behaviour, fixed quantity, success URL, sandbox versus test mode, the restricted key permissions each script needs. Done when: `docs/decisions/<topic>.md` records each answer with its doc URL.
 - [x] **1.2 Confirm hosting.** Cloudflare Workers static assets or Pages for Astro today, the adapter, the per-file size limit, free-plan terms for commercial use, how headers are set. Done when: recorded in `docs/decisions/<topic>.md` with URLs.
-- [ ] **1.3 Confirm Cal.com.** Paid bookings on the free plan, the HTML embed, an API to read event types, connecting Stripe in sandbox. Done when: recorded with URLs.
+- [x] **1.3 Confirm Cal.com.** Paid bookings on the free plan, the HTML embed, an API to read event types, connecting Stripe in sandbox. Done when: recorded with URLs.
 - [ ] **1.4 Design survey.** Open each reference site in a real browser at 390 and 1440 wide. Done when: screenshots and a note per site (what to take, what to reject) are in `evidence/design-survey/`.
 - [ ] **1.5 Placeholder media.** Two or three stock dance clips whose licence allows commercial use. Done when: clips are in `media/source/` with each licence URL in `media/LICENCES.md`.
 - [ ] **1.6 Legal baseline.** What a workshop sale page must show for the Q1 default (seller identity, refund terms, privacy). Done when: assumptions are listed in `docs/decisions/<topic>.md`, marked for the owner.
