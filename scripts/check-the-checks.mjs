@@ -103,6 +103,42 @@ const LINT_FAULTS = [
       '// eslint-disable-next-line no-console\nexport const value = 1;\n',
     rules: ['unused-eslint-disable-directive'],
   },
+  {
+    name: 'process.env read outside the env boundary',
+    file: 'src/seeded-env-read.ts',
+    content: 'export const key = process.env.STRIPE_SECRET_KEY;\n',
+    rules: ['no-restricted-syntax'],
+  },
+  {
+    name: 'import.meta.env read outside the env boundary',
+    file: 'src/seeded-import-meta-env.ts',
+    content: 'export const mode = import.meta.env.MODE;\n',
+    rules: ['no-restricted-syntax'],
+  },
+  {
+    name: 'computed import.meta["env"] read outside the env boundary',
+    file: 'src/seeded-import-meta-computed-env.ts',
+    content: "export const mode = import.meta['env'];\n",
+    rules: ['no-restricted-syntax'],
+  },
+  {
+    name: 'stripe variable read in the playwright config',
+    file: 'playwright.config.ts',
+    content: 'export const seededKey = process.env.STRIPE_SECRET_KEY;\n',
+    rules: ['no-restricted-syntax'],
+  },
+  {
+    name: 'app variable read in the check-the-checks script',
+    file: 'scripts/check-the-checks.mjs',
+    content: "export const seededMode = process.env['APP_ENV'];\n",
+    rules: ['no-restricted-syntax'],
+  },
+  {
+    name: 'stripe variable read in a test fixture',
+    file: 'tests/e2e/fixtures.ts',
+    content: 'export const seededKey = process.env.STRIPE_SECRET_KEY;\n',
+    rules: ['no-restricted-syntax'],
+  },
 ];
 
 /**
@@ -137,6 +173,12 @@ const propTest = (body) =>
 
 /** @type {{ name: string; file: string; content: string; rules: string[] }[]} */
 const RULE_FAULTS = [
+  {
+    name: 'vitest: env read in a unit test',
+    file: 'tests/unit/seeded-env-read.test.ts',
+    content: vtTest('  expect(process.env.STRIPE_SECRET_KEY).toBe(undefined);'),
+    rules: ['no-restricted-syntax'],
+  },
   {
     name: 'playwright: test with no assertion',
     file: 'tests/e2e/seeded-no-assertion.spec.ts',
@@ -181,7 +223,7 @@ const RULE_FAULTS = [
     name: 'playwright: .skip without a reason',
     file: 'tests/e2e/seeded-skip.spec.ts',
     content: pw(
-      "test.skip(process.env.SEEDED === '1');\n\ntest('seeded', async ({ page }) => {\n  await page.goto('/');\n  await expect(page).toHaveTitle('Workshop');\n});",
+      "test.skip(true);\n\ntest('seeded', async ({ page }) => {\n  await page.goto('/');\n  await expect(page).toHaveTitle('Workshop');\n});",
     ),
     rules: ['playwright/require-annotation-reason'],
   },
