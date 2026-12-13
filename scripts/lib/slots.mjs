@@ -1,7 +1,7 @@
 import net from 'node:net';
 import process from 'node:process';
 
-export const DEFAULT_PORTS = [47311, 47312];
+export const DEFAULT_PORTS = [47311];
 export const DEFAULT_POLL_MS = 500;
 const HOST = '127.0.0.1';
 const PEEK_TIMEOUT_MS = 1000;
