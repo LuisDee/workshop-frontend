@@ -111,7 +111,7 @@ Settle it once, in the sandbox only
 
 1. Refund one of the three sandbox payments (step 3).
 2. Wait one minute.
-3. Open `/api/availability/beginner-heels-workshop` on the site, or run `npm run stripe:verify`.
+3. Open `/api/availability/beginner-heels-workshop`.
 4. Read `count`. If it is still 3, a refund frees nothing. If it is 2, tell the owner. This page is wrong.
 
 To give the place back when the count stays
