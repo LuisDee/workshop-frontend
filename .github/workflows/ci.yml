@@ -1,9 +1,19 @@
+# DISABLED on 2026-12-13: the Actions minutes are spent. `npm run verify` and its receipt are the gate
+# (see AGENTS.md rule 9). The workflow is kept so it can come back.
+#
+# To re-enable: restore `pull_request:` and `push: branches: [main]` under `on:`, then enable the
+# workflow in the repository's Actions settings.
+#
+# Make these three cost fixes first:
+#   1. No full run on docs-only pushes to main (add `paths-ignore` for PLAN.md, docs/, *.md).
+#   2. Cancel superseded runs (the concurrency group below already does it for one ref; confirm it
+#      also covers pushes to a pull request branch).
+#   3. Split jobs by measured duration, not by gate count (fold the one-minute gates into one job,
+#      run the slow ones only on changed files).
 name: CI
 
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read

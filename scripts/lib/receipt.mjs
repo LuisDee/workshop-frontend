@@ -291,6 +291,11 @@ export function checkReceipt({ head, base, cwd, gateNames, objects = cwd }) {
       `the receipt is for commit ${short(receipt.commit)}, not ${short(head)}`,
     );
   }
+  if (receipt.result !== 'PASSED') {
+    return refuse(
+      `the run ${receipt.result}${receipt.reason === undefined ? '' : `: ${receipt.reason}`}`,
+    );
+  }
   if (receipt.base !== base) {
     return refuse(
       `origin/main moved since the run: receipt used ${short(receipt.base)}, now ${short(base)}. Rebase onto it first if needed`,
@@ -299,11 +304,6 @@ export function checkReceipt({ head, base, cwd, gateNames, objects = cwd }) {
   if (receipt.tree !== merged.tree) {
     return refuse(
       `the tree tested (${short(receipt.tree)}) is not ${short(head)} merged with origin/main (${short(merged.tree)})`,
-    );
-  }
-  if (receipt.result !== 'PASSED') {
-    return refuse(
-      `the run ${receipt.result}${receipt.reason === undefined ? '' : `: ${receipt.reason}`}`,
     );
   }
   const ran = receipt.gates.map((gate) => gate.name);
