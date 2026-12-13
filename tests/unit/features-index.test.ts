@@ -61,6 +61,10 @@ test.each([
     'has a summary over two lines',
     '---\nsummary: first\n  second\n---\n\n# Title\n',
   ],
+  [
+    'has a blank line before the continuation',
+    '---\nsummary: first\n\n  second\n---\n\n# Title\n',
+  ],
   ['has a folded summary', '---\nsummary: >\n  first\n---\n\n# Title\n'],
   ['has no title', '---\nsummary: Covers it.\n---\n\nBody.\n'],
 ])('--check fails and names the file when it %s', (_name, text) => {

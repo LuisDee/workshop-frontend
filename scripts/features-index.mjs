@@ -33,8 +33,7 @@ function parseFeature(file, text) {
   const at = front.findIndex((line) => line.startsWith('summary:'));
   if (at === -1) return { problems: [`${file}: no summary line. ${add}`] };
   const summary = (front[at] ?? '').slice('summary:'.length).trim();
-  const next = front[at + 1];
-  const continued = next !== undefined && /^\s+\S/.test(next);
+  const continued = front.slice(at + 1).some((line) => /^\s+\S/.test(line));
   if (summary === '' || summary === '>' || summary === '|' || continued) {
     return {
       problems: [
