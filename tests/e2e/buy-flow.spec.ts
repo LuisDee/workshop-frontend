@@ -330,11 +330,19 @@ test.describe('the availability line follows what the page may promise', () => {
   });
 
   test('coming back to the tab asks again', async ({ page }) => {
+    let pageAhead = 0;
+    await page.route(availabilityPath, async (route) => {
+      const real = await route.fetch();
+      const body = (await real.json()) as { readAt: string };
+      body.readAt = new Date(Date.now() + pageAhead).toISOString();
+      await route.fulfill({ response: real, json: body });
+    });
     await page.clock.install({ time: new Date() });
     await page.goto('/');
     await expect(line(page)).toHaveText(leftText(capacity));
     await control(page, { action: 'sell', places: 2 });
     await page.clock.fastForward(31_000);
+    pageAhead = 31_000;
     await expect(line(page)).toHaveText('Limited places');
     await page.evaluate(() => {
       document.dispatchEvent(new Event('visibilitychange'));
