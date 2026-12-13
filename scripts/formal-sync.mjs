@@ -116,7 +116,7 @@ async function harness(sourceDir) {
     const json = /** @type {Report} */ (parsed);
     failed = json.testResults
       .flatMap((file) => file.assertionResults)
-      .filter((t) => t.status === 'failed')
+      .filter((t) => t.status !== 'passed')
       .map((t) => t.title);
   } catch {
     failed = ['harness did not report'];
@@ -157,6 +157,7 @@ try {
 
   const code = await harness(undefined);
   const codePasses = code.status === 0 && code.failed.length === 0;
+  if (!codePasses) process.stdout.write(`${code.output}\n`);
   check(
     'real code, real order',
     codePasses,

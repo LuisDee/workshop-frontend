@@ -20,9 +20,9 @@ Three promises are checked:
 
     npm run formal:sync
 
-It takes about 40 seconds. `--quick` skips the five patched copies of the real code. It needs Java and TLC through `mise` (`mise use -g java@temurin-25 http:tla2tools`).
+It takes about 40 seconds. `--quick` skips the five patched copies of the real code and prints seven lines. It needs Java and TLC through `mise` (`mise use -g java@temurin-25 http:tla2tools`).
 
-It passes only when all twelve lines say `ok`:
+It passes only when every line says `ok` (twelve lines, seven with `--quick`):
 
 - The model (`formal/sync-planner/SyncPlanner.tla`, TLC) passes on the real order, and each of five planted bugs (`v1` to `v5` cfg files) breaks exactly the rule named for it.
 - The real code, run against `FakeStripe` for every state in the bound with a crash after every write (`formal/sync-planner/harness.test.ts`), passes. Then five patched copies of `src/` (`variants.mjs`) each fail exactly the rule named for them.
