@@ -108,7 +108,8 @@ class Collected:
 
 
 def read_sessions():
-    run = subprocess.run(["claude", "agents", "--json"], capture_output=True, text=True, timeout=60)
+    run = subprocess.run(["claude", "agents", "--json"], capture_output=True, text=True,
+                         timeout=float(os.environ.get("FLEET_CHECK_CLAUDE_TIMEOUT", "20")))
     if run.returncode:
         raise RuntimeError(f"claude agents --json exited {run.returncode}: {run.stderr.strip()[:200]}")
     data = json.loads(run.stdout)

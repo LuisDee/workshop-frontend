@@ -297,6 +297,15 @@ class FleetCheckTest(unittest.TestCase):
         self.assertLessEqual(len(out.stdout.splitlines()), 25)
         for i in range(7):
             self.assertIn(f"P{i} task 3.{i}", out.stdout)
+    def test_a_hung_claude_agents_call_is_a_broken_check_after_the_configured_timeout(self):
+        self.add_pane("Tango")
+        with open(os.path.join(self.fake, "claude"), "w") as f:
+            f.write("#!/bin/sh\nexec sleep 30\n")
+        started = time.monotonic()
+        out = subprocess.run([FLEET_CHECK], capture_output=True, text=True, timeout=25, env=self.env(FLEET_CHECK_CLAUDE_TIMEOUT="2"))
+        self.assertLess(time.monotonic() - started, 15)
+        self.assertEqual(out.returncode, 20, out.stderr)
+        self.assertRegex(out.stderr, r"CHECK BROKEN: sessions.*timed out")
 
 
 if __name__ == "__main__":
