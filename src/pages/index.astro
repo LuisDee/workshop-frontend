@@ -38,6 +38,7 @@ const head = headTags(seo);
 const view = workshopBlockView(workshop, unknownPlaces, seo.now);
 const buyHref = await payments.checkoutUrl(workshop.slug);
 const availabilityUrl = payments.availabilityUrl(workshop.slug);
+const contactHosts = siteEntry.data.contact.hosts;
 const pillPrice = formatPrice(
   priceAt(workshop, seo.now).amount,
   workshop.currency,
@@ -169,7 +170,7 @@ const cards = [
           {dateYear}
         </span>
       </p>
-      <WorkshopBlock view={view} showTitle={false}>
+      <WorkshopBlock view={view} showTitle={false} live>
         <Fragment slot="buy">
           <a class="pill" data-testid="buy-link" data-pill href={buyHref}>
             <span class="glass pill__face">
@@ -183,6 +184,24 @@ const cards = [
             data-availability-url={availabilityUrl}
           >
             Limited places
+          </p>
+          <p class="fine" data-testid="sold-out-follow" hidden>
+            Follow{' '}
+            {contactHosts.map((host, index) => (
+              <Fragment>
+                {index > 0 &&
+                  (index === contactHosts.length - 1 ? ' and ' : ', ')}
+                <a
+                  href={host.instagram}
+                  aria-label={host.label}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {host.name}
+                </a>
+              </Fragment>
+            ))}{' '}
+            on Instagram for the next workshop.
           </p>
         </Fragment>
       </WorkshopBlock>

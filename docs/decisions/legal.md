@@ -38,6 +38,7 @@ Scope: a sole seller in California, United States, selling an in-person dance wo
 
 ## 5. Liability waiver
 
+- **Owner decision, 2026-12-13.** The owner does not want a waiver checkbox at Checkout. The workshop file sets `waiverRequired` to `false`, and the sync script creates the buy link without `consent_collection`. The bullets below stay as the reasons the option exists. Setting the field back to `true` makes sync replace the link with one that has the checkbox, once the terms URL is set in the Dashboard.
 - Studios usually collect a signed waiver when a student registers, before the first class, or at check-in. Whether that is the norm for one-off workshops is `unconfirmed`.
 - Checkout can require a terms checkbox: `consent_collection.terms_of_service = required`. It needs a terms URL under Public details in the Dashboard. Acceptance is stored on the session as `consent.terms_of_service`. Sources: https://docs.stripe.com/payments/checkout/customization/policies and https://docs.stripe.com/payment-links/customize
 - A waiver cannot excuse fraud, willful injury, or violation of law. Source: Civ. Code 1668, https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1668
@@ -62,7 +63,7 @@ Scope: a sole seller in California, United States, selling an in-person dance wo
 8. If you cancel or move the workshop, do attendees get a full refund?
 9. Is annual revenue far below $26,625,000, with data on fewer than 100,000 people and no sale of personal data?
 10. Will you have a lawyer review the waiver text before launch?
-11. Should the waiver be a required checkbox at payment?
+11. Should the waiver be a required checkbox at payment? Answered 2026-12-13: no.
 12. Do you accept WCAG 2.1 AA as the accessibility target?
 
 ## Page requirements
@@ -75,8 +76,8 @@ Scope: a sole seller in California, United States, selling an in-person dance wo
 6. The price shows the currency, and the value matches the content file.
 7. The refund policy page exists and is linked from the footer and from beside the buy control.
 8. The refund policy states what happens when the seller cancels or moves the workshop.
-9. The buy control is an `<a href>` to Stripe, and a link to the terms sits beside it.
-10. The terms page contains the waiver text, marked as awaiting owner review until confirmed.
+9. The buy control is an `<a href>` to Stripe.
+10. The page needs no waiver text and no terms checkbox while `waiverRequired` is `false`.
 11. While no analytics is installed, the first page load sets no cookie and makes no third-party request.
 12. With JavaScript off, every legal page and link above is present.
 13. An axe scan of each page reports no violations at WCAG 2.1 AA.

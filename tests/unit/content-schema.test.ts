@@ -386,6 +386,41 @@ describe('workshop schema accepts', () => {
     expect(parsed.start.at).toBe('2027-01-23T12:00:00');
   });
 
+  it('requires the waiver unless the file says otherwise', () => {
+    expect(workshopSchema.parse(base).waiverRequired).toBe(true);
+    expect(
+      workshopSchema.parse(edit(base, ['waiverRequired'], false))
+        .waiverRequired,
+    ).toBe(false);
+  });
+
+  it('offers cards and Cash App Pay unless the file says otherwise', () => {
+    expect(workshopSchema.parse(base).paymentMethods).toEqual([
+      'card',
+      'cashapp',
+    ]);
+    expect(
+      workshopSchema.parse(edit(base, ['paymentMethods'], ['card']))
+        .paymentMethods,
+    ).toEqual(['card']);
+  });
+
+  it.each([
+    ['an empty list', []],
+    ['an unknown method', ['card', 'wechat_pay']],
+    ['a string', 'card'],
+  ])('rejects paymentMethods that is %s', (_n, value) => {
+    expect(failingPaths([edit(base, ['paymentMethods'], value)])[0]?.[0]).toBe(
+      'paymentMethods',
+    );
+  });
+
+  it('rejects a waiverRequired that is not a boolean', () => {
+    expect(failingPaths([edit(base, ['waiverRequired'], 'yes')])).toEqual([
+      ['waiverRequired'],
+    ]);
+  });
+
   it('text with surrounding spaces, stored trimmed', () => {
     const parsed = workshopSchema.parse(
       edit(base, ['title'], '  Beginner Heels  '),
@@ -448,6 +483,8 @@ const rawWorkshop = fc
     withEarlyBird: fc.boolean(),
     currency: fc.constantFrom('USD', 'EUR', 'GBP'),
     capacity: fc.integer({ min: 1, max: 5000 }),
+    waiverRequired: fc.boolean(),
+    paymentMethods: fc.subarray(['card', 'cashapp'], { minLength: 1 }),
     status: fc.constantFrom(
       'draft',
       'on-sale',
@@ -491,6 +528,8 @@ const rawWorkshop = fc
       whatToExpect: ['One thing'],
       tone: 'Calm',
       capacity: g.capacity,
+      waiverRequired: g.waiverRequired,
+      paymentMethods: g.paymentMethods,
       stripeLookupKey: 'generated_key-1',
       status: g.status,
       ...(g.withEarlyBird

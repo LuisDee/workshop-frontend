@@ -7,7 +7,8 @@
       "startServerReadyTimeout": 180000,
       "numberOfRuns": 5,
       "settings": {
-        "chromeFlags": "--headless=new"
+        "chromeFlags": "--headless=new",
+        "formFactor": "mobile"
       }
     },
     "assert": {
@@ -16,7 +17,7 @@
         "largest-contentful-paint": [
           "error",
           {
-            "maxNumericValue": 1000
+            "maxNumericValue": 750
           }
         ],
         "cumulative-layout-shift": [
@@ -34,7 +35,19 @@
         "resource-summary:script:size": [
           "error",
           {
-            "maxNumericValue": 210000
+            "maxNumericValue": 170000
+          }
+        ],
+        "resource-summary:media:size": [
+          "error",
+          {
+            "maxNumericValue": 1000000
+          }
+        ],
+        "resource-summary:image:size": [
+          "error",
+          {
+            "maxNumericValue": 300000
           }
         ]
       }

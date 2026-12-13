@@ -44,7 +44,10 @@ function chooseLink(links: readonly ObservedLink[], lookupKey: string) {
       link.count >= link.limit,
   );
   const [onlyFull, ...moreFull] = full;
-  if (onlyFull === undefined) throw new Unknown('link-missing');
+  if (onlyFull === undefined) {
+    if (ours.length === 0) throw new Unknown('link-missing');
+    return undefined;
+  }
   if (moreFull.length > 0) throw new Unknown('link-ambiguous');
   return onlyFull;
 }
@@ -54,7 +57,9 @@ function placesOf(
   lookupKey: string,
   readAt: string,
 ): Places {
-  const { limit, count } = chooseLink(links, lookupKey);
+  const chosen = chooseLink(links, lookupKey);
+  if (chosen === undefined) return { kind: 'closed', readAt };
+  const { limit, count } = chosen;
   if (
     limit === null ||
     !Number.isSafeInteger(limit) ||

@@ -69,3 +69,29 @@ The link's success URL is `<site url>/thanks/`. The site url is `--site-url`, el
 link on a phone and landed on localhost, because the old default made `stripe:verify` report "in sync" against it.
 Now `stripe:verify` shows the `success_url` drift whenever the link does not return to the deployed site. `--live`
 reads `url` from the same file and refuses `--site-url`.
+
+## Payment matrix (task 6.14)
+
+`npm run buy:matrix` drives every option the sandbox offers and writes `docs/evidence/6.14/matrix.md`, one row per case. Run on 2026-12-13: 25 PASS, 0 FAIL, 11 CANNOT, no money fault, and 0 scratch links left active. Two rows (`link-offered`, `discount-code-box`) come from a rerun after their drivers were fixed. The methods are in `payment-methods.md`.
+
+Run it with `STRIPE_SECRET_KEY=$(pass stripe/workshop/sandbox-restricted) APP_ENV=development npm run buy:matrix` while `astro preview --port 47321` serves the built site. It makes scratch workshops through `stripe:sync` and deactivates every scratch link at the end, including any left by an earlier crashed run. `--only a,b` reruns single cases and merges them into the existing rows. It is manual and not a gate, like `stripe:buy`.
+
+What the run showed:
+
+- Failed and abandoned payments never raised the link's count. Closing the tab, pressing back and leaving a session idle for 60 seconds all left the count where it was.
+- Paying once, reloading `/thanks/` and reopening the link left one paid session and a count of one.
+- A sold-out link keeps showing the card form for about 10 seconds after the last place is paid. Then it shows the sold-out message. The page must not promise that a sold-out link closes at once.
+- Cash App Pay is driven on Stripe's test pages (a "Simulate scan" step, then authorise or fail).
+- The buy page offers cards (with Apple Pay and Google Pay) and Cash App Pay. Sync pins `payment_method_types` to those two from the workshop file, and `stripe:verify` flags drift. WeChat Pay is gone.
+- Link stays for now. Pinning `payment_method_types` does not hide it, because Link is an account setting. The owner turns it off in the Dashboard under Settings, Payment methods, Link, and the `link-offered` row then needs to change.
+- The code box is off. With the box off a prefilled code gives no discount (the total stayed 65.00), so the early bird cannot use a prefilled code. It becomes a second payment link in task 6.15, and the `early-bird` row is CANNOT until then.
+- The waiver row passes as "not required". The owner dropped the checkbox on 2026-12-13.
+- A buyer in the United Kingdom is offered GBP and Card only. Every session was still USD 65.00.
+
+What it cannot do:
+
+- Link (Onelink) sign-in rejects the test emails as invalid, so Link bank debit is not driven.
+- Apple Pay and Samsung Pay need a real device wallet. `docs/evidence/6.14/phone-checklist.md` covers Apple Pay and Instagram's in-app browser.
+- Google Pay, Klarna, Affirm and Afterpay are off on the account.
+- The restricted key cannot refund (it lacks Charges and Refunds Write). The owner rehearses a refund in the Dashboard. Do not ask for a wider key.
+- The real page has no buy link until task 3.1g lands. Rerun the matrix then.

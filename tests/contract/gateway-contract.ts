@@ -70,6 +70,8 @@ export function gatewayContract(label: string, make: () => ContractRun) {
       inactiveMessage: 'contract-test sold out',
       allowPromotionCodes: true,
       automaticTax: false as const,
+      termsRequired: true,
+      paymentMethodTypes: ['card', 'cashapp'],
       metadata: { contract: 'one' },
     };
 

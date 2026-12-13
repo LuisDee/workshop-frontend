@@ -16,6 +16,15 @@ function carriedSales(link: ObservedLink): number {
   return Number.isInteger(carried) && carried > 0 ? carried : 0;
 }
 
+export function sameSet(
+  observed: readonly string[] | null,
+  want: readonly string[],
+): boolean {
+  if (observed === null) return false;
+  const have = new Set(observed);
+  return have.size === want.length && want.every((m) => have.has(m));
+}
+
 function linkDrift(desired: Desired, link: ObservedLink): LinkChanges {
   const want = desired.link;
   const changes: Record<string, unknown> = {};
@@ -32,6 +41,9 @@ function linkDrift(desired: Desired, link: ObservedLink): LinkChanges {
     changes.allowPromotionCodes = want.allowPromotionCodes;
   }
   if (link.automaticTax) changes.automaticTax = false;
+  if (!sameSet(link.paymentMethodTypes, want.paymentMethodTypes)) {
+    changes.paymentMethodTypes = want.paymentMethodTypes;
+  }
   if (link.quantity !== 1 || link.adjustableQuantityEnabled) {
     changes.fixLineItem = link.lineItemId;
   }
@@ -127,8 +139,15 @@ export function plan(desired: Desired, observed: Observed): Action[] {
   const ours = observed.links.filter(
     (l) => l.metadata[WORKSHOP_METADATA_KEY] === price.lookupKey,
   );
+  // Stripe cannot change consent_collection on a link, so a link with the
+  // wrong waiver setting is replaced the way a link on an old price is.
   const current =
-    kept === undefined ? [] : ours.filter((l) => l.priceId === kept.id);
+    kept === undefined
+      ? []
+      : ours.filter(
+          (l) =>
+            l.priceId === kept.id && l.termsRequired === want.termsRequired,
+        );
   const superseded = ours.filter((l) => !current.includes(l));
   const activeCurrent = current.filter((l) => l.active).sort(oldestFirst);
   const [primary, ...extras] = activeCurrent;
@@ -166,6 +185,8 @@ export function plan(desired: Desired, observed: Observed): Action[] {
           inactiveMessage: want.inactiveMessage,
           allowPromotionCodes: want.allowPromotionCodes,
           automaticTax: want.automaticTax,
+          termsRequired: want.termsRequired,
+          paymentMethodTypes: want.paymentMethodTypes,
           metadata:
             carried > 0
               ? { ...want.metadata, [CARRIED_SALES_KEY]: String(carried) }
