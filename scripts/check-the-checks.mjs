@@ -775,7 +775,8 @@ const REQUIRED_GATE_SCRIPTS = [
   'check:features',
   'check:checks:core',
   'check:checks:commands',
-  'check:checks:mutants',
+  'check:checks:mutants:1',
+  'check:checks:mutants:2',
 ];
 
 /** @type {(text: string) => { include: { script: string }[] }} */
@@ -975,7 +976,7 @@ async function offlineRow() {
   };
 }
 
-// `node scripts/check-the-checks.mjs [--group=core|commands|mutants] [<text>]` runs the faults of one group, or all, and only those whose name contains <text>.
+// `node scripts/check-the-checks.mjs [--group=core|commands|mutants] [--shard=k/n] [<text>]` runs the faults of one group, or all, and only those whose name contains <text>. A shard takes every nth mutation fault.
 const GROUPS = ['core', 'commands', 'mutants'];
 const args = process.argv.slice(2);
 const groupArg = args.find((arg) => arg.startsWith('--group='));
@@ -983,6 +984,22 @@ const group = groupArg?.slice('--group='.length) ?? '';
 if (group !== '' && !GROUPS.includes(group)) {
   throw new Error(`--group must be one of ${GROUPS.join(', ')}`);
 }
+const shardArg = args.find((arg) => arg.startsWith('--shard='));
+const [shardIndex = 1, shardCount = 1] = (
+  shardArg?.slice('--shard='.length) ?? '1/1'
+)
+  .split('/')
+  .map(Number);
+if (
+  !Number.isInteger(shardIndex) ||
+  !Number.isInteger(shardCount) ||
+  shardIndex < 1 ||
+  shardIndex > shardCount
+) {
+  throw new Error('--shard must be k/n with 1 <= k <= n');
+}
+/** @param {number} position */
+const inShard = (position) => position % shardCount === shardIndex - 1;
 const only = args.find((arg) => !arg.startsWith('--')) ?? '';
 /** @param {string} name */
 const inGroup = (name) => group === '' || group === name;
@@ -1004,8 +1021,10 @@ try {
       : [],
     commandRows(inGroup('commands') ? COMMAND_FAULTS.filter(wanted) : []),
     inGroup('commands') && wanted({ name: OFFLINE_NAME }) ? offlineRow() : [],
-    ...MUTATION_FAULTS.map((fault) =>
-      inGroup('mutants') && wanted(fault) ? mutationRow(fault) : [],
+    ...MUTATION_FAULTS.map((fault, position) =>
+      inGroup('mutants') && inShard(position) && wanted(fault)
+        ? mutationRow(fault)
+        : [],
     ),
   ]);
   const lintCount = LINT_FAULTS.length;

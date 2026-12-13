@@ -28,8 +28,13 @@ export const GATES = [
     setup: 'playwright',
   },
   {
-    name: 'check-the-checks-mutants',
-    script: 'check:checks:mutants',
+    name: 'check-the-checks-mutants-1',
+    script: 'check:checks:mutants:1',
+    setup: 'playwright',
+  },
+  {
+    name: 'check-the-checks-mutants-2',
+    script: 'check:checks:mutants:2',
     setup: 'playwright',
   },
   { name: 'check-the-gates', script: 'check:gates', setup: 'playwright' },
