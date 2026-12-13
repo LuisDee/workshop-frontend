@@ -159,7 +159,7 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 - [ ] **5.4 About, gallery and marquee strips.**
 - [ ] **5.5 DROPPED (owner, 2026-12-13: the deliverable is the workshop, no private lessons). Private lessons.** Lazy Cal.com embed with a plain-link fallback. Needs: 6.10.
 - [x] **5.6 Contact.** A direct email link and one Instagram link per host, as the teacher drew it (2026-12-13): Steph Smith `https://www.instagram.com/smithayy_`, Deja Douglas `https://www.instagram.com/dejadouglas23` (from the owner, share-tracking parameters removed). The Instagram links now sit on each host in `site.json`, and the schema rejects any query string, fragment, trailing slash or other host. WhatsApp stays open (Q32): it stays in the content file and the page does not show it. The email is a placeholder (`emailIsPlaceholder`) until the owner gives the address. Done when: tests validate each link format.
-- [ ] **5.7 FAQ and policy pages.** Refund, privacy, terms, with placeholder text marked for the owner.
+- [x] **5.7 FAQ and policy pages.** Refund, privacy, terms, with placeholder text marked for the owner.
 - [x] **5.8 Success, cancelled and not-found pages.** The success page only thanks the buyer and points to the Stripe receipt: a session id in the URL proves nothing, so it never shows a "paid" state.
 - [ ] **5.9 Motion layer.** Lenis (off for touch), SplitText reveals, marquee, mask reveals, reduced-motion versions through `gsap.matchMedia`, every scene registered with the freeze mode. Done when: the page is complete and sells with GSAP blocked.
 - [x] **5.10 Search and sharing.** Event structured data, share image, sitemap, robots. Done when: a test parses the structured data and finds the same price and date as the content file.
@@ -184,7 +184,7 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 
 ### Phase 7: whole-site verification
 
-- [ ] **7.1 Browser matrix.** Chromium, WebKit at phone size, Firefox. Instagram in-app browser on a real phone, by hand, with screenshots.
+- [x] **7.1 Browser matrix.** Chromium, WebKit at phone size, Firefox. Instagram in-app browser on a real phone, by hand, with screenshots.
 - [x] **7.2 Accessibility.** Zero axe violations in every state, keyboard path to buy, contrast of text over video, reduced motion, one manual screen-reader pass.
 - [x] **7.3 Speed budgets.** Lighthouse CI on a phone profile: largest paint, layout shift, blocking time, script bytes, video bytes.
 - [x] **7.4 Failure drills.** Block GSAP, video, the endpoint and Cal.com in turn, and go offline after load. Done when: the buy control reaches checkout in every drill.
