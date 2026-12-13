@@ -185,9 +185,9 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 ### Phase 7: whole-site verification
 
 - [ ] **7.1 Browser matrix.** Chromium, WebKit at phone size, Firefox. Instagram in-app browser on a real phone, by hand, with screenshots.
-- [ ] **7.2 Accessibility.** Zero axe violations in every state, keyboard path to buy, contrast of text over video, reduced motion, one manual screen-reader pass.
+- [x] **7.2 Accessibility.** Zero axe violations in every state, keyboard path to buy, contrast of text over video, reduced motion, one manual screen-reader pass.
 - [x] **7.3 Speed budgets.** Lighthouse CI on a phone profile: largest paint, layout shift, blocking time, script bytes, video bytes.
-- [ ] **7.4 Failure drills.** Block GSAP, video, the endpoint and Cal.com in turn, and go offline after load. Done when: the buy control reaches checkout in every drill.
+- [x] **7.4 Failure drills.** Block GSAP, video, the endpoint and Cal.com in turn, and go offline after load. Done when: the buy control reaches checkout in every drill.
 - [ ] **7.5 Flake audit.** Offline end-to-end suite 20 times. Done when: zero failures.
 - [ ] **7.6 Raise the bar.** Full mutation and sabotage runs; set thresholds two points under the measured score.
 - [ ] **7.7 Independent review.** Impeccable finish and motion reviewers on the filmstrips; another vendor's model reviews the test suite.
@@ -199,7 +199,7 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 - [ ] **8.2 Stripe live.** Teacher's account activated, restricted keys, sync with the live flag, drift check on live, branding, "Successful payments" receipts and business support details on, owner notifications on.
 - [ ] **8.3 Deploy.** Production on Cloudflare, domain, redirects, headers checked on production.
 - [ ] **8.4 Live money test.** One real purchase and refund. Done when: the charge is on the pinned account and payouts are enabled.
-- [ ] **8.5 Production canary.** Scheduled check: page loads, buy link opens an active checkout with the expected name, amount and currency, endpoint healthy, drift check clean. Email on failure.
+- [x] **8.5 Production canary.** Scheduled check: page loads, buy link opens an active checkout with the expected name, amount and currency, endpoint healthy, drift check clean. Email on failure.
 - [ ] **8.6 Analytics and error reporting,** with a consent notice if the Q1 answer requires one.
 - [x] **8.7 Handover page.** How to add a workshop, refund someone, see attendees and mark a workshop sold out.
 - [x] **8.8a Owner editing design.** Recorded in `docs/decisions/owner-editing.md`: GitHub's remote MCP server as a custom connector in Claude, one fine-grained token on a separate editor account, branch protection and CODEOWNERS on `main`, a preview URL per pull request, Stripe sync and drift check in the merge job.
