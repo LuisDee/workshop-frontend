@@ -79,6 +79,7 @@ test.each(REQUIRED_PHONES)(
 test('every kind of check fault has at least one fault', async () => {
   const kinds = new Set((await loadCheckFaults()).map(({ kind }) => kind));
   expect([...kinds].sort()).toEqual([
+    'affected',
     'command',
     'format',
     'hook',

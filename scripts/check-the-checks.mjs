@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -11,6 +11,8 @@ import {
 } from './lib/scratch-copy.mjs';
 import { fanout, limiter } from './lib/fanout.mjs';
 import { loadCheckFaults } from './lib/fault-registry.mjs';
+import { GATES } from './gates.mjs';
+import { commitAll, git } from './lib/gate-seeds.mjs';
 
 /** @typedef {import('./lib/fault-registry.mjs').CheckFault} CheckFault */
 /** @typedef {import('./lib/fault-registry.mjs').MutationFault} MutationFault */
@@ -416,6 +418,37 @@ async function offlineRow() {
   };
 }
 
+/**
+ * @param {import('./lib/fault-registry.mjs').AffectedFault} fault
+ */
+async function affectedRow(fault) {
+  const gate = GATES.find((candidate) => candidate.name === fault.gate);
+  if (gate === undefined) {
+    return { name: fault.name, ok: false, text: `no gate named ${fault.gate}` };
+  }
+  const { dir } = await makeCopy(root, PREFIX);
+  git(dir, ['init', '-q', '-b', 'main']);
+  await appendFile(path.join(dir, '.git', 'info', 'exclude'), 'node_modules\n');
+  commitAll(dir);
+  git(dir, ['update-ref', 'refs/remotes/origin/main', 'HEAD']);
+  git(dir, ['checkout', '-q', '-b', 'seeded']);
+  await seedLint(dir, fault);
+  const work = await exec(
+    'node',
+    ['scripts/gates.mjs', 'has-work', gate.name],
+    dir,
+    { GATES_BASE: 'origin/main' },
+  );
+  const runs = work.stdout.trim() === 'true';
+  const seeded = await exec('npm', ['run', gate.script], dir);
+  const ok = runs && seeded.status !== 0;
+  return {
+    name: fault.name,
+    ok,
+    text: `has-work ${gate.name} ${runs ? 'true' : `says ${work.stdout.trim() || 'nothing'}`}  npm run ${gate.script}  exit ${String(seeded.status)}`,
+  };
+}
+
 const faults = await loadCheckFaults();
 
 /**
@@ -491,6 +524,9 @@ try {
           ...ofKind('script')
             .filter(wanted)
             .map((fault) => limit(() => scriptRow(fault))),
+          ...ofKind('affected')
+            .filter(wanted)
+            .map((fault) => limit(() => affectedRow(fault))),
           limit(gateRows),
           ...ofKind('hook')
             .filter(wanted)

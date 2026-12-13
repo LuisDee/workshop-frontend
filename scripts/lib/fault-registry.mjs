@@ -30,7 +30,11 @@ export const PHONE_FAULTS_DIR = path.join(faultsDir, 'phones');
  * @typedef {{ kind: 'script'; name: string; script: string; args: string[]; message?: string; env?: Record<string, string>; exit: number; says?: string }} ScriptFault
  * @typedef {{ kind: 'hook'; name: string; message: string; exit: number }} HookFault
  * @typedef {{ kind: 'playwright'; name: string; changes: Change[]; spec: string; project: string; grep: string; fails: string[] }} PlaywrightFault
- * @typedef {MutationFault | PlaywrightFault | CommandFault | SyncFault | TypeFault | FormatFault | LintFault | RuleFault | ScriptFault | HookFault} CheckFault
+ * @typedef {{ kind: 'affected'; name: string; gate: string; file: string } & (
+ *   | { content: string; edit?: undefined }
+ *   | { content?: undefined; edit: Edit }
+ * )} AffectedFault
+ * @typedef {MutationFault | PlaywrightFault | CommandFault | SyncFault | TypeFault | FormatFault | LintFault | RuleFault | AffectedFault | ScriptFault | HookFault} CheckFault
  * @typedef {{ name: string; command: string; env?: Record<string, string>; git?: boolean; solo?: true; clean?: (dir: string) => Promise<void> } & (
  *   | { file: string; content: string; edit?: undefined; seed?: undefined }
  *   | { file: string; content?: undefined; edit: Edit; seed?: undefined }
@@ -58,6 +62,7 @@ const KINDS = {
   format: { file: 'string', content: 'string' },
   lint: { file: 'string', content: 'string', rules: 'strings' },
   rule: { file: 'string', rules: 'strings' },
+  affected: { gate: 'string', file: 'string' },
   script: { script: 'string', args: 'strings', exit: 'number' },
   hook: { message: 'string', exit: 'number' },
 };
@@ -144,13 +149,13 @@ export function checkCheckFault(entry) {
       throw new Error(`a ${kind} fault needs ${field} (${type})`);
     }
   }
-  if (kind === 'rule') {
+  if (kind === 'rule' || kind === 'affected') {
     needOne(fault, ['content', 'edit']);
     if (fault.content !== undefined && typeof fault.content !== 'string') {
-      throw new Error('a rule fault needs content as a string');
+      throw new Error(`a ${kind} fault needs content as a string`);
     }
     if (fault.edit !== undefined && !hasType(fault.edit, 'edit')) {
-      throw new Error(`a rule fault needs edit as { from, to }`);
+      throw new Error(`a ${kind} fault needs edit as { from, to }`);
     }
   }
 }
