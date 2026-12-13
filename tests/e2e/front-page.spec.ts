@@ -140,11 +140,14 @@ test.describe('the intro video sound', () => {
 test.describe('the intro video with JavaScript off', () => {
   test.use({ javaScriptEnabled: false });
 
-  test('keeps its native controls and poster', async ({ page }) => {
+  test('keeps its native controls and shows no dead sound button', async ({
+    page,
+  }) => {
     await page.goto('/');
     await expect(page.getByTestId('intro-video')).toHaveAttribute(
       'controls',
       '',
     );
+    await expect(page.getByRole('button', { name: /sound/i })).toBeHidden();
   });
 });

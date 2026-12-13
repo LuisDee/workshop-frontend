@@ -41,6 +41,7 @@ export function wireIntro(reducedMotion: boolean) {
     sound.setAttribute('aria-pressed', String(!video.muted));
     sound.textContent = video.muted ? 'Sound on' : 'Sound off';
   };
+  if (sound) sound.hidden = false;
   sound?.addEventListener('click', () => {
     video.muted = !video.muted;
   });
