@@ -4,6 +4,7 @@ import {
   lowContrast,
   pageProblems,
   walkTabs,
+  frameTimes,
   worstFrameContrast,
 } from './a11y-support';
 import { test, expect } from './fixtures';
@@ -116,6 +117,28 @@ test.describe('text over video', () => {
       'Caption over the clip',
     ]);
     expect(measured[0]?.time).toBeGreaterThanOrEqual(0);
+  });
+
+  test('samples the clip every quarter second, within the cap', async ({
+    page,
+    baseURL,
+  }) => {
+    await serve(page, baseURL, '');
+    const duration = await page.evaluate(async () => {
+      const clip = document.querySelector('video');
+      if (!clip) return 0;
+      if (clip.readyState < 1) {
+        await new Promise((resolve) => {
+          clip.addEventListener('loadedmetadata', resolve, { once: true });
+        });
+      }
+      return clip.duration;
+    });
+    expect(duration).toBeGreaterThan(0);
+    const [measured] = await worstFrameContrast(page);
+    expect(measured?.frames).toBeGreaterThanOrEqual(duration / 0.25);
+    expect(measured?.frames).toBeLessThanOrEqual(240);
+    expect(frameTimes(1000)).toHaveLength(240);
   });
 
   test('passes light text on a dark scrim over the clip', async ({

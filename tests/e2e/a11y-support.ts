@@ -8,7 +8,8 @@ import { coverOf } from './fixtures';
 const BUILT = '.cloudflare/output/v1/workers/default/assets';
 const MISSING = '/no-such-page';
 const TAB_CAP = 200;
-const FRAMES = 6;
+const FRAME_STEP = 0.25;
+const FRAME_CAP = 240;
 const FOCUS_PAD = 8;
 const MEDIA_PRESSES = 12;
 const WORST_PERCENTILE = 0.95;
@@ -29,6 +30,7 @@ export interface TextOverVideo {
   ratio: number;
   needed: number;
   time: number;
+  frames: number;
 }
 
 function htmlFiles(dir: string): string[] {
@@ -332,6 +334,14 @@ async function durationOf(page: Page, video: number): Promise<number> {
   }, video);
 }
 
+export function frameTimes(duration: number): number[] {
+  if (!Number.isFinite(duration) || duration <= 0) return [0];
+  const count = Math.min(FRAME_CAP, Math.ceil(duration / FRAME_STEP) + 1);
+  return Array.from({ length: count }, (_, step) =>
+    Math.max(0, Math.min(duration - 0.05, (duration * step) / (count - 1))),
+  );
+}
+
 export async function worstFrameContrast(page: Page): Promise<TextOverVideo[]> {
   const probes = await page.evaluate(probeTexts);
   if (probes.length === 0) return [];
@@ -347,12 +357,7 @@ export async function worstFrameContrast(page: Page): Promise<TextOverVideo[]> {
     const videos = [...new Set(probes.map((probe) => probe.video))];
     for (const video of videos) {
       const duration = await durationOf(page, video);
-      const times = Array.from({ length: FRAMES }, (_, step) =>
-        Math.max(
-          0,
-          Math.min(duration - 0.05, (duration * step) / (FRAMES - 1)),
-        ),
-      );
+      const times = frameTimes(duration);
       for (const time of times) {
         await seekTo(page, video, time);
         for (const probe of probes.filter((item) => item.video === video)) {
@@ -386,6 +391,7 @@ export async function worstFrameContrast(page: Page): Promise<TextOverVideo[]> {
               ratio,
               needed: probe.large ? 3 : 4.5,
               time,
+              frames: times.length,
             });
           }
         }
