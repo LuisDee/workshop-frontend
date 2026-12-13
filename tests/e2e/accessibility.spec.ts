@@ -1,15 +1,12 @@
 import { readFileSync } from 'node:fs';
 import {
   builtPages,
-  scan,
+  lowContrast,
+  pageProblems,
   walkTabs,
   worstFrameContrast,
-  type TextOverVideo,
 } from './a11y-support';
 import { test, expect } from './fixtures';
-
-const lowContrast = (measured: TextOverVideo[]) =>
-  measured.filter((item) => item.ratio < item.needed);
 
 const clip = readFileSync('tests/fixtures/tiny.mp4');
 
@@ -74,7 +71,7 @@ test.describe('every built page', () => {
     }) => {
       await page.goto(built.visit);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      expect(await scan(page)).toEqual([]);
+      expect(await pageProblems(page)).toEqual([]);
     });
   }
 });
@@ -132,6 +129,20 @@ test.describe('text over video', () => {
     await serve(page, baseURL, '');
     const [worst] = lowContrast(await worstFrameContrast(page));
     expect(worst?.text).toBe('Caption over the clip');
+  });
+
+  test('the page check fails without a scrim and passes with one', async ({
+    page,
+    baseURL,
+  }) => {
+    const overVideo = async () =>
+      (await pageProblems(page)).filter((problem) =>
+        problem.startsWith('text over video'),
+      );
+    await serve(page, baseURL, '');
+    expect(await overVideo()).toHaveLength(1);
+    await serve(page, baseURL, 'background:#000');
+    expect(await overVideo()).toEqual([]);
   });
 });
 

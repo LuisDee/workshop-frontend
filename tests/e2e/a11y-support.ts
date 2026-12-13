@@ -94,6 +94,19 @@ export async function scan(page: Page): Promise<string[]> {
   return problems;
 }
 
+export const lowContrast = (measured: TextOverVideo[]) =>
+  measured.filter((item) => item.ratio < item.needed);
+
+export async function pageProblems(page: Page): Promise<string[]> {
+  const problems = await scan(page);
+  for (const item of lowContrast(await worstFrameContrast(page))) {
+    problems.push(
+      `text over video "${item.text}" is ${item.ratio.toFixed(2)}:1, needs ${String(item.needed)}:1, at ${item.time.toFixed(2)}s`,
+    );
+  }
+  return problems;
+}
+
 function focusFacts(pad: number) {
   const element = document.activeElement;
   if (element === null || element === document.body) return null;
