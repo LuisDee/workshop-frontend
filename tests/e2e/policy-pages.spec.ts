@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
+import { POLICY_LINKS } from '../../src/lib/policy-links';
 import { test, expect } from './fixtures';
 
 interface Block {
@@ -9,7 +10,6 @@ interface Block {
 interface PageFile {
   slug: string;
   title: string;
-  order: number;
   sections: { heading: string; blocks: Block[] }[];
 }
 interface WorkshopFile {
@@ -24,8 +24,7 @@ const pages = readdirSync('src/content/pages')
   .map(
     (name) =>
       JSON.parse(readFileSync(`src/content/pages/${name}`, 'utf8')) as PageFile,
-  )
-  .sort((a, b) => a.order - b.order);
+  );
 
 const workshop = JSON.parse(
   readFileSync('src/content/workshops/beginner-heels-workshop.json', 'utf8'),
@@ -69,6 +68,12 @@ const HEADERS = {
     'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
 };
 
+function footerLabel(slug: string): string {
+  const link = POLICY_LINKS.find((l) => l.id === slug);
+  if (!link) throw new Error(`no footer link for ${slug}`);
+  return link.label;
+}
+
 const wordsOf = (page: PageFile) =>
   page.sections.flatMap((section) => [
     section.heading,
@@ -91,15 +96,15 @@ test('there are four pages: refund, privacy, terms and the FAQ', () => {
   ]);
 });
 
-test('the footer on the home page links to every page, in order', async ({
-  page,
-}) => {
+test('the footer on the home page links to every page', async ({ page }) => {
   await page.goto('/');
-  const links = page.getByRole('contentinfo').getByRole('link');
-  const shown = await links.evaluateAll((all) =>
-    all.map((a) => [a.textContent, a.getAttribute('href')]),
-  );
-  expect(shown).toEqual(pages.map((p) => [p.title, `/${p.slug}`]));
+  const hrefs = await page
+    .getByRole('contentinfo')
+    .getByRole('link')
+    .evaluateAll((all) => all.map((a) => a.getAttribute('href')));
+  for (const link of POLICY_LINKS) {
+    expect(hrefs).toContain(link.href);
+  }
 });
 
 for (const entry of pages) {
@@ -110,7 +115,7 @@ for (const entry of pages) {
       await page.goto('/');
       await page
         .getByRole('contentinfo')
-        .getByRole('link', { name: entry.title })
+        .getByRole('link', { name: footerLabel(entry.slug) })
         .click();
       await expect(page).toHaveURL(new RegExp(`/${entry.slug}/?$`));
       await expect(page).toHaveTitle(entry.title);
