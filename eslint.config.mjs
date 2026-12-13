@@ -77,6 +77,69 @@ const testRestrictedSyntax = [
   })),
 ];
 
+const envSelectors = [
+  {
+    selector: "MemberExpression[object.name='process'][property.name='env']",
+    message:
+      'Do not read process.env. Declare the variable in src/env/schema.ts and parse it in src/env/parse.ts.',
+  },
+  {
+    selector: "MemberExpression[object.name='process'][property.value='env']",
+    message:
+      'Do not read process.env. Declare the variable in src/env/schema.ts and parse it in src/env/parse.ts.',
+  },
+  {
+    selector:
+      "ImportDeclaration[source.value=/^(node:)?process$/] ImportSpecifier[imported.name='env']",
+    message:
+      'Do not import env from node:process. Declare the variable in src/env/schema.ts.',
+  },
+  {
+    selector:
+      "MemberExpression[object.type='MetaProperty'][property.name='env']",
+    message:
+      'Do not read import.meta.env. Use the astro:env schema in src/env/schema.ts.',
+  },
+  {
+    selector:
+      "MemberExpression[object.type='MetaProperty'][property.value='env']",
+    message:
+      'Do not read import.meta.env. Use the astro:env schema in src/env/schema.ts.',
+  },
+];
+
+const appVariableNames = '/^(STRIPE_|APP_ENV$|OFFLINE$)/';
+const appVariableMessage =
+  'Do not read an app or Stripe variable here. Declare it in src/env/schema.ts and parse it in src/env/parse.ts.';
+const envObjects = [
+  "[object.object.name='process'][object.property.name='env']",
+  "[object.object.name='process'][object.property.value='env']",
+  "[object.object.type='MetaProperty'][object.property.name='env']",
+];
+const envInits = [
+  "[init.object.name='process'][init.property.name='env']",
+  "[init.object.name='process'][init.property.value='env']",
+  "[init.object.type='MetaProperty'][init.property.name='env']",
+];
+
+/** @type {{ selector: string; message: string }[]} */
+const appVariableSelectors = [
+  ...envObjects.flatMap((object) =>
+    ['name', 'value'].map((key) => ({
+      selector: `MemberExpression${object}[property.${key}=${appVariableNames}]`,
+      message: appVariableMessage,
+    })),
+  ),
+  ...envInits.flatMap((init) =>
+    ['name', 'value'].map((key) => ({
+      selector: `VariableDeclarator${init} > ObjectPattern > Property[key.${key}=${appVariableNames}]`,
+      message: appVariableMessage,
+    })),
+  ),
+];
+
+const noEnvReads = ['error', ...envSelectors];
+
 export default defineConfig(
   globalIgnores([
     'dist/',
@@ -105,6 +168,30 @@ export default defineConfig(
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   {
+    files: ['**/*.ts', '**/*.mjs', '**/*.astro'],
+    rules: { 'no-restricted-syntax': noEnvReads },
+  },
+  {
+    files: ['**/*.js', '**/*.cjs'],
+    rules: { 'no-restricted-syntax': noEnvReads },
+  },
+  {
+    files: ['**/*.mts', '**/*.cts'],
+    languageOptions: { parser: tseslint.parser },
+    rules: { 'no-restricted-syntax': noEnvReads },
+  },
+  {
+    files: [
+      'lab/vite.config.js',
+      'playwright.config.ts',
+      'scripts/check-the-checks.mjs',
+      'scripts/doctor.mjs',
+      'scripts/media.mjs',
+      'scripts/scratch-tmp.mjs',
+    ],
+    rules: { 'no-restricted-syntax': ['error', ...appVariableSelectors] },
+  },
+  {
     files: ['**/*.astro'],
     extends: [...typed, astro.configs.recommended],
     languageOptions: {
@@ -119,7 +206,27 @@ export default defineConfig(
   },
   {
     files: ['tests/**/*.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...testRestrictedSyntax] },
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...envSelectors,
+        ...testRestrictedSyntax,
+      ],
+    },
+  },
+  {
+    files: [
+      'tests/e2e/fixtures.ts',
+      'tests/sandbox/sandbox.spec.ts',
+      'tests/setup/stryker-seed.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...appVariableSelectors,
+        ...testRestrictedSyntax,
+      ],
+    },
   },
   {
     files: ['tests/e2e/**/*.spec.ts', 'tests/sandbox/**/*.spec.ts'],

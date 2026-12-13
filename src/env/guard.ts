@@ -1,0 +1,131 @@
+export const APP_ENVIRONMENTS = [
+  'production',
+  'preview',
+  'development',
+  'test',
+] as const;
+
+export type AppEnvironment = (typeof APP_ENVIRONMENTS)[number];
+
+export const isAppEnvironment = (value: string): value is AppEnvironment =>
+  (APP_ENVIRONMENTS as readonly string[]).includes(value);
+
+export interface EnvironmentConfig {
+  readonly environment: AppEnvironment;
+  readonly offline: boolean;
+  readonly stripeSecretKey?: string | undefined;
+  readonly stripePublishableKey?: string | undefined;
+  readonly stripeAccountId?: string | undefined;
+}
+
+export type GuardResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly rule: RuleId; readonly message: string };
+
+// Production is unpinned until launch.
+export const PINNED_ACCOUNTS: Readonly<
+  Record<AppEnvironment, string | undefined>
+> = {
+  production: undefined,
+  preview: 'acct_1UlmcvDGJ9tJxXeB',
+  development: 'acct_1UlmcvDGJ9tJxXeB',
+  test: 'acct_1UlmcvDGJ9tJxXeB',
+};
+
+const SECRET_PREFIXES = {
+  live: ['sk_live_', 'rk_live_'],
+  test: ['sk_test_', 'rk_test_'],
+} as const;
+const PUBLIC_PREFIXES = { live: ['pk_live_'], test: ['pk_test_'] } as const;
+
+export function redactKey(key: string): string {
+  const prefix = /^[a-z]{2}_(live|test)_/.exec(key)?.[0] ?? key.slice(0, 3);
+  const tail = key.length > prefix.length + 4 ? key.slice(-4) : '';
+  return `${prefix}...${tail}`;
+}
+
+const modeOf = (environment: AppEnvironment) =>
+  environment === 'production' ? 'live' : 'test';
+
+function checkKeyMode(
+  label: string,
+  key: string | undefined,
+  allowed: readonly string[],
+  config: EnvironmentConfig,
+): string | undefined {
+  if (key === undefined || key === '') return undefined;
+  if (/\s/.test(key)) {
+    return `the ${label} contains whitespace, got ${redactKey(key)}`;
+  }
+  if (allowed.some((prefix) => key.startsWith(prefix))) return undefined;
+  return `${config.environment} accepts only ${allowed.join(' or ')} ${label}s, got ${redactKey(key)}`;
+}
+
+const RULES = [
+  {
+    id: 'secret-key-mode',
+    check: (config: EnvironmentConfig) =>
+      checkKeyMode(
+        'secret key',
+        config.stripeSecretKey,
+        SECRET_PREFIXES[modeOf(config.environment)],
+        config,
+      ),
+  },
+  {
+    id: 'public-key-mode',
+    check: (config: EnvironmentConfig) =>
+      checkKeyMode(
+        'publishable key',
+        config.stripePublishableKey,
+        PUBLIC_PREFIXES[modeOf(config.environment)],
+        config,
+      ),
+  },
+  {
+    id: 'account-pinned',
+    check: (config: EnvironmentConfig) => {
+      const pinned = PINNED_ACCOUNTS[config.environment];
+      if (pinned === undefined) {
+        return `no Stripe account is pinned for ${config.environment} yet, so it is refused until launch`;
+      }
+      const given = config.stripeAccountId;
+      if (given === undefined || given === '' || given === pinned) {
+        return undefined;
+      }
+      const shown = given.startsWith('acct_') ? given : redactKey(given);
+      return `${config.environment} is pinned to ${pinned}, got ${shown}`;
+    },
+  },
+  {
+    id: 'required-when-online',
+    check: (config: EnvironmentConfig) => {
+      if (config.offline) return undefined;
+      const missing = [
+        ['STRIPE_SECRET_KEY', config.stripeSecretKey],
+        ['STRIPE_PUBLISHABLE_KEY', config.stripePublishableKey],
+        ['STRIPE_ACCOUNT_ID', config.stripeAccountId],
+      ]
+        .filter(([, value]) => value === undefined || value === '')
+        .map(([name]) => name);
+      if (missing.length === 0) return undefined;
+      return `OFFLINE is off but ${missing.join(', ')} ${missing.length === 1 ? 'is' : 'are'} missing`;
+    },
+  },
+] as const;
+
+export type RuleId = (typeof RULES)[number]['id'];
+
+export function checkEnvironment(config: EnvironmentConfig): GuardResult {
+  for (const { id, check } of RULES) {
+    const message = check(config);
+    if (message !== undefined) {
+      return {
+        ok: false,
+        rule: id,
+        message: `environment guard: rule "${id}" broken: ${message}`,
+      };
+    }
+  }
+  return { ok: true };
+}

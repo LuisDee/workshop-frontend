@@ -81,7 +81,7 @@ const FORMAT_FAULT = {
  * its own: ESLint reports ruleId null and a message that starts with
  * "Unused eslint-disable directive", which `ruleOf` names.
  *
- * @type {{ name: string; file: string; content: string; rules: string[] }[]}
+ * @type {{ name: string; file: string; content: string; rules: string[]; append?: true }[]}
  */
 const LINT_FAULTS = [
   {
@@ -102,6 +102,53 @@ const LINT_FAULTS = [
     content:
       '// eslint-disable-next-line no-console\nexport const value = 1;\n',
     rules: ['unused-eslint-disable-directive'],
+  },
+  {
+    name: 'process.env read outside the env boundary',
+    file: 'src/seeded-env-read.ts',
+    content: 'export const key = process.env.STRIPE_SECRET_KEY;\n',
+    rules: ['no-restricted-syntax'],
+  },
+  {
+    name: 'import.meta.env read outside the env boundary',
+    file: 'src/seeded-import-meta-env.ts',
+    content: 'export const mode = import.meta.env.MODE;\n',
+    rules: [
+      '@typescript-eslint/no-unsafe-assignment',
+      '@typescript-eslint/no-unsafe-member-access',
+      'no-restricted-syntax',
+    ],
+  },
+  {
+    name: 'computed import.meta["env"] read outside the env boundary',
+    file: 'src/seeded-import-meta-computed-env.ts',
+    content: "export const mode = import.meta['env'];\n",
+    rules: [
+      '@typescript-eslint/dot-notation',
+      '@typescript-eslint/no-unsafe-assignment',
+      'no-restricted-syntax',
+    ],
+  },
+  {
+    name: 'stripe variable read in the playwright config',
+    file: 'playwright.config.ts',
+    append: true,
+    content: '\nexport const seededKey = process.env.STRIPE_SECRET_KEY;\n',
+    rules: ['no-restricted-syntax'],
+  },
+  {
+    name: 'app variable read in the check-the-checks script',
+    file: 'scripts/check-the-checks.mjs',
+    append: true,
+    content: "\nexport const seededMode = process.env['APP_ENV'];\n",
+    rules: ['@typescript-eslint/dot-notation', 'no-restricted-syntax'],
+  },
+  {
+    name: 'stripe variable read in a test fixture',
+    file: 'tests/e2e/fixtures.ts',
+    append: true,
+    content: '\nexport const seededKey = process.env.STRIPE_SECRET_KEY;\n',
+    rules: ['no-restricted-syntax'],
   },
 ];
 
@@ -137,6 +184,12 @@ const propTest = (body) =>
 
 /** @type {{ name: string; file: string; content: string; rules: string[] }[]} */
 const RULE_FAULTS = [
+  {
+    name: 'vitest: env read in a unit test',
+    file: 'tests/unit/seeded-env-read.test.ts',
+    content: vtTest('  expect(process.env.STRIPE_SECRET_KEY).toBe(undefined);'),
+    rules: ['no-restricted-syntax'],
+  },
   {
     name: 'playwright: test with no assertion',
     file: 'tests/e2e/seeded-no-assertion.spec.ts',
@@ -181,7 +234,7 @@ const RULE_FAULTS = [
     name: 'playwright: .skip without a reason',
     file: 'tests/e2e/seeded-skip.spec.ts',
     content: pw(
-      "test.skip(process.env.SEEDED === '1');\n\ntest('seeded', async ({ page }) => {\n  await page.goto('/');\n  await expect(page).toHaveTitle('Workshop');\n});",
+      "test.skip(true);\n\ntest('seeded', async ({ page }) => {\n  await page.goto('/');\n  await expect(page).toHaveTitle('Workshop');\n});",
     ),
     rules: ['playwright/require-annotation-reason'],
   },
@@ -484,11 +537,18 @@ async function makeCopy() {
   return { parent, dir: await realpath(dir) };
 }
 
-/** @param {string} dir @param {string} file @param {string} content */
-async function seed(dir, file, content) {
+/**
+ * @param {string} dir
+ * @param {string} file
+ * @param {string} content
+ * @param {boolean} [append] add to the file's existing text, so what it
+ *   exports keeps working for the other seeded files
+ */
+async function seed(dir, file, content, append = false) {
   const target = path.join(dir, file);
   await mkdir(path.dirname(target), { recursive: true });
-  await writeFile(target, content);
+  const before = append ? await readFile(target, 'utf8') : '';
+  await writeFile(target, before + content);
 }
 
 const LINT_COMMAND = 'eslint --max-warnings 0 .';
@@ -558,7 +618,9 @@ async function lintRows(dir, faults) {
 async function sharedRows() {
   const { dir } = await makeCopy();
   const lintFaults = [...LINT_FAULTS, ...RULE_FAULTS];
-  for (const fault of lintFaults) await seed(dir, fault.file, fault.content);
+  for (const fault of lintFaults) {
+    await seed(dir, fault.file, fault.content, 'append' in fault);
+  }
   await seed(dir, FORMAT_FAULT.file, FORMAT_FAULT.content);
   await seed(dir, TYPE_FAULT.file, TYPE_FAULT.content);
 

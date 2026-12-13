@@ -1,5 +1,7 @@
 import { defineConfig } from 'astro/config';
 import cloudflare from '@astrojs/cloudflare';
+import { schema } from './src/env/schema.ts';
+import { environmentGuard } from './src/env/integration.ts';
 
 export default defineConfig({
   adapter: cloudflare(),
@@ -16,4 +18,6 @@ export default defineConfig({
       ],
     },
   },
+  integrations: [environmentGuard()],
+  env: { schema, validateSecrets: true },
 });
