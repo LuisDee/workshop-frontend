@@ -72,10 +72,19 @@ limit 1 to 2 second (B2), then two buyers on the two links at once took the last
 (`logs/run2-limit-lag.txt`): Stripe can read `active: true` for a moment after count reaches limit, and a fresh page
 still showed a pay form then.
 
-**Open, found by the formal check (`formal/sync-planner/README.md`).** A sale that lands between `observe` and the
-write that closes or lowers a link can leave more sellable places than the pool, by the number of sales in that window,
-about a second. The limits are worked out from the counts read before the sale. A fix is to observe and plan again after
-the lowering writes and before any raise. Not fixed in this task.
+**Sale during a sync run: closed.** A sale that lands between `observe` and the write that closes or lowers a link used
+to leave more sellable places than the pool, because the limits were worked out from counts read before the sale
+(shortest case in `formal/sync-planner/README.md`). `sync` in `src/stripe/apply.ts` now applies a plan in rounds. Round
+one runs only the steps up to the last one that closes or lowers a link. Then the account is read again and planned again,
+and the fresh plan is applied. A closed link's count is final, and lowering a link to count plus share only uses up open
+places, so a sale after the second read can only take a place the fresh plan counted as open. A round whose plan has
+nothing to close or lower is applied whole, so a run with no closing step reads the account once. The CLI and the fake
+checkout use the same function. Proof: `tests/unit/stripe-race.test.ts` (a sale injected before the first write, after
+the price write and after a close write) and `race.cfg`, which passes `P4_ShareHolds` with one sale in flight, while
+`race-no-reobserve.cfg` (the plan applied in one pass) still breaks it.
+**Untested, still open.** A buyer who already opened a checkout on a link that we then deactivate may finish paying
+before Stripe sees the deactivation; the second read cannot see that sale. `capacity.md` measured `active` lagging
+`count` by up to five seconds, but no run deactivated a link with an open session and tried to pay.
 
 **Cut-off instant.** One content value, `earlyBird.deadline`, default 2026-12-31 23:59:59 Los Angeles time. The owner
 answers sheet Q36 (start or end of 1 January, Pacific) and the value changes in the file only.
