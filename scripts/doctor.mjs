@@ -4,7 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { chromium, webkit } from 'playwright-core';
+import { chromium, firefox, webkit } from 'playwright-core';
 import { checkFfmpeg } from './video/ffmpeg.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -90,14 +90,15 @@ function browsers() {
   const missing = [
     ['chromium', chromium.executablePath()],
     ['webkit', webkit.executablePath()],
+    ['firefox', firefox.executablePath()],
   ].filter(([, file]) => !existsSync(file ?? ''));
   return {
     ok: missing.length === 0,
     detail:
       missing.length === 0
-        ? 'chromium and webkit installed'
+        ? 'chromium, webkit and firefox installed'
         : `missing ${missing.map(([name]) => name ?? '').join(', ')}`,
-    fix: 'npx playwright install chromium webkit',
+    fix: 'npx playwright install chromium webkit firefox',
   };
 }
 
