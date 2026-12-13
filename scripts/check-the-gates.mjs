@@ -190,6 +190,33 @@ const GATE_FAULTS = [
       );
     },
   },
+  {
+    name: 'fixed bar covers the title and buy link',
+    file: 'src/pages/index.astro',
+    edit: {
+      from: '<main>',
+      to: '<main>\n      <div style="position:fixed;top:0;left:0;right:0;height:100vh;z-index:9"></div>',
+    },
+    command: 'test:e2e',
+  },
+  {
+    name: 'phone-iphone-17 switches from WebKit to Chromium',
+    file: 'playwright.config.ts',
+    edit: {
+      from: "use: { ...device, browserName: 'webkit' as const },",
+      to: "use: { ...device, browserName: 'chromium' as const },",
+    },
+    command: 'test:e2e -- --project=phone-iphone-17',
+  },
+  {
+    name: 'title overflows sideways on a 360 wide Chromium phone',
+    file: 'src/pages/index.astro',
+    edit: {
+      from: '<style>',
+      to: '<style>\n      @media (max-width: 500px) {\n        main > h1 {\n          min-width: 600px;\n        }\n      }',
+    },
+    command: 'test:e2e -- --project=phone-galaxy-s24',
+  },
 ];
 
 /**
@@ -198,7 +225,7 @@ const GATE_FAULTS = [
  * @param {Record<string, string>} [env]
  */
 function run(dir, command, env = {}) {
-  const result = spawnSync('npm', ['run', command], {
+  const result = spawnSync('npm', ['run', ...command.split(' ')], {
     cwd: dir,
     encoding: 'utf8',
     env: { ...process.env, CI: '1', GATES_BASE: 'origin/main', ...env },
