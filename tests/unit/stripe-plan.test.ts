@@ -74,7 +74,7 @@ const promo = (over: Partial<ObservedPromo> = {}): ObservedPromo => ({
 });
 
 const settled: Observed = {
-  product: { id: PRODUCT, name: 'Beginner Heels Workshop' },
+  product: { id: PRODUCT, name: 'Beginner Heels Workshop', active: true },
   activePrices: [price()],
   priceHoldingKey: price(),
   links: [link()],
@@ -354,7 +354,10 @@ describe('plan on a settled account', () => {
 
   it('renames a product', () => {
     expect(
-      plan(desired, settledWith({ product: { id: PRODUCT, name: 'Old' } })),
+      plan(
+        desired,
+        settledWith({ product: { id: PRODUCT, name: 'Old', active: true } }),
+      ),
     ).toEqual([
       {
         kind: 'updateProduct',
@@ -632,7 +635,10 @@ describe('plan on links', () => {
 
   it('leaves a sold-out link alone and makes no new one', () => {
     expect(
-      plan(desired, settledWith({ links: [link({ active: false })] })),
+      plan(
+        desired,
+        settledWith({ links: [link({ active: false, count: 50 })] }),
+      ),
     ).toEqual([]);
   });
 
@@ -730,7 +736,11 @@ describe('apply', () => {
 
   it('applies updates and deactivations to the right objects', async () => {
     const fake = new FakeStripe();
-    fake.state.products.set(PRODUCT, { id: PRODUCT, name: 'Old' });
+    fake.state.products.set(PRODUCT, {
+      id: PRODUCT,
+      name: 'Old',
+      active: true,
+    });
     fake.state.prices.set('price_a', price());
     const p = promo();
     fake.state.promos.set('promo_a', p);
@@ -875,6 +885,7 @@ describe('observe', () => {
     fake.state.products.set(PRODUCT, {
       id: PRODUCT,
       name: 'Beginner Heels Workshop',
+      active: true,
     });
     fake.state.prices.set('price_a', price());
     fake.state.prices.set(
@@ -913,6 +924,7 @@ describe('observe', () => {
     expect(seen.product).toEqual({
       id: PRODUCT,
       name: 'Beginner Heels Workshop',
+      active: true,
     });
     expect(seen.activePrices.map((p) => p.id)).toEqual(['price_a']);
     expect(seen.priceHoldingKey?.id).toBe('price_a');

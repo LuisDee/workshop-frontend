@@ -36,7 +36,8 @@
     "doctor": "node scripts/doctor.mjs",
     "stripe:sync": "node scripts/stripe-sync.mjs",
     "audit": "better-npm-audit audit --level high --filter-table --require-notes --require-expiry --max-expiry-days 30",
-    "lighthouse": "node scripts/lighthouse.mjs"
+    "lighthouse": "node scripts/lighthouse.mjs",
+    "stripe:verify": "node scripts/stripe-sync.mjs --check"
   },
   "dependencies": {
     "@astrojs/cloudflare": "15.0.0",

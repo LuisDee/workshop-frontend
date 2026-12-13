@@ -4,11 +4,12 @@ import type {
   ObservedCoupon,
   ObservedLink,
   ObservedPrice,
+  ObservedProduct,
   ObservedPromo,
 } from './model';
 
 export interface FakeState {
-  products: Map<string, { id: string; name: string }>;
+  products: Map<string, ObservedProduct>;
   prices: Map<string, ObservedPrice>;
   links: Map<string, ObservedLink>;
   coupons: Map<string, ObservedCoupon>;
@@ -79,15 +80,16 @@ export class FakeStripe implements StripeGateway {
     if (this.state.products.has(input.id)) {
       throw new Error(`fake: product ${input.id} already exists`);
     }
-    this.state.products.set(input.id, { ...input });
+    this.state.products.set(input.id, { ...input, active: true });
     return Promise.resolve({ id: input.id });
   }
 
-  updateProduct(id: string, input: { name: string }) {
+  updateProduct(id: string, input: { name: string; active: boolean }) {
     this.write('updateProduct');
     const product = this.state.products.get(id);
     if (product === undefined) throw new Error(`fake: no product ${id}`);
     product.name = input.name;
+    product.active = input.active;
     return Promise.resolve();
   }
 
@@ -235,6 +237,14 @@ export class FakeStripe implements StripeGateway {
       redeemBy: input.redeemBy,
     });
     return Promise.resolve({ id: input.id });
+  }
+
+  deleteCoupon(id: string) {
+    this.write('deleteCoupon');
+    if (!this.state.coupons.delete(id)) {
+      throw new Error(`fake: no coupon ${id}`);
+    }
+    return Promise.resolve();
   }
 
   listActivePromoCodes() {
