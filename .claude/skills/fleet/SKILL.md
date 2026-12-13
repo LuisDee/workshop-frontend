@@ -42,7 +42,11 @@ Run `fleet` from the overseer's own pane; new panes split inside that window. Gl
    unread, so do not run `board read` in the same background command: its output stays hidden until the wait
    ends, and a `done` once sat unseen for 13 minutes that way (2026-12-12).
    costs no tokens, and it ends when a pane posts to Overseer.
-4. On `done`: `comply report <Name>`, then check the pull request yourself from a clean clone. Run what the brief's
+4. On `done`: `comply report <Name>`. With several ready, run `npm run train` (every pull request with a `done` post)
+   or `npm run train -- <pr> ...`: it merges the branches smallest first in a fresh clone, runs one verify on the
+   combined tree, and with `--land` squash-merges each with its head pinned and checks `main` ends on the tested
+   tree. A conflicting or gate-breaking branch is left out and named on the board and on its pull request. For a
+   single pull request, check it yourself from a clean clone. Run what the brief's
    "Done when" says, check registry facts against the registry, read the diff. Merge only then. Panes never merge.
    Stop every server you start and confirm its port is free (`lsof -nP -iTCP:<port> -sTCP:LISTEN`): on 2026-12-12 a
    preview server left over from one check made the next pane's browser tests fail.
@@ -119,7 +123,7 @@ Each wake is one overseer turn at full context, which costs far more than the bo
 the first hour). Three rules keep wakes for work only the overseer can do:
 
 - `board post ... done` with a pull request link is refused unless that pull request is open, has no
-  conflicts, is not behind its base, and has green checks. The pane gets the fix in the refusal and does it
+  conflicts, and has green checks. A base that moved is not a refusal: the train retests the combined tree. The pane gets the fix in the refusal and does it
   without the overseer. Before this, in one hour three `done` posts were for a pull request that was red (23),
   conflicting (24) or already merged (11), and each cost the overseer a turn to find out.
 - `board wait` gathers: after the first post it keeps listening for `BOARD_QUIET` seconds (150) and returns
@@ -127,6 +131,8 @@ the first hour). Three rules keep wakes for work only the overseer can do:
 - At every wake run `fleet-check`. A pane whose pull request you merged has nothing to do until you assign
   again: write its next brief before you merge. Never hide the output of `fleet say`: a note over 240
   characters is refused, and a silenced refusal left a pane idle for ten minutes (2026-12-12).
+- A pane posts `done` when its branch merges cleanly with `origin/main` and its verify passed, and rebases only
+  for a real conflict. `main` moving is not a reason to rebase or rerun: the train retests the combined tree.
 - Read the board before each wait, and review from CI plus one break attempt of your own. Do not rerun gates
   CI already ran on an up-to-date branch.
 

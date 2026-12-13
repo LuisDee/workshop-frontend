@@ -61,3 +61,5 @@ The owner's other repositories are not precedent for this one. Follow the field'
 ## Git
 
 Conventional commits, lowercase (`feat(scope): subject`). No line that credits a model or a tool. One branch and one pull request per task.
+
+Post `done` when your branch merges cleanly with `origin/main` and your `npm run verify` passed. Rebase only for a real conflict, never because `main` moved: the overseer tests the ready branches together and lands them with `npm run train`.

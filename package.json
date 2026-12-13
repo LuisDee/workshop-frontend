@@ -16,6 +16,7 @@
     "format:check": "prettier --check .",
     "typecheck": "astro check && tsc --noEmit",
     "filmstrip": "node scripts/filmstrip.mjs",
+    "train": "node scripts/train.mjs",
     "check:credit": "node scripts/check-credit.mjs",
     "check:features": "node scripts/check-features.mjs",
     "check:checks": "node scripts/heavy.mjs node scripts/check-the-checks.mjs",

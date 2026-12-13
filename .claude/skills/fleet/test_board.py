@@ -31,13 +31,12 @@ esac
         ok = {"state": "OPEN", "mergeable": "MERGEABLE", "baseRefName": "main", "headRefName": "task/x"}
         for word, kw in (("already merged", dict(view=dict(ok, state="MERGED"))),
                          ("conflicts", dict(view=dict(ok, mergeable="CONFLICTING"))),
-                         ("moved since you branched (src/lib/price.ts)", dict(view=ok, behind="PLAN.md src/lib/price.ts")),
                          ("not green", dict(view=ok, checks=8))):
             out = self.done_with_fake_gh(**kw)
             self.assertNotEqual(out.returncode, 0, word)
             self.assertIn(word, out.stderr)
         self.assertEqual(self.run_as("Overseer", "read").stdout.strip(), "no unread posts")
-        self.assertEqual(self.done_with_fake_gh(view=ok).returncode, 0)
+        self.assertEqual(self.done_with_fake_gh(view=ok, behind="PLAN.md src/lib/price.ts").returncode, 0)
         self.assertEqual(self.run_as("Overseer", "read").stdout.count("pull/23"), 1)
 
     def test_wait_gathers_a_cluster_of_posts_into_one_wake_but_returns_at_once_for_a_question(self):
