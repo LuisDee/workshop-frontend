@@ -770,7 +770,13 @@ async function scriptRow(fault) {
 }
 
 /** Gates that must stay in scripts/gates.mjs, so CI and `npm run verify` keep running them. */
-const REQUIRED_GATE_SCRIPTS = ['check:credit', 'check:features'];
+const REQUIRED_GATE_SCRIPTS = [
+  'check:credit',
+  'check:features',
+  'check:checks:core',
+  'check:checks:commands',
+  'check:checks:mutants',
+];
 
 /** @type {(text: string) => { include: { script: string }[] }} */
 const parseMatrix = JSON.parse;
@@ -969,8 +975,17 @@ async function offlineRow() {
   };
 }
 
-// `node scripts/check-the-checks.mjs <text>` runs only the faults whose name contains <text>.
-const only = process.argv[2] ?? '';
+// `node scripts/check-the-checks.mjs [--group=core|commands|mutants] [<text>]` runs the faults of one group, or all, and only those whose name contains <text>.
+const GROUPS = ['core', 'commands', 'mutants'];
+const args = process.argv.slice(2);
+const groupArg = args.find((arg) => arg.startsWith('--group='));
+const group = groupArg?.slice('--group='.length) ?? '';
+if (group !== '' && !GROUPS.includes(group)) {
+  throw new Error(`--group must be one of ${GROUPS.join(', ')}`);
+}
+const only = args.find((arg) => !arg.startsWith('--')) ?? '';
+/** @param {string} name */
+const inGroup = (name) => group === '' || group === name;
 /** @param {{ name: string }} fault */
 const wanted = ({ name }) => name.includes(only);
 const sharedNames = [...LINT_FAULTS, TYPE_FAULT, FORMAT_FAULT, ...RULE_FAULTS];
@@ -979,16 +994,18 @@ let failed = false;
 try {
   await sweepStale(PREFIX);
   const [shared, scripts, commands, offline, ...mutation] = await Promise.all([
-    sharedNames.some(wanted) ? sharedRows() : [],
-    Promise.all([
-      ...SCRIPT_CASES.filter(wanted).map(scriptRow),
-      gateRows(),
-      ...HOOK_CASES.filter(wanted).map(hookRow),
-    ]).then((rows) => rows.flat()),
-    commandRows(COMMAND_FAULTS.filter(wanted)),
-    wanted({ name: OFFLINE_NAME }) ? offlineRow() : [],
+    inGroup('core') && sharedNames.some(wanted) ? sharedRows() : [],
+    inGroup('core')
+      ? Promise.all([
+          ...SCRIPT_CASES.filter(wanted).map(scriptRow),
+          gateRows(),
+          ...HOOK_CASES.filter(wanted).map(hookRow),
+        ]).then((rows) => rows.flat())
+      : [],
+    commandRows(inGroup('commands') ? COMMAND_FAULTS.filter(wanted) : []),
+    inGroup('commands') && wanted({ name: OFFLINE_NAME }) ? offlineRow() : [],
     ...MUTATION_FAULTS.map((fault) =>
-      wanted(fault) ? mutationRow(fault) : [],
+      inGroup('mutants') && wanted(fault) ? mutationRow(fault) : [],
     ),
   ]);
   const lintCount = LINT_FAULTS.length;
