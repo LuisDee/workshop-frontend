@@ -30,9 +30,9 @@ test('reports a skipped gate with its reason and does not run it', () => {
     ['first', 'PASS'],
     ['second', 'SKIP'],
   ]);
-  expect(
-    formatRow(result.rows[1] ?? { name: '', status: 'PASS', seconds: 0 }),
-  ).toBe('SKIP  second  SKIP unchanged since abc1234');
+  expect(result.rows.map(formatRow).slice(1)).toEqual([
+    'SKIP  second  SKIP unchanged since abc1234',
+  ]);
 });
 
 test('is ok when the only non-passing rows are skips', () => {

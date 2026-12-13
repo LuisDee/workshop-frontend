@@ -5,7 +5,7 @@ import path from 'node:path';
 /**
  * @typedef {import('./gates.mjs').Gate} Gate
  * @typedef {import('./lib/affected.mjs').Selection} Selection
- * @typedef {{ name: string; status: 'PASS' | 'FAIL' | 'SKIP'; seconds: number; reason?: string }} GateRow
+ * @typedef {{ name: string; status: 'PASS' | 'FAIL' | 'SKIP'; exit: number; seconds: number; startedAt: string; endedAt: string; reason?: string }} GateRow
  * @typedef {(gate: Gate, cwd: string) => number} Runner
  */
 
@@ -27,20 +27,31 @@ export function runGates(gates, { cwd, runner = npmRunner, selection }) {
   /** @type {GateRow[]} */
   const rows = [];
   for (const gate of gates) {
+    const startedAt = new Date().toISOString();
     const chosen = selection?.find((entry) => entry.gate === gate);
     if (chosen !== undefined && !chosen.run) {
       rows.push({
         name: gate.name,
         status: 'SKIP',
+        exit: 0,
         seconds: 0,
+        startedAt,
+        endedAt: startedAt,
         reason: chosen.reason,
       });
       continue;
     }
     const start = performance.now();
-    const status = runner(gate, cwd) === 0 ? 'PASS' : 'FAIL';
+    const exit = runner(gate, cwd);
     const seconds = Math.round(((performance.now() - start) / 1000) * 10) / 10;
-    rows.push({ name: gate.name, status, seconds });
+    rows.push({
+      name: gate.name,
+      status: exit === 0 ? 'PASS' : 'FAIL',
+      exit,
+      seconds,
+      startedAt,
+      endedAt: new Date().toISOString(),
+    });
   }
   return { ok: rows.every((row) => row.status !== 'FAIL'), rows };
 }
