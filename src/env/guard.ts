@@ -112,7 +112,6 @@ const RULES = [
       if (config.offline) return undefined;
       const missing = [
         ['STRIPE_SECRET_KEY', config.stripeSecretKey],
-        ['STRIPE_PUBLISHABLE_KEY', config.stripePublishableKey],
         ['STRIPE_ACCOUNT_ID', config.stripeAccountId],
       ]
         .filter(([, value]) => value === undefined || value === '')

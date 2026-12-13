@@ -162,7 +162,6 @@ describe('values are kept as given, never trimmed', () => {
 describe('the guard treats an empty value as missing', () => {
   it.each([
     ['stripeSecretKey', 'STRIPE_SECRET_KEY'],
-    ['stripePublishableKey', 'STRIPE_PUBLISHABLE_KEY'],
     ['stripeAccountId', 'STRIPE_ACCOUNT_ID'],
   ] as const)(
     'online with only %s empty fails required-when-online and names %s',
@@ -175,7 +174,26 @@ describe('the guard treats an empty value as missing', () => {
     },
   );
 
-  it('online with all three empty names all three', () => {
+  it('online with no publishable key (empty or missing) is accepted', () => {
+    expect(checkEnvironment({ ...complete, stripePublishableKey: '' })).toEqual(
+      { ok: true },
+    );
+    expect(
+      checkEnvironment({ ...complete, stripePublishableKey: undefined }),
+    ).toEqual({ ok: true });
+  });
+
+  it('online with a live publishable key in preview is still refused', () => {
+    expect(
+      checkEnvironment({
+        ...complete,
+        environment: 'preview',
+        stripePublishableKey: `pk_live_${BODY}`,
+      }),
+    ).toMatchObject({ ok: false, rule: 'public-key-mode' });
+  });
+
+  it('online with the secret key and account id empty names both', () => {
     const result = checkEnvironment({
       ...complete,
       stripeSecretKey: '',
@@ -185,7 +203,7 @@ describe('the guard treats an empty value as missing', () => {
     expect(result).toMatchObject({ ok: false, rule: 'required-when-online' });
     expect(result).toMatchObject({
       message: expect.stringMatching(
-        /STRIPE_SECRET_KEY.*STRIPE_PUBLISHABLE_KEY.*STRIPE_ACCOUNT_ID/,
+        /STRIPE_SECRET_KEY, STRIPE_ACCOUNT_ID are missing/,
       ) as unknown,
     });
   });
