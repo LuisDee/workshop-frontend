@@ -197,8 +197,11 @@ def emit(result):
     for why in result.broken:
         print(f"CHECK BROKEN: {why}", file=sys.stderr)
     os.makedirs(board.DIR, exist_ok=True)
-    with open(os.path.join(board.DIR, SEEN), "w") as f:
+    seen = os.path.join(board.DIR, SEEN)
+    tmp = f"{seen}.tmp.{os.getpid()}"
+    with open(tmp, "w") as f:
         f.write("\n".join(i.key for i in result.items))
+    os.replace(tmp, seen)
     if result.board_end is not None:
         board.commit(result.board_end)
     return code_of(result)

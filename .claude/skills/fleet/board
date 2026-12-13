@@ -82,6 +82,10 @@ def not_reviewable(url, repo):
         return None
 
 
+def complete_lines(data):
+    return data.rfind(b"\n") + 1
+
+
 def _scan(cur, name):
     cur.seek(0)
     start = int(cur.read() or 0)
@@ -91,7 +95,7 @@ def _scan(cur, name):
             data = log.read()
     except FileNotFoundError:
         return [], start
-    end = data.rfind(b"\n") + 1  # never consume a half-written line
+    end = complete_lines(data)
     out = []
     for raw in data[:end].decode().splitlines():
         ts, frm, to, kind, task, text = raw.split("\t", 5)

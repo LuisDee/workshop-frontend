@@ -281,7 +281,7 @@ def waste(project, since):
     return read, images, flags
 
 
-IMAGES, RESULT, PEAK = 6, 60_000, 250_000  # seen 2026-12-13: 16 MB of screenshots, peak 335k
+IMAGES, RESULT, PEAK = 6, 60_000, 250_000
 
 
 def pane_stats(name, worktree, job):
