@@ -38,6 +38,7 @@
     "images:check": "node scripts/images.mjs --check",
     "secret-scan": "gitleaks git --redact --no-banner -v --log-opts=\"${GITLEAKS_RANGE:-origin/main..HEAD}\"",
     "verify": "node scripts/heavy.mjs node scripts/verify.mjs",
+    "receipt": "node scripts/receipt.mjs",
     "doctor": "node scripts/doctor.mjs",
     "stripe:sync": "node scripts/stripe-sync.mjs",
     "audit": "better-npm-audit audit --level high --filter-table --require-notes --require-expiry --max-expiry-days 30",
