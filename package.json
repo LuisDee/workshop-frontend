@@ -21,6 +21,7 @@
     "check:checks": "node scripts/check-the-checks.mjs",
     "check:gates": "node scripts/check-the-gates.mjs gates",
     "check:phones": "node scripts/check-the-gates.mjs phones",
+    "sabotage": "node scripts/sabotage.mjs",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "test": "npm run test:unit && npm run test:e2e",
