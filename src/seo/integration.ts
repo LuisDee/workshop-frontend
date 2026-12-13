@@ -1,17 +1,16 @@
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { AstroIntegration } from 'astro';
-import { SHARE_IMAGE } from '../lib/seo';
-import { renderShareImage } from '../lib/share-image';
 import { loadWorkshops } from '../lib/workshop-files';
 
 export function shareImage(): AstroIntegration {
   let workshopsDir = '';
-  const render = () => {
+  const render = async () => {
     const [workshop] = loadWorkshops(workshopsDir);
     if (!workshop) {
       throw new Error('src/content/workshops has no workshop file');
     }
+    const { renderShareImage } = await import('../lib/share-image');
     return renderShareImage(workshop);
   };
   return {
@@ -22,7 +21,8 @@ export function shareImage(): AstroIntegration {
           new URL('src/content/workshops', config.root),
         );
       },
-      'astro:server:setup': ({ server }) => {
+      'astro:server:setup': async ({ server }) => {
+        const { SHARE_IMAGE } = await import('../lib/seo');
         server.middlewares.use(SHARE_IMAGE.path, (_request, response) => {
           render().then(
             (png) => {
@@ -37,6 +37,7 @@ export function shareImage(): AstroIntegration {
         });
       },
       'astro:build:done': async ({ dir }) => {
+        const { SHARE_IMAGE } = await import('../lib/seo');
         writeFileSync(new URL(`.${SHARE_IMAGE.path}`, dir), await render());
       },
     },
