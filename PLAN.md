@@ -147,7 +147,7 @@ Each task is one branch and one pull request. "Done when" is the proof. Tasks in
 
 Every section task ends with offline end-to-end tests, axe, a visual baseline, a JavaScript-off check, a filmstrip where it moves, and one sabotage patch. Needs: 3.3.
 
-- [ ] **5.1 Shell.** Head, metadata, skip link, landmarks, footer.
+- [x] **5.1 Shell.** Head, metadata, skip link, landmarks, footer.
 - [ ] **5.2 Hero.** Video with poster fallback, stacked kinetic headline, buy control. Done when: at 390 by 844 the buy control is inside the first screen at load, with JavaScript on and off.
 - [ ] **5.3 Workshop block.** Facts from the content file, price through `Intl`, date with zone, open, few-left and sold-out states. Needs: 6.1.
 - [ ] **5.4 About, gallery and marquee strips.**
