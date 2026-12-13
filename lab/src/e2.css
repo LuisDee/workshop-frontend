@@ -1,0 +1,212 @@
+/* E2. Faces first. Imports E1's parts that are shared by hand to keep the files separate. */
+.hero {
+  position: relative;
+  height: 100svh;
+  height: 100dvh;
+  min-height: 520px;
+  overflow: hidden;
+  background: var(--ink);
+}
+.hero .reel,
+.hero .reel > div,
+.hero video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.hero video {
+  object-fit: cover;
+  object-position: 50% 40%;
+}
+.titleblock {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(76px + var(--sab));
+  border-radius: 28px;
+  padding: 16px 16px 18px;
+  background:
+    linear-gradient(
+      150deg,
+      rgba(255, 255, 255, 0.2),
+      rgba(255, 255, 255, 0.05)
+    ),
+    rgba(14, 9, 28, 0.64);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.titleblock .date {
+  font: 700 14px/1 var(--text);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.titleblock h1 {
+  font-size: min(11.5vw, 7.4vh);
+  line-height: 0.95;
+  text-wrap: balance;
+}
+.titleblock .hosts {
+  font: 600 16px/1.2 var(--text);
+}
+
+.cards {
+  position: relative;
+  overflow: hidden;
+  padding: 36px 0 40px;
+  background: var(--night);
+}
+.reel.under,
+.reel.under > div,
+.reel.under video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.reel.under > div {
+  inset: -10% 0;
+  height: 120%;
+}
+.reel.under video {
+  object-fit: cover;
+}
+.reel.under::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(10, 6, 22, 0.28);
+}
+.swipe {
+  position: relative;
+  list-style: none;
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 0 var(--pad) 6px;
+  scroll-padding-inline: var(--pad);
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.swipe::-webkit-scrollbar {
+  display: none;
+}
+.swipe li {
+  flex: 0 0 74vw;
+  max-width: 340px;
+  min-height: 230px;
+  scroll-snap-align: start;
+  border-radius: 30px;
+  padding: 24px;
+  display: flex;
+  align-items: flex-end;
+  font: 400 34px/0.98 var(--display);
+  text-transform: uppercase;
+  background:
+    linear-gradient(
+      150deg,
+      rgba(255, 255, 255, 0.3),
+      rgba(255, 255, 255, 0.08)
+    ),
+    rgba(18, 12, 38, 0.56);
+}
+.swipe li span {
+  position: relative;
+}
+.hint {
+  position: relative;
+  margin-top: 12px;
+  text-align: center;
+  font: 700 11px/1 var(--text);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+
+.band {
+  position: relative;
+  overflow: hidden;
+  background: var(--lilac);
+  color: var(--ink);
+  padding: 90px var(--pad);
+  min-height: 70svh;
+  display: grid;
+  align-items: center;
+}
+.swash {
+  position: absolute;
+  height: 70px;
+  border-radius: 999px;
+  background: #b79be8;
+  opacity: 0.75;
+}
+.s1 {
+  width: 120%;
+  left: -10%;
+  top: 8%;
+  transform: rotate(-9deg);
+}
+.s2 {
+  width: 90%;
+  right: -20%;
+  bottom: 10%;
+  transform: rotate(7deg);
+  background: #e2d8fa;
+}
+.bandin {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 24px;
+}
+.band .bigbuy {
+  color: var(--ink);
+}
+.introsec {
+  background: var(--ink);
+  padding: 44px var(--pad) 12px;
+}
+.intro {
+  border-radius: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+.copy {
+  background: var(--ink);
+  padding: 30px var(--pad) 20px;
+}
+.contact {
+  background: var(--ink);
+  padding: 36px var(--pad) 48px;
+}
+.contact .pills a {
+  color: #fff;
+}
+@media (min-width: 900px) {
+  .titleblock {
+    left: 4vw;
+    right: auto;
+    bottom: 4vw;
+    width: 440px;
+  }
+  .titleblock h1 {
+    font-size: 64px;
+  }
+  .swipe li {
+    flex-basis: 340px;
+  }
+  .swipe {
+    justify-content: center;
+    overflow-x: visible;
+  }
+  .introsec,
+  .copy {
+    max-width: 960px;
+    margin-inline: auto;
+  }
+  .hint {
+    display: none;
+  }
+}

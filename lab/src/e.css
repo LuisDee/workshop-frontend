@@ -1,0 +1,380 @@
+/* E1 to E3: the teacher's sketch. Shared parts. Throwaway lab code. */
+@font-face {
+  font-family: 'Anton';
+  src: url('../node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2')
+    format('woff2');
+  font-weight: 400;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2')
+    format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+:root {
+  --ink: #0b0912;
+  --night: #16102a;
+  --lilac: #cdbcf5;
+  --lilac-deep: #8f72dd;
+  --white: #fff;
+  --chrome: linear-gradient(
+    180deg,
+    #ffffff 0%,
+    #d5d8e3 30%,
+    #7c8091 49%,
+    #f2f4fb 55%,
+    #b3b7c6 78%,
+    #eceef6 100%
+  );
+  --pad: 18px;
+  --sab: env(safe-area-inset-bottom, 0px);
+  --pill-h: calc(64px + var(--sab));
+  --display: 'Anton', Impact, 'Arial Narrow', sans-serif;
+  --text: 'Inter', system-ui, sans-serif;
+  --tint: none;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+html {
+  background: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  font-family: var(--text);
+  color: var(--white);
+  background: var(--ink);
+  overflow-x: clip;
+  padding-bottom: var(--pill-h);
+}
+a {
+  color: inherit;
+}
+.disp {
+  font-family: var(--display);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.005em;
+}
+
+/* footage tint: the switch is two radios, so it works with JavaScript off */
+.tintswitch {
+  position: fixed;
+  z-index: 60;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  border-radius: 999px;
+  padding: 3px;
+  font: 700 11px/1 var(--text);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: rgba(11, 9, 18, 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+.tintswitch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.tintswitch label {
+  padding: 8px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  color: #fff;
+}
+.tintswitch input:checked + label {
+  background: #fff;
+  color: #0b0912;
+}
+.tintswitch input:focus-visible + label {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+body:has(#tint-lilac:checked) {
+  --tint: hue-rotate(-52deg) saturate(0.8) brightness(0.98);
+}
+.reel video {
+  filter: var(--tint);
+}
+
+.rail {
+  position: fixed;
+  z-index: 60;
+  left: var(--pad);
+  top: 16px;
+  font: 800 12px/1 var(--text);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fff;
+  text-decoration: none;
+  padding: 9px 11px;
+  border-radius: 999px;
+  background: rgba(11, 9, 18, 0.72);
+}
+.rail .stamp {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  opacity: 0.8;
+  padding-left: 6px;
+}
+
+/* glass. Fill, rim light and a darkening veil sit on top of a plain blur, which is what iOS Safari draws. */
+.glass {
+  position: relative;
+  background:
+    linear-gradient(
+      150deg,
+      rgba(255, 255, 255, 0.26) 0%,
+      rgba(255, 255, 255, 0.07) 46%,
+      rgba(255, 255, 255, 0.16) 100%
+    ),
+    rgba(16, 11, 32, 0.46);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -1.5px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 22px rgba(255, 255, 255, 0.06),
+    0 14px 34px rgba(5, 3, 14, 0.35);
+}
+.glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    120% 60% at 20% -10%,
+    rgba(255, 255, 255, 0.34),
+    rgba(255, 255, 255, 0) 55%
+  );
+}
+.glass.light {
+  background:
+    linear-gradient(
+      150deg,
+      rgba(255, 255, 255, 0.82) 0%,
+      rgba(255, 255, 255, 0.5) 50%,
+      rgba(255, 255, 255, 0.7) 100%
+    ),
+    rgba(205, 188, 245, 0.4);
+  color: var(--ink);
+  border-color: rgba(255, 255, 255, 0.9);
+}
+
+/* the one buy control, a plain link */
+.pill {
+  position: fixed;
+  z-index: 55;
+  left: 50%;
+  bottom: calc(10px + var(--sab));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 50px;
+  padding: 0 22px;
+  border-radius: 999px;
+  text-decoration: none;
+  white-space: nowrap;
+  font: 800 15px/1 var(--text);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fff;
+  transition: opacity 0.25s;
+}
+.pill.glass {
+  background:
+    linear-gradient(
+      150deg,
+      rgba(255, 255, 255, 0.2),
+      rgba(255, 255, 255, 0.05)
+    ),
+    rgba(12, 8, 26, 0.78);
+}
+.pill small {
+  font: 600 12px/1 var(--text);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  opacity: 0.9;
+}
+.pill:focus-visible,
+.bigbuy:focus-visible,
+.contact a:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+.pill.away {
+  opacity: 0;
+  pointer-events: none;
+}
+.pill.away:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.bigbuy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  padding: 0 44px;
+  border-radius: 22px;
+  text-decoration: none;
+  font: 400 30px/1 var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 26px;
+  font: 700 16px/1.2 var(--text);
+}
+.facts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.facts svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.price {
+  font: 600 14px/1.4 var(--text);
+  text-align: center;
+}
+.price b {
+  font-weight: 800;
+}
+
+/* intro video */
+.intro {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 9 / 16;
+  width: min(100%, calc(78svh * 9 / 16));
+  margin-inline: auto;
+  background: #000;
+}
+.intro video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: #000;
+}
+.js .playbtn {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: #fff;
+  font: inherit;
+}
+.playbtn {
+  display: none;
+}
+.playbtn svg {
+  width: 32px;
+  height: 32px;
+  margin-left: 5px;
+}
+.intro.playing .playbtn {
+  display: none;
+}
+
+.copy h2 {
+  font: 400 clamp(34px, 9vw, 48px) / 0.95 var(--display);
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+.copy p {
+  font: 400 17px/1.55 var(--text);
+  margin-bottom: 14px;
+  max-width: 60ch;
+}
+.copy ul {
+  margin: 4px 0 16px;
+  padding-left: 1.2em;
+  font: 500 17px/1.6 var(--text);
+}
+
+.contact {
+  text-align: center;
+}
+.contact h2 {
+  font: 400 clamp(30px, 8vw, 42px) / 1 var(--display);
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+.contact .mail {
+  display: inline-block;
+  font: 600 17px/1.2 var(--text);
+  margin-bottom: 20px;
+}
+.contact .pills {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+.contact .pills a {
+  min-width: 112px;
+  padding: 14px 22px;
+  border-radius: 999px;
+  text-align: center;
+  text-decoration: none;
+  font: 800 15px/1 var(--text);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.labnote {
+  margin: 0;
+  padding: 18px var(--pad) 26px;
+  font: 500 12px/1.5 var(--text);
+  color: rgba(255, 255, 255, 0.62);
+  background: #000;
+}
+.labnote b {
+  color: #fff;
+}
+
+@media (min-width: 900px) {
+  :root {
+    --pad: 48px;
+  }
+  .pill {
+    left: auto;
+    right: 28px;
+    bottom: auto;
+    top: 18px;
+    transform: none;
+  }
+  .tintswitch {
+    top: auto;
+    bottom: 14px;
+    right: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pill {
+    transition: none;
+  }
+}

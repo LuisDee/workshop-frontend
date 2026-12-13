@@ -45,7 +45,7 @@ export default defineConfig(({ mode }) => {
     build: {
       rollupOptions: {
         input: Object.fromEntries(
-          ['index', 'a', 'b', 'd'].map((n) => [
+          ['index', 'a', 'b', 'd', 'e1', 'e2', 'e3'].map((n) => [
             n,
             path.resolve(here, `${n}.html`),
           ]),

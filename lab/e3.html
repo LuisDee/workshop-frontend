@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>E3. Chrome and glass</title>
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2"
+    />
+    <link rel="stylesheet" href="/src/e.css" />
+    <link rel="stylesheet" href="/src/e3.css" />
+  </head>
+  <body>
+    <a class="rail" href="./">Lab / E3 chrome</a>
+    <div class="tintswitch" role="radiogroup" aria-label="Footage colour">
+      <input type="radio" name="tint" id="tint-shot" /><label for="tint-shot"
+        >As shot</label
+      >
+      <input type="radio" name="tint" id="tint-lilac" checked /><label
+        for="tint-lilac"
+        >Lilac</label
+      >
+    </div>
+    <a class="pill glass" href="https://buy.stripe.com/lab-placeholder"
+      >Buy now <small>$50</small></a
+    >
+
+    <header class="hero" data-par-host data-par-top>
+      <p class="date chrome">23rd Jan</p>
+      <div class="window">
+        <div class="reel" aria-hidden="true">
+          <div data-par="0,14">
+            <video
+              muted
+              loop
+              playsinline
+              preload="auto"
+              poster="media/reel/hero.poster.jpg"
+            >
+              <source
+                src="media/reel/hero.av1.mp4"
+                type='video/mp4; codecs="av01.0.05M.08"'
+              />
+              <source src="media/reel/hero.h264.mp4" type="video/mp4" />
+            </video>
+          </div>
+        </div>
+      </div>
+      <h1 class="disp chrome">Beginner Heels Workshop</h1>
+      <p class="hosts">Steph Smith &amp; Deja Douglas</p>
+    </header>
+
+    <section class="stack" data-par-host>
+      <div class="reel under" aria-hidden="true">
+        <div data-par="-10,10">
+          <video
+            muted
+            loop
+            playsinline
+            preload="none"
+            data-lazy
+            poster="media/reel/floor.poster.jpg"
+          >
+            <source
+              src="media/reel/floor.av1.mp4"
+              type='video/mp4; codecs="av01.0.05M.08"'
+            />
+            <source src="media/reel/floor.h264.mp4" type="video/mp4" />
+          </video>
+        </div>
+      </div>
+      <ul>
+        <li class="glass">
+          <span class="n">01</span><span>Foundation + technique</span>
+        </li>
+        <li class="glass">
+          <span class="n">02</span><span>Community connections</span>
+        </li>
+        <li class="glass">
+          <span class="n">03</span
+          ><span>Made for beginners, open to everyone</span>
+        </li>
+      </ul>
+    </section>
+
+    <section class="band" data-par-host>
+      <i class="orb o1" data-par="-25,25" aria-hidden="true"></i>
+      <i class="orb o2" data-par="30,-30" aria-hidden="true"></i>
+      <div class="bandin">
+        <a class="bigbuy glass" href="https://buy.stripe.com/lab-placeholder"
+          ><span>Buy now</span></a
+        >
+        <div class="info glass">
+          <p class="facts">
+            <span
+              ><svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" /></svg
+              >12pm - 4pm</span
+            ><span
+              ><svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                aria-hidden="true"
+              >
+                <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+                <path d="M3.5 10h17M8 3v4M16 3v4" /></svg
+              >23rd Jan 2027</span
+            >
+          </p>
+          <p class="price">
+            <b>$50</b> early bird until 1 January, then $65. Playground LA.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="introsec">
+      <div class="intro chromeframe">
+        <video
+          controls
+          playsinline
+          preload="none"
+          poster="media/reel/intro.poster.jpg"
+          aria-label="Intro video, no sound"
+        >
+          <source src="media/reel/intro.h264.mp4" type="video/mp4" />
+        </video>
+        <button
+          class="playbtn glass"
+          type="button"
+          aria-label="Play the intro video"
+        >
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M6 3.5v17l14-8.5z" />
+          </svg>
+        </button>
+      </div>
+    </section>
+    <section class="copy">
+      <h2>The workshop</h2>
+      <p>
+        Four hours of heels for people who have never done it. Steph and Deja
+        walk you through every step, in a room where nobody is watching to
+        judge.
+      </p>
+      <p>What you get out of it:</p>
+      <ul>
+        <li>A warm up that gets you ready for heels</li>
+        <li>The foundations and technique</li>
+        <li>Across the floor progressions</li>
+        <li>Hands-on feedback from both hosts</li>
+        <li>
+          A short choreography you leave knowing, and a video of you dancing it
+        </li>
+      </ul>
+    </section>
+    <section class="contact">
+      <h2>Contact us</h2>
+      <a class="mail" href="mailto:hello@example.com">hello@example.com</a>
+      <div class="pills">
+        <a
+          class="glass"
+          href="https://www.instagram.com/smithayy_"
+          rel="noopener"
+          >Steph</a
+        >
+        <a
+          class="glass"
+          href="https://www.instagram.com/dejadouglas23"
+          rel="noopener"
+          >Deja</a
+        >
+      </div>
+    </section>
+    <p class="labnote">
+      <b>Lab note.</b> E3 goes past the drawing. The hosts sit in a
+      chrome-rimmed window so their faces never share space with type, the title
+      is chrome and straddles the window's lower edge, the cards are glass slabs
+      that stack as you scroll over the floor footage, and the buy button is a
+      glass orb in a deep lilac band. Colours are only lilac, black, white and
+      silver. The buy link and the email address are placeholders. On a phone
+      the small glass buy button stays on screen after the hero, and hides while
+      the big one is in view.
+    </p>
+    <script type="module" src="/src/e.js"></script>
+  </body>
+</html>
