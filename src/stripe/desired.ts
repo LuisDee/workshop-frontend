@@ -3,6 +3,8 @@ import type { Desired } from './model';
 
 export const WORKSHOP_METADATA_KEY = 'workshop';
 export const CARRIED_SALES_KEY = 'carried_sales';
+export const SUCCESS_PATH = '/thanks/';
+export const CANCEL_PATH = '/cancelled/';
 
 export function desiredFrom(workshop: Workshop, siteUrl: string): Desired {
   const lookupKey = workshop.stripeLookupKey;
@@ -13,7 +15,7 @@ export function desiredFrom(workshop: Workshop, siteUrl: string): Desired {
     price: { amount: workshop.price, currency, lookupKey },
     link: {
       limit: workshop.capacity,
-      redirectUrl: `${siteUrl.replace(/\/+$/, '')}/thanks/?session_id={CHECKOUT_SESSION_ID}`,
+      redirectUrl: `${siteUrl.replace(/\/+$/, '')}${SUCCESS_PATH}?session_id={CHECKOUT_SESSION_ID}`,
       inactiveMessage: `Sorry, ${workshop.title} is sold out.`,
       allowPromotionCodes: early !== undefined,
       automaticTax: false,
