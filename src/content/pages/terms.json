@@ -1,0 +1,42 @@
+{
+  "slug": "terms",
+  "title": "Terms",
+  "description": "The terms for buying a place at a workshop.",
+  "sections": [
+    {
+      "heading": "Buying a place",
+      "blocks": [
+        {
+          "kind": "placeholder",
+          "text": "Draft for the owner to review: a place is yours once your payment is complete."
+        }
+      ]
+    },
+    {
+      "heading": "Changes and cancellations",
+      "blocks": [
+        {
+          "kind": "placeholder",
+          "text": "Draft for the owner to review: if the workshop is changed or cancelled, we will tell you by the contact details you gave when you paid."
+        }
+      ]
+    },
+    {
+      "heading": "Behaviour in class",
+      "blocks": [
+        {
+          "kind": "placeholder",
+          "text": "Draft for the owner to review: we ask everyone to be respectful of the teachers and of each other."
+        }
+      ]
+    },
+    {
+      "heading": "Questions about these terms",
+      "blocks": [
+        {
+          "kind": "contact"
+        }
+      ]
+    }
+  ]
+}
