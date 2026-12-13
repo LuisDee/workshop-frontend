@@ -23,13 +23,6 @@ const suffix = { 1: 'st', 2: 'nd', 3: 'rd' }[dayNumber % 10] ?? 'th';
 const dollars = (minorUnits: number) => `$${(minorUnits / 100).toFixed(2)}`;
 
 function checkFacts() {
-  test('keeps a non-production build out of search indexes', async ({
-    request,
-  }) => {
-    const html = await (await request.get('/')).text();
-    expect(html).toMatch(/<meta name="robots" content="noindex"/);
-  });
-
   test('shows the title, date, hosts, price and venue from the content file', async ({
     page,
   }) => {

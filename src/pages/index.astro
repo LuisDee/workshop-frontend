@@ -83,7 +83,7 @@ const cards = [
 <Layout
   title={workshop.title}
   description={description}
-  robots={APP_ENV === 'production' ? undefined : 'noindex'}
+  robots={APP_ENV === 'preview' ? 'noindex' : undefined}
   htmlAttrs={{
     'data-payments': payments.describe().mode,
     'data-booking': booking.describe().mode,

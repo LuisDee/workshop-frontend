@@ -5,7 +5,7 @@ import { POLICY_LINKS } from '../lib/policy-links';
 interface Props {
   title: string;
   description: string;
-  robots?: 'noindex';
+  robots?: 'noindex' | undefined;
   htmlAttrs?: Record<string, string>;
 }
 
