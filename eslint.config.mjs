@@ -330,7 +330,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['tests/unit/**/*.test.ts'],
+    files: ['tests/unit/**/*.test.ts', 'tests/contract/**/*.ts'],
     extends: [vitest.configs.recommended],
     plugins: { vitest },
     rules: {
