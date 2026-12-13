@@ -153,6 +153,16 @@ class FleetCheckTest(unittest.TestCase):
         self.assertEqual(out.stdout.strip().splitlines(), ["Tango task 2.4: idle, no done posted"])
         self.assertIn("Mambo>Overseer done 2.5", self.run_check().stdout)
 
+    def test_idle_does_not_read_transcripts(self):
+        self.add_pane("Tango", status="idle")
+        unreadable = os.path.join(self.projects, mangle(self.worktree("Tango")), "s.jsonl")
+        os.chmod(unreadable, 0)
+        self.addCleanup(os.chmod, unreadable, 0o644)
+        self.assertEqual(self.run_check().returncode, 20)
+        out = self.run_check("idle")
+        self.assertEqual((out.returncode, out.stderr), (0, ""))
+        self.assertEqual(out.stdout.strip().splitlines(), ["Tango task 2.4: idle, no done posted"])
+
     def test_a_pane_without_an_assignment_is_skipped(self):
         with open(os.path.join(self.state, "panes.tsv"), "w") as f:
             f.write(f"Quiet\tred\t1\tsid\t{self.worktree('Quiet')}\n")

@@ -131,7 +131,7 @@ def overseer_transcript():
     return max(files, key=os.path.getmtime)
 
 
-def collect(with_overseer=True):
+def collect(with_overseer=True, with_stats=True):
     broken = []
 
     def step(component, fn, default):
@@ -151,6 +151,8 @@ def collect(with_overseer=True):
     lines = []
     for name, wt in panes:
         job = jobs[name]
+        if not with_stats:
+            continue
         if not job:
             lines.append(f"{name}: no assignment")
             continue
@@ -249,7 +251,7 @@ def main(argv):
     if not argv:
         return emit(collect())
     if argv == ["idle"]:
-        return idle_only(collect(with_overseer=False))
+        return idle_only(collect(with_overseer=False, with_stats=False))
     if argv[0] == "--wait" and len(argv) <= 2:
         return wait(int(argv[1]) if len(argv) > 1 else 1500)
     sys.exit(__doc__)
