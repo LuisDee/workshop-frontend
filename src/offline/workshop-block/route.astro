@@ -1,5 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
 import WorkshopBlock from '../../components/WorkshopBlock.astro';
 import { workshopBlockView } from '../../lib/workshop-block';
 import { cases, DAY } from './cases';
@@ -23,16 +24,10 @@ const now = new Date(workshop.start.epoch * 1000 + chosen.daysFromStart * DAY);
 const view = workshopBlockView(workshop, chosen.places(workshop.capacity), now);
 ---
 
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width" />
-    <meta name="robots" content="noindex" />
-    <title>{`Workshop block: ${state}`}</title>
-  </head>
-  <body>
-    <main>
-      <WorkshopBlock view={view} />
-    </main>
-  </body>
-</html>
+<Layout
+  title={`Workshop block: ${state}`}
+  description={`The workshop block in the ${state} state, for tests only.`}
+  robots="noindex"
+>
+  <WorkshopBlock view={view} />
+</Layout>
