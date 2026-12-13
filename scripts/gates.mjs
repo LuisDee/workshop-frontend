@@ -11,7 +11,7 @@ export const GATES = [
   { name: 'lint', script: 'lint' },
   { name: 'format', script: 'format:check' },
   { name: 'typecheck', script: 'typecheck' },
-  { name: 'check-the-checks', script: 'check:checks' },
+  { name: 'check-the-checks', script: 'check:checks', setup: 'playwright' },
   { name: 'build', script: 'build' },
   { name: 'media', script: 'media:check', setup: 'ffmpeg' },
   { name: 'test', script: 'test', setup: 'playwright ffmpeg' },

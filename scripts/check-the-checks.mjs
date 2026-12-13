@@ -39,6 +39,8 @@ const STALE_MS = 60 * 60 * 1000;
  * )} MutationFault
  */
 
+const SEED_PHONE = { across: 390, down: 844 };
+
 /** @type {MutationFault[]} */
 const MUTATION_FAULTS = [
   {
@@ -59,6 +61,51 @@ const MUTATION_FAULTS = [
     content:
       "import { test } from 'vitest';\n\ntest('asserts nothing', () => {});\n",
     expect: 'src/lib/content-schema.ts',
+  },
+];
+
+/**
+ * Seeds that must make one npm script fail. The script runs unseeded first and
+ * has to pass, so a red result is the seed's doing. They run one after another:
+ * the e2e ones start a web server on one port.
+ *
+ * @typedef {{ name: string; file: string; edit: { from: string; to: string }; command: string }} CommandFault
+ */
+
+/** @type {CommandFault[]} */
+const COMMAND_FAULTS = [
+  {
+    name: 'fixed bar covers the title and buy link',
+    file: 'src/pages/index.astro',
+    edit: {
+      from: '<main>',
+      to: '<main>\n      <div style="position:fixed;top:0;left:0;right:0;height:100vh;z-index:9"></div>',
+    },
+    command: 'test:e2e',
+  },
+  {
+    name: 'phone matrix loses the iPhone 17e row',
+    file: 'scripts/phones.mjs',
+    edit: { from: "'iPhone 17e', ", to: '' },
+    command: 'test:unit -- tests/unit/phone-matrix.test.ts',
+  },
+  {
+    name: 'phone-iphone-17 switches from WebKit to Chromium',
+    file: 'playwright.config.ts',
+    edit: {
+      from: "use: { ...device, browserName: 'webkit' as const },",
+      to: "use: { ...device, browserName: 'chromium' as const },",
+    },
+    command: 'test:e2e -- --project=phone-iphone-17',
+  },
+  {
+    name: 'title overflows sideways on a 360 wide Chromium phone',
+    file: 'src/pages/index.astro',
+    edit: {
+      from: '<style>',
+      to: '<style>\n      @media (max-width: 500px) {\n        main > h1 {\n          min-width: 600px;\n        }\n      }',
+    },
+    command: 'test:e2e -- --project=phone-galaxy-s24',
   },
 ];
 
@@ -182,7 +229,14 @@ const propTest = (body) =>
     "import { fc, test } from '@fast-check/vitest';\nimport { expect } from 'vitest';",
   );
 
-/** @type {{ name: string; file: string; content: string; rules: string[] }[]} */
+/**
+ * @typedef {{ name: string; file: string; rules: string[] } & (
+ *   | { content: string; edit?: undefined }
+ *   | { content?: undefined; edit: { from: string; to: string } }
+ * )} RuleFault
+ */
+
+/** @type {RuleFault[]} */
 const RULE_FAULTS = [
   {
     name: 'vitest: env read in a unit test',
@@ -311,6 +365,35 @@ const RULE_FAULTS = [
     content: pwTest(
       "  await page.goto('/');\n  await expect(page).toHaveScreenshot({ fullPage: true });",
     ),
+    rules: ['no-restricted-syntax'],
+  },
+  {
+    name: 'phone size: typed viewport in a test',
+    file: 'tests/e2e/seeded-phone-viewport.spec.ts',
+    content: pw(
+      "test.use({ viewport: { width: 390, height: 844 } });\n\ntest('seeded', async ({ page }) => {\n  await page.goto('/');\n  await expect(page).toHaveTitle('Workshop');\n});",
+    ),
+    rules: ['no-restricted-syntax'],
+  },
+  {
+    name: 'phone size: typed viewport in playwright.config.ts',
+    file: 'playwright.config.ts',
+    edit: {
+      from: "{ name: 'sandbox', testDir: 'tests/sandbox' },",
+      to: "{ name: 'sandbox', testDir: 'tests/sandbox' },\n    { name: 'typed', testDir: 'tests/e2e', use: { viewport: { width: 375, height: 667 } } },",
+    },
+    rules: ['no-restricted-syntax'],
+  },
+  {
+    name: 'phone size: typed viewport in scripts',
+    file: 'scripts/seeded-phone-viewport.mjs',
+    content: 'export const size = { width: 390, height: 844 };\n',
+    rules: ['no-restricted-syntax'],
+  },
+  {
+    name: 'phone size: typed window-size argument in lab',
+    file: 'lab/src/seeded-phone-size.js',
+    content: `export const args = ['--window-size=${String(SEED_PHONE.across)},${String(SEED_PHONE.down)}'];\n`,
     rules: ['no-restricted-syntax'],
   },
   {
@@ -551,6 +634,19 @@ async function seed(dir, file, content, append = false) {
   await writeFile(target, before + content);
 }
 
+/** @param {string} dir @param {{ file: string; content?: string; edit?: { from: string; to: string } }} fault */
+async function seedLint(dir, fault) {
+  if (fault.edit === undefined) {
+    return seed(dir, fault.file, fault.content ?? '', 'append' in fault);
+  }
+  const target = path.join(dir, fault.file);
+  const original = await readFile(target, 'utf8');
+  if (!original.includes(fault.edit.from)) {
+    throw new Error(`edit target not found in ${fault.file}`);
+  }
+  await writeFile(target, original.replace(fault.edit.from, fault.edit.to));
+}
+
 const LINT_COMMAND = 'eslint --max-warnings 0 .';
 
 /** @type {(text: string) => { scripts: Record<string, string | undefined> }} */
@@ -618,9 +714,7 @@ async function lintRows(dir, faults) {
 async function sharedRows() {
   const { dir } = await makeCopy();
   const lintFaults = [...LINT_FAULTS, ...RULE_FAULTS];
-  for (const fault of lintFaults) {
-    await seed(dir, fault.file, fault.content, 'append' in fault);
-  }
+  for (const fault of lintFaults) await seedLint(dir, fault);
   await seed(dir, FORMAT_FAULT.file, FORMAT_FAULT.content);
   await seed(dir, TYPE_FAULT.file, TYPE_FAULT.content);
 
@@ -681,6 +775,40 @@ async function mutationRow(fault) {
   };
 }
 
+/** @param {CommandFault} fault */
+async function commandRow(fault) {
+  const { dir } = await makeCopy();
+  const args = ['run', ...fault.command.split(' ')];
+  const baseline = await exec('npm', args, dir);
+  if (baseline.status !== 0) {
+    return {
+      name: fault.name,
+      ok: false,
+      text: `npm run ${fault.command}  exit ${String(baseline.status)}  baseline already fails`,
+    };
+  }
+  const target = path.join(dir, fault.file);
+  const original = await readFile(target, 'utf8');
+  if (!original.includes(fault.edit.from)) {
+    return { name: fault.name, ok: false, text: 'edit target not found' };
+  }
+  await writeFile(target, original.replace(fault.edit.from, fault.edit.to));
+  const seeded = await exec('npm', args, dir);
+  return {
+    name: fault.name,
+    ok: seeded.status !== 0,
+    text: `npm run ${fault.command}  exit ${String(seeded.status)}`,
+  };
+}
+
+/** @param {CommandFault[]} faults */
+async function commandRows(faults) {
+  /** @type {Awaited<ReturnType<typeof commandRow>>[]} */
+  const rows = [];
+  for (const fault of faults) rows.push(await commandRow(fault));
+  return rows;
+}
+
 function cleanupSync() {
   for (const folder of folders) {
     try {
@@ -711,20 +839,30 @@ process.on('SIGTERM', () => {
   die(143);
 });
 
+// `node scripts/check-the-checks.mjs <text>` runs only the faults whose name contains <text>.
+const only = process.argv[2] ?? '';
+/** @param {{ name: string }} fault */
+const wanted = ({ name }) => name.includes(only);
+const sharedNames = [...LINT_FAULTS, TYPE_FAULT, FORMAT_FAULT, ...RULE_FAULTS];
+
 let failed = false;
 try {
   await sweepStale();
-  const [shared, ...mutation] = await Promise.all([
-    sharedRows(),
-    ...MUTATION_FAULTS.map(mutationRow),
+  const [shared, commands, ...mutation] = await Promise.all([
+    sharedNames.some(wanted) ? sharedRows() : [],
+    commandRows(COMMAND_FAULTS.filter(wanted)),
+    ...MUTATION_FAULTS.map((fault) =>
+      wanted(fault) ? mutationRow(fault) : [],
+    ),
   ]);
   const lintCount = LINT_FAULTS.length;
   const order = [
     ...shared.slice(0, lintCount + 2),
-    ...mutation,
+    ...mutation.flat(),
+    ...commands,
     ...shared.slice(lintCount + 2),
   ];
-  for (const { name, ok, text } of order) {
+  for (const { name, ok, text } of order.filter(wanted)) {
     failed ||= !ok;
     console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  ${text}`);
   }
