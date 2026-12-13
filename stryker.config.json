@@ -4,7 +4,7 @@
   "vitest": {
     "configFile": "vitest.config.ts"
   },
-  "mutate": ["src/lib/**/*.ts"],
+  "mutate": ["src/lib/**/*.ts", "src/stripe/{desired,plan,render,apply}.ts"],
   "reporters": ["clear-text", "html", "json"],
   "htmlReporter": {
     "fileName": "evidence/mutation/index.html"

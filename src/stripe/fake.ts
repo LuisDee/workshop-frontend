@@ -1,0 +1,285 @@
+import type { NewLink, StripeGateway } from './gateway';
+import type {
+  LinkChanges,
+  ObservedCoupon,
+  ObservedLink,
+  ObservedPrice,
+  ObservedPromo,
+} from './model';
+
+export interface FakeState {
+  products: Map<string, { id: string; name: string }>;
+  prices: Map<string, ObservedPrice>;
+  links: Map<string, ObservedLink>;
+  coupons: Map<string, ObservedCoupon>;
+  promos: Map<string, ObservedPromo>;
+}
+
+export class FakeStripe implements StripeGateway {
+  writeCalls = 0;
+  readonly calls: string[] = [];
+  readonly state: FakeState = {
+    products: new Map(),
+    prices: new Map(),
+    links: new Map(),
+    coupons: new Map(),
+    promos: new Map(),
+  };
+  private clock = 1_700_000_000;
+  private serial = 0;
+  private writesLeft = Infinity;
+
+  constructor(readonly accountId = 'acct_1UlmcvDGJ9tJxXeB') {}
+
+  crashAfter(writes: number): void {
+    this.writesLeft = writes;
+  }
+
+  sell(linkId: string, places: number): void {
+    const link = this.link(linkId);
+    if (!link.active) throw new Error('fake: cannot sell on an inactive link');
+    link.count += places;
+    if (link.limit !== null && link.count >= link.limit) link.active = false;
+  }
+
+  private next(prefix: string): string {
+    this.serial += 1;
+    return `${prefix}_${String(this.serial)}`;
+  }
+
+  private write(call: string): void {
+    this.calls.push(call);
+    if (this.writesLeft <= 0) throw new Error(`fake: crashed before ${call}`);
+    this.writesLeft -= 1;
+    this.writeCalls += 1;
+  }
+
+  private read(call: string): void {
+    this.calls.push(call);
+  }
+
+  private link(id: string): ObservedLink {
+    const link = this.state.links.get(id);
+    if (link === undefined) throw new Error(`fake: no link ${id}`);
+    return link;
+  }
+
+  account(): Promise<{ id: string }> {
+    this.read('account');
+    return Promise.resolve({ id: this.accountId });
+  }
+
+  getProduct(id: string) {
+    this.read('getProduct');
+    return Promise.resolve(this.state.products.get(id));
+  }
+
+  createProduct(input: { id: string; name: string }) {
+    this.write('createProduct');
+    if (this.state.products.has(input.id)) {
+      throw new Error(`fake: product ${input.id} already exists`);
+    }
+    this.state.products.set(input.id, { ...input });
+    return Promise.resolve({ id: input.id });
+  }
+
+  updateProduct(id: string, input: { name: string }) {
+    this.write('updateProduct');
+    const product = this.state.products.get(id);
+    if (product === undefined) throw new Error(`fake: no product ${id}`);
+    product.name = input.name;
+    return Promise.resolve();
+  }
+
+  listPrices(filter: {
+    product?: string;
+    lookupKey?: string;
+    active?: boolean;
+  }) {
+    this.read('listPrices');
+    return Promise.resolve(
+      [...this.state.prices.values()].filter(
+        (p) =>
+          (filter.product === undefined || p.productId === filter.product) &&
+          (filter.lookupKey === undefined ||
+            p.lookupKey === filter.lookupKey) &&
+          (filter.active === undefined || p.active === filter.active),
+      ),
+    );
+  }
+
+  createPrice(input: {
+    productId: string;
+    amount: number;
+    currency: string;
+    lookupKey: string;
+    transferLookupKey: boolean;
+  }) {
+    this.write('createPrice');
+    if (!this.state.products.has(input.productId)) {
+      throw new Error(`fake: no product ${input.productId}`);
+    }
+    const holder = [...this.state.prices.values()].find(
+      (p) => p.lookupKey === input.lookupKey,
+    );
+    if (holder !== undefined) {
+      if (!input.transferLookupKey) {
+        throw new Error(`fake: lookup key ${input.lookupKey} is taken`);
+      }
+      holder.lookupKey = null;
+    }
+    const id = this.next('price');
+    this.state.prices.set(id, {
+      id,
+      productId: input.productId,
+      amount: input.amount,
+      currency: input.currency,
+      lookupKey: input.lookupKey,
+      active: true,
+    });
+    return Promise.resolve({ id });
+  }
+
+  setPriceActive(id: string, active: boolean) {
+    this.write('setPriceActive');
+    const price = this.state.prices.get(id);
+    if (price === undefined) throw new Error(`fake: no price ${id}`);
+    price.active = active;
+    return Promise.resolve();
+  }
+
+  listLinks() {
+    this.read('listLinks');
+    return Promise.resolve(
+      [...this.state.links.values()].map((l) => structuredClone(l)),
+    );
+  }
+
+  createLink(input: NewLink) {
+    this.write('createLink');
+    if (!this.state.prices.has(input.priceId)) {
+      throw new Error(`fake: no price ${input.priceId}`);
+    }
+    const id = this.next('plink');
+    this.clock += 1;
+    this.state.links.set(id, {
+      id,
+      active: true,
+      url: `https://buy.stripe.com/test_${id}`,
+      created: this.clock,
+      priceId: input.priceId,
+      lineItemId: this.next('li'),
+      quantity: 1,
+      adjustableQuantityEnabled: false,
+      limit: input.limit,
+      count: 0,
+      redirectUrl: input.redirectUrl,
+      inactiveMessage: input.inactiveMessage,
+      allowPromotionCodes: input.allowPromotionCodes,
+      automaticTax: input.automaticTax,
+      metadata: { ...input.metadata },
+    });
+    return Promise.resolve({ id });
+  }
+
+  updateLink(id: string, changes: LinkChanges) {
+    this.write('updateLink');
+    const link = this.link(id);
+    if (changes.limit !== undefined) link.limit = changes.limit;
+    if (changes.redirectUrl !== undefined)
+      link.redirectUrl = changes.redirectUrl;
+    if (changes.inactiveMessage !== undefined) {
+      link.inactiveMessage = changes.inactiveMessage;
+    }
+    if (changes.allowPromotionCodes !== undefined) {
+      link.allowPromotionCodes = changes.allowPromotionCodes;
+    }
+    if (changes.automaticTax !== undefined) {
+      link.automaticTax = changes.automaticTax;
+    }
+    if (changes.metadata !== undefined) {
+      link.metadata = { ...link.metadata, ...changes.metadata };
+    }
+    if (changes.active !== undefined) link.active = changes.active;
+    if (changes.fixLineItem !== undefined) {
+      if (changes.fixLineItem !== link.lineItemId) {
+        throw new Error(
+          `fake: link ${id} has no line item ${changes.fixLineItem}`,
+        );
+      }
+      link.quantity = 1;
+      link.adjustableQuantityEnabled = false;
+    }
+    return Promise.resolve();
+  }
+
+  getCoupon(id: string) {
+    this.read('getCoupon');
+    return Promise.resolve(this.state.coupons.get(id));
+  }
+
+  createCoupon(input: {
+    id: string;
+    amountOff: number;
+    currency: string;
+    redeemBy: number;
+  }) {
+    this.write('createCoupon');
+    if (this.state.coupons.has(input.id)) {
+      throw new Error(`fake: coupon ${input.id} already exists`);
+    }
+    this.state.coupons.set(input.id, {
+      id: input.id,
+      amountOff: input.amountOff,
+      currency: input.currency,
+      redeemBy: input.redeemBy,
+    });
+    return Promise.resolve({ id: input.id });
+  }
+
+  listActivePromoCodes() {
+    this.read('listActivePromoCodes');
+    return Promise.resolve(
+      [...this.state.promos.values()]
+        .filter((p) => p.active)
+        .map((p) => ({ ...p })),
+    );
+  }
+
+  createPromoCode(input: {
+    code: string;
+    couponId: string;
+    expiresAt: number;
+    workshop: string;
+  }) {
+    this.write('createPromoCode');
+    const coupon = this.state.coupons.get(input.couponId);
+    if (coupon === undefined)
+      throw new Error(`fake: no coupon ${input.couponId}`);
+    if (coupon.redeemBy !== null && input.expiresAt > coupon.redeemBy) {
+      throw new Error('fake: expires_at is after the coupon redeem_by');
+    }
+    const taken = [...this.state.promos.values()].some(
+      (p) => p.active && p.code.toLowerCase() === input.code.toLowerCase(),
+    );
+    if (taken) throw new Error(`fake: promotion code ${input.code} is active`);
+    const id = this.next('promo');
+    this.state.promos.set(id, {
+      id,
+      code: input.code,
+      active: true,
+      couponId: input.couponId,
+      expiresAt: input.expiresAt,
+      workshop: input.workshop,
+    });
+    return Promise.resolve({ id });
+  }
+
+  deactivatePromoCode(id: string) {
+    this.write('deactivatePromoCode');
+    const promo = this.state.promos.get(id);
+    if (promo === undefined) throw new Error(`fake: no promotion code ${id}`);
+    promo.active = false;
+    return Promise.resolve();
+  }
+}

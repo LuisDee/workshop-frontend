@@ -1,0 +1,314 @@
+import Stripe from 'stripe';
+import { redactKey } from '../env/guard';
+import {
+  StripePermissionDenied,
+  type NewLink,
+  type StripeGateway,
+} from './gateway';
+import { WORKSHOP_METADATA_KEY } from './desired';
+import type {
+  LinkChanges,
+  ObservedCoupon,
+  ObservedLink,
+  ObservedPrice,
+  ObservedPromo,
+} from './model';
+
+export const API_VERSION = '2026-11-18.endive';
+const PAGE_LIMIT = 10_000;
+
+export type StripeClient = Pick<
+  Stripe,
+  | 'accounts'
+  | 'products'
+  | 'prices'
+  | 'paymentLinks'
+  | 'coupons'
+  | 'promotionCodes'
+>;
+
+const failure = (message: string) => new Error(message);
+
+export function createRealGateway(
+  key: string,
+  client: StripeClient = new Stripe(key, { apiVersion: API_VERSION }),
+): StripeGateway & { writeCalls: number } {
+  const redact = (text: string) => text.replaceAll(key, redactKey(key));
+
+  async function call<T>(name: string, fn: () => Promise<T>): Promise<T> {
+    try {
+      return await fn();
+    } catch (error) {
+      if (error instanceof StripePermissionDenied) throw error;
+      const message = redact(
+        error instanceof Error ? error.message : String(error),
+      );
+      if (
+        error instanceof Stripe.errors.StripePermissionError ||
+        (error as { code?: unknown }).code === 'more_permissions_required'
+      ) {
+        throw new StripePermissionDenied(name, message);
+      }
+      throw failure(`Stripe ${name} failed: ${message}`);
+    }
+  }
+
+  const missing = (error: unknown) =>
+    (error as { code?: unknown }).code === 'resource_missing';
+
+  const gateway = {
+    writeCalls: 0,
+
+    account: () =>
+      call('account', async () => ({
+        id: (await client.accounts.retrieve(null)).id,
+      })),
+
+    getProduct: (id: string) =>
+      call('getProduct', async () => {
+        try {
+          const product = await client.products.retrieve(id);
+          return { id: product.id, name: product.name };
+        } catch (error) {
+          if (missing(error)) return undefined;
+          throw error;
+        }
+      }),
+
+    createProduct: (input: { id: string; name: string }) =>
+      write('createProduct', async () => ({
+        id: (await client.products.create(input)).id,
+      })),
+
+    updateProduct: (id: string, input: { name: string }) =>
+      write('updateProduct', async () => {
+        await client.products.update(id, input);
+      }),
+
+    listPrices: (filter: {
+      product?: string;
+      lookupKey?: string;
+      active?: boolean;
+    }) =>
+      call('listPrices', async (): Promise<ObservedPrice[]> => {
+        const prices = await client.prices
+          .list({
+            limit: 100,
+            ...(filter.product === undefined
+              ? {}
+              : { product: filter.product }),
+            ...(filter.lookupKey === undefined
+              ? {}
+              : { lookup_keys: [filter.lookupKey] }),
+            ...(filter.active === undefined ? {} : { active: filter.active }),
+          })
+          .autoPagingToArray({ limit: PAGE_LIMIT });
+        return prices.map((p) => ({
+          id: p.id,
+          productId: typeof p.product === 'string' ? p.product : p.product.id,
+          amount: p.unit_amount,
+          currency: p.currency,
+          lookupKey: p.lookup_key,
+          active: p.active,
+        }));
+      }),
+
+    createPrice: (input: {
+      productId: string;
+      amount: number;
+      currency: string;
+      lookupKey: string;
+      transferLookupKey: boolean;
+    }) =>
+      write('createPrice', async () => ({
+        id: (
+          await client.prices.create({
+            product: input.productId,
+            unit_amount: input.amount,
+            currency: input.currency,
+            lookup_key: input.lookupKey,
+            transfer_lookup_key: input.transferLookupKey,
+          })
+        ).id,
+      })),
+
+    setPriceActive: (id: string, active: boolean) =>
+      write('setPriceActive', async () => {
+        await client.prices.update(id, { active });
+      }),
+
+    listLinks: () =>
+      call('listLinks', async (): Promise<ObservedLink[]> => {
+        // Stripe lists newest first and links carry no created time.
+        const links = await client.paymentLinks
+          .list({ limit: 100, expand: ['data.line_items'] })
+          .autoPagingToArray({ limit: PAGE_LIMIT });
+        return links.map((l, index) => {
+          const item = l.line_items?.data[0];
+          return {
+            id: l.id,
+            active: l.active,
+            url: l.url,
+            created: links.length - index,
+            priceId: item?.price?.id ?? '',
+            lineItemId: item?.id ?? '',
+            quantity: item?.quantity ?? 0,
+            adjustableQuantityEnabled:
+              item?.adjustable_quantity?.enabled ?? false,
+            limit: l.restrictions?.completed_sessions.limit ?? null,
+            count: l.restrictions?.completed_sessions.count ?? 0,
+            redirectUrl:
+              l.after_completion.type === 'redirect'
+                ? (l.after_completion.redirect?.url ?? null)
+                : null,
+            inactiveMessage: l.inactive_message,
+            allowPromotionCodes: l.allow_promotion_codes,
+            automaticTax: l.automatic_tax.enabled,
+            metadata: { ...l.metadata },
+          };
+        });
+      }),
+
+    createLink: (input: NewLink) =>
+      write('createLink', async () => ({
+        id: (
+          await client.paymentLinks.create({
+            line_items: [{ price: input.priceId, quantity: 1 }],
+            restrictions: { completed_sessions: { limit: input.limit } },
+            after_completion: {
+              type: 'redirect',
+              redirect: { url: input.redirectUrl },
+            },
+            inactive_message: input.inactiveMessage,
+            allow_promotion_codes: input.allowPromotionCodes,
+            automatic_tax: { enabled: input.automaticTax },
+            metadata: { ...input.metadata },
+          })
+        ).id,
+      })),
+
+    updateLink: (id: string, changes: LinkChanges) =>
+      write('updateLink', async () => {
+        await client.paymentLinks.update(id, {
+          ...(changes.active === undefined ? {} : { active: changes.active }),
+          ...(changes.limit === undefined
+            ? {}
+            : {
+                restrictions: { completed_sessions: { limit: changes.limit } },
+              }),
+          ...(changes.redirectUrl === undefined
+            ? {}
+            : {
+                after_completion: {
+                  type: 'redirect' as const,
+                  redirect: { url: changes.redirectUrl },
+                },
+              }),
+          ...(changes.inactiveMessage === undefined
+            ? {}
+            : { inactive_message: changes.inactiveMessage }),
+          ...(changes.allowPromotionCodes === undefined
+            ? {}
+            : { allow_promotion_codes: changes.allowPromotionCodes }),
+          ...(changes.automaticTax === undefined
+            ? {}
+            : { automatic_tax: { enabled: changes.automaticTax } }),
+          ...(changes.metadata === undefined
+            ? {}
+            : { metadata: { ...changes.metadata } }),
+          ...(changes.fixLineItem === undefined
+            ? {}
+            : {
+                line_items: [
+                  {
+                    id: changes.fixLineItem,
+                    quantity: 1,
+                    adjustable_quantity: { enabled: false },
+                  },
+                ],
+              }),
+        });
+      }),
+
+    getCoupon: (id: string) =>
+      call('getCoupon', async (): Promise<ObservedCoupon | undefined> => {
+        try {
+          const c = await client.coupons.retrieve(id);
+          return {
+            id: c.id,
+            amountOff: c.amount_off,
+            currency: c.currency,
+            redeemBy: c.redeem_by,
+          };
+        } catch (error) {
+          if (missing(error)) return undefined;
+          throw error;
+        }
+      }),
+
+    createCoupon: (input: {
+      id: string;
+      amountOff: number;
+      currency: string;
+      redeemBy: number;
+    }) =>
+      write('createCoupon', async () => ({
+        id: (
+          await client.coupons.create({
+            id: input.id,
+            amount_off: input.amountOff,
+            currency: input.currency,
+            redeem_by: input.redeemBy,
+            duration: 'once',
+          })
+        ).id,
+      })),
+
+    listActivePromoCodes: () =>
+      call('listActivePromoCodes', async (): Promise<ObservedPromo[]> => {
+        const promos = await client.promotionCodes
+          .list({ active: true, limit: 100 })
+          .autoPagingToArray({ limit: PAGE_LIMIT });
+        return promos.map((p) => ({
+          id: p.id,
+          code: p.code,
+          active: p.active,
+          couponId:
+            typeof p.promotion.coupon === 'string'
+              ? p.promotion.coupon
+              : (p.promotion.coupon?.id ?? ''),
+          expiresAt: p.expires_at,
+          workshop: p.metadata?.[WORKSHOP_METADATA_KEY] ?? null,
+        }));
+      }),
+
+    createPromoCode: (input: {
+      code: string;
+      couponId: string;
+      expiresAt: number;
+      workshop: string;
+    }) =>
+      write('createPromoCode', async () => ({
+        id: (
+          await client.promotionCodes.create({
+            promotion: { type: 'coupon', coupon: input.couponId },
+            code: input.code,
+            expires_at: input.expiresAt,
+            metadata: { [WORKSHOP_METADATA_KEY]: input.workshop },
+          })
+        ).id,
+      })),
+
+    deactivatePromoCode: (id: string) =>
+      write('deactivatePromoCode', async () => {
+        await client.promotionCodes.update(id, { active: false });
+      }),
+  } satisfies StripeGateway;
+
+  function write<T>(name: string, fn: () => Promise<T>): Promise<T> {
+    gateway.writeCalls += 1;
+    return call(name, fn);
+  }
+
+  return gateway;
+}
