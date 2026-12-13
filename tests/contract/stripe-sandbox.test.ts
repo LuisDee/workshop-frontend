@@ -18,7 +18,7 @@ function sandboxRun(): ContractRun {
   const key = inject('stripeSecretKey');
   const guard = checkEnvironment({
     environment: 'test',
-    offline: false,
+    offline: true,
     stripeSecretKey: key,
     stripeAccountId: PINNED_ACCOUNTS.test,
   });
