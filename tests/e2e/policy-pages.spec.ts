@@ -17,6 +17,7 @@ interface WorkshopFile {
   capacity: number;
   earlyBird?: { price: number; deadline: { at: string } };
   start: { at: string };
+  venue: { name: string; address: string };
 }
 
 const pages = readdirSync('src/content/pages')
@@ -57,6 +58,8 @@ const forbidden = [
   monthDay(workshop.start.at),
   ...(workshop.earlyBird ? [monthDay(workshop.earlyBird.deadline.at)] : []),
   workshop.start.at.slice(0, 4),
+  workshop.venue.name,
+  workshop.venue.address,
 ];
 
 const HEADERS = {
