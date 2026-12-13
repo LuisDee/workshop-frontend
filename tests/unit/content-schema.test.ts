@@ -559,46 +559,44 @@ test.prop([fixedOffsetWorkshop])(
 );
 
 describe('site schema', () => {
-  const site = {
+  const steph = {
+    name: 'Steph',
+    label: 'Steph Smith on Instagram',
+    instagram: 'https://www.instagram.com/smithayy_',
+  };
+  const deja = {
+    name: 'Deja',
+    label: 'Deja Douglas on Instagram',
+    instagram: 'https://www.instagram.com/dejadouglas23',
+  };
+  const withContact = (changes: Json, hosts: unknown[] = [steph, deja]) => ({
     name: 'Workshop',
     url: 'https://workshop.example',
     themeColor: '#111111',
     contact: {
       email: 'mailto:hello@example.com',
+      emailIsPlaceholder: true,
+      emailLabel: 'Contact us',
       whatsapp: 'https://wa.me/15555550100',
-      instagram: 'https://www.instagram.com/example',
+      hosts,
+      ...changes,
     },
-  };
+  });
+  const withInstagram = (instagram: unknown) =>
+    withContact({}, [{ ...steph, instagram }, deja]);
+  const issuePaths = (input: unknown) =>
+    siteSchema.safeParse(input).error?.issues.map((issue) => issue.path);
 
   it('accepts a valid file', () => {
-    expect(siteSchema.safeParse(site).success).toBe(true);
+    expect(siteSchema.safeParse(withContact({})).success).toBe(true);
   });
 
   it.each([
-    [
-      'an email that is not a mailto link',
-      ['contact', 'email'],
-      'hello@example.com',
-    ],
     [
       'a WhatsApp link on another host',
       ['contact', 'whatsapp'],
       'https://example.com/x',
     ],
-    [
-      'an Instagram link that is not https',
-      ['contact', 'instagram'],
-      'http://www.instagram.com/x',
-    ],
-  ] as const)('rejects %s', (_name, path, value) => {
-    const result = siteSchema.safeParse(edit(site, path, value));
-    expect(result.error?.issues.map((issue) => issue.path)).toEqual([path]);
-  });
-
-  it.each([
-    ['an email with text before mailto', ['contact', 'email'], 'xmailto:a@b.c'],
-    ['an email with a space after it', ['contact', 'email'], 'mailto:a@b.c d'],
-    ['an email with no address', ['contact', 'email'], 'mailto:'],
     [
       'a WhatsApp host that continues',
       ['contact', 'whatsapp'],
@@ -620,40 +618,10 @@ describe('site schema', () => {
       ['contact', 'whatsapp'],
       'httpsx://wa.me/1',
     ],
-    [
-      'an Instagram host with a prefix',
-      ['contact', 'instagram'],
-      'https://evilinstagram.com/x',
-    ],
-    [
-      'an Instagram host that continues',
-      ['contact', 'instagram'],
-      'https://instagram.com.evil.com/x',
-    ],
-    [
-      'an Instagram scheme with a prefix',
-      ['contact', 'instagram'],
-      'nothttps://instagram.com/x',
-    ],
-    [
-      'an Instagram scheme with a suffix',
-      ['contact', 'instagram'],
-      'httpsx://instagram.com/x',
-    ],
   ] as const)('rejects %s', (_name, path, value) => {
-    const result = siteSchema.safeParse(edit(site, path, value));
+    const result = siteSchema.safeParse(edit(withContact({}), path, value));
     expect(result.error?.issues.map((issue) => issue.path)).toEqual([path]);
   });
-
-  it.each([['https://instagram.com/x'], ['https://www.instagram.com/x']])(
-    'accepts the Instagram link %s',
-    (value) => {
-      expect(
-        siteSchema.safeParse(edit(site, ['contact', 'instagram'], value))
-          .success,
-      ).toBe(true);
-    },
-  );
 
   it.each([
     ['a url over http', ['url'], 'http://workshop.example'],
@@ -665,7 +633,7 @@ describe('site schema', () => {
     ['a colour with no hash', ['themeColor'], '111111'],
     ['a colour with a non-hex digit', ['themeColor'], '#11111g'],
   ] as const)('rejects %s', (_name, path, value) => {
-    const result = siteSchema.safeParse(edit(site, path, value));
+    const result = siteSchema.safeParse(edit(withContact({}), path, value));
     expect(result.error?.issues.map((issue) => issue.path)).toEqual([path]);
   });
 
@@ -673,11 +641,13 @@ describe('site schema', () => {
     [['url'], 'https://workshop.example:8443'],
     [['themeColor'], '#AbC123'],
   ] as const)('accepts %j as %s', (path, value) => {
-    expect(siteSchema.safeParse(edit(site, path, value)).success).toBe(true);
+    expect(
+      siteSchema.safeParse(edit(withContact({}), path, value)).success,
+    ).toBe(true);
   });
 
   it('requires the url and the theme colour', () => {
-    const rest = { name: site.name, contact: site.contact };
+    const rest = { name: 'Workshop', contact: withContact({}).contact };
     const result = siteSchema.safeParse(rest);
     expect(result.error?.issues.map((issue) => issue.path)).toEqual([
       ['url'],
@@ -685,13 +655,129 @@ describe('site schema', () => {
     ]);
   });
 
-  it('tells the author to use a mailto link', () => {
-    const result = siteSchema.safeParse(
-      edit(site, ['contact', 'email'], 'hello@example.com'),
+  describe('the Instagram link of a host', () => {
+    const path = ['contact', 'hosts', 0, 'instagram'];
+
+    it.each([
+      ['without www', 'https://instagram.com/smithayy_'],
+      ['with www', 'https://www.instagram.com/smithayy_'],
+      ['with dots and digits', 'https://www.instagram.com/dejadouglas.23'],
+    ])('accepts a profile link %s', (_name, value) => {
+      expect(siteSchema.safeParse(withInstagram(value)).success).toBe(true);
+    });
+
+    it.each([
+      [
+        'a share-tracking igsh parameter',
+        'https://www.instagram.com/smithayy_?igsh=abc',
+      ],
+      [
+        'a utm_source parameter',
+        'https://www.instagram.com/smithayy_?utm_source=qr',
+      ],
+      ['an empty query', 'https://www.instagram.com/smithayy_?'],
+      ['a fragment', 'https://www.instagram.com/smithayy_#top'],
+      ['a trailing slash', 'https://www.instagram.com/smithayy_/'],
+      ['an extra path segment', 'https://www.instagram.com/smithayy_/reels'],
+      ['no profile', 'https://www.instagram.com/'],
+      ['no path at all', 'https://www.instagram.com'],
+      ['http', 'http://www.instagram.com/smithayy_'],
+      ['a host with a prefix', 'https://evilinstagram.com/smithayy_'],
+      ['a host that continues', 'https://instagram.com.evil.com/smithayy_'],
+      ['a subdomain', 'https://l.instagram.com/smithayy_'],
+      ['credentials in the link', 'https://user@www.instagram.com/smithayy_'],
+      ['another host', 'https://example.com/smithayy_'],
+      ['a scheme with a prefix', 'nothttps://instagram.com/smithayy_'],
+      ['a scheme with a suffix', 'httpsx://instagram.com/smithayy_'],
+      ['a handle with a space', 'https://www.instagram.com/smith ayy'],
+      ['a handle with an at sign', 'https://www.instagram.com/@smithayy_'],
+    ])('rejects %s', (_name, value) => {
+      expect(issuePaths(withInstagram(value))).toEqual([path]);
+    });
+
+    it('points at the host that has none', () => {
+      const bare = { name: deja.name, label: deja.label };
+      expect(issuePaths(withContact({}, [steph, bare]))).toEqual([
+        ['contact', 'hosts', 1, 'instagram'],
+      ]);
+    });
+
+    it('rejects a file with no host', () => {
+      expect(issuePaths(withContact({}, []))).toEqual([['contact', 'hosts']]);
+    });
+
+    it.each(['name', 'label'])('rejects a host with an empty %s', (field) => {
+      expect(
+        issuePaths(withContact({}, [{ ...steph, [field]: '' }, deja])),
+      ).toEqual([['contact', 'hosts', 0, field]]);
+    });
+  });
+
+  describe('the email address', () => {
+    const path = ['contact', 'email'];
+
+    it('accepts an address', () => {
+      expect(
+        siteSchema.safeParse(
+          withContact({ email: 'mailto:hi.there@sub.example.com' }),
+        ).success,
+      ).toBe(true);
+    });
+
+    it.each([
+      ['no address', 'mailto:'],
+      ['a domain with no dot', 'mailto:a@b'],
+      ['a domain with a one-letter top level', 'mailto:a@b.c'],
+      ['a query part', 'mailto:a@b.co?subject=x'],
+      ['a space in the address', 'mailto:a@b.co d'],
+      ['two addresses', 'mailto:a@b.co,c@d.co'],
+    ])('rejects %s', (_name, value) => {
+      const result = siteSchema.safeParse(withContact({ email: value }));
+      expect(result.error?.issues.map((issue) => issue.path)).toEqual([path]);
+    });
+
+    it.each([
+      ['no scheme', 'hello@example.com'],
+      ['text before mailto', 'xmailto:a@b.co'],
+      ['an https link', 'https://example.com'],
+    ])(
+      'rejects %s and tells the author to use a mailto link',
+      (_name, value) => {
+        const result = siteSchema.safeParse(withContact({ email: value }));
+        expect(result.error?.issues.map((issue) => issue.message)).toEqual([
+          'use a mailto: link',
+        ]);
+      },
     );
-    expect(result.error?.issues.map((issue) => issue.message)).toEqual([
-      'use a mailto: link',
-    ]);
+
+    it('says the address is not valid when mailto: has a bad address', () => {
+      const result = siteSchema.safeParse(withContact({ email: 'mailto:a@b' }));
+      expect(result.error?.issues).toHaveLength(1);
+      expect(result.error?.issues[0]?.message).toBe(
+        'use a valid email address after mailto:',
+      );
+    });
+
+    it('requires the placeholder flag and a label', () => {
+      const noFlag = {
+        ...withContact({}).contact,
+        emailIsPlaceholder: undefined,
+      };
+      expect(issuePaths({ ...withContact({}), contact: noFlag })).toEqual([
+        ['contact', 'emailIsPlaceholder'],
+      ]);
+      expect(issuePaths(withContact({ emailLabel: '' }))).toEqual([
+        ['contact', 'emailLabel'],
+      ]);
+    });
+  });
+
+  it('no longer takes a site-wide Instagram link', () => {
+    expect(
+      siteSchema.safeParse(
+        withContact({ instagram: 'https://www.instagram.com/x' }),
+      ).success,
+    ).toBe(false);
   });
 });
 
@@ -726,5 +812,15 @@ describe('the real content files', () => {
   it('site.json parses', () => {
     const result = siteSchema.safeParse(readJson(new URL('site.json', root)));
     expect(result.error?.issues).toBeUndefined();
+  });
+
+  it('site.json links the two hosts to their Instagram profiles', () => {
+    const site = readJson(new URL('site.json', root)) as {
+      contact: { hosts: { instagram: string }[] };
+    };
+    expect(site.contact.hosts.map((host) => host.instagram)).toEqual([
+      'https://www.instagram.com/smithayy_',
+      'https://www.instagram.com/dejadouglas23',
+    ]);
   });
 });

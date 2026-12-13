@@ -4,7 +4,20 @@
   "themeColor": "#111111",
   "contact": {
     "email": "mailto:hello@example.com",
+    "emailIsPlaceholder": true,
+    "emailLabel": "Contact us",
     "whatsapp": "https://wa.me/15555550100",
-    "instagram": "https://www.instagram.com/example"
+    "hosts": [
+      {
+        "name": "Steph",
+        "label": "Steph Smith on Instagram",
+        "instagram": "https://www.instagram.com/smithayy_"
+      },
+      {
+        "name": "Deja",
+        "label": "Deja Douglas on Instagram",
+        "instagram": "https://www.instagram.com/dejadouglas23"
+      }
+    ]
   }
 }
