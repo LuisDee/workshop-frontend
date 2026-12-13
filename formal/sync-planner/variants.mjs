@@ -51,6 +51,8 @@ const primaryBranch = lines(
   '          inactiveMessage: want.inactiveMessage,',
   '          allowPromotionCodes: want.allowPromotionCodes,',
   '          automaticTax: want.automaticTax,',
+  '          termsRequired: want.termsRequired,',
+  '          paymentMethodTypes: want.paymentMethodTypes,',
   '          metadata:',
   '            carried > 0',
   '              ? { ...want.metadata, [CARRIED_SALES_KEY]: String(carried) }',
