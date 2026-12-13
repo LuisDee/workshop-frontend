@@ -20,11 +20,6 @@ interface Report {
   path: string;
 }
 
-/**
- * Counts what the page sends to the reporting address and what the server answered.
- * WebKit hides the body of a beacon from the network log, so the body is read where
- * the page hands it to sendBeacon.
- */
 async function watch(page: Page) {
   await page.addInitScript(() => {
     const bodies: string[] = [];
@@ -56,7 +51,6 @@ async function watch(page: Page) {
   return { requests, answers, reports };
 }
 
-/** A network round trip, so every report the page had queued has left. */
 const quiet = (page: Page) =>
   page.evaluate(async () => {
     await fetch(location.href, { cache: 'no-store' });
@@ -64,7 +58,6 @@ const quiet = (page: Page) =>
 
 type Seen = Awaited<ReturnType<typeof watch>>;
 
-/** Waits until the page has posted exactly this many reports, then returns them. */
 async function reported(seen: Seen, count: number): Promise<Report[]> {
   await expect.poll(() => seen.requests.length).toBe(count);
   await expect.poll(async () => (await seen.reports()).length).toBe(count);

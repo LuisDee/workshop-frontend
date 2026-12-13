@@ -12,7 +12,6 @@ const refuse = (status: number, extra: Record<string, string> = {}): Response =>
     headers: { 'cache-control': 'no-store', ...extra },
   });
 
-/** Reads at most the limit. Returns undefined when the body is larger. */
 async function readCapped(request: Request): Promise<string | undefined> {
   const reader = request.body?.getReader();
   if (reader === undefined) return '';

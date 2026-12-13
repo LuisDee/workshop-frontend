@@ -1,5 +1,3 @@
-// Task 8.6 evidence. Builds the page, serves it with the Worker, throws a script error
-// and an availability failure in a real browser, then saves what the Worker printed.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';

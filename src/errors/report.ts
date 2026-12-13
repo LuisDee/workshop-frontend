@@ -20,7 +20,6 @@ const cutAt = (text: string, marks: readonly string[]): string => {
   return at.length === 0 ? text : text.slice(0, Math.min(...at));
 };
 
-/** Reads an untrusted body into a report, copying only the three allowed fields. */
 export function parseReport(input: unknown): ClientReport | undefined {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
     return undefined;

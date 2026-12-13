@@ -23,7 +23,6 @@ function send(body: string): void {
   }).catch(() => undefined);
 }
 
-/** Fire and forget. Never throws, never waits, sends at most three reports per page load. */
 export function reportError(kind: ReportKind, message: string): void {
   try {
     if (sent >= MAX_REPORTS_PER_PAGE) return;
@@ -31,7 +30,7 @@ export function reportError(kind: ReportKind, message: string): void {
     const text = (message.split('?')[0] ?? '').slice(0, MESSAGE_LIMIT);
     send(JSON.stringify({ kind, message: text, path: location.pathname }));
   } catch {
-    // The reporter must never break the page.
+    return;
   }
 }
 
