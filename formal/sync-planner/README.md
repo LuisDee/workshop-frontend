@@ -94,7 +94,7 @@ sellable places than the pool. `race-no-reobserve.cfg` finds the shortest case: 
 place open is closed by the plan, a buyer takes that place first, and the new standard link is created with a limit worked
 out before the sale. Two places are then sold and a third can be sold. `sync` now runs the closing steps first, reads the
 account again and plans again; `race.cfg` passes `P4_ShareHolds` with one sale in flight, and `tests/unit/stripe-race.test.ts`
-injects the sale into the fake. What remains is outside the model: a session already open on a link being deactivated.
+injects the sale into the fake. A session already open on a link being deactivated is outside the model; measured in the sandbox, it cannot pay once the link is deactivated (`docs/evidence/6.15/open-session/README.md`). A press inside the instant of the write is not measured.
 
 ## Run it
 

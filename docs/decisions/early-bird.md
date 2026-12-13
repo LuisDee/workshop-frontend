@@ -84,9 +84,13 @@ nothing to close or lower is applied whole, so a run with no closing step reads 
 checkout use the same function. Proof: `tests/unit/stripe-race.test.ts` (a sale injected before the first write, after
 the price write and after a close write) and `race.cfg`, which passes `P4_ShareHolds` with one sale in flight, while
 `race-no-reobserve.cfg` (the plan applied in one pass) still breaks it.
-**Untested, still open.** A buyer who already opened a checkout on a link that we then deactivate may finish paying
-before Stripe sees the deactivation; the second read cannot see that sale. `capacity.md` measured `active` lagging
-`count` by up to five seconds, but no run deactivated a link with an open session and tried to pay.
+**Open checkout session during deactivation: measured, cannot pay.** Three buyers opened the early link's checkout and
+filled card 4242, then the sync deactivated the link (deadline passed), then each pressed pay. Stripe answered HTTP 400
+`plink_no_longer_accepts_payments` ("This link can no longer accept payments") and the session stayed open and unpaid,
+count 0. With capacity 2 and one standard sale, the standard link was raised to 2, the early session failed, a
+standard buyer paid, and the total was 2 of 2. So an open session does not add a sale after the deactivation write
+has taken effect (seen at the press, seconds after the write). Not measured: a press that lands inside the milliseconds
+of the write itself. Evidence: `docs/evidence/6.15/open-session/README.md`.
 
 **Cut-off instant.** One content value, `earlyBird.deadline`, default 2026-12-31 23:59:59 Los Angeles time. The owner
 answers sheet Q36 (start or end of 1 January, Pacific) and the value changes in the file only.
