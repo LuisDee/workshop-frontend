@@ -19,7 +19,7 @@ import { desired, planFor, workshopWith } from './stripe-support';
 
 const KEY = desired.workshop;
 const CAPACITY = desired.capacity;
-const WORKSHOP = { lookupKey: KEY, capacity: CAPACITY };
+const WORKSHOP = { lookupKey: KEY };
 const TIMEOUT_MS = 3000;
 const READ_AT = new Date('2027-01-02T03:04:05.000Z');
 const READ_AT_ISO = '2027-01-02T03:04:05.000Z';
@@ -60,12 +60,12 @@ const failing = (error: Error): LinkReader => ({
   listLinks: () => Promise.reject(error),
 });
 
-const known = (count: number, capacity = CAPACITY) => ({
+const known = (count: number, left: number) => ({
   kind: 'known',
-  limit: capacity,
+  limit: count + left,
   count,
-  left: Math.max(0, capacity - count),
-  soldOut: count >= capacity,
+  left,
+  soldOut: left === 0,
   readAt: READ_AT_ISO,
 });
 
@@ -77,7 +77,7 @@ const tiered = (tier: string, changes: Record<string, unknown> = {}) =>
   });
 
 describe('the places left from the two Payment Links', () => {
-  it('is the capacity less the sales of both links, from the links the sync made', async () => {
+  it('is what the active links have left, from the links the sync made', async () => {
     const fake = await syncedFake();
     const [early, standard] = ['early', 'standard'].map((tier) =>
       [...fake.state.links.values()].find(
@@ -87,16 +87,46 @@ describe('the places left from the two Payment Links', () => {
     fake.sell(early?.id ?? '', 4);
     fake.sell(standard?.id ?? '', 1);
     const { lines, options } = harness();
-    expect(await readPlaces(fake, WORKSHOP, options)).toEqual(known(5));
+    expect(await readPlaces(fake, WORKSHOP, options)).toEqual(
+      known(5, CAPACITY - 5),
+    );
     expect(lines).toEqual([{ event: 'availability', outcome: 'known' }]);
   });
 
-  it('adds the sales of an inactive link and ignores links of other workshops', async () => {
+  it('follows a capacity raised in Stripe before the build knows it', async () => {
+    const { options } = harness();
+    expect(
+      await readPlaces(
+        readerOf(
+          tiered('early', { limit: 59, count: 49 }),
+          tiered('standard', { limit: 1, count: 1 }),
+        ),
+        WORKSHOP,
+        options,
+      ),
+    ).toEqual(known(50, 10));
+  });
+
+  it('counts the place on the standard link when the early link is full', async () => {
+    const { options } = harness();
+    expect(
+      await readPlaces(
+        readerOf(
+          tiered('early', { limit: 49, count: 49 }),
+          tiered('standard', { limit: 1, count: 0 }),
+        ),
+        WORKSHOP,
+        options,
+      ),
+    ).toEqual(known(49, 1));
+  });
+
+  it('adds the sales of an inactive link, gives it no places, and ignores links of other workshops', async () => {
     const { options } = harness();
     const places = await readPlaces(
       readerOf(
-        tiered('early', { active: false, count: 7 }),
-        tiered('standard', { count: 2 }),
+        tiered('early', { active: false, limit: 20, count: 7 }),
+        tiered('standard', { limit: 5, count: 2 }),
         link({
           id: 'other',
           metadata: { [WORKSHOP_METADATA_KEY]: 'other' },
@@ -106,66 +136,66 @@ describe('the places left from the two Payment Links', () => {
       WORKSHOP,
       options,
     );
-    expect(places).toEqual(known(9));
+    expect(places).toEqual(known(9, 3));
   });
 
   it('reads a workshop made before tiers, one link with no tier, as the standard link', async () => {
     const { options } = harness();
     expect(
       await readPlaces(readerOf(link({ count: 3 })), WORKSHOP, options),
-    ).toEqual(known(3));
+    ).toEqual(known(3, 47));
   });
 
-  it('is sold out only when the sales reach the capacity, whichever link made them', async () => {
+  it('is sold out only when no active link has a place, whichever link made the sales', async () => {
     const { options } = harness();
     expect(
       await readPlaces(
         readerOf(
-          tiered('early', { active: false, count: 49 }),
-          tiered('standard', { count: 0 }),
+          tiered('early', { active: false, limit: 49, count: 49 }),
+          tiered('standard', { limit: 1, count: 0 }),
         ),
         WORKSHOP,
         options,
       ),
-    ).toEqual(known(49));
+    ).toEqual(known(49, 1));
     expect(
       await readPlaces(
         readerOf(
-          tiered('early', { active: false, count: 49 }),
-          tiered('standard', { active: false, count: 1 }),
+          tiered('early', { active: false, limit: 49, count: 49 }),
+          tiered('standard', { active: false, limit: 1, count: 1 }),
         ),
         WORKSHOP,
         options,
       ),
-    ).toEqual(known(50));
+    ).toEqual(known(50, 0));
   });
 
-  it('says no places are left, not a negative number, when the links sold more than the capacity', async () => {
+  it('says sold out when both links are at their limit', async () => {
     const { options } = harness();
     expect(
       await readPlaces(
         readerOf(
-          tiered('early', { count: 40 }),
-          tiered('standard', { count: 12 }),
+          tiered('early', { limit: 40, count: 40 }),
+          tiered('standard', { limit: 10, count: 10 }),
         ),
         WORKSHOP,
         options,
       ),
-    ).toEqual(known(52));
+    ).toEqual(known(50, 0));
   });
 
-  it('does not call a workshop with every link switched off and places left sold out', async () => {
+  it('says no places are left, not a negative number, when a link counts past its limit', async () => {
     const { options } = harness();
     expect(
       await readPlaces(
         readerOf(
-          tiered('early', { active: false, count: 10 }),
-          tiered('standard', { active: false, count: 0 }),
+          tiered('early', { limit: 40, count: 41 }),
+          tiered('standard', { limit: 12, count: 11 }),
         ),
         WORKSHOP,
         options,
       ),
-    ).toEqual(known(10));
+    ).toEqual(known(52, 1));
   });
 });
 
@@ -181,6 +211,19 @@ describe.each([
     [tiered('early', { count: undefined }), tiered('standard')],
     'malformed',
   ],
+  [
+    'a link with no limit, beside a good one',
+    [tiered('early', { limit: null }), tiered('standard')],
+    'malformed',
+  ],
+  [
+    'an inactive link with no limit',
+    [tiered('early', { active: false, limit: null }), tiered('standard')],
+    'malformed',
+  ],
+  ['a string limit', [tiered('standard', { limit: '50' })], 'malformed'],
+  ['a float limit', [tiered('standard', { limit: 1.5 })], 'malformed'],
+  ['a negative limit', [tiered('standard', { limit: -1 })], 'malformed'],
   ['a negative count', [tiered('standard', { count: -1 })], 'malformed'],
   ['a string count', [tiered('standard', { count: '3' })], 'malformed'],
   ['a float count', [tiered('standard', { count: 1.5 })], 'malformed'],
@@ -314,11 +357,7 @@ describe('offline', () => {
     const reader = await offlineReader(file);
     const { options } = harness();
     expect(
-      await readPlaces(
-        reader,
-        { lookupKey: file.stripeLookupKey, capacity: file.capacity },
-        options,
-      ),
+      await readPlaces(reader, { lookupKey: file.stripeLookupKey }, options),
     ).toEqual({
       kind: 'known',
       limit: file.capacity,
@@ -335,7 +374,7 @@ describe('offline', () => {
     expect(
       await readPlaces(
         await offlineReader(other),
-        { lookupKey: other.stripeLookupKey, capacity: other.capacity },
+        { lookupKey: other.stripeLookupKey },
         options,
       ),
     ).toEqual({

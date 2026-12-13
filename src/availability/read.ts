@@ -28,34 +28,41 @@ function reasonFor(error: unknown): Failure {
 
 export interface WorkshopKey {
   readonly lookupKey: string;
-  readonly capacity: number;
 }
 
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+/**
+ * Places left come from Stripe alone: the places each active link still has.
+ * By the share rule they sum to the pool, so the build's capacity is not
+ * needed, and a capacity raised in Stripe shows before the next deploy.
+ */
 function placesOf(
   links: readonly ObservedLink[],
-  { lookupKey, capacity }: WorkshopKey,
+  { lookupKey }: WorkshopKey,
   readAt: string,
 ): Places {
   const ours = links.filter(
     (link) => link.metadata[WORKSHOP_METADATA_KEY] === lookupKey,
   );
   if (ours.length === 0) throw new Unknown('link-missing');
-  let count = 0;
+  let sold = 0;
+  let left = 0;
   for (const link of ours) {
-    if (!Number.isSafeInteger(link.count) || link.count < 0) {
+    if (!isCount(link.count) || !isCount(link.limit)) {
       throw new Unknown('malformed');
     }
-    count += link.count;
+    sold += link.count;
+    if (link.active) left += Math.max(0, link.limit - link.count);
   }
-  if (!Number.isSafeInteger(count) || !Number.isSafeInteger(capacity)) {
-    throw new Unknown('malformed');
-  }
+  if (!Number.isSafeInteger(sold + left)) throw new Unknown('malformed');
   return {
     kind: 'known',
-    limit: capacity,
-    count,
-    left: Math.max(0, capacity - count),
-    soldOut: count >= capacity,
+    limit: sold + left,
+    count: sold,
+    left,
+    soldOut: left === 0,
     readAt,
   };
 }

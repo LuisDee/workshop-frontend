@@ -102,7 +102,7 @@ describe('a known answer', () => {
     });
   });
 
-  it('counts the sales of a link closed by hand and still says places are left', async () => {
+  it('counts the sales of a link closed by hand but gives it no places', async () => {
     const { ask } = setup({
       makeReader: () =>
         Promise.resolve(readerOf(link({ active: false, count: 10 }))),
@@ -110,8 +110,8 @@ describe('a known answer', () => {
     expect(await (await ask()).json()).toMatchObject({
       kind: 'known',
       count: 10,
-      left: 40,
-      soldOut: false,
+      left: 0,
+      soldOut: true,
     });
   });
 

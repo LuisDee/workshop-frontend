@@ -16,7 +16,7 @@ export const GET: APIRoute = async (context) => {
   return json(
     await readPlaces(
       world.stripe,
-      { lookupKey: world.desired.workshop, capacity: world.desired.capacity },
+      { lookupKey: world.desired.workshop },
       {
         timeoutMs: TIMEOUT_MS,
         now: () => new Date(),

@@ -42,7 +42,7 @@ export function createAvailabilityHandler(deps: HandlerDeps) {
       if (reader === undefined) return unknown(context, 'no-key');
       const places = await readPlaces(
         reader,
-        { lookupKey: workshop.stripeLookupKey, capacity: workshop.capacity },
+        { lookupKey: workshop.stripeLookupKey },
         {
           timeoutMs: TIMEOUT_MS,
           now,

@@ -60,8 +60,10 @@ link gets the rest, so **the early link takes the last place**. After the cut-of
 with share 0 is deactivated. So the limits never sum above `capacity` whatever the clock or the order of events, and
 the sync never lowers a limit below `count`. This replaces `carried_sales`. When the sync changes two limits it lowers
 first and raises second, so a crash leaves the sum at or below `capacity`. The cost is that the early link can read
-full while a place sits on the standard link, until the next run moves it. The availability endpoint sums both links and
-says sold out only when `sold >= capacity`.
+full while a place sits on the standard link, until the next run moves it. The availability endpoint reads Stripe only and
+never the build's `capacity`: places left are the sum over the active links of `max(0, limit - count)`, which by the
+share rule equals `R`, so a capacity raised in Stripe shows at once and not after the next deploy. It says sold out
+only when that sum is 0 and every link was read; a link with no limit or an unreadable count makes the answer unknown.
 
 **Measured in the sandbox (`docs/evidence/6.15/`).** Stripe accepts a limit equal to the count and closes the link in
 the same call (A3). Stripe closes a link when its count reaches its limit (A2b, B1b), and the sync reopens it when it
