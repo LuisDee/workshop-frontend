@@ -29,3 +29,4 @@ This directory is the maintained source for verifying what a visitor sees and do
 - [Media command](./media-command.md) covers `npm run media` and `npm run media:check`.
 - [Status pages](./status-pages.md) covers `/thanks/`, `/cancelled/` and the 404 page: the words, no payment claim, `noindex`, headers and JavaScript off.
 - [Availability endpoint](./availability.md) covers `GET /api/availability/<slug>`: places left, sold out, unknown on any failure, the 30 second cache and no key in the answer.
+- [Offline checkout](./offline-checkout.md) covers the fake checkout at `/offline/checkout/<slug>`: pay, declined, expired, sold out, back and the control.

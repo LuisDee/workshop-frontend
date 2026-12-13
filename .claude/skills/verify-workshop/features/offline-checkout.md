@@ -1,0 +1,32 @@
+# Offline checkout
+
+The fake Payment Link checkout a buyer reaches from the buy link when the page is built with `OFFLINE=true`. Source: `src/payments/fake-checkout/`. Routes: `/offline/checkout/<slug>` and `/offline/checkout-control`. An OFFLINE=false build contains none of it.
+
+## Sub-features
+
+- `checkout-pay` `main[data-screen=pay]` has one `h1` with the workshop title, `[data-testid=amount]`, `[data-testid=tier]` and a `Pay <amount>` button. Paying redirects to the link's redirect URL with the session id.
+- `checkout-declined` `data-screen=declined` adds `[role=alert]` with the declined message and keeps the form.
+- `checkout-expired` `data-screen=expired` has the `h1` `Session expired` and no button.
+- `checkout-sold-out` `data-screen=sold-out` has the link's inactive message `<title> is sold out.` and no button.
+- `checkout-back` `[data-testid=back]` goes to the same-origin Referer or `/`.
+- `checkout-control` `GET /offline/checkout-control` returns `{places, sessions, charges, now}`. `POST` takes `{action:'reset'}`, `{action:'sell',places}` or `{action:'setNow',epoch}`.
+
+## How to get to it (user POV)
+
+- A visitor presses the buy link on `/` in an offline build. The cookie `offline_checkout_path` picks `success` (default), `decline` or `expired`. Any other value gives 400.
+
+## Driving it with Playwright
+
+Preconditions:
+
+- A preview is running from `SKILL.md`, Launch, built with `OFFLINE=true`.
+
+- **Spec.** Run `npx playwright test tests/e2e/offline-checkout.spec.ts --project=offline-desktop --project=phone-iphone-17 --workers=2`. Exit 0.
+- **Journey.** Success, decline, cancel, expired, sold out (sell `capacity - 1`, pay once, the next payer sees the sold out message) and the early price (set the clock before and after the deadline). Evidence under `evidence/6.2/`: `drive.json` and one screenshot per screen.
+
+Evidence: `evidence/6.2/drive.json`.
+
+## Gotchas
+
+- Wait for the redirect before reading the control state.
+- Never Read a full-size screenshot. Ask a subagent to describe a copy scaled to 1000 px.

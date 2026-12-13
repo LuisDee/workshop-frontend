@@ -76,6 +76,15 @@ const COMMAND_FAULTS = [
     edit: { from: "'iPhone 17e', ", to: '' },
     command: 'test:unit -- tests/unit/phone-matrix.test.ts',
   },
+  {
+    name: 'fake checkout routes injected even when OFFLINE=false',
+    file: 'src/payments/fake-checkout/integration.ts',
+    edit: {
+      from: 'if (!parseEnvironment(raw).offline) return;',
+      to: 'void parseEnvironment(raw);',
+    },
+    command: 'test:unit -- tests/unit/fake-checkout-build.test.ts',
+  },
 ];
 
 const TYPE_FAULT = {
