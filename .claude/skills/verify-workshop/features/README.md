@@ -27,3 +27,4 @@ This directory is the maintained source for verifying what a visitor sees and do
 - [Security headers](./security-headers.md) covers the five headers, the page policy and the `noindex` check on the preview host.
 - [Hero lab](./hero-lab.md) covers the three throwaway heroes in `lab/` on every profile.
 - [Media command](./media-command.md) covers `npm run media` and `npm run media:check`.
+- [Status pages](./status-pages.md) covers `/thanks/`, `/cancelled/` and the 404 page: the words, no payment claim, `noindex`, headers and JavaScript off.
