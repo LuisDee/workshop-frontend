@@ -1,0 +1,27 @@
+---
+import { getEntry } from 'astro:content';
+
+const site = await getEntry('site', 'site');
+if (!site) {
+  throw new Error('src/content/site.json is missing');
+}
+const { email, emailLabel, hosts } = site.data.contact;
+---
+
+<section id="contact" data-testid="contact">
+  <a href={email}>{emailLabel}</a>
+  <ul>
+    {hosts.map((host) => (
+      <li>
+        <a
+          href={host.instagram}
+          aria-label={host.label}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {host.name}
+        </a>
+      </li>
+    ))}
+  </ul>
+</section>
