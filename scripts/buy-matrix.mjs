@@ -387,66 +387,97 @@ const methodDrive = (item, authorise, method) => async (k, shop, email) =>
     };
   });
 
-const ONELINK_REASON =
-  'Link (Onelink) sign-in rejects the test email as invalid, so the test bank cannot be reached';
-
-/**
- * @param {Kit} k
- * @param {Shop | undefined} shop
- * @param {string} institution
- */
-async function linkDebitProbe(k, shop, institution) {
-  return attempt(k, async (context) => {
-    const page = await context.newPage();
-    await page.goto(need(shop).url, { timeout: WAIT });
-    await useUsd(page);
-    await page
-      .locator('[data-testid="link_instant_debit-accordion-item"]')
-      .click({ timeout: 15_000 });
-    await fillBuyer(page, `bank-${Date.now().toString(36)}@example.com`);
-    await page.getByText(institution, { exact: true }).first().click();
-    const frame = await waitForFrame(page, 'linked-accounts');
-    await frame.getByRole('button', { name: /agree and continue/i }).click();
-    const email = frame.locator('input[name=email]');
-    await email.waitFor({ timeout: 15_000 });
-    await email.pressSequentially(`probe${Date.now().toString(36)}@test.com`);
-    await frame
-      .locator('input[name=phoneNumber]')
-      .pressSequentially('5555550100');
-    await frame.getByRole('button', { name: /continue with onelink/i }).click();
-    const said = await waitForText(page, /email address is invalid/i, 8000);
-    if (said === undefined) throw new Error('the sign-in screen moved on');
-    return { saw: `Link sign-in said: "${said}"`, finalUrl: page.url() };
-  }).then(
-    (done) => {
-      throw new CannotDrive(
-        ONELINK_REASON,
-        `bank "${institution}" chosen, then ${done.saw}`,
-      );
-    },
-    (/** @type {unknown} */ error) => {
-      throw error instanceof CannotDrive
-        ? new CannotDrive(
-            ONELINK_REASON,
-            `bank "${institution}" chosen; ${error.message}`,
-          )
-        : error;
-    },
-  );
-}
+/** @param {import('playwright').Page} page */
+const accordionItems = (page) =>
+  page
+    .locator('[data-testid$="-accordion-item"]')
+    .evaluateAll((nodes) =>
+      nodes.map((n) =>
+        (n.getAttribute('data-testid') ?? '').replace('-accordion-item', ''),
+      ),
+    );
 
 /** @type {NonNullable<Spec['drive']>} */
-const linkExpress = async (k, shop, email, context) => {
+const methodsOffered = async (k, shop, email, context) => {
   const page = await context.newPage();
   await page.goto(need(shop).url, { timeout: WAIT });
   await useUsd(page);
-  const frames = page
-    .frames()
-    .filter((f) => f.url().includes('elements-inner-express-checkout'));
-  throw new CannotDrive(
-    'the Link express button opens the same Link (Onelink) sign-in, which rejects the test email as invalid (two tries on the bank flow)',
-    `express frames on the page: ${String(frames.length)}`,
-  );
+  const items = await accordionItems(page);
+  const extra = items.filter((i) => i !== 'card' && i !== 'cashapp');
+  return {
+    saw: `US buyer, USD: accordion items: ${items.length === 0 ? 'none (card form only)' : items.join(', ')}`,
+    finalUrl: page.url(),
+    error:
+      extra.length === 0
+        ? null
+        : `methods offered besides card and Cash App Pay: ${extra.join(', ')}`,
+  };
+};
+
+const LINK_OWNER_STEP =
+  'Link is an account setting only the owner can change: in the Stripe Dashboard open Settings, Payment methods, Link, and turn Link off';
+
+/** @type {NonNullable<Spec['drive']>} */
+const linkHidden = async (k, shop, email, context) => {
+  const page = await context.newPage();
+  await page.goto(need(shop).url, { timeout: WAIT });
+  await useUsd(page);
+  const button = await waitForText(page, /pay securely with onelink/i, 5000);
+  const items = await accordionItems(page);
+  const debit = items.includes('link_instant_debit');
+  const shown = [
+    ...(button === undefined ? [] : [`express button "${button}"`]),
+    ...(debit ? ['link_instant_debit accordion item'] : []),
+  ];
+  return {
+    saw:
+      shown.length === 0
+        ? 'no Link express button, no link_instant_debit item'
+        : `Link still shown: ${shown.join(' and ')}`,
+    finalUrl: page.url(),
+    error:
+      shown.length === 0
+        ? null
+        : `Link is still shown (${shown.join(' and ')}). ${LINK_OWNER_STEP}`,
+  };
+};
+
+/** @type {NonNullable<Spec['drive']>} */
+const wechatNotOffered = async (k, shop, email, context) => {
+  const page = await context.newPage();
+  await page.goto(need(shop).url, { timeout: WAIT });
+  await useUsd(page);
+  const items = await accordionItems(page);
+  return {
+    saw: `US buyer, USD: accordion items: ${items.length === 0 ? 'none (card form only)' : items.join(', ')}`,
+    finalUrl: page.url(),
+    error: items.includes('wechat_pay')
+      ? 'a wechat_pay item is offered on the checkout'
+      : null,
+  };
+};
+
+/** @type {NonNullable<Spec['drive']>} */
+const discountCodeBox = async (k, shop, email, context) => {
+  const page = await context.newPage();
+  await page.goto(need(shop).url, { timeout: WAIT });
+  await useUsd(page);
+  const box = await waitForText(page, /add promotion code/i, 5000);
+  const load = await totals(page);
+  const early = `$${((need(shop).workshop.earlyBird?.price ?? 0) / 100).toFixed(2)}`;
+  const problems = [
+    ...(box === undefined
+      ? ['no "Add promotion code" field is on the page']
+      : []),
+    ...(load.includes(early)
+      ? []
+      : [`the checkout did not show ${early} at load`]),
+  ];
+  return {
+    saw: `promotion code field: ${box === undefined ? 'not on the page' : `"${box}"`}; at load: ${load}. With the box off the prefilled code gives no discount (measured 2026-12-13, total stayed 65.00), so the box has to stay on for the early-bird price`,
+    finalUrl: page.url(),
+    error: problems.length === 0 ? null : problems.join('; '),
+  };
 };
 
 /** @type {NonNullable<Spec['drive']>} */
@@ -456,13 +487,7 @@ const regionGated = async (k, shop, email, context) => {
   const accordion = async (country) => {
     await page.selectOption('select[name=billingCountry]', country);
     await page.waitForTimeout(1500);
-    const ids = await page
-      .locator('[data-testid$="-accordion-item"]')
-      .evaluateAll((nodes) =>
-        nodes.map((n) =>
-          (n.getAttribute('data-testid') ?? '').replace('-accordion-item', ''),
-        ),
-      );
+    const ids = await accordionItems(page);
     return `${country}: ${ids.length === 0 ? 'card only' : ids.join(', ')}`;
   };
   await page.goto(need(shop).url, { timeout: WAIT });
@@ -474,7 +499,7 @@ const regionGated = async (k, shop, email, context) => {
     seen.push(`default currency: ${await accordion(country)}`);
   }
   throw new CannotDrive(
-    'Bancontact, BLIK, EPS, Kakao Pay, MB WAY, Naver Pay, PAYCO, Pix and PromptPay are on in the account but not offered for USD 65 to a US buyer',
+    'Bancontact, BLIK, EPS, Kakao Pay, MB WAY, Naver Pay, PAYCO, Pix and PromptPay are on in the account but are not offered: the buy page offers only cards and Cash App Pay',
     seen.join(' | '),
   );
 };
@@ -866,44 +891,52 @@ const SPECS = [
     drive: methodDrive('cashapp', false, { name: 'Cash App Pay', scan: true }),
   },
   {
-    id: 'wechat-authorise',
-    group: 'methods',
-    expect: PAID,
-    note: 'WeChat Pay, authorise on the test page',
-    shop: 'main',
-    drive: methodDrive('wechat_pay', true, { name: 'WeChat Pay', scan: true }),
-  },
-  {
-    id: 'wechat-fail',
-    group: 'methods',
+    id: 'wechat-not-offered',
+    group: 'payment methods',
     expect: UNPAID,
-    note: 'WeChat Pay, fail on the test page',
+    note: 'WeChat Pay is not offered: the main link pins payment_method_types to card and cashapp',
     shop: 'main',
-    drive: methodDrive('wechat_pay', false, { name: 'WeChat Pay', scan: true }),
+    expectOpen: true,
+    byTime: true,
+    drive: wechatNotOffered,
   },
   {
-    id: 'link-debit-authorise',
-    group: 'methods',
-    expect: PAID,
-    note: 'Link instant bank debit, test institution, success',
-    shop: 'main',
-    drive: (k, shop) => linkDebitProbe(k, shop, 'Success'),
-  },
-  {
-    id: 'link-debit-fail',
-    group: 'methods',
+    id: 'methods-offered-us-usd',
+    group: 'payment methods',
     expect: UNPAID,
-    note: 'Link instant bank debit, test institution, failure',
+    note: 'a US buyer with the USD toggle is offered only card and Cash App Pay',
     shop: 'main',
-    drive: (k, shop) => linkDebitProbe(k, shop, 'Blocked'),
+    expectOpen: true,
+    byTime: true,
+    drive: methodsOffered,
   },
   {
-    id: 'link-express',
-    group: 'methods',
-    expect: PAID,
-    note: 'Link express button',
+    id: 'link-hidden',
+    group: 'payment methods',
+    expect: UNPAID,
+    note: 'no Link express button and no link_instant_debit item (owner turns Link off in the Dashboard)',
     shop: 'main',
-    drive: linkExpress,
+    expectOpen: true,
+    byTime: true,
+    drive: linkHidden,
+  },
+  {
+    id: 'link-bank-debit',
+    group: 'payment methods',
+    expect: PAID,
+    note: 'Link instant bank debit',
+    cannot:
+      'not offered once the owner turns Link off; today it still shows because Link is an account setting',
+  },
+  {
+    id: 'discount-code-box',
+    group: 'early bird',
+    expect: UNPAID,
+    note: 'the early-bird link shows the promotion code box, with the prefilled code applied and 50.00 due at load',
+    shop: 'early',
+    expectOpen: true,
+    byTime: true,
+    drive: discountCodeBox,
   },
   {
     id: 'apple-pay',
