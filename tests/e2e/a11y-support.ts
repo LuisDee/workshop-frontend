@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import type { JSHandle, Page } from '@playwright/test';
 import sharp from 'sharp';
 import { coverOf } from './fixtures';
 
@@ -107,20 +107,13 @@ export async function pageProblems(page: Page): Promise<string[]> {
   return problems;
 }
 
-function focusFacts(pad: number) {
-  const element = document.activeElement;
+function focusFacts(element: Element | null, pad: number) {
   if (element === null || element === document.body) return null;
-  const seen = ((
-    window as unknown as { a11ySeen?: WeakMap<Element, number> }
-  ).a11ySeen ??= new WeakMap<Element, number>());
-  const revisit = seen.has(element);
-  seen.set(element, 1);
   const box = element.getBoundingClientRect();
   const id = element.id === '' ? '' : `#${element.id}`;
   return {
     name: `<${element.tagName.toLowerCase()}${id}> "${element.textContent.trim().slice(0, 30)}"`,
     testid: element.getAttribute('data-testid'),
-    revisit,
     controlledMedia:
       (element instanceof HTMLVideoElement ||
         element instanceof HTMLAudioElement) &&
@@ -145,16 +138,11 @@ function focusFacts(pad: number) {
   };
 }
 
-function blurActive() {
-  const element = document.activeElement;
-  if (element instanceof HTMLElement) {
-    (window as unknown as { a11yLast?: HTMLElement }).a11yLast = element;
-    element.blur();
+async function wasSeen(seen: JSHandle[], current: JSHandle) {
+  for (const earlier of seen) {
+    if (await earlier.evaluate((a, b) => a === b, current)) return true;
   }
-}
-
-function restoreFocus() {
-  (window as unknown as { a11yLast?: HTMLElement }).a11yLast?.focus();
+  return false;
 }
 
 export async function walkTabs(page: Page): Promise<Stop[]> {
@@ -170,14 +158,18 @@ export async function walkTabs(page: Page): Promise<Stop[]> {
   const problems: string[] = [];
   let previous = '';
   let mediaPresses = 0;
+  const seen: JSHandle[] = [];
   for (let step = 0; step < TAB_CAP; step += 1) {
     await page.keyboard.press(nextKey);
-    const facts = await page.evaluate(focusFacts, FOCUS_PAD);
+    const active = await page.evaluateHandle(() => document.activeElement);
+    const facts = await active.evaluate(focusFacts, FOCUS_PAD);
     if (facts === null) return report(stops, problems);
+    const revisit = await wasSeen(seen, active);
+    seen.push(active);
     // Tab walks through a native media element's own controls while
     // activeElement stays on the element, so those presses are one stop.
     if (
-      facts.revisit &&
+      revisit &&
       facts.controlledMedia &&
       facts.name === previous &&
       mediaPresses < MEDIA_PRESSES
@@ -187,7 +179,7 @@ export async function walkTabs(page: Page): Promise<Stop[]> {
     }
     previous = facts.name;
     mediaPresses = 0;
-    if (facts.revisit) {
+    if (revisit) {
       if (stops[0]?.name === facts.name && stops.length > 1) {
         return report(stops, problems);
       }
@@ -202,15 +194,17 @@ export async function walkTabs(page: Page): Promise<Stop[]> {
     stops.push({ name: facts.name, testid: facts.testid });
     if (!facts.inViewport)
       problems.push(`${facts.name} is not in the viewport`);
-    const cover = await (
-      await page.evaluateHandle(() => document.activeElement)
-    ).evaluate(coverOf);
+    const cover = await active.evaluate(coverOf);
     if (cover !== undefined)
       problems.push(`${facts.name} is covered by ${cover}`);
     const focused = await page.screenshot({ clip: facts.box });
-    await page.evaluate(blurActive);
+    await active.evaluate((element) => {
+      (element as HTMLElement).blur();
+    });
     const blurred = await page.screenshot({ clip: facts.box });
-    await page.evaluate(restoreFocus);
+    await active.evaluate((element) => {
+      (element as HTMLElement).focus();
+    });
     if (focused.equals(blurred)) {
       problems.push(`${facts.name} shows no focus mark`);
     }
