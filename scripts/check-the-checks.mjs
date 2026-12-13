@@ -56,6 +56,25 @@ const MUTATION_FAULTS = [
     expect: 'src/lib/price.ts',
   },
   {
+    name: 'schema tests lose their assertions',
+    file: 'tests/unit/content-schema.test.ts',
+    content:
+      "import { test } from 'vitest';\n\ntest('asserts nothing', () => {});\n",
+    expect: 'src/lib/content-schema.ts',
+  },
+];
+
+/**
+ * Seeds that must make one npm script fail. The script runs unseeded first and
+ * has to pass, so a red result is the seed's doing. They run one after another:
+ * the e2e ones start a web server on one port.
+ *
+ * @typedef {{ name: string; file: string; edit: { from: string; to: string }; command: string }} CommandFault
+ */
+
+/** @type {CommandFault[]} */
+const COMMAND_FAULTS = [
+  {
     name: 'fixed bar covers the title and buy link',
     file: 'src/pages/index.astro',
     edit: {
@@ -63,15 +82,6 @@ const MUTATION_FAULTS = [
       to: '<main>\n      <div style="position:fixed;top:0;left:0;right:0;height:100vh;z-index:9"></div>',
     },
     command: 'test:e2e',
-  },
-  {
-    name: 'phone size: typed viewport in playwright.config.ts',
-    file: 'playwright.config.ts',
-    edit: {
-      from: "{ name: 'sandbox', testDir: 'tests/sandbox' },",
-      to: "{ name: 'sandbox', testDir: 'tests/sandbox' },\n    { name: 'typed', testDir: 'tests/e2e', use: { viewport: { width: 375, height: 667 } } },",
-    },
-    command: 'lint',
   },
   {
     name: 'phone matrix loses the iPhone 17e row',
@@ -96,40 +106,6 @@ const MUTATION_FAULTS = [
       to: '<style>\n      @media (max-width: 500px) {\n        main > h1 {\n          min-width: 600px;\n        }\n      }',
     },
     command: 'test:e2e -- --project=phone-galaxy-s24',
-  },
-  {
-    name: 'schema tests lose their assertions',
-    file: 'tests/unit/content-schema.test.ts',
-    content:
-      "import { test } from 'vitest';\n\ntest('asserts nothing', () => {});\n",
-    expect: 'src/lib/content-schema.ts',
-  },
-];
-
-/**
- * Seeds that must make one npm script fail. The script runs unseeded first and
- * has to pass, so a red result is the seed's doing. They run one after another:
- * the e2e ones start a web server on one port.
- *
- * @typedef {{ name: string; file: string; edit: { from: string; to: string }; command: string }} CommandFault
- */
-
-/** @type {CommandFault[]} */
-const COMMAND_FAULTS = [
-  {
-    name: 'phone matrix loses the iPhone 17e row',
-    file: 'scripts/phones.mjs',
-    edit: { from: "'iPhone 17e', ", to: '' },
-    command: 'test:unit -- tests/unit/phone-matrix.test.ts',
-  },
-  {
-    name: 'phone-iphone-17 switches from WebKit to Chromium',
-    file: 'playwright.config.ts',
-    edit: {
-      from: "use: { ...device, browserName: 'webkit' as const },",
-      to: "use: { ...device, browserName: 'chromium' as const },",
-    },
-    command: 'test:e2e -- --project=phone-iphone-17',
   },
 ];
 
@@ -658,10 +634,10 @@ async function seed(dir, file, content, append = false) {
   await writeFile(target, before + content);
 }
 
-/** @param {string} dir @param {RuleFault | (typeof LINT_FAULTS)[number]} fault */
+/** @param {string} dir @param {{ file: string; content?: string; edit?: { from: string; to: string } }} fault */
 async function seedLint(dir, fault) {
   if (fault.edit === undefined) {
-    return seed(dir, fault.file, fault.content, 'append' in fault);
+    return seed(dir, fault.file, fault.content ?? '', 'append' in fault);
   }
   const target = path.join(dir, fault.file);
   const original = await readFile(target, 'utf8');
