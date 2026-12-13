@@ -11,6 +11,23 @@ import { test, expect } from './fixtures';
 const lowContrast = (measured: TextOverVideo[]) =>
   measured.filter((item) => item.ratio < item.needed);
 
+const clip = readFileSync('tests/fixtures/tiny.mp4');
+
+function fulfillClip(route: import('@playwright/test').Route) {
+  const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range ?? '');
+  const start = Number(range?.[1] ?? 0);
+  const end = range?.[2] ? Number(range[2]) : clip.length - 1;
+  return route.fulfill({
+    status: range ? 206 : 200,
+    contentType: 'video/mp4',
+    headers: {
+      'accept-ranges': 'bytes',
+      'content-range': `bytes ${String(start)}-${String(end)}/${String(clip.length)}`,
+    },
+    body: clip.subarray(start, end + 1),
+  });
+}
+
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
 
@@ -71,8 +88,6 @@ test('the keyboard reaches the buy link, with a focus mark at every stop and no 
 });
 
 test.describe('text over video', () => {
-  const clip = readFileSync('tests/fixtures/tiny.mp4');
-
   async function serve(
     page: import('@playwright/test').Page,
     baseURL: string | undefined,
@@ -81,22 +96,7 @@ test.describe('text over video', () => {
     const origin = new URL(baseURL ?? '').origin;
     await page.route(`${origin}/__fixture/**`, (route) => {
       const { pathname } = new URL(route.request().url());
-      if (pathname === '/__fixture/tiny.mp4') {
-        const range = /bytes=(\d+)-(\d*)/.exec(
-          route.request().headers().range ?? '',
-        );
-        const start = Number(range?.[1] ?? 0);
-        const end = range?.[2] ? Number(range[2]) : clip.length - 1;
-        return route.fulfill({
-          status: range ? 206 : 200,
-          contentType: 'video/mp4',
-          headers: {
-            'accept-ranges': 'bytes',
-            'content-range': `bytes ${String(start)}-${String(end)}/${String(clip.length)}`,
-          },
-          body: clip.subarray(start, end + 1),
-        });
-      }
+      if (pathname === '/__fixture/tiny.mp4') return fulfillClip(route);
       return route.fulfill({
         contentType: 'text/html',
         body: `<!doctype html><html lang="en"><head><title>clip</title></head><body style="margin:0">
@@ -132,6 +132,64 @@ test.describe('text over video', () => {
     await serve(page, baseURL, '');
     const [worst] = lowContrast(await worstFrameContrast(page));
     expect(worst?.text).toBe('Caption over the clip');
+  });
+});
+
+test.describe('the keyboard walk over a fixture page', () => {
+  async function serve(
+    page: import('@playwright/test').Page,
+    baseURL: string | undefined,
+    body: string,
+  ) {
+    const origin = new URL(baseURL ?? '').origin;
+    await page.route(`${origin}/__fixture/**`, (route) =>
+      new URL(route.request().url()).pathname === '/__fixture/tiny.mp4'
+        ? fulfillClip(route)
+        : route.fulfill({
+            contentType: 'text/html',
+            body: `<!doctype html><html lang="en"><head><title>walk</title><style>a:focus-visible,video:focus-visible{outline:3px solid #00f}</style></head><body style="margin:0">${body}</body></html>`,
+          }),
+    );
+    await page.goto(`${origin}/__fixture/`);
+  }
+
+  test('a video with controls is one stop, not a trap', async ({
+    page,
+    baseURL,
+    browserName,
+  }) => {
+    test.skip(
+      browserName === 'webkit',
+      "WebKit draws a video's controls from blob: images, which the external-request guard in fixtures.ts aborts",
+    );
+    await serve(
+      page,
+      baseURL,
+      '<a href="#first">first</a> <video controls muted src="/__fixture/tiny.mp4" style="width:320px;height:180px"></video> <a href="#last">last</a>',
+    );
+    const stops = await walkTabs(page);
+    expect(stops.map((stop) => stop.name)).toEqual([
+      '<a> "first"',
+      '<video> ""',
+      '<a> "last"',
+    ]);
+  });
+
+  test('a real loop between links is still a trap', async ({
+    page,
+    baseURL,
+  }) => {
+    await serve(
+      page,
+      baseURL,
+      `<a href="#a">a</a> <a href="#b">b</a> <a href="#c" id="c">c</a>
+<script>document.getElementById('c').addEventListener('keydown', (event) => {
+  if (event.key !== 'Tab') return;
+  event.preventDefault();
+  document.querySelector('a[href="#b"]').focus();
+});</script>`,
+    );
+    await expect(walkTabs(page)).rejects.toThrow(/focus came back to <a>/);
   });
 });
 

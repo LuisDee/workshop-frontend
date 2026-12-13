@@ -10,6 +10,7 @@ const MISSING = '/no-such-page';
 const TAB_CAP = 200;
 const FRAMES = 6;
 const FOCUS_PAD = 8;
+const MEDIA_PRESSES = 12;
 const WORST_PERCENTILE = 0.95;
 
 export interface BuiltPage {
@@ -107,6 +108,10 @@ function focusFacts(pad: number) {
     name: `<${element.tagName.toLowerCase()}${id}> "${element.textContent.trim().slice(0, 30)}"`,
     testid: element.getAttribute('data-testid'),
     revisit,
+    controlledMedia:
+      (element instanceof HTMLVideoElement ||
+        element instanceof HTMLAudioElement) &&
+      element.hasAttribute('controls'),
     box: {
       x: Math.max(0, box.left - pad),
       y: Math.max(0, box.top - pad),
@@ -150,10 +155,25 @@ export async function walkTabs(page: Page): Promise<Stop[]> {
       : 'Tab';
   const stops: Stop[] = [];
   const problems: string[] = [];
+  let previous = '';
+  let mediaPresses = 0;
   for (let step = 0; step < TAB_CAP; step += 1) {
     await page.keyboard.press(nextKey);
     const facts = await page.evaluate(focusFacts, FOCUS_PAD);
     if (facts === null) return report(stops, problems);
+    // Tab walks through a native media element's own controls while
+    // activeElement stays on the element, so those presses are one stop.
+    if (
+      facts.revisit &&
+      facts.controlledMedia &&
+      facts.name === previous &&
+      mediaPresses < MEDIA_PRESSES
+    ) {
+      mediaPresses += 1;
+      continue;
+    }
+    previous = facts.name;
+    mediaPresses = 0;
     if (facts.revisit) {
       if (stops[0]?.name === facts.name && stops.length > 1) {
         return report(stops, problems);
