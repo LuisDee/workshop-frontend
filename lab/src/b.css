@@ -8,61 +8,81 @@ body {
   z-index: 0;
   background: #000;
 }
+.film {
+  display: grid;
+  grid-template-columns: 1fr;
+}
 .film video {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: grayscale(1) contrast(1.15);
 }
-.hero,
+.film::after,
+.scene .bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.3);
+}
+.scene .bg::after {
+  background: rgba(0, 0, 0, 0.5);
+}
+.film video[data-col='1'],
+.film video[data-col='2'] {
+  display: none;
+}
+.scene {
+  isolation: isolate;
+}
+.scene .bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #1b111c;
+}
+.scene .bg video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hero {
+  position: relative;
+}
 .scene,
 .close {
   position: relative;
   z-index: 1;
 }
 .hero {
-  min-height: 100svh;
-  padding: 64px 0 0;
-  display: flex;
-  flex-direction: column;
-  isolation: isolate;
+  --meta: 100px;
 }
 .stack {
-  padding: 0 var(--pad);
   line-height: 0.74;
 }
 .w {
   display: block;
   white-space: nowrap;
 }
-.w1 {
-  font-size: 24vw;
-}
-.w3 {
-  font-size: 22.5vw;
-}
 .knock {
   display: block;
   width: fit-content;
-  padding-right: 3vw;
   background: var(--paper);
   mix-blend-mode: screen;
-  margin: 2vw 0;
   padding: 1vw var(--pad) 0;
 }
 .knock .w2 {
-  font-size: 38vw;
   color: #000;
   line-height: 0.82;
 }
 .meta {
-  margin-top: auto;
-  padding: 5vw var(--pad);
   display: grid;
-  gap: 14px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
+  height: var(--meta);
+  padding: 14px var(--pad) 0;
+  gap: 2px;
+  align-content: start;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.75) 40%);
   font-weight: 600;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.35;
 }
 .meta .host {
@@ -75,9 +95,13 @@ body {
   color: var(--ink);
   padding: 0 6px;
 }
+.meta br {
+  display: none;
+}
 .scene {
   color: var(--paper);
-  background: rgba(0, 0, 0, 0.55);
+  background: #1b111c;
+  position: relative;
 }
 .close {
   background: var(--signal);
@@ -99,23 +123,68 @@ body {
   line-height: 1;
 }
 @media (min-width: 900px) {
+  /* Film: three columns, each loop cover-fitted (scaled down, never up). The faces sit between
+     29% and 55% of the frame height. BEGINNER goes above that band, HEELS and WORKSHOP below. */
+  .film {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .film video[data-col='1'],
+  .film video[data-col='2'] {
+    display: block;
+  }
   .hero {
+    --u: min(7.5vw, 12svh);
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
     padding-top: 70px;
   }
-  .w1 {
-    font-size: 15vw;
+  .stack {
+    display: contents;
   }
+  .w1,
   .w3 {
-    font-size: 15vw;
+    margin-left: var(--pad);
+  }
+  .w1 {
+    font-size: calc(var(--u) * 1.6);
+  }
+  .knock {
+    margin-top: auto;
   }
   .knock .w2 {
-    font-size: 24vw;
+    font-size: calc(var(--u) * 2.13);
+  }
+  .w3 {
+    font-size: calc(var(--u) * 1.2);
+    margin-top: 1vw;
   }
   .meta {
     grid-template-columns: repeat(3, auto);
     justify-content: start;
     gap: 6vw;
     font-size: 17px;
+    padding: 14px var(--pad) 0;
+    height: auto;
+    min-height: 80px;
+  }
+  .scene .bg {
+    display: grid;
+    place-items: center;
+  }
+  /* Window as tall as the scene, 576 wide at 1440. The frame is scaled down to fit it. */
+  .scene .bg video {
+    width: min(40vw, 720px);
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 45%;
+  }
+  .scene.is-pinned .item {
+    justify-content: flex-end;
+    padding-bottom: 6vh;
+  }
+  .scene.is-pinned .t {
+    font-size: 8.5vw;
   }
   .close .big {
     font-size: 12vw;
@@ -123,5 +192,97 @@ body {
   .cta {
     font-size: 4vw;
     padding: 1.2vw 3vw;
+  }
+}
+
+@media (max-width: 899.98px) {
+  /* Layouts that do not pin (JavaScript off, reduced motion): number above the title, as when pinned. */
+  .scene .item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1vw;
+  }
+  .scene .t {
+    font-size: 15vw;
+  }
+  /* Phone hero. Same method as D: a 9:16 frame as wide as the screen, faces between 29% and 55%
+     of its height, --fy is where the top of that band lands. BEGINNER above, HEELS (the
+     cut-out) and WORKSHOP below, over the dancers' hips. */
+  body {
+    --meta: 100px;
+    --vh: 177.78vw;
+    --band: 0.29;
+    --fy0: 52px;
+    --z: calc(
+      100svh - var(--buy) - var(--meta) - var(--fy0) - 0.26 * var(--vh)
+    );
+    --u: min(13vw, calc((var(--z) - 3vw - 16px) / 4.09));
+    --fy: calc(52px + var(--u) * 0.74 + 2vw + 12px);
+  }
+  .hero {
+    display: grid;
+    grid-template-columns: 100%;
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+    min-height: calc(100svh - var(--buy));
+  }
+  .stack {
+    display: contents;
+  }
+  .w1 {
+    grid-area: 1 / 1;
+    margin: 52px 0 0 var(--pad);
+    font-size: var(--u);
+  }
+  .knock {
+    grid-area: 3 / 1;
+  }
+  .knock .w2 {
+    font-size: calc(var(--u) * 3.1);
+  }
+  .w3 {
+    grid-area: 4 / 1;
+    margin-left: var(--pad);
+    font-size: calc(var(--u) * 1.1);
+  }
+  .meta {
+    grid-area: 5 / 1;
+  }
+  .film {
+    overflow: hidden;
+  }
+  .film video {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: var(--vh);
+    top: min(
+      0px,
+      max(
+        calc(var(--fy) - var(--band) * var(--vh)),
+        calc(100% - var(--buy) - var(--vh))
+      )
+    );
+  }
+  .scene .bg {
+    bottom: var(--sab);
+  }
+  .scene .bg video {
+    object-fit: cover;
+    object-position: 50% 100%;
+  }
+  .scene .bg::after {
+    background: linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.1) 0,
+      rgba(0, 0, 0, 0.1) 40%,
+      rgba(0, 0, 0, 0.8) 100%
+    );
+  }
+  .scene.is-pinned .item {
+    justify-content: flex-end;
+    padding-bottom: calc(var(--buy) + 14px);
+  }
+  .scene.is-pinned .t {
+    font-size: 15vw;
   }
 }

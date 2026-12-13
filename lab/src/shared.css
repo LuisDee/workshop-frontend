@@ -17,6 +17,9 @@
   --paper: #f2efe6;
   --signal: #ff3b1f;
   --pad: 4vw;
+  --sab: env(safe-area-inset-bottom, 0px);
+  --buy: calc(62px + var(--sab));
+  --strip: calc(7.7vw + 6px);
   --display: 'Anton', Impact, 'Arial Narrow', sans-serif;
   --text: 'Inter', system-ui, sans-serif;
 }
@@ -34,7 +37,7 @@ body {
   color: var(--ink);
   background: var(--paper);
   overflow-x: clip;
-  padding-bottom: 76px;
+  padding-bottom: var(--buy);
 }
 a {
   color: inherit;
@@ -65,9 +68,10 @@ a {
   bottom: 0;
   display: flex;
   justify-content: space-between;
-  align-items: center;
   gap: 12px;
-  padding: 14px var(--pad) calc(14px + env(safe-area-inset-bottom));
+  height: var(--buy);
+  align-items: flex-start;
+  padding: 14px var(--pad) 0;
   background: var(--signal);
   color: var(--ink);
   text-decoration: none;
@@ -94,6 +98,8 @@ a {
     padding-bottom: 0;
   }
   .buy {
+    height: auto;
+    align-items: center;
     left: auto;
     right: 24px;
     top: 20px;
@@ -123,6 +129,14 @@ a {
   text-decoration: none;
 }
 
+.rail .stamp {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  opacity: 0.8;
+  padding-left: 6px;
+}
+
 .marquee {
   overflow: hidden;
   border-block: 3px solid currentColor;
@@ -138,6 +152,11 @@ a {
   font-size: 7vw;
   line-height: 1.1;
   padding-right: 3vw;
+}
+@media (max-width: 899.98px) {
+  .marquee {
+    height: var(--strip);
+  }
 }
 @keyframes slide {
   to {
@@ -200,6 +219,7 @@ a {
 
 .scene.is-pinned {
   height: 100svh;
+  height: 100dvh;
   padding: 0;
   position: sticky;
   top: 0;
@@ -240,5 +260,17 @@ a {
   }
   .scene.is-pinned .n {
     font-size: 18px;
+  }
+}
+
+.sep::before {
+  content: ' \00b7\00a0';
+}
+@media (min-width: 900px) {
+  .sep {
+    display: block;
+  }
+  .sep::before {
+    content: none;
   }
 }

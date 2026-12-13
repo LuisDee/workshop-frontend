@@ -4,11 +4,13 @@ import {
   ScrollTrigger,
   splitChars,
   pinScene,
+  playReel,
   freeze,
 } from './shared.js';
 
 boot(() => {
-  document.querySelector('.film video').play();
+  playReel(document.querySelector('.film'), { offsets: true });
+  playReel(document.querySelector('.scene .bg'));
   const sp = [...document.querySelectorAll('.w1, .w3')].map((w) =>
     splitChars(w),
   );
@@ -31,17 +33,6 @@ boot(() => {
       delay: 0.8,
     });
   }
-  gsap.to('.film video', {
-    scale: 1.18,
-    ease: 'none',
-    scrollTrigger: {
-      trigger: '.hero',
-      start: 'top top',
-      end: 'bottom top',
-      scrub: true,
-    },
-  });
-
   const scene = document.querySelector('[data-scene]');
   pinScene(scene, (tl, items) => {
     items.forEach((item, i) => {
@@ -58,8 +49,8 @@ boot(() => {
         {
           yPercent: 0,
           color: '#f2efe6',
-          duration: 1,
-          stagger: 0.03,
+          duration: 0.6,
+          stagger: 0.02,
           ease: 'power3.out',
         },
         at,
@@ -67,8 +58,8 @@ boot(() => {
       if (i < items.length - 1)
         tl.to(
           chars,
-          { yPercent: -110, duration: 0.8, stagger: 0.02, ease: 'power3.in' },
-          at + 2.1,
+          { yPercent: -110, duration: 0.5, stagger: 0.015, ease: 'power3.in' },
+          at + 2.0,
         );
     });
     tl.to({}, { duration: 1.6 });
