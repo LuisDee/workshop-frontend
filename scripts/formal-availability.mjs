@@ -101,7 +101,7 @@ try {
     codePasses ? 'passes S1 S2 S3' : `fails ${properties.join(',')}`,
   );
   for (const finding of FINDINGS) {
-    const reproduces = !code.failed.includes(finding.test);
+    const reproduces = code.passed.includes(finding.test);
     check(
       `real code, finding ${finding.id}`,
       reproduces,

@@ -106,14 +106,9 @@ export function applyPatch(source, { find, replace }, label) {
   return source.slice(0, first) + replace + source.slice(first + find.length);
 }
 
-/**
- * @param {Variant} variant
- * @param {string} [destination]
- */
-export function makeVariantSrc(
-  variant,
-  destination = path.join(tmpRoot, variant.id),
-) {
+/** @param {Variant} variant */
+export function makeVariantSrc(variant) {
+  const destination = path.join(tmpRoot, variant.id);
   rmSync(destination, { recursive: true, force: true });
   mkdirSync(destination, { recursive: true });
   cpSync(path.join(repoRoot, 'src'), destination, { recursive: true });
@@ -127,5 +122,8 @@ export function makeVariantSrc(
 
 /** @param {string} destination */
 export function removeVariantSrc(destination) {
+  if (path.dirname(destination) !== tmpRoot) {
+    throw new Error(`refusing to remove ${destination}: not under ${tmpRoot}`);
+  }
   rmSync(destination, { recursive: true, force: true });
 }

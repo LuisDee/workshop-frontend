@@ -95,16 +95,17 @@ export async function vitestRun({ root, scratch, config, env, label }) {
   );
   /** @type {string[]} */
   let failed;
+  /** @type {string[]} */
+  let passed = [];
   try {
     /** @type {unknown} */
     const parsed = JSON.parse(readFileSync(report, 'utf8'));
     const json = /** @type {Report} */ (parsed);
-    failed = json.testResults
-      .flatMap((file) => file.assertionResults)
-      .filter((t) => t.status !== 'passed')
-      .map((t) => t.title);
+    const results = json.testResults.flatMap((file) => file.assertionResults);
+    failed = results.filter((t) => t.status !== 'passed').map((t) => t.title);
+    passed = results.filter((t) => t.status === 'passed').map((t) => t.title);
   } catch {
     failed = ['harness did not report'];
   }
-  return { ...result, failed };
+  return { ...result, failed, passed };
 }
