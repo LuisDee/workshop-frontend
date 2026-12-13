@@ -5,6 +5,7 @@ import type { Failure, LinkReader, Places } from './types';
 
 export interface ReadOptions {
   readonly timeoutMs: number;
+  readonly now: () => Date;
   readonly log: (line: Record<string, unknown>) => void;
 }
 
@@ -25,14 +26,35 @@ function reasonFor(error: unknown): Failure {
   return 'stripe';
 }
 
-function placesOf(links: readonly ObservedLink[], lookupKey: string): Places {
+function chooseLink(links: readonly ObservedLink[], lookupKey: string) {
   const ours = links.filter(
-    (link) => link.active && link.metadata[WORKSHOP_METADATA_KEY] === lookupKey,
+    (link) => link.metadata[WORKSHOP_METADATA_KEY] === lookupKey,
   );
-  const [link, ...rest] = ours;
-  if (link === undefined) throw new Unknown('link-missing');
-  if (rest.length > 0) throw new Unknown('link-ambiguous');
-  const { limit, count } = link;
+  const open = ours.filter((link) => link.active);
+  const [onlyOpen, ...moreOpen] = open;
+  if (onlyOpen !== undefined) {
+    if (moreOpen.length > 0) throw new Unknown('link-ambiguous');
+    return onlyOpen;
+  }
+  const full = ours.filter(
+    (link) =>
+      link.limit !== null &&
+      Number.isSafeInteger(link.limit) &&
+      Number.isSafeInteger(link.count) &&
+      link.count >= link.limit,
+  );
+  const [onlyFull, ...moreFull] = full;
+  if (onlyFull === undefined) throw new Unknown('link-missing');
+  if (moreFull.length > 0) throw new Unknown('link-ambiguous');
+  return onlyFull;
+}
+
+function placesOf(
+  links: readonly ObservedLink[],
+  lookupKey: string,
+  readAt: string,
+): Places {
+  const { limit, count } = chooseLink(links, lookupKey);
   if (
     limit === null ||
     !Number.isSafeInteger(limit) ||
@@ -42,7 +64,14 @@ function placesOf(links: readonly ObservedLink[], lookupKey: string): Places {
   ) {
     throw new Unknown('malformed');
   }
-  return { kind: 'known', limit, count };
+  return {
+    kind: 'known',
+    limit,
+    count,
+    left: Math.max(0, limit - count),
+    soldOut: count >= limit,
+    readAt,
+  };
 }
 
 async function raced<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
@@ -69,7 +98,7 @@ export async function readPlaces(
       Promise.resolve().then(() => reader.listLinks()),
       options.timeoutMs,
     );
-    const places = placesOf(links, lookupKey);
+    const places = placesOf(links, lookupKey, options.now().toISOString());
     options.log({ event: 'availability', outcome: 'known' });
     return places;
   } catch (error) {

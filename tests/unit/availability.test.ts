@@ -16,6 +16,8 @@ import { desired, planFor, workshopWith } from './stripe-support';
 
 const KEY = desired.price.lookupKey;
 const TIMEOUT_MS = 3000;
+const READ_AT = new Date('2027-01-02T03:04:05.000Z');
+const READ_AT_ISO = '2027-01-02T03:04:05.000Z';
 
 function harness() {
   const lines: Record<string, unknown>[] = [];
@@ -23,6 +25,7 @@ function harness() {
     lines,
     options: {
       timeoutMs: TIMEOUT_MS,
+      now: () => READ_AT,
       log: (line: Record<string, unknown>) => lines.push(line),
     },
   };
@@ -62,6 +65,9 @@ describe('a place count from a Payment Link', () => {
       kind: 'known',
       limit: 50,
       count: 4,
+      left: 46,
+      soldOut: false,
+      readAt: READ_AT_ISO,
     });
     expect(lines).toEqual([{ event: 'availability', outcome: 'known' }]);
   });
@@ -81,27 +87,128 @@ describe('a place count from a Payment Link', () => {
       KEY,
       options,
     );
-    expect(places).toEqual({ kind: 'known', limit: 50, count: 2 });
+    expect(places).toEqual({
+      kind: 'known',
+      limit: 50,
+      count: 2,
+      left: 48,
+      soldOut: false,
+      readAt: READ_AT_ISO,
+    });
   });
 
   it('accepts an empty and a full link', async () => {
     const { options } = harness();
     expect(
       await readPlaces(readerOf(link({ count: 0 })), KEY, options),
-    ).toEqual({ kind: 'known', limit: 50, count: 0 });
+    ).toEqual({
+      kind: 'known',
+      limit: 50,
+      count: 0,
+      left: 50,
+      soldOut: false,
+      readAt: READ_AT_ISO,
+    });
     expect(
       await readPlaces(readerOf(link({ count: 50 })), KEY, options),
-    ).toEqual({ kind: 'known', limit: 50, count: 50 });
+    ).toEqual({
+      kind: 'known',
+      limit: 50,
+      count: 50,
+      left: 0,
+      soldOut: true,
+      readAt: READ_AT_ISO,
+    });
     expect(
       await readPlaces(readerOf(link({ limit: 1, count: 0 })), KEY, options),
-    ).toEqual({ kind: 'known', limit: 1, count: 0 });
+    ).toEqual({
+      kind: 'known',
+      limit: 1,
+      count: 0,
+      left: 1,
+      soldOut: false,
+      readAt: READ_AT_ISO,
+    });
+  });
+});
+
+describe('closed links', () => {
+  it('reads a full closed link as sold out', async () => {
+    const { options } = harness();
+    expect(
+      await readPlaces(
+        readerOf(link({ active: false, count: 50 })),
+        KEY,
+        options,
+      ),
+    ).toEqual({
+      kind: 'known',
+      limit: 50,
+      count: 50,
+      left: 0,
+      soldOut: true,
+      readAt: READ_AT_ISO,
+    });
+  });
+
+  it('prefers the one open link over a full closed one', async () => {
+    const { options } = harness();
+    expect(
+      await readPlaces(
+        readerOf(
+          link({ id: 'old', active: false, count: 50 }),
+          link({ id: 'new', limit: 20, count: 5 }),
+        ),
+        KEY,
+        options,
+      ),
+    ).toMatchObject({ limit: 20, count: 5, left: 15, soldOut: false });
+  });
+
+  it('ignores a full closed link of another workshop', async () => {
+    const { options } = harness();
+    expect(
+      await readPlaces(
+        readerOf(
+          link({
+            active: false,
+            count: 50,
+            metadata: { [WORKSHOP_METADATA_KEY]: 'other' },
+          }),
+        ),
+        KEY,
+        options,
+      ),
+    ).toEqual({ kind: 'unknown' });
   });
 });
 
 describe.each([
   ['no link', [], 'link-missing'],
   [
-    'only other workshops and inactive links',
+    'a link closed by hand with places left',
+    [link({ active: false, count: 10 })],
+    'link-missing',
+  ],
+  [
+    'two full closed links',
+    [
+      link({ id: 'a', active: false, count: 50 }),
+      link({ id: 'b', active: false, count: 50 }),
+    ],
+    'link-ambiguous',
+  ],
+  [
+    'two open links beside a closed one',
+    [
+      link({ id: 'a' }),
+      link({ id: 'b' }),
+      link({ id: 'c', active: false, count: 50 }),
+    ],
+    'link-ambiguous',
+  ],
+  [
+    'only other workshops and a hand-closed link',
     [
       link({ metadata: { [WORKSHOP_METADATA_KEY]: 'other' } }),
       link({ active: false }),
@@ -245,6 +352,9 @@ describe('offline', () => {
       kind: 'known',
       limit: file.capacity,
       count: 0,
+      left: file.capacity,
+      soldOut: false,
+      readAt: READ_AT_ISO,
     });
   });
 
@@ -257,7 +367,14 @@ describe('offline', () => {
         other.stripeLookupKey,
         options,
       ),
-    ).toEqual({ kind: 'known', limit: 12, count: 0 });
+    ).toEqual({
+      kind: 'known',
+      limit: 12,
+      count: 0,
+      left: 12,
+      soldOut: false,
+      readAt: READ_AT_ISO,
+    });
   });
 
   it('is chosen by the offline flag, even without a key', async () => {
@@ -328,7 +445,14 @@ describe('a Payment Link as Stripe returns it', () => {
       KEY,
       options,
     );
-    expect(places).toEqual({ kind: 'known', limit: 50, count: 7 });
+    expect(places).toEqual({
+      kind: 'known',
+      limit: 50,
+      count: 7,
+      left: 43,
+      soldOut: false,
+      readAt: READ_AT_ISO,
+    });
     expect(lines).toEqual([{ event: 'availability', outcome: 'known' }]);
   });
 

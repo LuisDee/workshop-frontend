@@ -1,7 +1,15 @@
 import type { StripeGateway } from '../stripe/gateway';
 
 export type Places =
-  { kind: 'known'; limit: number; count: number } | { kind: 'unknown' };
+  | {
+      kind: 'known';
+      limit: number;
+      count: number;
+      left: number;
+      soldOut: boolean;
+      readAt: string;
+    }
+  | { kind: 'unknown' };
 
 export type LinkReader = Pick<StripeGateway, 'listLinks'>;
 
@@ -13,4 +21,5 @@ export type Failure =
   | 'link-missing'
   | 'link-ambiguous'
   | 'malformed'
-  | 'unknown-workshop';
+  | 'unknown-workshop'
+  | 'internal';
