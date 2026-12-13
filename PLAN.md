@@ -141,7 +141,7 @@ Each task is one branch and one pull request. "Done when" is the proof. Tasks in
 ### Phase 4: media
 
 - [x] **4.1 Video pipeline.** `npm run media` (ffmpeg): phone and desktop renditions, no audio track, poster image, byte budgets. Done when: tests confirm no audio stream and fail on a clip over budget.
-- [ ] **4.2 Images.** Astro image component everywhere; alt text required by the schema. Done when: a content file without alt text fails the build.
+- [x] **4.2 Images.** Astro image component everywhere; alt text required by the schema. Done when: a content file without alt text fails the build.
 
 ### Phase 5: page sections
 
