@@ -282,6 +282,48 @@ async function mutationRow(fault) {
   };
 }
 
+/** @param {import('./lib/fault-registry.mjs').PlaywrightFault} fault */
+async function playwrightRow(fault) {
+  const { dir } = await makeCopy(root, PREFIX);
+  for (const change of fault.changes) {
+    if (change.edit === undefined) {
+      await seed(dir, change.file, change.content);
+      continue;
+    }
+    const target = path.join(dir, change.file);
+    const original = await readFile(target, 'utf8');
+    if (!original.includes(change.edit.from)) {
+      return { name: fault.name, ok: false, text: 'edit target not found' };
+    }
+    await writeFile(target, original.replace(change.edit.from, change.edit.to));
+  }
+  const result = await exec(
+    'npx',
+    [
+      'playwright',
+      'test',
+      fault.spec,
+      `--project=${fault.project}`,
+      '--grep',
+      fault.grep,
+      '--reporter=list',
+    ],
+    dir,
+  );
+  const failing = result.output
+    .split('\n')
+    .filter((line) => /^\s*\d+\) /.test(line));
+  const missed = fault.fails.filter(
+    (name) => !failing.some((line) => line.includes(name)),
+  );
+  const ok = result.status !== 0 && missed.length === 0;
+  return {
+    name: fault.name,
+    ok,
+    text: `playwright ${fault.spec}  exit ${String(result.status)}  ${ok ? `fails ${fault.fails.map((name) => `"${name}"`).join(', ')}` : `still passing: ${missed.join('; ')}${result.output.slice(-300)}`}`,
+  };
+}
+
 /** @param {CommandFault} fault */
 async function commandRow(fault) {
   const { dir } = await makeCopy(root, PREFIX);
@@ -432,44 +474,56 @@ const limit = limiter(fanout(Infinity));
 let failed = false;
 try {
   await sweepStale(PREFIX);
-  const [sharedResult, scripts, commands, offline, imageAlt, mutation] =
-    await Promise.all([
-      inGroup('core') && sharedNames.some(wanted)
-        ? limit(() => sharedRows(shared))
+  const [
+    sharedResult,
+    scripts,
+    commands,
+    offline,
+    imageAlt,
+    playwrightRows,
+    mutation,
+  ] = await Promise.all([
+    inGroup('core') && sharedNames.some(wanted)
+      ? limit(() => sharedRows(shared))
+      : [],
+    inGroup('core')
+      ? Promise.all([
+          ...ofKind('script')
+            .filter(wanted)
+            .map((fault) => limit(() => scriptRow(fault))),
+          limit(gateRows),
+          ...ofKind('hook')
+            .filter(wanted)
+            .map((fault) => limit(() => hookRow(fault))),
+        ]).then((rows) => rows.flat())
+      : [],
+    limit(() =>
+      commandRows(inGroup('commands') ? ofKind('command').filter(wanted) : []),
+    ),
+    inGroup('commands') && wanted({ name: OFFLINE_NAME })
+      ? limit(offlineRow)
+      : [],
+    Promise.all(
+      inGroup('commands')
+        ? ofKind('sync')
+            .filter(wanted)
+            .map((fault) => limit(() => syncRow(fault)))
         : [],
-      inGroup('core')
-        ? Promise.all([
-            ...ofKind('script')
-              .filter(wanted)
-              .map((fault) => limit(() => scriptRow(fault))),
-            limit(gateRows),
-            ...ofKind('hook')
-              .filter(wanted)
-              .map((fault) => limit(() => hookRow(fault))),
-          ]).then((rows) => rows.flat())
+    ),
+    Promise.all(
+      inGroup('commands')
+        ? ofKind('playwright')
+            .filter(wanted)
+            .map((fault) => limit(() => playwrightRow(fault)))
         : [],
-      limit(() =>
-        commandRows(
-          inGroup('commands') ? ofKind('command').filter(wanted) : [],
-        ),
-      ),
-      inGroup('commands') && wanted({ name: OFFLINE_NAME })
-        ? limit(offlineRow)
-        : [],
-      Promise.all(
-        inGroup('commands')
-          ? ofKind('sync')
-              .filter(wanted)
-              .map((fault) => limit(() => syncRow(fault)))
-          : [],
-      ),
-      Promise.all(
-        mutationFaults
-          .filter((fault, position) => inShard(position) && wanted(fault))
-          .filter(() => inGroup('mutants'))
-          .map((fault) => limit(() => mutationRow(fault))),
-      ),
-    ]);
+    ),
+    Promise.all(
+      mutationFaults
+        .filter((fault, position) => inShard(position) && wanted(fault))
+        .filter(() => inGroup('mutants'))
+        .map((fault) => limit(() => mutationRow(fault))),
+    ),
+  ]);
   const beforeRules =
     shared.lint.length + shared.type.length + shared.format.length;
   const order = [
@@ -480,6 +534,7 @@ try {
     ...scripts,
     ...[offline].flat(),
     ...imageAlt,
+    ...playwrightRows,
   ];
   for (const { name, ok, text } of order.filter(wanted)) {
     failed ||= !ok;
