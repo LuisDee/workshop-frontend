@@ -141,6 +141,9 @@ jobs:
         run: npm run ${{ matrix.script }}
   report:
     needs: [gates, gate]
+    concurrency:
+      group: nightly-red-issue
+      cancel-in-progress: false
     if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 5

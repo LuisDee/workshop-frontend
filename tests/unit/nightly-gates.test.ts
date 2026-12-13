@@ -91,3 +91,16 @@ test('the flake gate installs ffmpeg, because the full suite includes the media 
   const flake = GATES.find((gate) => gate.name === 'flake');
   expect(flake?.setup).toContain('ffmpeg');
 });
+
+test('the report job queues behind another report instead of racing it to create the issue', () => {
+  const { jobs } = parse(readFileSync('.github/workflows/ci.yml', 'utf8')) as {
+    jobs: Record<
+      string,
+      { concurrency?: { group?: string; 'cancel-in-progress'?: boolean } }
+    >;
+  };
+  expect(jobs.report?.concurrency).toEqual({
+    group: 'nightly-red-issue',
+    'cancel-in-progress': false,
+  });
+});
