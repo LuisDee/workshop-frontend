@@ -34,7 +34,7 @@ export interface WorkshopBlockView {
   when: string;
   zone: string;
   venue: string;
-  price: { tier: 'early' | 'standard'; text: string };
+  price: string;
   earlyBird: string | undefined;
   priceNote: string;
   state: WorkshopBlockState;
@@ -57,7 +57,7 @@ export function workshopBlockView(
     when: formatWhen(workshop.start, workshop.end),
     zone: workshop.start.zone,
     venue: venuePlace(workshop.venue),
-    price: { tier: quote.tier, text: money(quote.amount) },
+    price: money(workshop.price),
     earlyBird:
       quote.tier === 'early'
         ? `Early-bird price ${money(quote.amount)} until ${formatInstant(quote.deadline)}, then ${money(workshop.price)}.`

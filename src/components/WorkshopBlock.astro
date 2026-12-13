@@ -25,7 +25,7 @@ const { view } = Astro.props;
     Times are in <span data-testid="workshop-zone">{view.zone}</span>.
   </p>
   <p data-testid="workshop-venue">{view.venue}</p>
-  <p data-testid="workshop-price">{view.price.text}</p>
+  <p data-testid="workshop-price">{view.price}</p>
   {view.earlyBird && <p data-testid="workshop-early-bird">{view.earlyBird}</p>}
   <p data-testid="workshop-price-note">{view.priceNote}</p>
   <p data-testid="workshop-state">{view.state.text}</p>

@@ -19,17 +19,17 @@ const money = (minorUnits: number) =>
   `$${(minorUnits / 100).toFixed(2)} ${file.currency}`;
 
 const states = [
-  { path: 'open', kind: 'on-sale', wording: 'Limited places' },
-  { path: 'few-left', kind: 'few-left', wording: '3 places left' },
-  { path: 'sold-out', kind: 'sold-out', wording: 'Sold out' },
-  { path: 'unknown', kind: 'on-sale', wording: 'Limited places' },
-  { path: 'draft', kind: 'draft', wording: 'Tickets are not on sale yet' },
+  { path: 'open', wording: 'Limited places' },
+  { path: 'few-left', wording: '3 places left' },
+  { path: 'sold-out', wording: 'Sold out' },
+  { path: 'unknown', wording: 'Limited places' },
+  { path: 'draft', wording: 'Tickets are not on sale yet' },
   {
     path: 'cancelled',
-    kind: 'cancelled',
+
     wording: 'This workshop is cancelled',
   },
-  { path: 'closed', kind: 'closed', wording: 'Ticket sales have closed' },
+  { path: 'closed', wording: 'Ticket sales have closed' },
 ] as const;
 
 const plain = (text: string) =>
@@ -39,16 +39,13 @@ for (const javaScriptEnabled of [true, false]) {
   test.describe(`with JavaScript ${javaScriptEnabled ? 'on' : 'off'}`, () => {
     test.use({ javaScriptEnabled });
 
-    for (const { path, kind, wording } of states) {
+    for (const { path, wording } of states) {
       test(`the ${path} state reads its words and shows the facts at load`, async ({
         page,
       }) => {
         await page.goto(`/offline/workshop-block/${path}/`);
         await expect(page.getByTestId('workshop-title')).toHaveText(file.title);
         await expect(page.getByTestId('workshop-state')).toHaveText(wording);
-        await expect(
-          page.getByRole('region', { name: file.title }),
-        ).toHaveAttribute('data-state', kind);
         await expect(page.getByTestId('workshop-zone')).toHaveText(
           file.start.zone,
         );

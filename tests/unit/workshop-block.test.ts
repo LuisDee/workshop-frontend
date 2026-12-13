@@ -29,7 +29,7 @@ const everything = (view: WorkshopBlockView) =>
       view.when,
       view.zone,
       view.venue,
-      view.price.text,
+      view.price,
       view.earlyBird ?? '',
       view.priceNote,
       view.state.text,
@@ -108,8 +108,7 @@ describe('the block text across zones and currencies', () => {
       currency,
     });
     const view = workshopBlockView(workshop, unknownPlaces, open(workshop));
-    expect(plain(view.price.text)).toBe(expected);
-    expect(view.price.tier).toBe('standard');
+    expect(plain(view.price)).toBe(expected);
     expect(view.earlyBird).toBeUndefined();
   });
 
@@ -145,8 +144,8 @@ describe('the early-bird sentences around the deadline', () => {
     '%s the deadline the early price shows with both prices',
     (_name, offset) => {
       const view = earlyView(offset);
-      expect(view.price.tier).toBe('early');
-      expect(plain(view.price.text)).toBe('$50.00 USD');
+      expect(plain(view.price)).toBe('$65.00 USD');
+      expect(view.earlyBird).toContain('$50.00 USD');
       expect(plain(orEmpty(view.earlyBird))).toBe(
         plain(
           `Early-bird price $50.00 USD until ${formatInstant(deadline)}, then $65.00 USD.`,
@@ -159,8 +158,7 @@ describe('the early-bird sentences around the deadline', () => {
 
   vitest('one second after the deadline only the standard price shows', () => {
     const view = earlyView(1);
-    expect(view.price.tier).toBe('standard');
-    expect(plain(view.price.text)).toBe('$65.00 USD');
+    expect(plain(view.price)).toBe('$65.00 USD');
     expect(view.earlyBird).toBeUndefined();
     expect(view.priceNote).toBe('The checkout shows the final price.');
   });
