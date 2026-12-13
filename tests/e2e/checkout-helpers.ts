@@ -66,14 +66,11 @@ export const redirectPrefix = (baseURL: string | undefined) =>
       .redirectUrl ?? ''
   ).replace('{CHECKOUT_SESSION_ID}', '');
 
-/** Sell places on one link, as buyers who already paid. */
 export const sell = (page: Page, places: number, tier: Tier = 'early') =>
   control(page, { action: 'sell', places, tier });
 
-/** Run the cut-off job once, at the fake clock. */
 export const runJob = (page: Page) => control(page, { action: 'sync' });
 
-/** Leave exactly one place, on the early link: every other place sold early. */
 export async function leaveOneEarlyPlace(page: Page) {
   await sell(page, workshop.capacity - 1, 'early');
   await runJob(page);

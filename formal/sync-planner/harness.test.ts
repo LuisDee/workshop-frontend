@@ -160,7 +160,6 @@ function makeWatched(): Watched {
     readonly writes: string[] = [];
     readonly found: { property: Property; text: string }[] = [];
 
-    /** Places that can still be sold at most: an open link up to its limit, a closed one what it sold. */
     private commit(): number {
       let total = 0;
       for (const link of this.state.links.values()) {
@@ -278,7 +277,6 @@ function makeWatched(): Watched {
       const before = this.active();
       await super.updateLink(id, changes);
       const link = this.state.links.get(id);
-      // Stripe closes a link whose count has reached its limit (measured, task 6.15).
       if (link?.limit != null && link.count >= link.limit) link.active = false;
       const what =
         changes.active === undefined
@@ -346,7 +344,6 @@ async function syncOnce(fake: Watched, clock: Clock) {
   await apply(fake, actions);
 }
 
-/** What a finished run must leave, restated from the design: one pool, shares by the clock. */
 async function converged(
   fake: Watched,
   clock: Clock,

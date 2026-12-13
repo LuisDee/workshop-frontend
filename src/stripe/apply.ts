@@ -18,7 +18,6 @@ export async function observe(
     product === undefined
       ? []
       : await gateway.listPrices({ product: product.id, active: true });
-  // Both keys are read whatever is wanted, so a tier that has ended can be retired.
   const keyHolders: ObservedPrice[] = [];
   for (const tier of TIERS) {
     const [holder] = await gateway.listPrices({

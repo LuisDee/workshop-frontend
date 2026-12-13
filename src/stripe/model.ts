@@ -21,10 +21,8 @@ export interface TierSpec {
   readonly link: LinkSettings;
 }
 
-/** The standard tier is always wanted. The early tier is wanted until the cut-off. */
 export interface Desired {
   readonly product: { readonly id: string; readonly name: string };
-  /** The workshop's lookup key, written to every link as the `workshop` metadata. */
   readonly workshop: string;
   readonly capacity: number;
   readonly tiers: readonly TierSpec[];
@@ -77,7 +75,6 @@ export interface ObservedPromo {
 export interface Observed {
   readonly product: ObservedProduct | undefined;
   readonly activePrices: readonly ObservedPrice[];
-  /** Prices that hold the lookup key of either tier, active or not. */
   readonly keyHolders: readonly ObservedPrice[];
   readonly links: readonly ObservedLink[];
   readonly promos: readonly ObservedPromo[];

@@ -7,7 +7,6 @@ export const WORLD_COOKIE = 'offline_world';
 
 export const pathSchema = z.enum(CHECKOUT_PATHS).default('success');
 
-/** A checkout address that names no tier is the standard link. */
 export const tierSchema = z.enum(TIERS).catch('standard');
 
 export const worldIdSchema = z.uuid();

@@ -26,7 +26,6 @@ export const workshopInput = {
 
 export const SITE = 'https://workshop.example';
 
-/** The last early instant, 2026-12-31 23:59:59 in Los Angeles, is 1798790399. */
 export const DEADLINE_EPOCH = 1798790399;
 export const BEFORE = new Date('2026-12-20T12:00:00Z');
 export const LAST_EARLY_MOMENT = new Date(DEADLINE_EPOCH * 1000);
@@ -98,7 +97,6 @@ export const linksOf = (fake: FakeStripe, tier: Tier) =>
     (l) => (l.metadata.tier ?? 'standard') === tier,
   );
 
-/** The one active link of a tier, or a failure that names how many there are. */
 export function activeLinkOf(fake: FakeStripe, tier: Tier) {
   const [found, ...rest] = linksOf(fake, tier).filter((l) => l.active);
   if (found === undefined || rest.length > 0) {
@@ -117,10 +115,6 @@ export function priceByKey(fake: FakeStripe, lookupKey: string) {
   return found;
 }
 
-/**
- * Places that can still be sold plus places already sold, over every link.
- * It may never exceed the capacity, not even half way through a run.
- */
 export function committedPlaces(fake: FakeStripe): number {
   let total = 0;
   for (const link of fake.state.links.values()) {

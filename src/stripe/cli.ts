@@ -14,7 +14,6 @@ export interface RunOptions {
   readonly workshopsDir: string;
   readonly createGateway: (secretKey: string) => StripeGateway;
   readonly out: (line: string) => void;
-  /** The moment the run decides which tiers are on sale. Defaults to the clock. */
   readonly now?: Date;
 }
 

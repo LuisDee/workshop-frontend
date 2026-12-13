@@ -31,11 +31,6 @@ export interface WorkshopKey {
   readonly capacity: number;
 }
 
-/**
- * Stripe counts sales per link, and the workshop has one link per price. The
- * places sold are the sum over every link of the workshop, open or not, and
- * any link whose count cannot be read makes the whole answer unknown.
- */
 function placesOf(
   links: readonly ObservedLink[],
   { lookupKey, capacity }: WorkshopKey,

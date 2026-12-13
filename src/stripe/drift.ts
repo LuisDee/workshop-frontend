@@ -47,7 +47,6 @@ function priceDrift(
   return lines;
 }
 
-/** Every active promotion code of the workshop is drift: the checkout has no code box. */
 const promoDrift = (promo: ObservedPromo): Drift[] => [
   drift(`promo_code ${promo.code}`, 'active', false, true),
 ];

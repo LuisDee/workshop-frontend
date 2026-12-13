@@ -7,7 +7,6 @@ import { plan } from '../../stripe/plan';
 import type { Workshop } from '../../lib/content-schema';
 import type { CheckoutPath, Price, Screen, World } from './types';
 
-/** The cut-off job: one sync of the workshop file at an instant. */
 export async function syncWorld(world: World, now: Date): Promise<void> {
   world.desired = desiredFrom(world.workshop, world.origin, now);
   await apply(
@@ -38,7 +37,6 @@ export async function createWorld(
 
 const newest = (a: ObservedLink, b: ObservedLink) => b.created - a.created;
 
-/** The link a buyer reaches for a tier: the open one, else the latest made. */
 export function linkFor(world: World, tier: Tier): ObservedLink | undefined {
   const ours = [...world.stripe.state.links.values()].filter(
     (link) =>
@@ -126,7 +124,6 @@ export function submit(
   return redirectTo(link, sessionId);
 }
 
-/** Buyers who already paid on one link, outside any browser the test drives. */
 export function sell(world: World, places: number, tier: Tier): void {
   const link = linkFor(world, tier);
   if (link === undefined) throw new Error(`fake checkout: no ${tier} link`);

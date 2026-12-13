@@ -10,12 +10,10 @@ export const CANCEL_PATH = '/cancelled/';
 export const EARLY_ENDED_MESSAGE =
   'This early-bird link is closed. See the workshop page for the current price and places.';
 
-/** The standard price keeps the workshop's own key, so a page built before tiers still finds it. */
 export function tierLookupKey(workshopKey: string, tier: Tier): string {
   return tier === 'early' ? `${workshopKey}-early` : workshopKey;
 }
 
-/** A link made before tiers existed has no `tier` metadata and is the standard link. */
 export function tierOfLink(link: Pick<ObservedLink, 'metadata'>): Tier {
   return link.metadata[TIER_METADATA_KEY] === 'early' ? 'early' : 'standard';
 }

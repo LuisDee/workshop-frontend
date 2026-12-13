@@ -49,29 +49,17 @@ function linkDrift(
   return changes;
 }
 
-/**
- * Stripe counts sales per link, so one pool of places is shared out as limits.
- * Every active link may sell its own count plus its share, and the shares add
- * up to what is left. Before the cut-off the standard link keeps one place only
- * while two or more are left, so the last place is sold at the early price the
- * page promises.
- */
 function shares(wanted: ReadonlySet<Tier>, left: number): Record<Tier, number> {
   if (!wanted.has('early')) return { early: 0, standard: left };
   const standard = left >= 2 ? 1 : 0;
   return { early: left - standard, standard };
 }
 
-/** Places a link can still sell, as Stripe will enforce them. */
 function open(link: ObservedLink, capacity: number): number {
   if (!link.active) return 0;
   return Math.max(0, (link.limit ?? capacity + link.count) - link.count);
 }
 
-/**
- * Lowering a limit is safe at any moment and raising one is not, so a run that
- * stops after any single write never has more places open than are left.
- */
 function lowerFirst(
   actions: readonly Action[],
   observed: readonly ObservedLink[],
@@ -173,8 +161,6 @@ export function plan(desired: Desired, observed: Observed): Action[] {
       continue;
     }
     const priceId = kept.get(tier);
-    // Stripe cannot change consent_collection on a link, so a link with the
-    // wrong waiver setting is replaced the way a link on an old price is.
     const current =
       priceId === undefined
         ? []

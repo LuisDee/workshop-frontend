@@ -1,48 +1,37 @@
 ------------------------------ MODULE SyncPlanner ------------------------------
 (***************************************************************************)
 (* Question: whatever state Stripe is in, including a run that died half    *)
-(* way, does running sync again always end with the right links open for   *)
-(* the clock, a limit on each that keeps the two links inside one pool of   *)
-(* places, no early link after the cut-off, never two links open on two     *)
-(* prices of one tier, and never a write to another account than the pin?   *)
 (*                                                                          *)
-(* One workshop, product exists, two tiers: "e" (early) and "s" (standard). *)
-(* The standard tier is always wanted. The early tier is wanted until the   *)
-(* clock passes the cut-off. Prices and links are sequences, oldest first.  *)
-(* A price has a tier, whether its amount is the file's (good), whether it  *)
-(* is active and whether it holds its tier's lookup key. A link has a tier, *)
-(* a price position, whether it is open, its completed count and its limit. *)
-(* Stripe closes a link when count reaches limit.                           *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences, FiniteSets
 
 CONSTANTS
-    Cap,            \* places in the one pool
+    Cap,
     LinkOrder,      \* "closeFirst" (real) | "openFirst" (V1)
     PriceOrder,     \* "last" (real) | "first" (V2)
     TransferKey,    \* TRUE (real) | FALSE (V3)
     CloseExtras,    \* TRUE (real) | FALSE (V4)
     PinCheck,       \* TRUE (real) | FALSE (V5)
-    LowerLimits,    \* TRUE (real) | FALSE (V6: a lowered limit keeps its place in the plan)
-    CloseDeadTier,  \* TRUE (real) | FALSE (V7: the early link is left open after the cut-off)
+    LowerLimits,
+    CloseDeadTier,
     MaxCrashes,
     MaxSells
 
 VARIABLES
-    prices,         \* Seq([t, amt: {"good","bad"}, act, key])
-    links,          \* Seq([t, pr: price position, act, cnt, lim])
+    prices,
+    links,
     keyAccount,     \* "pinned" | "other"
     plan,           \* actions the running run still has to apply
     phase,          \* "idle" | "running" | "done" | "failed" | "aborted"
     crashes,        \* how many runs have died so far
-    sells,          \* sales that happened while a run was in flight
-    late,           \* the clock is past the cut-off
-    plannedLate,    \* the clock the running run planned with
-    stale,          \* a sale happened since the run planned
+    sells,
+    late,
+    plannedLate,
+    stale,
     writes,         \* ghost: Stripe writes made so far
-    g2a,            \* ghost: a write opened a link while a link of its tier is open on another price
-    g2b,            \* ghost: a write archived a price that an open link uses
-    g4              \* ghost: a write raised the places that can still be sold above the pool
+    g2a,
+    g2b,
+    g4
 
 vars == <<prices, links, keyAccount, plan, phase, crashes, sells, late,
           plannedLate, stale, writes, g2a, g2b, g4>>
@@ -61,8 +50,6 @@ SortedSeq(S) ==
 RECURSIVE SumCnt(_)
 SumCnt(ls) == IF ls = <<>> THEN 0 ELSE Head(ls).cnt + SumCnt(Tail(ls))
 
-(* Places that can still be sold at most: an open link may sell up to its   *)
-(* limit, a closed link has sold what it sold.                              *)
 RECURSIVE CommitOf(_)
 CommitOf(ls) ==
     IF ls = <<>> THEN 0
@@ -72,8 +59,6 @@ CommitOf(ls) ==
 OpenOf(l) == IF l.act THEN Max(0, l.lim - l.cnt) ELSE 0
 Left(ls) == Max(0, Cap - SumCnt(ls))
 
-(* While the early tier is on sale the standard tier keeps one place, but   *)
-(* only when two or more are left, so the early link takes the last place.  *)
 StdShare(left) == IF left >= 2 THEN 1 ELSE 0
 
 ShareOf(t, lateNow, left) ==
@@ -83,8 +68,6 @@ ShareOf(t, lateNow, left) ==
 
 WantedSpec(t, lateNow) == t = "s" \/ ~lateNow
 
-(* Planner: mirrors plan() in plan.ts. DeadlineCut is not a knob: the plan   *)
-(* reads the clock the run saw.                                             *)
 KeptSet(ps, t) ==
     {i \in DOMAIN ps : ps[i].act /\ ps[i].t = t /\ ps[i].amt = "good" /\ ps[i].key}
 
@@ -133,8 +116,6 @@ LinkStepsFor(ps, ls, t, lateNow) ==
              ELSE <<>>)
        ELSE closeSup \o main \o closeExt
 
-(* Real: lowerings first, then the rest (lowerFirst in plan.ts). V1: every  *)
-(* link close comes after the opens.                                        *)
 LowerFirst(steps) ==
     IF LinkOrder = "closeFirst"
     THEN SelectSeq(steps, LAMBDA s : s.d < 0) \o SelectSeq(steps, LAMBDA s : s.d >= 0)
@@ -152,9 +133,6 @@ PlanFor(ps, ls, lateNow) ==
        THEN priceSteps \o linkSteps \o priceClose
        ELSE priceClose \o priceSteps \o linkSteps
 
-(* What a finished run must leave: for each tier the clock wants, one active *)
-(* price with the file's amount holding the key, and, when the tier has a    *)
-(* share, one open link on it whose limit is its count plus the share.      *)
 Converged(lateNow) ==
     /\ \A t \in Tiers :
         LET ap == {i \in DOMAIN prices : prices[i].act /\ prices[i].t = t}
@@ -216,15 +194,12 @@ Observe ==
     /\ stale' = FALSE
     /\ UNCHANGED <<prices, links, keyAccount, crashes, sells, late, writes, g2a, g2b, g4>>
 
-(* The clock passes the cut-off, at any moment, once. *)
 Tick ==
     /\ ~late
     /\ late' = TRUE
     /\ UNCHANGED <<prices, links, keyAccount, plan, phase, crashes, sells,
                    plannedLate, stale, writes, g2a, g2b, g4>>
 
-(* A buyer completes a session on an open link while a run is in flight.   *)
-(* Stripe closes the link when the count reaches the limit.                *)
 Sell ==
     /\ phase = "running"
     /\ sells < MaxSells
@@ -261,8 +236,6 @@ DeactivateLink ==
     /\ plan' = Tail(plan)
     /\ UNCHANGED <<prices, keyAccount, phase, crashes, sells, late, plannedLate, stale, g2a, g2b, g4>>
 
-(* The price a new link sits on: the active key holder of its tier, which   *)
-(* is the one this run just made when it made one.                          *)
 HolderOf(t) == CHOOSE i \in DOMAIN prices : prices[i].act /\ prices[i].t = t /\ prices[i].key
 
 CreateLink ==
@@ -276,8 +249,6 @@ CreateLink ==
     /\ plan' = Tail(plan)
     /\ UNCHANGED <<prices, keyAccount, phase, crashes, sells, late, plannedLate, stale, g2b>>
 
-(* Change a link's limit, and reopen it when asked. Stripe closes a link    *)
-(* whose count has reached the new limit.                                   *)
 SetLimit ==
     /\ Next0 /\ Head(plan).k = "setLimit"
     /\ LET s == Head(plan)

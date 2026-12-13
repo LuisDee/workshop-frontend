@@ -9,10 +9,6 @@ export interface ContractRun {
     readonly couponId: string;
     readonly code: string;
   };
-  /**
-   * The sync no longer makes promotion codes, so a test makes one by the side
-   * to check that the gateway can list it and switch it off.
-   */
   seedPromoCode(names: { couponId: string; code: string }): Promise<{
     id: string;
   }>;

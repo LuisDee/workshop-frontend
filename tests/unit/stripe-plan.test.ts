@@ -1043,7 +1043,6 @@ describe('plan: where the places go before and after the cut-off', () => {
     'with %i places left before the cut-off, the early link gets %i and the standard link %i',
     async (left, earlyPlaces, standardPlaces) => {
       const sold = 50 - left;
-      // the whole pool sold on the early link, so only the shares move
       const fake = await settle(
         settledWith({
           links: [
@@ -1080,7 +1079,6 @@ describe('plan: where the places go before and after the cut-off', () => {
         ],
       }),
     );
-    // R = 1: the early link is full of its own sales, so it gets one more place
     expect(fake.state.links.get('plink_e')?.limit).toBe(50);
     expect(fake.state.links.get('plink_e')?.active).toBe(true);
     expect(fake.state.links.get('plink_s')?.active).toBe(false);

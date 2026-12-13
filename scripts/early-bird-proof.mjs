@@ -15,13 +15,6 @@ import { chromium } from 'playwright';
 import Stripe from 'stripe';
 import { createServer, loadEnv } from 'vite';
 
-/**
- * Sandbox proof for task 6.15: two payment links, one shared pool, a cut-off.
- * Every Stripe object is made by `scripts/stripe-sync.mjs` from throwaway
- * workshop files. The only direct writes are the one limit experiment and the
- * final archive sweep, both listed in the evidence README.
- */
-
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const env = loadEnv('development', root, '');
 const secret = env.STRIPE_SECRET_KEY;
@@ -178,7 +171,6 @@ try {
   const stripe = new Stripe(secret, { apiVersion: real.API_VERSION });
   stripeClient = stripe;
   log(`account ${account.id}, run ${runId}, ${new Date().toISOString()}`);
-  // The payment links redirect to APP/thanks/, so something must answer there.
   const thanks = createHttp((_req, res) => {
     res.writeHead(200, { 'content-type': 'text/html' });
     res.end('<h1>Thank you</h1>');
@@ -426,7 +418,6 @@ try {
     `workshop B ${fileB.slug}: capacity 3, deadline ${fileB.earlyBird.deadline.at} Los Angeles`,
   );
 
-  // ---------- A before the cut-off ----------
   const a1 = await syncLogged('a', ['--apply'], 'sync-a-1-apply');
   const sa = await state('a');
   check(
@@ -473,7 +464,6 @@ try {
     { state: afterBuys },
   );
 
-  // Does Stripe accept a limit equal to the count?
   const earlyId = afterBuys.early[0]?.id;
   const earlyCount = afterBuys.early[0]?.count ?? 0;
   if (earlyId !== undefined && earlyCount >= 1) {
@@ -517,7 +507,6 @@ try {
     { state: sa2 },
   );
 
-  // ---------- B shared capacity, while A waits for its cut-off ----------
   const b1 = await syncLogged('b', ['--apply'], 'sync-b-1-apply');
   const sb = await state('b');
   check(
@@ -628,7 +617,6 @@ try {
     `exit ${String(verifyB.code)}`,
   );
 
-  // ---------- D the last place goes to the early link ----------
   makeShop('d', {
     capacity: 2,
     deadlineEpochMs: Date.now() + 7 * 86_400_000,
@@ -688,7 +676,6 @@ try {
     `session ${String(d3.session)} amount_total ${String(d3.amount)}`,
     { buy: d3 },
   );
-  // A third buyer straight after the last sale, before the link reads inactive.
   const d3c = await buy(
     sd2.early[0]?.url ?? '',
     `d-third-${runId}@example.com`,
@@ -742,7 +729,6 @@ try {
     `exit ${String(verifyD.code)}`,
   );
 
-  // ---------- A across the cut-off ----------
   const wait = deadlineA + 6000 - Date.now();
   if (wait > 0) {
     log(`waiting ${String(Math.round(wait / 1000))} s for the cut-off of A`);
