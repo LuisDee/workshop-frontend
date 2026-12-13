@@ -37,6 +37,7 @@ try {
     argv,
     env,
     workshopsDir,
+    siteFile: path.join(root, 'src/content/site.json'),
     createGateway: (key) => real.createRealGateway(key),
     out: (line) => {
       console.log(line);

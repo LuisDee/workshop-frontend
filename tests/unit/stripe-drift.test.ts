@@ -7,7 +7,14 @@ import { driftOf } from '../../src/stripe/drift';
 import { FakeStripe } from '../../src/stripe/fake';
 import { readOnly } from '../../src/stripe/gateway';
 import { observe } from '../../src/stripe/apply';
-import { planFor, SITE, desired, sync, workshopInput } from './stripe-support';
+import {
+  planFor,
+  SITE,
+  siteFileWith,
+  desired,
+  sync,
+  workshopInput,
+} from './stripe-support';
 
 const workshopsDir = mkdtempSync(path.join(tmpdir(), 'drift-workshops-'));
 writeFileSync(
@@ -24,6 +31,7 @@ async function cli(argv: string[], fake: FakeStripe) {
     argv: [...argv, '--site-url', SITE],
     env,
     workshopsDir,
+    siteFile: siteFileWith({}),
     createGateway: () => fake,
     out: (line) => lines.push(line),
   });
