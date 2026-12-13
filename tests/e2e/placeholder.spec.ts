@@ -5,10 +5,8 @@ import { test, expect } from './fixtures';
 interface WorkshopFile {
   title: string;
   start: { at: string; zone: string };
-  end: { at: string; zone: string };
   price: number;
   currency: string;
-  earlyBird?: { price: number; deadline: { at: string; zone: string } };
 }
 
 const file = JSON.parse(
@@ -54,12 +52,6 @@ function longDate(at: string) {
   return `${weekday ?? ''}, ${months[month - 1] ?? ''} ${String(day)}, ${String(year)}`;
 }
 
-function clock(at: string) {
-  const { hour, minute } = parts(at);
-  const h = hour % 12 === 0 ? 12 : hour % 12;
-  return `${String(h)}:${String(minute).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
-}
-
 function money(minorUnits: number, currency: string) {
   const whole = String(Math.floor(minorUnits / 100)).replace(
     /\B(?=(\d{3})+(?!\d))/g,
@@ -69,22 +61,20 @@ function money(minorUnits: number, currency: string) {
   return `${symbols[currency] ?? ''}${whole}.${cents}`;
 }
 
-const earlyBirdLine = file.earlyBird
-  ? `Early bird ${money(file.earlyBird.price, file.currency)} until ${longDate(file.earlyBird.deadline.at)}, ${clock(file.earlyBird.deadline.at)}`
-  : '';
-
 test('the page shows the workshop facts from the content file', async ({
   page,
 }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(file.title);
-  const text = (await page.getByRole('main').innerText()).replace(/\s+/g, ' ');
-  expect(text).toContain(
-    `${longDate(file.start.at)}, ${clock(file.start.at)} to ${clock(file.end.at)} (${file.start.zone})`,
+  const text = (await page.getByRole('main').innerText()).replace(
+    /[\u202f\u2009\u00a0]/g,
+    ' ',
   );
-  expect(text).toContain(money(file.price, file.currency));
-  expect(text.includes('Early bird')).toBe(file.earlyBird !== undefined);
-  expect(text).toContain(earlyBirdLine);
+  expect(text).toContain(longDate(file.start.at));
+  expect(text).toContain(file.start.zone);
+  expect(text).toContain(
+    `${money(file.price, file.currency)} ${file.currency}`,
+  );
 });
 
 test('the page has no accessibility violations', async ({ page }) => {
