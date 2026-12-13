@@ -1,0 +1,34 @@
+import { chromium } from '/Users/luisdeburnay/dev/workshop-wt/Salsa/node_modules/playwright/index.mjs';
+const [,, url, tag, waitUntilEpoch, pay] = process.argv;
+const out = '/Users/luisdeburnay/dev/workshop-wt/Salsa/docs/evidence/6.11';
+const b = await chromium.launch();
+const p = await (await b.newContext({ viewport: { width: 1000, height: 900 } })).newPage();
+const text = async () => (await p.innerText('body')).replace(/\n+/g, ' | ').split('| Contact information')[0];
+await p.goto(url, { waitUntil: 'domcontentloaded' });
+await p.waitForTimeout(7000);
+await p.screenshot({ path: `${out}/${tag}-load.png`, fullPage: true });
+console.log('LOAD_TEXT', await text());
+if (waitUntilEpoch) {
+  const ms = Number(waitUntilEpoch) * 1000 - Date.now() + 3000;
+  if (ms > 0) await p.waitForTimeout(ms);
+}
+const sid = () => /cs_test_[A-Za-z0-9]+/.exec(p.url())?.[0];
+if (pay) {
+  await p.fill('#email', 'buyer@example.com');
+  await p.fill('#cardNumber', '4242424242424242');
+  await p.fill('#cardExpiry', '12 / 30');
+  await p.fill('#cardCvc', '123');
+  await p.fill('#billingName', 'Test Buyer').catch(() => {});
+  await p.fill('#billingPostalCode', '90001').catch(() => {});
+  for (let i = 1; i <= Number(pay); i += 1) {
+    console.log(`CLICK${i}`, new Date().toISOString());
+    await p.click('button[type=submit]');
+    await p.waitForTimeout(10000);
+    await p.screenshot({ path: `${out}/${tag}-after-click${i}.png`, fullPage: true });
+    console.log(`AFTER${i}_URL`, p.url().replace(/#.*/, '').slice(0, 90));
+    console.log(`AFTER${i}_TEXT`, (await text()).slice(0, 500));
+    if (!p.url().includes('buy.stripe.com/c/pay')) break;
+  }
+}
+console.log('SESSION', sid());
+await b.close();

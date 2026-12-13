@@ -1,0 +1,21 @@
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+stripe:sync apply  env=development  account=acct_1UlmcvDGJ9tJxXeB
+
+workshop beginner-heels-workshop
+  no changes
+  buy link: https://buy.stripe.com/test_fZu8wP9Hre67cBPdKa6c004?prefilled_promo_code=EARLY20270123
+
+workshop exp-611-b
+  + product  workshop-exp-611-b  "Experiment 6.11 b"
+  + price  USD 65.00  lookup_key=exp-611-b
+  + coupon  exp-611-b-early-1500-1798790399  USD 15.00 off  redeem_by=1798790399
+  + promo code  EARLY20270130  coupon=exp-611-b-early-1500-1798790399  expires_at=1798790399
+  + link  limit=50  redirect=http://localhost:4321/thanks/?session_id={CHECKOUT_SESSION_ID}
+  applied createProduct workshop-exp-611-b
+  applied createPrice price_1Um1GeDGJ9tJxXeBZEWPLCL3
+  applied createCoupon exp-611-b-early-1500-1798790399
+  applied createPromo promo_1Um1GeDGJ9tJxXeBmZ7rtWAQ
+  applied createLink plink_1Um1GfDGJ9tJxXeBr2n9xMOY
+  buy link: https://buy.stripe.com/test_cNidR98Dne676drdKa6c006?prefilled_promo_code=EARLY20270130
+
+write calls: 5

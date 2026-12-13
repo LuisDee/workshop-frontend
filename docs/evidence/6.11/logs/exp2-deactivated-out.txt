@@ -1,0 +1,5 @@
+LOAD_TEXT Steph Smith Workshop Page sandbox | Sandbox | Pay Steph Smith Workshop Page sandbox | Choose currency | £52.32 | $65.00 | 1 USD = 0.8049 GBP | Experiment 6.11 b | £52.32 | Subtotal | £52.32 | Apply | This code is invalid. | Total due | £52.32 | OR 
+CLICK1 2026-12-13T01:14:45.986Z
+AFTER1_URL http://localhost:4321/thanks/?session_id=cs_test_b0KBEEEdWxhW4fOmh9kidkhxN3r1avM4jTUCpAbu6
+AFTER1_TEXT 
+SESSION cs_test_b0KBEEEdWxhW4fOmh9kidkhxN3r1avM4jTUCpAbu6mjPBu2xDY3XzfZZhy
