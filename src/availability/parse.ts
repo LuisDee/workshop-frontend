@@ -1,23 +1,33 @@
-import { z } from 'astro/zod';
 import type { Places } from './types';
 
-const placesSchema = z
-  .object({
-    kind: z.literal('known'),
-    limit: z.number().int().positive(),
-    count: z.number().int().nonnegative(),
-    left: z.number().int().nonnegative(),
-    soldOut: z.boolean(),
-    readAt: z.string(),
-  })
-  .refine(
-    (p) =>
-      p.left === Math.max(0, p.limit - p.count) &&
-      p.soldOut === p.count >= p.limit &&
-      !Number.isNaN(Date.parse(p.readAt)),
-  );
+const UNKNOWN: Places = { kind: 'unknown' };
+
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
 export function parsePlaces(body: unknown): Places {
-  const parsed = placesSchema.safeParse(body);
-  return parsed.success ? parsed.data : { kind: 'unknown' };
+  if (typeof body !== 'object' || body === null) return UNKNOWN;
+  const { kind, limit, count, left, soldOut, readAt } = body as Record<
+    string,
+    unknown
+  >;
+  if (
+    kind !== 'known' ||
+    !isCount(limit) ||
+    limit === 0 ||
+    !isCount(count) ||
+    !isCount(left) ||
+    typeof soldOut !== 'boolean' ||
+    typeof readAt !== 'string'
+  ) {
+    return UNKNOWN;
+  }
+  if (
+    left !== Math.max(0, limit - count) ||
+    soldOut !== count >= limit ||
+    Number.isNaN(Date.parse(readAt))
+  ) {
+    return UNKNOWN;
+  }
+  return { kind, limit, count, left, soldOut, readAt };
 }
