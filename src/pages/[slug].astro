@@ -21,7 +21,9 @@ if (!site) {
   throw new Error('src/content/site.json is missing');
 }
 const contact = [
-  { label: site.contact.emailLabel, href: site.contact.email },
+  ...(site.contact.email
+    ? [{ label: site.contact.emailLabel, href: site.contact.email }]
+    : []),
   { label: 'WhatsApp', href: site.contact.whatsapp },
   ...site.contact.hosts.map((host) => ({
     label: host.label,
@@ -77,6 +79,10 @@ const contact = [
   }
   ul {
     padding-left: 1.25rem;
+  }
+  li a {
+    display: inline-block;
+    padding-block: 0.5rem;
   }
   mark {
     font-weight: 700;
