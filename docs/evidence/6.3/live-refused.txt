@@ -1,0 +1,13 @@
+APP_ENV=development args=''
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+stripe:sync failed: environment guard: rule "secret-key-mode" broken: development accepts only sk_test_ or rk_test_ secret keys, got sk_live_...xxxx
+APP_ENV=production args=''
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+stripe:sync failed: APP_ENV=production needs --live
+APP_ENV=development args='--live'
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+stripe:sync failed: --live needs APP_ENV=production
+APP_ENV=production args='--live'
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+stripe:sync failed: environment guard: rule "account-pinned" broken: no Stripe account is pinned for production yet, so it is refused until launch
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />

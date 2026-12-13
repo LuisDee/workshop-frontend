@@ -1,0 +1,5 @@
+# read straight from the Stripe API (curl), not through the script
+active prices on the product:
+price_1Um0EKDGJ9tJxXeBrWkvtjQh 6500 usd beginner-heels-2027-01-23
+active payment links for the workshop:
+plink_1Um0EKDGJ9tJxXeBSVByRIbP limit=50 promo=true tax=false no-carried

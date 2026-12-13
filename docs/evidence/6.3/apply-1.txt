@@ -1,0 +1,18 @@
+$ npm run stripe:sync -- --apply
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+stripe:sync apply  env=development  account=acct_1UlmcvDGJ9tJxXeB
+
+workshop beginner-heels-workshop
+  + product  workshop-beginner-heels-workshop  "Beginner Heels Workshop"
+  + price  USD 65.00  lookup_key=beginner-heels-2027-01-23
+  + coupon  beginner-heels-2027-01-23-early-1500-1798790399  USD 15.00 off  redeem_by=1798790399
+  + promo code  EARLY20270123  coupon=beginner-heels-2027-01-23-early-1500-1798790399  expires_at=1798790399
+  + link  limit=50  redirect=http://localhost:4321/thanks/?session_id={CHECKOUT_SESSION_ID}
+  applied createProduct workshop-beginner-heels-workshop
+  applied createPrice price_1Um0DGDGJ9tJxXeBevD71F0z
+  applied createCoupon beginner-heels-2027-01-23-early-1500-1798790399
+  applied createPromo promo_1Um0DGDGJ9tJxXeBkc58HDZe
+  applied createLink plink_1Um0DGDGJ9tJxXeB6VnW076r
+  buy link: https://buy.stripe.com/test_fZu8wP8Dn9PRatH21s6c000?prefilled_promo_code=EARLY20270123
+
+write calls: 5
