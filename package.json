@@ -23,6 +23,7 @@
     "check:phones": "node scripts/check-the-gates.mjs phones",
     "sabotage": "node scripts/sabotage.mjs",
     "test:unit": "vitest run",
+    "test:contract:sandbox": "vitest run --config vitest.contract.config.ts",
     "test:e2e": "playwright test",
     "test": "npm run test:unit && npm run test:e2e",
     "test:mutation": "node scripts/mutation-gate.mjs",

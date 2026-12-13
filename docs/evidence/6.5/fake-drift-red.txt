@@ -1,0 +1,21 @@
+=== drift: lookup key held is silently taken without the transfer flag
+ ❯ tests/unit/stripe-contract.test.ts (21 tests | 1 failed) 11ms
+       × refuses a held lookup key without the transfer and changes nothing 5ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/unit/stripe-contract.test.ts > gateway contract: FakeStripe > prices > refuses a held lookup key without the transfer and changes nothing
+ Test Files  1 failed (1)
+      Tests  1 failed | 20 passed (21)
+=== drift: two active promotion codes may share the text
+ ❯ tests/unit/stripe-contract.test.ts (21 tests | 1 failed) 12ms
+       × refuses a second active code with the same text, whatever the case 5ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/unit/stripe-contract.test.ts > gateway contract: FakeStripe > promotion codes > refuses a second active code with the same text, whatever the case
+ Test Files  1 failed (1)
+      Tests  1 failed | 20 passed (21)
+=== drift: a promotion code may outlive its coupon
+ ❯ tests/unit/stripe-contract.test.ts (21 tests | 1 failed) 10ms
+       × refuses a code that expires after its coupon and creates nothing 4ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/unit/stripe-contract.test.ts > gateway contract: FakeStripe > promotion codes > refuses a code that expires after its coupon and creates nothing
+ Test Files  1 failed (1)
+      Tests  1 failed | 20 passed (21)

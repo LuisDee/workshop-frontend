@@ -1,0 +1,12 @@
+
+> workshop-frontend@0.0.1 stripe:sync
+> node scripts/stripe-sync.mjs
+
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+stripe:sync dry run  env=test  account=acct_1UlmcvDGJ9tJxXeB
+
+workshop beginner-heels-workshop
+  no changes
+  buy link: https://buy.stripe.com/test_6oU8wP06R8LNdFT5dE6c009?prefilled_promo_code=EARLY20270123
+
+write calls: 0
