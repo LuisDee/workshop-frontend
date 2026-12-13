@@ -1,4 +1,4 @@
-import { boot, gsap, freeze } from './shared.js';
+import { boot, gsap, freeze, playReel } from './shared.js';
 
 document.documentElement.classList.add('js');
 
@@ -22,27 +22,6 @@ if (pill && bigbuy)
     { threshold: 1 },
   ).observe(bigbuy);
 
-const hero = document.querySelector('.hero video');
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-if (hero && !still) {
-  const play = () => hero.play().catch(() => {});
-  if (hero.readyState >= 1) play();
-  else hero.addEventListener('loadedmetadata', play, { once: true });
-  const lazy = document.querySelectorAll('video[data-lazy]');
-  lazy.forEach((v) =>
-    new IntersectionObserver(
-      (es, ob) => {
-        if (es.some((e) => e.isIntersecting)) {
-          v.preload = 'auto';
-          v.play().catch(() => {});
-          ob.disconnect();
-        }
-      },
-      { rootMargin: '25% 0px' },
-    ).observe(v),
-  );
-}
-
 function par(el, from, to, trigger, start, end) {
   const tw = gsap.fromTo(
     el,
@@ -60,6 +39,7 @@ function par(el, from, to, trigger, start, end) {
 }
 
 boot(() => {
+  document.querySelectorAll('.reel').forEach(playReel);
   document.querySelectorAll('[data-par]').forEach((el) => {
     const [from, to] = el.dataset.par.split(',').map(Number);
     const host = el.closest('[data-par-host]') || el.parentElement;
