@@ -1,6 +1,7 @@
 import type { Places } from '../availability/types';
 
 export const FRESH_MS = 30_000;
+export const SKEW_MS = 5 * 1000;
 
 export interface Read {
   readonly places: Places;
@@ -21,10 +22,12 @@ export function availabilityLine(
   if (read?.places.kind !== 'known') return LIMITED;
   const age = now - read.fetchedAt;
   if (age < 0 || age > FRESH_MS) return LIMITED;
-  const { limit, count } = read.places;
-  return count >= limit
-    ? { kind: 'sold-out' }
-    : { kind: 'left', left: limit - count };
+  const readAge = now - Date.parse(read.places.readAt);
+  if (Number.isNaN(readAge) || readAge < -SKEW_MS || readAge > FRESH_MS) {
+    return LIMITED;
+  }
+  const { left, soldOut } = read.places;
+  return soldOut ? { kind: 'sold-out' } : { kind: 'left', left };
 }
 
 export function availabilityText(line: AvailabilityLine): string {
