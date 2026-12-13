@@ -6,7 +6,7 @@ import { environmentGuard } from './src/env/integration.ts';
 import { fakeCheckout } from './src/payments/fake-checkout/integration.ts';
 
 export default defineConfig({
-  adapter: cloudflare(),
+  adapter: cloudflare({ inspectorPort: false }),
   prerenderConflictBehavior: 'error',
   cache: { provider: cacheCloudflare() },
   security: {
