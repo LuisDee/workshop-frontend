@@ -4,12 +4,10 @@ import {
   availabilityText,
   type Read,
 } from '../lib/availability-line';
-import { parsePlaces } from './parse';
+import { UNKNOWN, parsePlaces } from './parse';
 import type { Places } from './types';
 
 const TIMEOUT_MS = 3000;
-
-const UNKNOWN: Places = { kind: 'unknown' };
 
 async function fetchPlaces(url: string): Promise<Places> {
   try {

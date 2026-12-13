@@ -1,6 +1,6 @@
 import type { Places } from './types';
 
-const UNKNOWN: Places = { kind: 'unknown' };
+export const UNKNOWN: Places = { kind: 'unknown' };
 
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
