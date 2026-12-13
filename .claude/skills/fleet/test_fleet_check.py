@@ -144,6 +144,15 @@ class FleetCheckTest(unittest.TestCase):
         self.assertEqual(out.returncode, 10, out.stderr)
         self.assertRegex(self.needs(out), r"Tango task 2\.4: idle, no live session")
 
+    def test_idle_lists_only_the_idle_panes_and_leaves_the_board_unread(self):
+        self.add_pane("Tango", status="idle")
+        self.add_pane("Mambo", task="2.5", status="busy")
+        self.post("Mambo", "Overseer", "done", "2.5")
+        out = self.run_check("idle")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertEqual(out.stdout.strip().splitlines(), ["Tango task 2.4: idle, no done posted"])
+        self.assertIn("Mambo>Overseer done 2.5", self.run_check().stdout)
+
     def test_a_pane_without_an_assignment_is_skipped(self):
         with open(os.path.join(self.state, "panes.tsv"), "w") as f:
             f.write(f"Quiet\tred\t1\tsid\t{self.worktree('Quiet')}\n")

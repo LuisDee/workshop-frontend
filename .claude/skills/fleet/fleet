@@ -3,6 +3,7 @@
 #   fleet up <Name> <colour>                       new pane split in this window, own worktree, Sonnet session, /color
 #   fleet assign <Name> <task> <playbook> [waive]  type /start-task with the brief briefs/<task>.md into the pane
 #   fleet say <Name> <text...>                     post to the pane on the board and wake it if it is idle
+#   fleet idle                                     panes the harness reports idle or waiting, with no done posted (see fleet-check)
 #   fleet look [Name]                              last screen lines of each pane
 #   fleet down <Name>                              close the pane and remove its worktree
 set -euo pipefail
@@ -65,11 +66,8 @@ say)
   type_into "$(field "$name" 3)" "board"   # an idle pane wakes on the prompt; its hook delivers the post
   echo "sent to $name"
   ;;
-idle)    # fleet idle: panes that are not working, with their last task. Run it at every wake.
-  while IFS=$'\t' read -r name colour pane sid wt; do
-    wezterm cli get-text --pane-id "$pane" | tail -n 8 | grep -qE "esc to in|to manage|Waiting for [0-9]+ background" && continue   # "to manage" = waiting on its own background agent
-    echo "IDLE $name: last task $(awk -F'\t' -v n="$name" '$2==n {t=$3} END {print t}' "$STATE/assignments.tsv")"
-  done < "$STATE/panes.tsv"
+idle)    # fleet idle: panes waiting for someone, by the harness's own session status. Run it at every wake.
+  exec env BOARD_DIR="$STATE" "$FLEET/fleet-check" idle
   ;;
 paint)   # fleet paint: tint every pane's background again
   while IFS=$'\t' read -r name colour pane sid wt; do paint "$pane" "$colour"; done < "$STATE/panes.tsv"
@@ -86,5 +84,5 @@ down)
   git -C "$REPO" worktree remove --force "$WT/$name" 2>/dev/null || true
   grep -v "^$name	" "$STATE/panes.tsv" > "$STATE/panes.tmp" || true; mv "$STATE/panes.tmp" "$STATE/panes.tsv"
   ;;
-*) sed -n '2,8p' "$0"; exit 1 ;;
+*) sed -n '2,9p' "$0"; exit 1 ;;
 esac

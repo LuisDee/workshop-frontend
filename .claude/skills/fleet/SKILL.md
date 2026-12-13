@@ -7,12 +7,13 @@ disable-model-invocation: true
 # Fleet
 
 One overseer session thinks, assigns, checks and merges. Sonnet panes in the same WezTerm window do the work,
-each in its own git worktree, each task started with `/start-task` and a brief. Three tools in this folder:
+each in its own git worktree, each task started with `/start-task` and a brief. Tools in this folder:
 
 | Tool | What it does |
 |---|---|
 | `fleet` | `up <Name> <colour>` splits a pane, makes the worktree, starts Sonnet, runs `/color` and tints the background. `assign <Name> <task> <playbook> [waive]` clears the session and types `/start-task` with the brief. `say`, `look`, `paint`, `down`. |
 | `board` | The shared message board. `post`, `read`, `wait`, `tail`, and `hook` for the pane hooks. |
+| `fleet-check` | Run at each wake, or `fleet-check --wait` to sleep until a decision is needed. |
 | `comply` | `report [Name]` lists what each pane has and has not done since its assignment. `gate` is the pane hook that refuses bad Agent calls and early pull requests. |
 
 `pane-settings.json` wires `board hook` and `comply gate` into each pane with `claude --settings`.
@@ -22,7 +23,7 @@ each in its own git worktree, each task started with `/start-task` and a brief. 
 The tools run from a fleet home outside the repo, which also holds state, briefs and raw media:
 
     mkdir -p ~/dev/workshop-fleet/briefs
-    for f in board comply fleet pane-settings.json; do ln -sf "$PWD/.claude/skills/fleet/$f" ~/dev/workshop-fleet/$f; done
+    for f in board comply fleet fleet-check pane-settings.json; do ln -sf "$PWD/.claude/skills/fleet/$f" ~/dev/workshop-fleet/$f; done
 
 Run `fleet` from the overseer's own pane; new panes split inside that window. Gleipnir must be installed
 (`~/dev/gleipnir`): `comply` reads each playbook's steps with Gleipnir's own parser, `tools/trial.py`.
@@ -123,7 +124,7 @@ the first hour). Three rules keep wakes for work only the overseer can do:
   conflicting (24) or already merged (11), and each cost the overseer a turn to find out.
 - `board wait` gathers: after the first post it keeps listening for `BOARD_QUIET` seconds (150) and returns
   them together. `ask` and `blocked` return at once.
-- At every wake run `fleet idle`. A pane whose pull request you merged has nothing to do until you assign
+- At every wake run `fleet-check`. A pane whose pull request you merged has nothing to do until you assign
   again: write its next brief before you merge. Never hide the output of `fleet say`: a note over 240
   characters is refused, and a silenced refusal left a pane idle for ten minutes (2026-12-12).
 - Read the board before each wait, and review from CI plus one break attempt of your own. Do not rerun gates

@@ -3,6 +3,7 @@
 
   fleet-check                 print the summary now, mark the board read, remember what was shown
   fleet-check --wait [secs]   block until something new needs a decision (default 1500 s), then print; runs no model
+  fleet-check idle            only the idle panes, and leave the board unread
 
 Exit codes: 0 nothing needs a decision, 10 something does, 20 a part of the check is broken (named on stderr).
 Panes come from panes.tsv and assignments.tsv in BOARD_DIR, posts from the board, session status from
@@ -130,7 +131,7 @@ def overseer_transcript():
     return max(files, key=os.path.getmtime)
 
 
-def collect():
+def collect(with_overseer=True):
     broken = []
 
     def step(component, fn, default):
@@ -162,7 +163,8 @@ def collect():
         found, _, peak = comply.calls(path, "")
         return numbers("OVERSEER session", len(found), comply.waste(path, "")[0], peak)
 
-    lines.append(step("overseer transcript", overseer, "OVERSEER session: numbers unavailable"))
+    if with_overseer:
+        lines.append(step("overseer transcript", overseer, "OVERSEER session: numbers unavailable"))
     other = sum(1 for l in unread if post_kind(l) not in POST_ITEMS)
     if other:
         lines.append(f"board: {other} other posts ({'/'.join(k for k in board.KINDS if k not in POST_ITEMS)}), see board tail")
@@ -234,9 +236,20 @@ def wait(seconds):
         time.sleep(POLL)
 
 
+def idle_only(result):
+    for item in result.items:
+        if item.kind == IDLE:
+            print(item.text)
+    for why in result.broken:
+        print(f"CHECK BROKEN: {why}", file=sys.stderr)
+    return EXIT_BROKEN if result.broken else EXIT_NONE
+
+
 def main(argv):
     if not argv:
         return emit(collect())
+    if argv == ["idle"]:
+        return idle_only(collect(with_overseer=False))
     if argv[0] == "--wait" and len(argv) <= 2:
         return wait(int(argv[1]) if len(argv) > 1 else 1500)
     sys.exit(__doc__)
