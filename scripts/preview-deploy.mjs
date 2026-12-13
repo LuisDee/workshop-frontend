@@ -9,7 +9,6 @@ import { loadEnv } from 'vite';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SECRET_ENTRY = 'stripe/workshop/sandbox-restricted';
-const PUBLISHABLE_ENTRY = 'stripe/workshop/sandbox-publishable';
 const KEY_SHAPE = /\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]+/g;
 
 /** @param {string} text */
@@ -48,8 +47,6 @@ let status = 1;
 try {
   const secret = fromPass(SECRET_ENTRY);
   requireTestKey(secret, 'rk_test_', SECRET_ENTRY);
-  const publishable = fromPass(PUBLISHABLE_ENTRY);
-  requireTestKey(publishable, 'pk_test_', PUBLISHABLE_ENTRY);
   const account = await new Stripe(secret).accounts.retrieve(null);
 
   const secretsFile = path.join(scratch, 'secrets.json');
@@ -77,7 +74,6 @@ try {
         APP_ENV: 'preview',
         OFFLINE: 'false',
         STRIPE_SECRET_KEY: secret,
-        STRIPE_PUBLISHABLE_KEY: publishable,
         STRIPE_ACCOUNT_ID: account.id,
       },
     },
