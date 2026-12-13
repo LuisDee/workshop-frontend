@@ -21,6 +21,7 @@
   ],
   "tone": "A community-building environment",
   "capacity": 50,
+  "waiverRequired": false,
   "stripeLookupKey": "beginner-heels-2027-01-23",
   "status": "draft"
 }
