@@ -216,6 +216,9 @@ test.describe('a sold out line points to the hosts', () => {
     await page.goto('/');
     await expect(line(page)).toHaveText('Sold out');
     await expect(follow(page)).toBeVisible();
+    await expect(follow(page)).toHaveText(
+      /^Follow \S.* on Instagram for the next workshop\.$/,
+    );
     for (const host of hosts) {
       const anchor = follow(page).getByRole('link', { name: host.label });
       await expect(anchor).toHaveText(host.name);
