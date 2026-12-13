@@ -1,0 +1,79 @@
+name: Canary
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: canary
+  cancel-in-progress: false
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CANARY_URL: ${{ vars.CANARY_URL }}
+      GH_TOKEN: ${{ github.token }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Skip when no address is set
+        if: env.CANARY_URL == ''
+        run: echo "::notice::Set the Actions variable CANARY_URL to turn the canary on."
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.CANARY_URL != ''
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: env.CANARY_URL != ''
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - if: env.CANARY_URL != ''
+        run: npm ci
+      - name: Cache Playwright browsers
+        if: env.CANARY_URL != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Chromium
+        if: env.CANARY_URL != ''
+        run: npx playwright install --with-deps chromium
+      - id: run
+        name: Run the canary
+        if: env.CANARY_URL != ''
+        run: |
+          set +e
+          npm run --silent canary > "$RUNNER_TEMP/canary.txt" 2>&1
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/canary.txt"
+      - name: Tell the owner
+        if: env.CANARY_URL != ''
+        env:
+          CODE: ${{ steps.run.outputs.code }}
+        run: |
+          gh label list --json name --jq '.[].name' | grep -qx canary || gh label create canary --color B60205 --description "Scheduled canary is red"
+          open=$(gh issue list --label canary --state open --json number --jq '.[0].number // empty')
+          {
+            echo '```'
+            cat "$RUNNER_TEMP/canary.txt"
+            echo '```'
+            echo "Run: $RUN_URL"
+          } > "$RUNNER_TEMP/body.md"
+          if [ "$CODE" != "0" ]; then
+            if [ -n "$open" ]; then
+              gh issue comment "$open" --body-file "$RUNNER_TEMP/body.md"
+            else
+              gh issue create --label canary --title "Canary red: $(date -u +%F)" --body-file "$RUNNER_TEMP/body.md"
+            fi
+          elif [ -n "$open" ]; then
+            gh issue comment "$open" --body-file "$RUNNER_TEMP/body.md"
+            gh issue close "$open" --comment "Canary is green again."
+          fi
+      - name: Fail the run when the canary is red
+        if: env.CANARY_URL != '' && steps.run.outputs.code != '0'
+        run: exit 1
