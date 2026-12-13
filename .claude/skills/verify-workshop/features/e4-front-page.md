@@ -12,6 +12,7 @@ The page at `/` is the owner's stand-in design (task 3.1g). The contract is `DES
 - `e4-buy-links` the sticky pill (`buy-link`) and the big button (`buy-link-band`) are plain `<a href>` to the checkout URL, with JavaScript off too.
 - `e4-pill-hides` the sticky pill hides while the big button is fully on screen (`?freeze=buy-pill:0.5`).
 - `e4-expect-pinned` What to expect holds the screen and shows one step at a time, with a rail of dots (`?freeze=expect:<0..1>`).
+- `e4-expect-fit` on every phone project, each of the six step titles frozen on screen (`?freeze=expect:<p>`) ends inside the plate and before the dots rail, and with reduced motion the plain list stays inside the plate (`tests/e2e/expect-cards.spec.ts`).
 - `e4-reduced` with reduced motion the six steps are a plain list and no video plays.
 - `e4-nojs` with JavaScript off every section and step shows, videos stay on their poster.
 - `e4-phone` on `devices['iPhone 17']` (WebKit) the title, the pill and the hero are fully on screen at load and nothing scrolls sideways.
@@ -27,7 +28,7 @@ Preconditions:
 
 - A preview is running from `SKILL.md`, Launch.
 
-- **Specs.** `npx playwright test --project=offline-desktop --project=phone-iphone-17 tests/e2e/front-page.spec.ts tests/e2e/motion.spec.ts tests/e2e/visible-at-load.spec.ts`. Exit 0.
+- **Specs.** `npx playwright test --project=offline-desktop --project=phone-iphone-17 tests/e2e/front-page.spec.ts tests/e2e/expect-cards.spec.ts tests/e2e/motion.spec.ts tests/e2e/visible-at-load.spec.ts`. Exit 0.
 - **Screenshots.** Three scroll points on `devices['iPhone 17']` WebKit and on the desktop project (1440 x 900), written to `docs/evidence/3.1g/`. Scale to 1000 px before looking.
 - **Seeded fault.** `node scripts/sabotage.mjs --only hidden-until-script` prints `CAUGHT`.
 

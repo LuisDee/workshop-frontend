@@ -26,6 +26,7 @@ Glass (the card and pill surface): fill `linear-gradient(150deg, rgba(255,255,25
 - Display: Anton 400, uppercase, `letter-spacing: .005em`, bundled from `@fontsource/anton` (latin, woff2). Fallback `Impact, 'Arial Narrow', sans-serif`.
 - Text: Inter variable 100 to 900, bundled from `@fontsource-variable/inter` (latin, woff2). Fallback `system-ui, sans-serif`.
 - Hero title: `min(15.5vw, 12vh)` on phones, `min(9vw, 14vh)` from 900px, line height .95.
+- What to expect step titles while pinned: `min(14.5vw, 8svh, 13cqi)` on phones, where `cqi` is the width of the step column, so the longest word ("progressions") always fits beside the dots rail; a word that still cannot fit breaks (`overflow-wrap: anywhere`). From 900px `min(7vw, 11svh)`.
 - Section titles: `clamp(34px, 9vw, 48px)` (The workshop), `clamp(30px, 8vw, 42px)` (Contact us), line height .95 to 1.
 - Big buy button: Anton 30px, `letter-spacing: .04em`. Sticky pill: Inter 800 15px, `letter-spacing: .08em`, uppercase.
 - Body 17px / 1.55. Facts 16px 700. Eyebrow labels 12 to 15px, 700 to 800, uppercase, `letter-spacing: .08em` to `.14em`.
@@ -47,7 +48,7 @@ All scroll scenes are scrubbed GSAP timelines on `src/motion/registry.ts`. A sce
 | `hero-parallax` | hero, top of hero to top of viewport leaving | video `yPercent` 0 to 22 and `scale` 1 to 1.12, ease none |
 | `band-parallax` | buy band, enters to leaves | swashes `yPercent` -18 to 18, 22 to -22, -10 to 26, ease none |
 | `rise-band`, `rise-intro`, `rise-lead`, `rise-contact` | the section, top at 90% to top at 55% of the viewport | children `y` 46 to 0 and `opacity` 0 to 1, stagger .12 of the scene, ease `power3.out` |
-| `expect` | a track of `(steps x 70 + 100)svh`, section pinned for the whole track | six steps, 3 time units apart. Step title letters rise out of a mask (`yPercent` 110 to 0, .6, stagger .02, `power3.out`) and leave (0 to -110, .5, stagger .015, `power3.in`) 2 units after entering. Step number fades in from `x` -16. Glow moves to a new spot per step (1.2). A vertical rail of six dots on the right of the plate lights the current step. Scrub smoothing .6 s |
+| `expect` | a track of `(steps x 70 + 100)svh`, section pinned for the whole track | six steps, 3 time units apart. Step title letters rise out of a mask (`yPercent` 110 to 0, .6, stagger .02, `power3.out`) and leave (0 to -110, .5, stagger .015, `power3.in`) 2 units after entering. Step number fades in from `x` -16. Glow moves to a new spot per step (1.2). A vertical rail of six dots in the plate's own 40px right gutter (text never enters it) lights the current step. Scrub smoothing .6 s |
 | `buy-pill` | the big buy button, fully visible to leaving | sticky pill `autoAlpha` 1 to 0 and back, a jump of 4% of the scene at each end |
 
 Smooth scroll: Lenis, `lerp: .12`, driven by the GSAP ticker, lag smoothing off. Pill fade is `opacity .25s`.

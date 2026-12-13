@@ -513,6 +513,7 @@ html body > footer p {
 .is-pinned .expect ol {
   display: block;
   position: relative;
+  container-type: inline-size;
 }
 .is-pinned .expect .item {
   position: absolute;
@@ -522,9 +523,10 @@ html body > footer p {
   gap: 10px;
 }
 .is-pinned .expect .t {
-  font-size: min(14.5vw, 8svh);
+  font-size: min(14.5vw, 8svh, 13cqi);
   line-height: 0.95;
   white-space: normal;
+  overflow-wrap: anywhere;
   color: #fff;
 }
 .is-pinned .expect .dots {

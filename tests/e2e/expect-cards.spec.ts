@@ -71,3 +71,26 @@ for (const [index, step] of steps.entries()) {
     );
   });
 }
+
+test.describe('reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' });
+
+  test('what to expect is a plain list whose words all stay inside the card', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('expect-track')).not.toHaveClass(/is-pinned/);
+    await expect(page.getByTestId('expect-rail')).toBeHidden();
+    const plate = await boxOf(page.getByTestId('expect-plate'));
+    for (const step of steps) {
+      const text = await textBoxOf(page, step);
+      expect(text.right, `"${step}" ends inside the card`).toBeLessThanOrEqual(
+        plate.x + plate.width,
+      );
+      expect(
+        text.spill,
+        `"${step}" does not scroll sideways`,
+      ).toBeLessThanOrEqual(0);
+    }
+  });
+});
