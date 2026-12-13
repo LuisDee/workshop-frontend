@@ -1,0 +1,43 @@
+{
+  "slug": "privacy",
+  "title": "Privacy",
+  "description": "What we do with your information.",
+  "order": 2,
+  "sections": [
+    {
+      "heading": "What we collect",
+      "blocks": [
+        {
+          "kind": "placeholder",
+          "text": "Draft for the owner to review: we collect only the details you give us when you buy a place or write to us."
+        }
+      ]
+    },
+    {
+      "heading": "Payment details",
+      "blocks": [
+        {
+          "kind": "placeholder",
+          "text": "Draft for the owner to review: card details are handled by our payment provider and are never stored by us."
+        }
+      ]
+    },
+    {
+      "heading": "How long we keep it",
+      "blocks": [
+        {
+          "kind": "placeholder",
+          "text": "Draft for the owner to review: we keep your details only as long as we need them to run the workshop and answer you."
+        }
+      ]
+    },
+    {
+      "heading": "Your questions",
+      "blocks": [
+        {
+          "kind": "contact"
+        }
+      ]
+    }
+  ]
+}

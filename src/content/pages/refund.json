@@ -1,0 +1,20 @@
+{
+  "slug": "refund",
+  "title": "Refunds",
+  "description": "When a payment for a workshop is refunded.",
+  "order": 1,
+  "sections": [
+    {
+      "heading": "When we refund",
+      "blocks": [
+        {
+          "kind": "placeholder",
+          "text": "If more payments are received than there are places, the latest payments are refunded in full."
+        },
+        {
+          "kind": "contact"
+        }
+      ]
+    }
+  ]
+}
