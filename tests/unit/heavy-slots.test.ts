@@ -1,9 +1,16 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { queueDir } from '../../scripts/lib/slots.mjs';
 
 const HEAVY = path.resolve('scripts/heavy.mjs');
 const NODE = process.execPath;
@@ -210,6 +217,22 @@ describe('heavy slots', () => {
       'newer',
     ]);
   }, 30_000);
+
+  test('a ticket whose owner is gone does not hold up the queue', async () => {
+    const [slot, ghost] = await freePorts(2);
+    const ports = [slot ?? 0];
+    const folder = queueDir(ports);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(
+      path.join(folder, '000000000000001-dead.json'),
+      JSON.stringify({ port: ghost, id: 'dead' }),
+    );
+    const worker = writeWorker();
+    const run = heavy([NODE, worker, log, 'run', '100'], ports);
+    expect(await run.done).toBe(0);
+    expect(lines()).toContain('end run');
+    rmSync(folder, { recursive: true, force: true });
+  }, 15_000);
 
   test('CI runs are not limited', async () => {
     const ports = await freePorts(1);

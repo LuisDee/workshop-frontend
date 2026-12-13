@@ -1,4 +1,15 @@
+import { randomBytes } from 'node:crypto';
+import {
+  mkdir,
+  readFile,
+  readdir,
+  rename,
+  unlink,
+  writeFile,
+} from 'node:fs/promises';
 import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import process from 'node:process';
 
 export const DEFAULT_PORTS = [47311];
@@ -98,8 +109,129 @@ function peek(port) {
 }
 
 /**
+ * @typedef {{ name: string, port: number, id: string }} Ticket
+ * @typedef {{ dir: string, name: string, release: () => Promise<void> }} Place
+ */
+
+/**
+ * The folder that holds the waiting tickets. It is keyed by the slot ports, so
+ * runs that share a slot share a queue and nothing else does.
+ * @param {number[]} ports
+ * @returns {string}
+ */
+export function queueDir(ports) {
+  const uid = process.getuid?.() ?? 0;
+  return path.join(os.tmpdir(), `heavy-slots-${String(uid)}`, ports.join('-'));
+}
+
+/**
+ * Join the queue. The ticket names a loopback port that this process listens
+ * on, so the kernel closes it when the process dies and the ticket goes stale.
+ * @param {string} dir
+ * @returns {Promise<Place | null>} null when the folder cannot be written
+ */
+async function takePlace(dir) {
+  const id = randomBytes(6).toString('hex');
+  const server = net.createServer((socket) => {
+    socket.on('error', () => {
+      socket.destroy();
+    });
+    socket.end(`${id}\n`);
+  });
+  const port = await /** @type {Promise<number>} */ (
+    new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen({ port: 0, host: HOST, exclusive: true }, () => {
+        const address = server.address();
+        resolve(typeof address === 'object' && address ? address.port : 0);
+      });
+    })
+  );
+  const name = `${String(Date.now()).padStart(15, '0')}-${id}.json`;
+  const release = async () => {
+    server.close();
+    await unlink(path.join(dir, name)).catch(() => undefined);
+  };
+  try {
+    await mkdir(dir, { recursive: true });
+    const draft = path.join(dir, `.${name}`);
+    await writeFile(draft, JSON.stringify({ port, id }));
+    await rename(draft, path.join(dir, name));
+  } catch {
+    server.close();
+    return null;
+  }
+  return { dir, name, release };
+}
+
+/**
+ * @param {Ticket} ticket
+ * @returns {Promise<boolean>} false when nothing answers with the ticket's id
+ */
+function isLive(ticket) {
+  return new Promise((resolve) => {
+    let text = '';
+    const socket = net.connect({ port: ticket.port, host: HOST });
+    socket.setTimeout(PEEK_TIMEOUT_MS, () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.on('data', (chunk) => {
+      text += chunk.toString();
+    });
+    socket.on('end', () => {
+      resolve(text.trim() === ticket.id);
+    });
+    socket.on('error', () => {
+      resolve(false);
+    });
+  });
+}
+
+/**
+ * Count the live tickets older than this one and delete the dead ones.
+ * @param {Place} place
+ * @returns {Promise<number>}
+ */
+async function olderWaiters(place) {
+  const names = (await readdir(place.dir))
+    .filter((name) => name.endsWith('.json') && !name.startsWith('.'))
+    .sort();
+  const older = names.slice(0, Math.max(0, names.indexOf(place.name)));
+  let live = 0;
+  for (const name of older) {
+    const file = path.join(place.dir, name);
+    const ticket = await readTicket(file, name);
+    if (ticket && (await isLive(ticket))) live += 1;
+    else await unlink(file).catch(() => undefined);
+  }
+  return live;
+}
+
+/**
+ * @param {string} file
+ * @param {string} name
+ * @returns {Promise<Ticket | null>}
+ */
+async function readTicket(file, name) {
+  try {
+    const parsed = /** @type {unknown} */ (
+      JSON.parse(await readFile(file, 'utf8'))
+    );
+    const body = /** @type {{ port?: unknown, id?: unknown }} */ (parsed);
+    if (typeof body.port !== 'number' || typeof body.id !== 'string') {
+      return null;
+    }
+    return { name, port: body.port, id: body.id };
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Take one of the machine-wide slots. Each slot is a loopback port: the kernel
  * frees it when its holder dies, so a killed run never leaves a stale slot.
+ * Waiters line up by ticket, and only the oldest ones try the port.
  * @param {AcquireOptions} [options]
  * @returns {Promise<Slot>}
  */
@@ -111,34 +243,52 @@ export async function acquireSlot(options = {}) {
     script: 'unknown',
     cwd: process.cwd(),
   };
+  const place = await takePlace(queueDir(ports));
   let told = false;
-  for (;;) {
-    for (const port of ports) {
-      const server = await tryListen(port, info);
-      if (server) {
-        /** @type {Set<import('node:net').Socket>} */
-        const sockets = new Set();
-        server.on('connection', (socket) => {
-          sockets.add(socket);
-          socket.on('close', () => sockets.delete(socket));
-        });
-        return {
-          port,
-          release: () =>
-            new Promise((resolve) => {
-              for (const socket of sockets) socket.destroy();
-              server.close(() => {
-                resolve();
-              });
-            }),
-        };
+  try {
+    for (;;) {
+      const ahead = place ? await olderWaiters(place).catch(() => 0) : 0;
+      if (ahead < ports.length) {
+        for (const port of ports) {
+          const server = await tryListen(port, info);
+          if (server) return await holdSlot(server, port, place);
+        }
       }
+      if (!told) {
+        told = true;
+        const first = ports[0];
+        options.onWait?.(first === undefined ? {} : await peek(first));
+      }
+      await pause(pollMs);
     }
-    if (!told) {
-      told = true;
-      const first = ports[0];
-      options.onWait?.(first === undefined ? {} : await peek(first));
-    }
-    await pause(pollMs);
+  } catch (error) {
+    await place?.release();
+    throw error;
   }
+}
+
+/**
+ * @param {net.Server} server
+ * @param {number} port
+ * @param {Place | null} place
+ * @returns {Promise<Slot>}
+ */
+async function holdSlot(server, port, place) {
+  /** @type {Set<import('node:net').Socket>} */
+  const sockets = new Set();
+  server.on('connection', (socket) => {
+    sockets.add(socket);
+    socket.on('close', () => sockets.delete(socket));
+  });
+  await place?.release();
+  return {
+    port,
+    release: () =>
+      new Promise((resolve) => {
+        for (const socket of sockets) socket.destroy();
+        server.close(() => {
+          resolve();
+        });
+      }),
+  };
 }
