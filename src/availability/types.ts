@@ -9,6 +9,7 @@ export type Places =
       soldOut: boolean;
       readAt: string;
     }
+  | { kind: 'closed'; readAt: string }
   | { kind: 'unknown' };
 
 export type LinkReader = Pick<StripeGateway, 'listLinks'>;

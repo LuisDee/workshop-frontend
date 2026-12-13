@@ -11,6 +11,12 @@ export function parsePlaces(body: unknown): Places {
     string,
     unknown
   >;
+  if (kind === 'closed') {
+    if (typeof readAt !== 'string' || Number.isNaN(Date.parse(readAt))) {
+      return UNKNOWN;
+    }
+    return { kind, readAt };
+  }
   if (
     kind !== 'known' ||
     !isCount(limit) ||
