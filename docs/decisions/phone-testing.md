@@ -62,6 +62,7 @@ Measured on the author's laptop, 2026-12-12, and each run includes `npm run buil
 | Run | Wall time |
 |---|---|
 | One phone project, `phone-iphone-17e` | 9.7 s |
+| `npm run check:checks`, with the four phone faults added (each e2e fault builds and runs a project) | 406 s inside `npm run verify`, which took 8 min 21 s in all |
 | `npm run test:e2e`, every project, 145 tests | 36 s (an earlier run on the same laptop took 68 s) |
 
 Measured in CI, the `test` gate, which includes `npm ci`, the browser install and the unit tests: 2 min 21 s on `main` before this change and 3 min 44 s on the pull request. The matrix adds about 83 s.
