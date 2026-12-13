@@ -17,6 +17,7 @@
     "typecheck": "astro check && tsc --noEmit",
     "filmstrip": "node scripts/filmstrip.mjs",
     "check:credit": "node scripts/check-credit.mjs",
+    "check:features": "node scripts/check-features.mjs",
     "check:checks": "node scripts/check-the-checks.mjs",
     "check:gates": "node scripts/check-the-gates.mjs gates",
     "check:phones": "node scripts/check-the-gates.mjs phones",
