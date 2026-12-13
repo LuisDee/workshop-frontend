@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { fanout, limiter } from './lib/fanout.mjs';
 import {
   cleanupSync,
   exec,
@@ -1055,25 +1056,34 @@ const inGroup = (name) => group === '' || group === name;
 const wanted = ({ name }) => name.includes(only);
 const sharedNames = [...LINT_FAULTS, TYPE_FAULT, FORMAT_FAULT, ...RULE_FAULTS];
 
+const limit = limiter(fanout(Infinity));
 let failed = false;
 try {
   await sweepStale(PREFIX);
   const [shared, scripts, commands, offline, imageAlt, ...mutation] =
     await Promise.all([
-      inGroup('core') && sharedNames.some(wanted) ? sharedRows() : [],
+      inGroup('core') && sharedNames.some(wanted) ? limit(sharedRows) : [],
       inGroup('core')
         ? Promise.all([
-            ...SCRIPT_CASES.filter(wanted).map(scriptRow),
-            gateRows(),
-            ...HOOK_CASES.filter(wanted).map(hookRow),
+            ...SCRIPT_CASES.filter(wanted).map((fault) =>
+              limit(() => scriptRow(fault)),
+            ),
+            limit(gateRows),
+            ...HOOK_CASES.filter(wanted).map((fault) =>
+              limit(() => hookRow(fault)),
+            ),
           ]).then((rows) => rows.flat())
         : [],
-      commandRows(inGroup('commands') ? COMMAND_FAULTS.filter(wanted) : []),
-      inGroup('commands') && wanted({ name: OFFLINE_NAME }) ? offlineRow() : [],
-      inGroup('commands') && wanted(IMAGE_ALT_FAULT) ? imageAltRow() : [],
+      limit(() =>
+        commandRows(inGroup('commands') ? COMMAND_FAULTS.filter(wanted) : []),
+      ),
+      inGroup('commands') && wanted({ name: OFFLINE_NAME })
+        ? limit(offlineRow)
+        : [],
+      inGroup('commands') && wanted(IMAGE_ALT_FAULT) ? limit(imageAltRow) : [],
       ...MUTATION_FAULTS.map((fault, position) =>
         inGroup('mutants') && inShard(position) && wanted(fault)
-          ? mutationRow(fault)
+          ? limit(() => mutationRow(fault))
           : [],
       ),
     ]);

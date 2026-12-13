@@ -173,6 +173,7 @@ const appVariableFiles = [
   'scripts/heavy.mjs',
   'scripts/lighthouse-variance.mjs',
   'scripts/lighthouse.mjs',
+  'scripts/lib/fanout.mjs',
   'scripts/lib/scratch-copy.mjs',
   'scripts/media.mjs',
   'scripts/scratch-tmp.mjs',

@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { fanout, limiter } from './lib/fanout.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const skipped = new Set([
@@ -26,7 +27,6 @@ const skipped = new Set([
   '.lighthouseci',
   'test-results',
 ]);
-const CONCURRENCY = 4;
 
 /**
  * @typedef {{
@@ -300,23 +300,6 @@ async function check(fault) {
   }
 }
 
-/**
- * @template T, R
- * @param {readonly T[]} items
- * @param {number} limit
- * @param {(item: T) => Promise<R>} task
- * @param {(item: T, result: R) => void} done
- */
-async function pool(items, limit, task, done) {
-  const queue = [...items];
-  const worker = async () => {
-    for (let item = queue.shift(); item !== undefined; item = queue.shift()) {
-      done(item, await task(item));
-    }
-  };
-  await Promise.all(Array.from({ length: limit }, worker));
-}
-
 /** @type {Record<string, Fault[] | undefined>} */
 const GROUPS = { gates: GATE_FAULTS, phones: PHONE_FAULTS };
 const group = process.argv[2] ?? '';
@@ -330,13 +313,17 @@ if (faults === undefined) {
 
 const outcome = { failed: false };
 const started = performance.now();
-await pool(faults, CONCURRENCY, check, (fault, { status, ok, note }) => {
-  outcome.failed ||= !ok;
-  const suffix = note === '' ? '' : ` (${note})`;
-  console.log(
-    `${ok ? 'PASS' : 'FAIL'}  ${fault.name}  npm run ${fault.command}  exit ${String(status)}${suffix}`,
-  );
-});
+const limit = limiter(fanout(4));
+await Promise.all(
+  faults.map(async (fault) => {
+    const { status, ok, note } = await limit(() => check(fault));
+    outcome.failed ||= !ok;
+    const suffix = note === '' ? '' : ` (${note})`;
+    console.log(
+      `${ok ? 'PASS' : 'FAIL'}  ${fault.name}  npm run ${fault.command}  exit ${String(status)}${suffix}`,
+    );
+  }),
+);
 console.log(
   `check-the-gates took ${String(Math.round((performance.now() - started) / 1000))}s`,
 );
