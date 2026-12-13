@@ -62,6 +62,15 @@ esac
         self.assertIn("schema merged", out)
         self.assertNotIn("not for tango", out)
 
+    def test_a_half_written_line_is_neither_read_nor_skipped(self):
+        line = "2026-12-13T10:00:00\tTango\tOverseer\tnote\t2.4\thello"
+        with open(os.path.join(self.dir, "board.tsv"), "w") as f:
+            f.write(line[:30])
+        self.assertEqual(self.run_as("Overseer", "read").stdout.strip(), "no unread posts")
+        with open(os.path.join(self.dir, "board.tsv"), "a") as f:
+            f.write(line[30:] + "\n")
+        self.assertIn("hello", self.run_as("Overseer", "read").stdout)
+
     def test_a_post_is_delivered_once(self):
         self.run_as("Overseer", "post", "Tango", "note", "2.1", "first")
         self.assertIn("first", self.run_as("Tango", "read").stdout)

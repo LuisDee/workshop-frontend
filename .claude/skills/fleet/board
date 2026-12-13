@@ -82,30 +82,61 @@ def not_reviewable(url, repo):
         return None
 
 
-def unread():
-    """Posts for me since my cursor. The cursor moves under a lock, so two readers never get the same post."""
-    name = me()
+def complete_lines(data):
+    return data.rfind(b"\n") + 1
+
+
+def _scan(cur, name):
+    cur.seek(0)
+    start = int(cur.read() or 0)
+    try:
+        with open(LOG, "rb") as log:
+            log.seek(start)
+            data = log.read()
+    except FileNotFoundError:
+        return [], start
+    end = complete_lines(data)
+    out = []
+    for raw in data[:end].decode().splitlines():
+        ts, frm, to, kind, task, text = raw.split("\t", 5)
+        if frm != name and to in (name, "all"):
+            out.append(f"{ts[11:16]} {frm}>{to} {kind} {task}: {text}")
+    return out, start + end
+
+
+def _move(cur, position):
+    cur.seek(0)
+    cur.truncate()
+    cur.write(str(position))
+
+
+def _locked_cursor(name):
     os.makedirs(os.path.join(DIR, "cursors"), exist_ok=True)
-    with open(os.path.join(DIR, "cursors", name), "a+") as cur:
-        fcntl.flock(cur, fcntl.LOCK_EX)
-        cur.seek(0)
-        start = int(cur.read() or 0)
-        try:
-            with open(LOG, "rb") as log:
-                log.seek(start)
-                data = log.read()
-        except FileNotFoundError:
-            return []
-        end = data.rfind(b"\n") + 1  # never consume a half-written line
-        out = []
-        for raw in data[:end].decode().splitlines():
-            ts, frm, to, kind, task, text = raw.split("\t", 5)
-            if frm != name and to in (name, "all"):
-                out.append(f"{ts[11:16]} {frm}>{to} {kind} {task}: {text}")
-        cur.seek(0)
-        cur.truncate()
-        cur.write(str(start + end))
+    cur = open(os.path.join(DIR, "cursors", name), "a+")
+    fcntl.flock(cur, fcntl.LOCK_EX)
+    return cur
+
+
+def unread():
+    name = me()
+    with _locked_cursor(name) as cur:
+        out, end = _scan(cur, name)
+        if out or end:
+            _move(cur, end)
         return out
+
+
+def peek_unread():
+    name = me()
+    with _locked_cursor(name) as cur:
+        return _scan(cur, name)
+
+
+def commit(position):
+    with _locked_cursor(me()) as cur:
+        cur.seek(0)
+        if position > int(cur.read() or 0):
+            _move(cur, position)
 
 
 def last_own_kind():
