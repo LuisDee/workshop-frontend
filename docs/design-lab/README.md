@@ -273,3 +273,7 @@ Measured (2026-12-13, `e-contrast.mjs`, `e-check.mjs`, `e-strip.mjs`, `e-perf.mj
 - **No sideways scroll, nothing clipped**, on all four profiles. JavaScript off and reduced motion: every part visible on phone and desktop, parallax stopped.
 - **Frame rate.** Same method as before, three runs per state. E1 glass as shot 60, 59, 60 fps. E4 glass as shot 60, 60, 60.
 - **Filmstrips.** `filmstrip-e1-390.jpg`, `filmstrip-e1-1440.jpg`, `filmstrip-e4-390.jpg`, `filmstrip-e4-1440.jpg` are redone. The cards frame is gone because the cards are in the hero frame.
+
+## E4 progress rail (task 3.1e)
+
+The six small bars under the text in E4's What to expect card are now a vertical rail on the right edge of the card, centred top to bottom, with the same bars and colours turned on their side. The white bar moves down as the visitor scrolls, from the first step to the sixth. The card has a little more room on its right so no text sits under the rail. With JavaScript off or with reduced motion the section stays the plain list and the rail is not shown. Only `lab/src/e4.css` changed. Screenshots on iPhone 17 at three scroll positions are `e4-rail-before-10.jpg`, `e4-rail-before-60.jpg`, `e4-rail-before-90.jpg`, `e4-rail-after-10.jpg`, `e4-rail-after-60.jpg` and `e4-rail-after-90.jpg`.
