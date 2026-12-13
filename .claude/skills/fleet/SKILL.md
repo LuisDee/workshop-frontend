@@ -80,6 +80,18 @@ Run `fleet` from the overseer's own pane; new panes split inside that window. Gl
   pull-request check, panes read their principles last, after the design was fixed (seen 2026-12-12, three of
   four panes 60 calls into a task with none read).
 
+## State and roles (owner, 2026-12-13)
+
+- State lives in files: `PLAN.md`, the board, and `~/dev/workshop-fleet/HANDOVER.md`, which the overseer
+  rewrites at the end of every wake and reads at the start of the next. One wake is `~/dev/workshop-fleet/OVERSEER.md`.
+- Review helpers run on Haiku. They run exactly the checks and break attempts listed and return, for a
+  failure, the command and full raw output; for a pass, the command, exit code and last 20 lines. No
+  summaries, no verdicts. The overseer makes every verdict.
+- Pane helpers: `prior-art-scout` on Sonnet, `comment-sicko` on Haiku.
+- The overseer does not build fleet tooling (board, gate, idle detector): it briefs a pane and reviews the
+  pull request.
+- Unproven until compared with `~/dev/workshop-fleet/baseline-2026-12-13.md` (task 2.16).
+
 ## Where the tokens go
 
 Measured on 2026-12-13 from the transcripts (seven panes, their helpers and the overseer, about three hours):
