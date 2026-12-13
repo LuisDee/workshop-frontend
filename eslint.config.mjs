@@ -222,7 +222,7 @@ for (const name of readdirSync(workshopsDir).filter((file) =>
   }
 }
 factRestrictedSyntax.push({
-  selector: String.raw`Literal[value=/\d{4}-\d{2}-\d{2}/], TemplateElement[value.raw=/\d{4}-\d{2}-\d{2}/]`,
+  selector: String.raw`Literal[value=/\d{4}-\d{2}-\d{2}(?!\.[a-z])/], TemplateElement[value.raw=/\d{4}-\d{2}-\d{2}(?!\.[a-z])/]`,
   message: `A date lives in ${workshopsDir}/*.json. Read it from the content collection.`,
 });
 
