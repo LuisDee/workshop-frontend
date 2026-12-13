@@ -4,7 +4,7 @@ import {
   type Locator,
 } from '@playwright/test';
 
-function coverOf(element: Element): string | undefined {
+export function coverOf(element: Element): string | undefined {
   const box = element.getBoundingClientRect();
   const inset = 1;
   const points = [0, 0.5, 1].flatMap((across) =>
