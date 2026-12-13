@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { Temporal } from 'temporal-polyfill';
 import {
@@ -15,14 +16,14 @@ import {
 import { isWorkshop, parseWorkshop } from './support/workshops';
 
 const site = siteSchema.parse({
+  ...(JSON.parse(
+    readFileSync(
+      new URL('../../src/content/site.json', import.meta.url),
+      'utf8',
+    ),
+  ) as object),
   name: 'Sample site',
   url: 'https://example.test',
-  themeColor: '#111111',
-  contact: {
-    email: 'mailto:a@example.test',
-    whatsapp: 'https://wa.me/1',
-    instagram: 'https://www.instagram.com/a',
-  },
 });
 
 const zone = 'America/Los_Angeles';

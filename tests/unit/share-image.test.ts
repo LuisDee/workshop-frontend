@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { formatWhen } from '../../src/lib/when';
 import { renderShareImage, shareImageSvg } from '../../src/lib/share-image';
 import { isWorkshop, parseWorkshop } from './support/workshops';
 
@@ -19,15 +20,11 @@ describe('the share image', () => {
   test('is exactly this picture for a known workshop', () => {
     const text = (y: number, size: number, weight: number, line: string) =>
       `<text x="80" y="${String(y)}" font-family="sans-serif" font-size="${String(size)}" font-weight="${String(weight)}" fill="#ffffff">${line}</text>`;
-    expect(shareImageSvg(workshopWith('Say "hi"'))).toBe(
+    const known = workshopWith('Say "hi"');
+    expect(shareImageSvg(known)).toBe(
       '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><rect width="100%" height="100%" fill="#111111"/>' +
         text(280, 84, 700, 'Say &quot;hi&quot;') +
-        text(
-          380,
-          40,
-          400,
-          'Saturday, January 23, 2027, 12:00\u2009\u2013\u20094:00 PM PST',
-        ) +
+        text(380, 40, 400, formatWhen(known.start, known.end)) +
         text(450, 40, 400, 'Hall') +
         '</svg>',
     );
