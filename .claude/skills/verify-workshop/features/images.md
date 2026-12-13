@@ -1,3 +1,7 @@
+---
+summary: Covers `src/content/images/`, the alt rules that fail the build, and `ContentImage` output.
+---
+
 # Content images
 
 Every image on a page comes from a file in `src/content/images/` with a described or decorative entry, and renders through `src/components/ContentImage.astro`. A missing description fails the build.

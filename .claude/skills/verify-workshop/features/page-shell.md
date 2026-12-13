@@ -1,3 +1,7 @@
+---
+summary: Covers the layout every page shares, with head metadata, canonical link, `noindex` rules, landmarks, skip link and the footer policy links.
+---
+
 # Page shell
 
 Every page shares one layout, so a browser, a screen reader and a search engine read each page the same way. Sources: `src/layouts/Layout.astro`, `src/lib/policy-links.ts`, `src/content/site.json` (`name`, `url`, `themeColor`) and `public/favicon.svg`. Pages are `/`, `/thanks/`, `/cancelled/` and the 404 page. A new page that does not use the layout fails `tests/e2e/shell.spec.ts`, which walks the built output.

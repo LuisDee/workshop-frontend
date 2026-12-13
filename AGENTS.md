@@ -29,7 +29,7 @@ Astro (static output), TypeScript strict, GSAP with Lenis for motion, Stripe Pay
 11. Drive the real page in a real browser before you claim a visual or motion change works. Use the `verify-workshop` skill once task 2.9 has created it.
 
 12. Phone checks use Playwright's device list on WebKit (`devices['iPhone 17']` and the like), which gives the page the height a phone browser really leaves it. Never type a phone size by hand: `390x844` is the whole screen, and on 2026-12-12 a hero that passed at that size hid the dancers' faces on the owner's phone.
-13. A task that adds or changes something a visitor can see or do adds or updates its file under `.claude/skills/verify-workshop/features/` and runs that journey once. The first three features after the skill was written added none (2026-12-12).
+13. A task that adds or changes something a visitor can see or do adds or updates its file under `.claude/skills/verify-workshop/features/` and runs that journey once. The file starts with a one-line `summary:` in front matter. No shared index is edited. The first three features after the skill was written added none (2026-12-12).
 
 ## What enforces each rule
 
@@ -49,7 +49,7 @@ A rule with nothing in the right-hand column is only text, and text gets skipped
 | 10 Tests assert behaviour | Test lint rules, mutation gate on `src/lib`, `check:checks` seeded faults |
 | 11 Drive the real page | No gate can see a browser session. Rule 13's check forces a feature file that names the journey, and task 7.8 drives every feature once |
 | 12 Phone sizes from the device list | Lint rule on `tests/`, `scripts/`, `lab/`, `.claude/skills/` and `playwright.config.ts`; `check:checks` seeded faults for it, for a removed matrix row, for a project that changes engine and for sideways overflow on Chromium; matrix pin test; `visible-at-load` on every project |
-| 13 Feature file per visible change | `check:features` gate fails a pull request that changes `src/pages` or `src/components` without touching `.claude/skills/verify-workshop/features/`, and the error names that folder |
+| 13 Feature file per visible change | `check:features` gate fails a pull request that changes `src/pages` or `src/components` without touching `.claude/skills/verify-workshop/features/`, and the error names that folder. The `features-index` gate fails a feature file with no `summary:` line and shows the line to add |
 | Git: no model or tool credit | `commit-msg` hook locally, and the `check:credit` gate in CI over the pull request's commits, title and body |
 
 ## Where to look things up

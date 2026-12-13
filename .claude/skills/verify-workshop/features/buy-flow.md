@@ -1,3 +1,7 @@
+---
+summary: Covers the buy link and the places line on `/` in an offline build, and every state of the journey from the link to thanks.
+---
+
 # Buy flow, offline
 
 The buy link and the places line on `/` in an offline build, and every state of the journey from the link to the thanks page. Sources: `src/pages/index.astro`, `src/availability/client.ts`, `src/lib/availability-line.ts`, `src/payments/fake-checkout/routes/availability.ts`.
