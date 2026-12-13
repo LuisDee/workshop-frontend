@@ -17,6 +17,7 @@ import { isWorkshop, parseWorkshop } from './support/workshops';
 const site = siteSchema.parse({
   name: 'Sample site',
   url: 'https://example.test',
+  themeColor: '#111111',
   contact: {
     email: 'mailto:a@example.test',
     whatsapp: 'https://wa.me/1',
