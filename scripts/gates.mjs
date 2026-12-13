@@ -43,6 +43,7 @@ export const GATES = [
   { name: 'features', script: 'check:features' },
   { name: 'build', script: 'build' },
   { name: 'media', script: 'media:check', setup: 'ffmpeg' },
+  { name: 'images', script: 'images:check' },
   { name: 'test', script: 'test', setup: 'playwright ffmpeg' },
   {
     name: 'mutation-changed',

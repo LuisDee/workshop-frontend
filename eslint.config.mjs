@@ -233,6 +233,14 @@ factRestrictedSyntax.push({
   message: `A date lives in ${workshopsDir}/*.json. Read it from the content collection.`,
 });
 
+const rawImgRestrictedSyntax = [
+  {
+    selector: "JSXElement[openingElement.name.name='img']",
+    message:
+      'A raw <img> has no width, height, format or lazy loading. Use ContentImage (src/components/ContentImage.astro).',
+  },
+];
+
 export default defineConfig(
   globalIgnores([
     'dist/',
@@ -332,6 +340,7 @@ export default defineConfig(
         'error',
         ...envSelectors,
         ...factRestrictedSyntax,
+        ...rawImgRestrictedSyntax,
       ],
     },
   },
