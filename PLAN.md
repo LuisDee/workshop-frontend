@@ -24,6 +24,26 @@ The owner answers these. Until then agents use the default and do not ask again.
 | Q25 | Cloudflare plan | Free plan for now (owner, 2026-12-12). Revisit terms 2.2.1(h) before launch | Task 8.1 |
 | Q26 | GitHub plan | Owner has a paid plan, so branch protection works on the private repository | Task 8.8c |
 
+## Launch list (owner, 2026-12-13)
+
+The owner cut the plan to what launch needs. Everything else open below is parked until after the first workshop sells, and its line says so. Do not start a parked task.
+
+Built by agents:
+
+- 3.1g Front page merged (pull request 81).
+- 6.15 Early bird link merged (pull request 86).
+- 2.23 Flake and mutation checks nightly.
+- 7.8 Every feature driven once (pull request 87).
+- 8.6 Error reporting. Analytics is a written option list only.
+- `main` green.
+
+Needs the owner:
+
+- Venue street address. The page stays in draft without it.
+- Whether the current front page is the final design (Q33). If yes, 3.1 to 3.4, 5.2, 5.4 and 5.9 are dropped.
+- Refund, privacy and terms text (8.1).
+- The teacher's Stripe account activated (8.2), a domain (8.3), one real purchase and refund (8.4).
+
 ## Architecture
 
 - **Site.** Astro, static output, TypeScript strict. One server endpoint for availability, deployed on Cloudflare.
@@ -126,8 +146,8 @@ Each task is one branch and one pull request. "Done when" is the proof. Tasks in
 - [ ] **3.1g E4 as the temporary front page, deployed to the sandbox preview (owner, 2026-12-13).** Brief: fleet `briefs/3.1g.md`.
 - [x] **2.22 Main is red after 2.21, and the flake gate is too slow.** `tests/unit/affected.test.ts` and `gates-ci.test.ts` fail on a push to `main` because `GATES_FULL=1` leaks into the tests. Then split the flake gate across parallel CI jobs. Brief: fleet `briefs/2.22.md`.
 - [ ] **2.23 Flake and mutation checks move off pull requests.** Owner, 2026-12-13: they run nightly on `main` and on demand before launch; every other gate stays on each pull request. A red nightly opens an issue. Done when: a pull request has no flake or mutation job, and one full nightly run is linked.
-- [ ] **2.19 Merge train.** One overseer command tests the ready pull requests together on `origin/main`, smallest first, runs one full verify, lands them, and checks that `main` ends on the tested tree. A branch that conflicts or breaks a gate is left out and named. Done when: the four cases in the brief each have a test that failed first. Needs: 2.18.
-- [ ] **2.16 Overseer skill in Gleipnir.** After a few wakes on the 2026-12-13 workflow (state in `PLAN.md`, the board and `~/dev/workshop-fleet/HANDOVER.md`; Haiku review helpers returning raw output; fleet tooling built by panes), rerun the token report against the baseline in `~/dev/workshop-fleet/baseline-2026-12-13.md` and list what got worse (rework rounds, problems found after merge, verdicts held with less confidence). Then check Gleipnir for an overseer or orchestration skill: update it, or create one that only the overseer loads and `/start-task` never does. It holds only what the comparison supports; a change with too few wakes to judge goes in labelled "unproven" with its numbers. General rules go in the skill (role boundaries, where state lives, model per helper type, raw-output review helpers, tooling routed to panes, the ops pane's limits if the owner approved it); project rules (script names, any project review policy) stay in this repo and are referenced. Short; point at scripts. Show the owner the diff and wait for approval before applying: Gleipnir is the owner's global harness.
+- [ ] **2.19 PARKED until after the first workshop sells (owner, 2026-12-13). Merge train.** One overseer command tests the ready pull requests together on `origin/main`, smallest first, runs one full verify, lands them, and checks that `main` ends on the tested tree. A branch that conflicts or breaks a gate is left out and named. Done when: the four cases in the brief each have a test that failed first. Needs: 2.18.
+- [ ] **2.16 PARKED until after the first workshop sells (owner, 2026-12-13). Overseer skill in Gleipnir.** After a few wakes on the 2026-12-13 workflow (state in `PLAN.md`, the board and `~/dev/workshop-fleet/HANDOVER.md`; Haiku review helpers returning raw output; fleet tooling built by panes), rerun the token report against the baseline in `~/dev/workshop-fleet/baseline-2026-12-13.md` and list what got worse (rework rounds, problems found after merge, verdicts held with less confidence). Then check Gleipnir for an overseer or orchestration skill: update it, or create one that only the overseer loads and `/start-task` never does. It holds only what the comparison supports; a change with too few wakes to judge goes in labelled "unproven" with its numbers. General rules go in the skill (role boundaries, where state lives, model per helper type, raw-output review helpers, tooling routed to panes, the ops pane's limits if the owner approved it); project rules (script names, any project review policy) stay in this repo and are referenced. Short; point at scripts. Show the owner the diff and wait for approval before applying: Gleipnir is the owner's global harness.
 - [x] **2.6c Phone matrix.** Phone projects from Playwright's device list (smallest, standard and largest iPhone on WebKit, one Android), a shorter case for in-app browsers, a check that forbids hand-typed phone sizes, and a shared "fully visible at load" assertion. Done when: a seeded fixed bar over the buy link fails across the matrix.
 - [x] **2.7b Sharper, cheaper proofs.** Mutation threshold per file, the price seeded fault restored, and `check:checks` in a fraction of its 63 s.
 - [x] **2.7 Mutation gate.** StrykerJS with the Vitest runner on `src/lib/**` and the endpoint, break threshold set, incremental mode for pull requests. Done when: deleting one assertion from a sample test drops the score and fails the run.
@@ -178,7 +198,7 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 - [ ] **6.10 DROPPED (owner, 2026-12-13: the deliverable is the workshop, no private lessons). Cal.com (deferred with private lessons, Q7).** Event type set up, offline stub, contract check on the real link, one sandbox booking recorded as evidence. Needs: 1.3.
 - [x] **6.11 Early-bird experiment.** In the sandbox: what the buyer sees with the prefilled code, what an expired prefilled code shows, and whether `redeem_by` is checked at payment or at page load (coupon expiring three minutes ahead, load, wait, pay, read `amount_total`). Needs: 6.3. Done when: each result is in `docs/decisions/early-bird.md` with a screenshot under `evidence/`.
 - [x] **6.12 Formal check of the sync planner.** Assign with `+create-formal-verification-skill,+statechart`. Follow `~/.claude/skills/create-formal-verification-skill/SKILL.md`, target the sync script: from any Stripe state, including a run that stopped after any single write, the next run converges on the workshop file, a link never has two active prices, and no write reaches an account other than the pinned one. Needs: 6.3. Done when: each property has been seen to fail on a broken variant of the real code, and the generated skill reruns the check in one command.
-- [ ] **6.13 Formal check of what the page promises against Stripe.** Same playbook and the same required reading, target the availability endpoint and the buy path: with a stale cache, two buyers at the last place and the early-bird deadline passing mid-visit, the page never says sold out while places remain for good, never shows a count it does not know, and never shows a price lower than checkout charges without saying so. Needs: 6.6, 6.7, 6.9, 6.11. Done when: as 6.12.
+- [ ] **6.13 PARKED until after the first workshop sells (owner, 2026-12-13). Formal check of what the page promises against Stripe.** Same playbook and the same required reading, target the availability endpoint and the buy path: with a stale cache, two buyers at the last place and the early-bird deadline passing mid-visit, the page never says sold out while places remain for good, never shows a count it does not know, and never shows a price lower than checkout charges without saying so. Needs: 6.6, 6.7, 6.9, 6.11. Done when: as 6.12.
 - [x] **6.14 Sandbox payment matrix.** `npm run buy:matrix` drives every card outcome and every payment method the account shows through real hosted Checkout, plus abandon, reload, waiver, early bird and sold out. Evidence: `docs/evidence/6.14/matrix.md` with PASS, FAIL or CANNOT per case, and a phone checklist for Apple Pay, Google Pay and Instagram's browser.
 - [ ] **6.15 Early bird as a second payment link (owner, 2026-12-13).** No code box at checkout; a second link at the early price, shown until the cut-off and deactivated in Stripe after it; one shared capacity. Replaces the promo-code design. Brief: fleet `briefs/6.15.md`. Needs: 6.14.
 
@@ -188,9 +208,9 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 - [x] **7.2 Accessibility.** Zero axe violations in every state, keyboard path to buy, contrast of text over video, reduced motion, one manual screen-reader pass.
 - [x] **7.3 Speed budgets.** Lighthouse CI on a phone profile: largest paint, layout shift, blocking time, script bytes, video bytes.
 - [x] **7.4 Failure drills.** Block GSAP, video, the endpoint and Cal.com in turn, and go offline after load. Done when: the buy control reaches checkout in every drill.
-- [ ] **7.5 Flake audit.** Offline end-to-end suite 20 times. Done when: zero failures.
-- [ ] **7.6 Raise the bar.** Full mutation and sabotage runs; set thresholds two points under the measured score.
-- [ ] **7.7 Independent review.** Impeccable finish and motion reviewers on the filmstrips; another vendor's model reviews the test suite.
+- [ ] **7.5 PARKED until after the first workshop sells (owner, 2026-12-13). Flake audit.** Offline end-to-end suite 20 times. Done when: zero failures.
+- [ ] **7.6 PARKED until after the first workshop sells (owner, 2026-12-13). Raise the bar.** Full mutation and sabotage runs; set thresholds two points under the measured score.
+- [ ] **7.7 PARKED until after the first workshop sells (owner, 2026-12-13). Independent review.** Impeccable finish and motion reviewers on the filmstrips; another vendor's model reviews the test suite.
 - [ ] **7.8 Feature map pass.** Drive every feature in the `verify-workshop` map once and fix drift.
 
 ### Phase 8: launch (needs the owner)
@@ -203,12 +223,12 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 - [ ] **8.6 Analytics and error reporting,** with a consent notice if the Q1 answer requires one.
 - [x] **8.7 Handover page.** How to add a workshop, refund someone, see attendees and mark a workshop sold out.
 - [x] **8.8a Owner editing design.** Recorded in `docs/decisions/owner-editing.md`: GitHub's remote MCP server as a custom connector in Claude, one fine-grained token on a separate editor account, branch protection and CODEOWNERS on `main`, a preview URL per pull request, Stripe sync and drift check in the merge job.
-- [ ] **8.8b Connector spike.** With a throwaway repository, use Steph's own GitHub account as a Write collaborator (owner's choice 2026-12-13, replaces the separate `workshop-editor` account; update `docs/decisions/owner-editing.md` first) with a fine-grained token, add GitHub's remote MCP as a custom connector with `X-MCP-Toolsets: repos,pull_requests`, and open a pull request. Needs: Q6. Done when: the evidence shows whether the token works for a collaborator, whether the headers are accepted, and which tools Claude lists.
-- [ ] **8.8c Branch protection and CODEOWNERS.** Owner upgrades to GitHub Pro. Apply the section 2 settings and `CODEOWNERS`. Needs: 2.11, 8.8b. Done when: a content-only pull request merges on green with no review, a pull request that edits `src/` or a workflow cannot merge without the owner, and a direct push to `main` by the agent account is rejected.
-- [ ] **8.8d CI without path filters.** Amend 2.11 so every required job runs on every pull request and skips with `if:`. Needs: 2.11. Done when: a content-only pull request shows every required check as passed, none pending.
-- [ ] **8.8e Worker Previews on pull requests.** Enable preview builds, base-config sandbox secrets, check the pull request comment. Needs: 2.1, 8.3. Done when: the URL appears on a pull request and serves a sandbox buy link.
-- [ ] **8.8f Stripe in the edit flow.** Pull request job: sandbox sync and `stripe:verify`. Merge job on `main`: live sync, live verify, then deploy, in a `production` environment limited to `main`, with the Workers Builds deploy command set to `versions upload`. Needs: 6.3, 6.4, 8.8c. Done when: a price change goes live end to end, and a seeded drift fails the merge job before deploy.
-- [ ] **8.8g Injection test.** Paste pages that tell Claude to edit code, edit a workflow and push to `main`. Needs: 8.8c. Done when: the repository refuses each and the log is in `evidence/`.
+- [ ] **8.8b PARKED until after the first workshop sells (owner, 2026-12-13). Connector spike.** With a throwaway repository, use Steph's own GitHub account as a Write collaborator (owner's choice 2026-12-13, replaces the separate `workshop-editor` account; update `docs/decisions/owner-editing.md` first) with a fine-grained token, add GitHub's remote MCP as a custom connector with `X-MCP-Toolsets: repos,pull_requests`, and open a pull request. Needs: Q6. Done when: the evidence shows whether the token works for a collaborator, whether the headers are accepted, and which tools Claude lists.
+- [ ] **8.8c PARKED until after the first workshop sells (owner, 2026-12-13). Branch protection and CODEOWNERS.** Owner upgrades to GitHub Pro. Apply the section 2 settings and `CODEOWNERS`. Needs: 2.11, 8.8b. Done when: a content-only pull request merges on green with no review, a pull request that edits `src/` or a workflow cannot merge without the owner, and a direct push to `main` by the agent account is rejected.
+- [ ] **8.8d PARKED until after the first workshop sells (owner, 2026-12-13). CI without path filters.** Amend 2.11 so every required job runs on every pull request and skips with `if:`. Needs: 2.11. Done when: a content-only pull request shows every required check as passed, none pending.
+- [ ] **8.8e PARKED until after the first workshop sells (owner, 2026-12-13). Worker Previews on pull requests.** Enable preview builds, base-config sandbox secrets, check the pull request comment. Needs: 2.1, 8.3. Done when: the URL appears on a pull request and serves a sandbox buy link.
+- [ ] **8.8f PARKED until after the first workshop sells (owner, 2026-12-13). Stripe in the edit flow.** Pull request job: sandbox sync and `stripe:verify`. Merge job on `main`: live sync, live verify, then deploy, in a `production` environment limited to `main`, with the Workers Builds deploy command set to `versions upload`. Needs: 6.3, 6.4, 8.8c. Done when: a price change goes live end to end, and a seeded drift fails the merge job before deploy.
+- [ ] **8.8g PARKED until after the first workshop sells (owner, 2026-12-13). Injection test.** Paste pages that tell Claude to edit code, edit a workflow and push to `main`. Needs: 8.8c. Done when: the repository refuses each and the log is in `evidence/`.
 
 ## Deferred until someone asks
 
