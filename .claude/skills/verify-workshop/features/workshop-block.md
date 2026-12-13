@@ -1,3 +1,7 @@
+---
+summary: Covers the facts block on `/` and the offline `/offline/workshop-block/<state>` pages: title, time with zone, venue, price and early bird, the seven availability states, JavaScript off.
+---
+
 # Workshop block
 
 The block at the top of `/` tells a visitor what, when, where and how much, and whether places are left. Everything is built into the HTML from `src/content/workshops/` through `workshopBlockView` in `src/lib/workshop-block.ts`; no script is needed. Sources: `src/components/WorkshopBlock.astro`, `src/pages/index.astro`. The buy control is a plain link placed in the block's `buy` slot and is owned by the buy-flow task, not by this block.

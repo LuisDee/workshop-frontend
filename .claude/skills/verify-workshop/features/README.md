@@ -22,15 +22,6 @@ This directory is the maintained source for verifying what a visitor sees and do
 
 ## Features
 
-- [Placeholder page](./placeholder.md) covers `/`: title, buy link, no overflow, no console error, on desktop and every phone profile.
-- [Scroll scene](./scroll-scene.md) covers the frozen scene, `window.__motion`, reduced motion, JavaScript off and the filmstrips.
-- [Security headers](./security-headers.md) covers the five headers, the page policy and the `noindex` check on the preview host.
-- [Hero lab](./hero-lab.md) covers the three throwaway heroes in `lab/` on every profile.
-- [Media command](./media-command.md) covers `npm run media` and `npm run media:check`.
-- [Page shell](./page-shell.md) covers the layout every page shares: head metadata, canonical link, `noindex` rules, landmarks, skip link and the footer policy links.
-- [Status pages](./status-pages.md) covers `/thanks/`, `/cancelled/` and the 404 page: the words, no payment claim, `noindex`, headers and JavaScript off.
-- [Availability endpoint](./availability.md) covers `GET /api/availability/<slug>`: places left, sold out, unknown on any failure, the 30 second cache and no key in the answer.
-- [Offline checkout](./offline-checkout.md) covers the fake checkout at `/offline/checkout/<slug>`: pay, declined, expired, sold out, back and the control.
-- [Content images](./images.md) covers `src/content/images/`, the alt rules that fail the build, and `ContentImage` output.
-- [Contact](./contact.md) covers the contact region on `/`: the email link, one Instagram link per host, JavaScript off and the link format rules.
-- [Workshop block](./workshop-block.md) covers the facts block on `/` and the offline `/offline/workshop-block/<state>/` pages: title, time with zone, venue, price with code, early bird, availability wording, JavaScript off.
+The list is not kept here, so no two tasks edit the same lines. Run `npm run features:index`, or `grep '^summary:' .claude/skills/verify-workshop/features/*.md`.
+
+A new feature file starts with `summary:` front matter and edits no shared file. The `features-index` gate fails a file without one.

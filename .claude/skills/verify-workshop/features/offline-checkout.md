@@ -1,3 +1,7 @@
+---
+summary: Covers the fake checkout at `/offline/checkout/<slug>`, with pay, declined, expired, sold out, back and the control.
+---
+
 # Offline checkout
 
 The fake Payment Link checkout a buyer reaches from the buy link when the page is built with `OFFLINE=true`. Source: `src/payments/fake-checkout/`. Routes: `/offline/checkout/<slug>` and `/offline/checkout-control`. An OFFLINE=false build contains none of it.
