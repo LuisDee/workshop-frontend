@@ -88,6 +88,11 @@ function runLive() {
     for (const { scene, root } of found) {
       const animation = timelineOf(scene, root);
       const start = scene.start ?? 'top top';
+      if (scene.once === true) {
+        root.addEventListener('focusin', () => {
+          animation.progress(1);
+        });
+      }
       ScrollTrigger.create(
         scene.once === true
           ? { trigger: root, start, once: true, animation }
