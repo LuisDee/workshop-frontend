@@ -1,10 +1,10 @@
 import { WORKSHOP_METADATA_KEY } from './desired';
 import type { Desired, Observed } from './model';
 import type { Action } from './model';
-import type { StripeGateway } from './gateway';
+import type { ReadGateway, StripeGateway } from './gateway';
 
 export async function observe(
-  gateway: StripeGateway,
+  gateway: ReadGateway,
   desired: Desired,
 ): Promise<Observed> {
   const { lookupKey } = desired.price;
@@ -51,7 +51,10 @@ export async function apply(
           await gateway.createProduct({ id: action.id, name: action.name })
         ).id;
       case 'updateProduct':
-        await gateway.updateProduct(action.id, { name: action.name });
+        await gateway.updateProduct(action.id, {
+          name: action.name,
+          active: true,
+        });
         return action.id;
       case 'createPrice':
         createdPriceId = (
@@ -76,6 +79,9 @@ export async function apply(
             redeemBy: action.redeemBy,
           })
         ).id;
+      case 'deleteCoupon':
+        await gateway.deleteCoupon(action.id);
+        return action.id;
       case 'deactivatePromo':
         await gateway.deactivatePromoCode(action.promo.id);
         return action.promo.id;

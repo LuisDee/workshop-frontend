@@ -1,0 +1,40 @@
+import * as L from './lib.mjs';
+const [lookup, mode] = process.argv.slice(2);
+const site = await L.stubSite();
+const link = await L.linkByLookup(lookup);
+L.log({ case: mode, link: link.id, before: await L.state(link.id) });
+const b = await L.chromium.launch();
+const url = link.url;
+const open = async (n, card) => { const c = await b.newContext(); const p = await c.newPage(); await p.goto(url); await L.fillCard(p, card, `buyer${n}@example.com`); return p; };
+const t0 = Date.now();
+if (mode === 'concurrent') {
+  const p1 = await open(1, '4242424242424242');
+  const p2 = await open(2, '5555555555554444');
+  await L.shot(p1, `${mode}-buyer1-before-pay`); await L.shot(p2, `${mode}-buyer2-before-pay`);
+  L.log({ both_open_before_any_payment: await L.state(link.id) });
+  await Promise.all([L.pay(p1), L.pay(p2)]);
+  await Promise.all([p1, p2].map((p) => p.waitForLoadState('networkidle', { timeout: 60000 }).catch(() => {})));
+  await new Promise((r) => setTimeout(r, 15000));
+  for (const [i, p] of [[1, p1], [2, p2]]) { L.log({ buyer: i, url: p.url().replace(/session_id=.*/, 'session_id=…'), text: await L.text(p) }); await L.shot(p, `${mode}-buyer${i}-after`); }
+} else if (mode === 'stale') {
+  const p1 = await open(1, '4242424242424242');
+  const p2 = await open(2, '5555555555554444');
+  await L.shot(p2, `${mode}-buyer2-before-pay`);
+  await L.pay(p1); await p1.waitForURL(/localhost:4321/, { timeout: 60000 });
+  await L.shot(p1, `${mode}-buyer1-after`);
+  L.log({ buyer: 1, url: p1.url().replace(/session_id=.*/, 'session_id=…'), text: await L.text(p1), state_after_buyer1: await L.state(link.id) });
+  await new Promise((r) => setTimeout(r, 5000));
+  L.log({ state_before_buyer2_pays: await L.state(link.id) });
+  await L.pay(p2); await new Promise((r) => setTimeout(r, 20000));
+  L.log({ buyer: 2, url: p2.url().replace(/session_id=.*/, 'session_id=…'), text: await L.text(p2) }); await L.shot(p2, `${mode}-buyer2-after`);
+} else if (mode === 'fresh') {
+  const p1 = await open(1, '4242424242424242');
+  await L.pay(p1); await p1.waitForURL(/localhost:4321/, { timeout: 60000 });
+  L.log({ buyer: 1, url: p1.url().replace(/session_id=.*/, 'session_id=…'), state_after_buyer1: await L.state(link.id) });
+  await new Promise((r) => setTimeout(r, 5000));
+  const c = await b.newContext(); const p2 = await c.newPage(); await p2.goto(url); await new Promise((r) => setTimeout(r, 6000));
+  L.log({ buyer: 2, url: p2.url().replace(/#.*/, ''), text: await L.text(p2) }); await L.shot(p2, `${mode}-buyer2-fresh-open`);
+}
+await new Promise((r) => setTimeout(r, 10000));
+L.log({ after: await L.state(link.id), sessions: await L.sessions(link.id), seconds: Math.round((Date.now() - t0) / 1000) });
+await b.close(); site.close();

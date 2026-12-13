@@ -14,12 +14,13 @@ const server = await createServer({
   optimizeDeps: { noDiscovery: true },
 });
 let failed = false;
+let drifted = 0;
 try {
   /** @type {typeof import('../src/stripe/cli')} */
   const cli = await server.ssrLoadModule('/src/stripe/cli.ts');
   /** @type {typeof import('../src/stripe/real')} */
   const real = await server.ssrLoadModule('/src/stripe/real.ts');
-  await cli.run({
+  const outcome = await cli.run({
     argv: process.argv.slice(2),
     env,
     workshopsDir: path.join(root, 'src/content/workshops'),
@@ -28,12 +29,13 @@ try {
       console.log(line);
     },
   });
+  drifted = outcome.drifted;
 } catch (error) {
   failed = true;
   console.error(
-    `stripe:sync failed: ${error instanceof Error ? error.message : String(error)}`,
+    `${process.argv.includes('--check') ? 'stripe:verify' : 'stripe:sync'} failed: ${error instanceof Error ? error.message : String(error)}`,
   );
 } finally {
   await server.close();
 }
-process.exitCode = failed ? 1 : 0;
+process.exitCode = failed ? 1 : drifted > 0 ? 2 : 0;

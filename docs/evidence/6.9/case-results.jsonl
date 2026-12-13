@@ -1,0 +1,21 @@
+{"case":"concurrent","run":2,"link":"plink_1Um3EIDGJ9tJxXeBg3QTHuUU","before":{"active":true,"count":0,"limit":1}}
+{"both_open_before_any_payment":{"active":true,"count":0,"limit":1}}
+{"buyer":1,"url":"http://localhost:4321/thanks/?session_id=…","text":"Thanks (stub success page)"}
+{"buyer":2,"text":"BANNER: This link can no longer accept payments. Contact the seller for more information."}
+{"after":{"active":false,"count":1,"limit":1},"sessions":[{"id":"cs_test_a0jmPDEgADTD…","status":"open","payment_status":"unpaid","amount_total":6500,"currency":"usd"},{"id":"cs_test_a0FQnYlkiqIe…","status":"complete","payment_status":"paid","amount_total":6500,"currency":"usd"}]}
+{"case":"concurrent","run":3,"link":"plink_1Um3JbDGJ9tJxXeBqteOgSWQ","before":{"active":true,"count":0,"limit":1}}
+{"both_open_before_any_payment":{"active":true,"count":0,"limit":1}}
+{"buyer":1,"text":"BANNER: This link can no longer accept payments. Contact the seller for more information."}
+{"buyer":2,"url":"http://localhost:4321/thanks/?session_id=…","text":"Thanks (stub success page)"}
+{"after":{"active":false,"count":1,"limit":1},"sessions":[{"id":"cs_test_a0Gxg9ynthXi…","status":"complete","payment_status":"paid","amount_total":6500,"currency":"usd"},{"id":"cs_test_a0eKDeZiCydd…","status":"open","payment_status":"unpaid","amount_total":6500,"currency":"usd"}]}
+{"case":"stale","link":"plink_1Um3C4DGJ9tJxXeBFpTKSsE3","before":{"active":true,"count":0,"limit":1}}
+{"buyer":1,"text":"Thanks (stub success page)","state_after_buyer1":{"active":true,"count":1,"limit":1}}
+{"state_before_buyer2_pays":{"active":false,"count":1,"limit":1}}
+{"buyer":2,"text":"BANNER: This link can no longer accept payments. Contact the seller for more information."}
+{"after":{"active":false,"count":1,"limit":1},"sessions":[{"id":"cs_test_a0BcMdSiPx5p…","status":"open","payment_status":"unpaid","amount_total":6500,"currency":"usd"},{"id":"cs_test_a0CeVOcitYMy…","status":"complete","payment_status":"paid","amount_total":6500,"currency":"usd"}]}
+{"case":"fresh","link":"plink_1Um3C7DGJ9tJxXeB78zii60D","before":{"active":true,"count":0,"limit":1}}
+{"buyer":1,"state_after_buyer1":{"active":true,"count":1,"limit":1}}
+{"buyer":2,"text":"Sorry, Cap experiment 6.9 b2 (sandbox test) is sold out."}
+{"after":{"active":false,"count":1,"limit":1},"sessions":[{"id":"cs_test_a0y8PCmypS6w…","status":"complete","payment_status":"paid","amount_total":6500,"currency":"usd"}]}
+{"note":"run 1 link plink_1Um3BUDGJ9tJxXeBMR0vI5yR: console output was a first, partly unlogged attempt. Buyer 2 paid (session complete, paid, 6500 usd), buyer 1 was refused with the same banner (seen on screenshot, described by a helper), link ended count=1 active=false."}
+{"note":"Console lines above are copied from the runner output with session ids shortened and the stale-case URL fields dropped."}

@@ -5,6 +5,7 @@ import type {
   LinkChanges,
   Observed,
   ObservedLink,
+  ObservedPromo,
 } from './model';
 
 const oldestFirst = (a: ObservedLink, b: ObservedLink) =>
@@ -43,12 +44,16 @@ export function plan(desired: Desired, observed: Observed): Action[] {
 
   if (observed.product === undefined) {
     actions.push({ kind: 'createProduct', ...product });
-  } else if (observed.product.name !== product.name) {
+  } else if (
+    observed.product.name !== product.name ||
+    !observed.product.active
+  ) {
     actions.push({
       kind: 'updateProduct',
       id: product.id,
       from: observed.product.name,
       name: product.name,
+      ...(observed.product.active ? {} : { reactivate: true as const }),
     });
   }
 
@@ -70,8 +75,22 @@ export function plan(desired: Desired, observed: Observed): Action[] {
   }
 
   const early = desired.earlyBird;
+  const staleCoupon =
+    early !== undefined &&
+    observed.coupon !== undefined &&
+    (observed.coupon.amountOff !== early.amountOff ||
+      observed.coupon.currency !== early.currency ||
+      observed.coupon.redeemBy !== early.redeemBy);
+  const onStaleCoupon = (p: ObservedPromo) =>
+    staleCoupon && p.couponId === early.couponId;
   if (early !== undefined) {
-    if (observed.coupon === undefined) {
+    if (staleCoupon) {
+      for (const promo of observed.promos.filter(onStaleCoupon)) {
+        actions.push({ kind: 'deactivatePromo', promo });
+      }
+      actions.push({ kind: 'deleteCoupon', id: early.couponId });
+    }
+    if (observed.coupon === undefined || staleCoupon) {
       actions.push({
         kind: 'createCoupon',
         id: early.couponId,
@@ -82,7 +101,7 @@ export function plan(desired: Desired, observed: Observed): Action[] {
     }
   }
   const matchingPromo =
-    early === undefined
+    early === undefined || staleCoupon
       ? undefined
       : observed.promos.find(
           (p) =>
@@ -91,8 +110,9 @@ export function plan(desired: Desired, observed: Observed): Action[] {
             p.expiresAt === early.expiresAt,
         );
   for (const promo of observed.promos) {
-    if (promo !== matchingPromo)
+    if (promo !== matchingPromo && !onStaleCoupon(promo)) {
       actions.push({ kind: 'deactivatePromo', promo });
+    }
   }
   if (early !== undefined && matchingPromo === undefined) {
     actions.push({
@@ -112,6 +132,11 @@ export function plan(desired: Desired, observed: Observed): Action[] {
   const superseded = ours.filter((l) => !current.includes(l));
   const activeCurrent = current.filter((l) => l.active).sort(oldestFirst);
   const [primary, ...extras] = activeCurrent;
+  const hasPlacesLeft = (l: ObservedLink) =>
+    l.limit === null || l.count < l.limit;
+  const [switchedOff] = current
+    .filter((l) => !l.active && hasPlacesLeft(l))
+    .sort(oldestFirst);
 
   for (const link of superseded.filter((l) => l.active)) {
     actions.push({ kind: 'deactivateLink', link });
@@ -121,6 +146,12 @@ export function plan(desired: Desired, observed: Observed): Action[] {
     if (Object.keys(changes).length > 0) {
       actions.push({ kind: 'updateLink', id: primary.id, changes });
     }
+  } else if (switchedOff !== undefined) {
+    actions.push({
+      kind: 'updateLink',
+      id: switchedOff.id,
+      changes: { ...linkDrift(desired, switchedOff), active: true },
+    });
   } else if (current.length === 0) {
     const carried = superseded.reduce((sum, l) => sum + l.count, 0);
     const limit = want.limit - carried;

@@ -21,7 +21,9 @@
     "check:checks": "node scripts/check-the-checks.mjs",
     "check:gates": "node scripts/check-the-gates.mjs gates",
     "check:phones": "node scripts/check-the-gates.mjs phones",
+    "sabotage": "node scripts/sabotage.mjs",
     "test:unit": "vitest run",
+    "test:contract:sandbox": "vitest run --config vitest.contract.config.ts",
     "test:e2e": "playwright test",
     "test": "npm run test:unit && npm run test:e2e",
     "test:mutation": "node scripts/mutation-gate.mjs",
@@ -34,7 +36,8 @@
     "doctor": "node scripts/doctor.mjs",
     "stripe:sync": "node scripts/stripe-sync.mjs",
     "audit": "better-npm-audit audit --level high --filter-table --require-notes --require-expiry --max-expiry-days 30",
-    "lighthouse": "node scripts/lighthouse.mjs"
+    "lighthouse": "node scripts/lighthouse.mjs",
+    "stripe:verify": "node scripts/stripe-sync.mjs --check"
   },
   "dependencies": {
     "@astrojs/cloudflare": "15.0.0",

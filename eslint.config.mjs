@@ -170,6 +170,7 @@ const appVariableFiles = [
   'scripts/gates.mjs',
   'scripts/lighthouse-variance.mjs',
   'scripts/lighthouse.mjs',
+  'scripts/lib/scratch-copy.mjs',
   'scripts/media.mjs',
   'scripts/scratch-tmp.mjs',
 ];
@@ -376,7 +377,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['tests/unit/**/*.test.ts'],
+    files: ['tests/unit/**/*.test.ts', 'tests/contract/**/*.ts'],
     extends: [vitest.configs.recommended],
     plugins: { vitest },
     rules: {

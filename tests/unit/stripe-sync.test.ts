@@ -34,6 +34,7 @@ describe('a fresh account', () => {
       {
         id: 'workshop-beginner-heels-workshop',
         name: 'Beginner Heels Workshop',
+        active: true,
       },
     );
     expect(price).toMatchObject({

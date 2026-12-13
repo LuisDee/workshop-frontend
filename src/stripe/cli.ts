@@ -10,9 +10,10 @@ import {
 } from '../lib/content-schema';
 import { apply, observe } from './apply';
 import { buyUrl, desiredFrom } from './desired';
-import type { StripeGateway } from './gateway';
+import { driftOf } from './drift';
+import { readOnly, type StripeGateway } from './gateway';
 import { plan } from './plan';
-import { renderPlan } from './render';
+import { renderDrift, renderPlan } from './render';
 
 export interface RunOptions {
   readonly argv: readonly string[];
@@ -24,6 +25,7 @@ export interface RunOptions {
 
 interface Flags {
   readonly apply: boolean;
+  readonly check: boolean;
   readonly live: boolean;
   readonly siteUrl: string;
 }
@@ -31,10 +33,12 @@ interface Flags {
 function parseFlags(argv: readonly string[]): Flags {
   let siteUrl = 'http://localhost:4321';
   let applyFlag = false;
+  let check = false;
   let live = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--apply') applyFlag = true;
+    else if (arg === '--check') check = true;
     else if (arg === '--live') live = true;
     else if (arg === '--site-url') {
       const value = argv[i + 1];
@@ -45,7 +49,10 @@ function parseFlags(argv: readonly string[]): Flags {
       throw new Error(`unknown flag ${String(arg)}`);
     }
   }
-  return { apply: applyFlag, live, siteUrl };
+  if (applyFlag && check) {
+    throw new Error('--check and --apply cannot be used together');
+  }
+  return { apply: applyFlag, check, live, siteUrl };
 }
 
 export function loadWorkshops(dir: string): Workshop[] {
@@ -65,8 +72,13 @@ export function loadWorkshops(dir: string): Workshop[] {
   return workshops;
 }
 
+export interface Outcome {
+  readonly writeCalls: number;
+  readonly drifted: number;
+}
+
 /** The only way out of a run: every line and every error passes through scrubKeys. */
-export function run(options: RunOptions): Promise<{ writeCalls: number }> {
+export function run(options: RunOptions): Promise<Outcome> {
   const secret = options.env.STRIPE_SECRET_KEY;
   const refuse = (error: unknown): never => {
     throw new Error(
@@ -81,10 +93,7 @@ export function run(options: RunOptions): Promise<{ writeCalls: number }> {
   }).catch(refuse);
 }
 
-async function runUnscrubbed(
-  options: RunOptions,
-): Promise<{ writeCalls: number }> {
-  const { out } = options;
+async function connect(options: RunOptions) {
   const flags = parseFlags(options.argv);
   const config = parseEnvironment(options.env);
   const { environment } = config;
@@ -104,12 +113,41 @@ async function runUnscrubbed(
 
   const gateway = options.createGateway(config.stripeSecretKey);
   const writesBefore = gateway.writeCalls;
-  const account = await gateway.account();
+  const account = await readOnly(gateway).account();
   if (account.id !== pinned) {
     throw new Error(
       `the key belongs to ${account.id}, but ${environment} is pinned to ${String(pinned)}`,
     );
   }
+  return { flags, environment, workshops, gateway, writesBefore, account };
+}
+
+async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
+  const { out } = options;
+  const { flags, environment, workshops, gateway, writesBefore, account } =
+    await connect(options);
+
+  if (flags.check) {
+    const reader = readOnly(gateway);
+    out(`stripe:verify  env=${environment}  account=${account.id}`);
+    let drifted = 0;
+    for (const workshop of workshops) {
+      const desired = desiredFrom(workshop, flags.siteUrl);
+      out(`\nworkshop ${workshop.slug}`);
+      const observed = await observe(reader, desired);
+      const drifts = driftOf(plan(desired, observed), observed, desired);
+      if (drifts.length === 0) out('  in sync');
+      for (const line of drifts) out(`  ${renderDrift(line)}`);
+      drifted += drifts.length;
+    }
+    out(
+      drifted === 0
+        ? '\nin sync'
+        : `\ndrift: ${String(drifted)} ${drifted === 1 ? 'field differs' : 'fields differ'} from the workshop file`,
+    );
+    return { writeCalls: gateway.writeCalls - writesBefore, drifted };
+  }
+
   out(
     `stripe:sync ${flags.apply ? 'apply' : 'dry run'}  env=${environment}  account=${account.id}`,
   );
@@ -136,5 +174,5 @@ async function runUnscrubbed(
   }
   const writeCalls = gateway.writeCalls - writesBefore;
   out(`\nwrite calls: ${String(writeCalls)}`);
-  return { writeCalls };
+  return { writeCalls, drifted: 0 };
 }

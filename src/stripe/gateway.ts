@@ -4,6 +4,7 @@ import type {
   ObservedCoupon,
   ObservedLink,
   ObservedPrice,
+  ObservedProduct,
   ObservedPromo,
 } from './model';
 
@@ -15,9 +16,12 @@ export interface NewLink extends LinkSettings {
 export interface StripeGateway {
   readonly writeCalls: number;
   account(): Promise<{ id: string }>;
-  getProduct(id: string): Promise<{ id: string; name: string } | undefined>;
+  getProduct(id: string): Promise<ObservedProduct | undefined>;
   createProduct(input: { id: string; name: string }): Promise<{ id: string }>;
-  updateProduct(id: string, input: { name: string }): Promise<void>;
+  updateProduct(
+    id: string,
+    input: { name: string; active: boolean },
+  ): Promise<void>;
   listPrices(filter: {
     product?: string;
     lookupKey?: string;
@@ -41,6 +45,7 @@ export interface StripeGateway {
     currency: string;
     redeemBy: number;
   }): Promise<{ id: string }>;
+  deleteCoupon(id: string): Promise<void>;
   listActivePromoCodes(): Promise<ObservedPromo[]>;
   createPromoCode(input: {
     code: string;
@@ -49,6 +54,27 @@ export interface StripeGateway {
     workshop: string;
   }): Promise<{ id: string }>;
   deactivatePromoCode(id: string): Promise<void>;
+}
+
+export type ReadGateway = Pick<
+  StripeGateway,
+  | 'account'
+  | 'getProduct'
+  | 'listPrices'
+  | 'listLinks'
+  | 'getCoupon'
+  | 'listActivePromoCodes'
+>;
+
+export function readOnly(gateway: StripeGateway): ReadGateway {
+  return {
+    account: () => gateway.account(),
+    getProduct: (id) => gateway.getProduct(id),
+    listPrices: (filter) => gateway.listPrices(filter),
+    listLinks: () => gateway.listLinks(),
+    getCoupon: (id) => gateway.getCoupon(id),
+    listActivePromoCodes: () => gateway.listActivePromoCodes(),
+  };
 }
 
 export class StripePermissionDenied extends Error {
