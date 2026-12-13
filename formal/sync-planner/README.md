@@ -11,7 +11,8 @@ Leg A is the TLA+ model in this folder. Leg B (`harness.test.ts`, `variants.mjs`
 | `SyncPlanner.tla` | The model. Init is every state in the bounded space. |
 | `real.cfg` | The planner as written. Must pass. |
 | `v1-open-before-close.cfg` ... `v7-early-left-open.cfg` | One planted bug each. Each must break exactly the rule named below. |
-| `race.cfg` | The real planner with one sale allowed while a run is in flight. It must break P4 (open finding, below). |
+| `race.cfg` | The real planner with one sale allowed while a run is in flight. Must pass. |
+| `race-no-reobserve.cfg` | The same, with `ReObserve = FALSE` (the plan applied in one pass). It must break P4. |
 | `view.mjs` | Plain-English labels for `statechart`. |
 
 ## Properties
@@ -59,7 +60,8 @@ Line numbers are not kept here. Search for the name.
 | `DeactivateLink`, `SetLimit`, `CreateLink` | `apply.ts` `deactivateLink`, `updateLink`, `createLink`. `SetLimit` closes a link whose count reaches the new limit, which Stripe does (measured, task 6.15) |
 | `DeactivatePrice` | `apply.ts` `deactivatePrice` |
 | `Tick` (the clock passes the cut-off at any moment) | `now` in `desiredFrom` |
-| `Sell` (a buyer completes while a run is in flight; Stripe closes the link at its limit) | none; `race.cfg` only |
+| `Sell` (a buyer completes while a run is in flight; Stripe closes the link at its limit) | none; the `race` cfg files only |
+| `ReObserveStep` (after the closing steps, read the account and plan again) | `apply.ts` `sync`, `plan.ts` `closingSteps` |
 | `Crash` (the run stops after any write, plan dropped) | `fake.ts` `crashAfter` |
 | `Finish` | `apply.ts`, `cli.ts` |
 | `Rest` | none; the end state, so TLC does not report a deadlock |
@@ -81,18 +83,18 @@ Not modelled:
 
 - Product creation and rename, promotion codes.
 - Drift fields other than the limit (redirect URL, inactive message, payment methods, automatic tax, quantity, waiver).
-- The sale of a link during a run, except in `race.cfg`.
+- The sale of a link during a run, except in the `race` cfg files. A sale on a link already deactivated, before Stripe sees the deactivation, is not modelled.
 - Stripe-side races, retries, and anything another writer does between observe and apply.
 - More than 2 prices or 2 links at the start, or a pool above 3.
 
 ## Findings about the real code
 
-**Open, money.** A sale that lands between observe and the write that closes or lowers a link can leave more sellable
-places than the pool. `race.cfg` finds the shortest case: a superseded standard link with its last place open is closed by the
-plan, a buyer takes that place first, and the new standard link is created with a limit worked out before the sale. Two
-places are then sold and a third can be sold. The window is the time between `observe` and the first lowering write, a
-second or so, and the excess is the number of sales in it. A fix is outside the planner's pure functions: after the lowering
-writes, observe again and plan again before any raise. `P4_ShareHolds` is checked without a sale in flight in `real.cfg`.
+**Closed, money.** A sale that landed between observe and the write that closes or lowers a link could leave more
+sellable places than the pool. `race-no-reobserve.cfg` finds the shortest case: a superseded standard link with its last
+place open is closed by the plan, a buyer takes that place first, and the new standard link is created with a limit worked
+out before the sale. Two places are then sold and a third can be sold. `sync` now runs the closing steps first, reads the
+account again and plans again; `race.cfg` passes `P4_ShareHolds` with one sale in flight, and `tests/unit/stripe-race.test.ts`
+injects the sale into the fake. What remains is outside the model: a session already open on a link being deactivated.
 
 ## Run it
 

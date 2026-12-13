@@ -158,13 +158,22 @@ try {
   }
 
   const race = await tlc('race');
-  const raceBroken = [...race.output.matchAll(/Invariant (\w+) is violated/g)]
+  check(
+    'model, sale during run',
+    race.status === 0 && race.output.includes('No error has been found'),
+    'passes with one sale in flight',
+  );
+
+  const unobserved = await tlc('race-no-reobserve');
+  const unobservedBroken = [
+    ...unobserved.output.matchAll(/Invariant (\w+) is violated/g),
+  ]
     .map((m) => m[1])
     .join(',');
   check(
-    'model, known race',
-    raceBroken === 'P4_ShareHolds',
-    `a sale between observe and the lowering write breaks ${raceBroken || 'nothing'}, expected P4_ShareHolds (open finding, README)`,
+    'model, no re-observe',
+    unobservedBroken === 'P4_ShareHolds',
+    `a sale between observe and the lowering write breaks ${unobservedBroken || 'nothing'} when the plan is not read again, expected P4_ShareHolds`,
   );
 
   const code = await harness(undefined);

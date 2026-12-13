@@ -26,7 +26,7 @@ It takes about 2 minutes. `--quick` skips the seven patched copies of the real c
 
 It passes only when every line says `ok` (seventeen lines, ten with `--quick`):
 
-- The model (`formal/sync-planner/SyncPlanner.tla`, TLC) passes on the real order, each of seven planted bugs (`v1` to `v7` cfg files) breaks exactly the rule named for it, and `race.cfg` still finds the open sale-during-sync finding in the README.
+- The model (`formal/sync-planner/SyncPlanner.tla`, TLC) passes on the real order and with one sale in flight (`race.cfg`), each of seven planted bugs (`v1` to `v7` cfg files) breaks exactly the rule named for it, and `race-no-reobserve.cfg` (plan applied in one pass) breaks P4.
 - The real code, run against `FakeStripe` for every state in the bound with a crash after every write (`formal/sync-planner/harness.test.ts`), passes. Then seven patched copies of `src/` (`variants.mjs`) each fail exactly the rules named for them.
 
 A check that never failed proves nothing, so the failures are part of a pass. If a variant stops failing, the check went blind. Do not delete the variant.

@@ -14,6 +14,7 @@ CONSTANTS
     PinCheck,       \* TRUE (real) | FALSE (V5)
     LowerLimits,
     CloseDeadTier,
+    ReObserve,      \* TRUE (real) | FALSE (V8)
     MaxCrashes,
     MaxSells
 
@@ -22,7 +23,7 @@ VARIABLES
     links,
     keyAccount,     \* "pinned" | "other"
     plan,           \* actions the running run still has to apply
-    phase,          \* "idle" | "running" | "done" | "failed" | "aborted"
+    phase,          \* "idle" | "closing" | "running" | "done" | "failed" | "aborted"
     crashes,        \* how many runs have died so far
     sells,
     late,
@@ -133,6 +134,17 @@ PlanFor(ps, ls, lateNow) ==
        THEN priceSteps \o linkSteps \o priceClose
        ELSE priceClose \o priceSteps \o linkSteps
 
+IsLowering(s) == s.k \in {"deactivateLink", "setLimit"} /\ s.d < 0
+
+(* sync() in apply.ts: the steps up to the last one that closes or lowers a link. *)
+ClosingSteps(p) ==
+    LET idx == {i \in DOMAIN p : IsLowering(p[i])}
+    IN IF idx = {} THEN <<>>
+       ELSE SubSeq(p, 1, CHOOSE m \in idx : \A i \in idx : m >= i)
+
+Scheduled(p) == IF ReObserve /\ ClosingSteps(p) # <<>> THEN ClosingSteps(p) ELSE p
+PhaseOf(p) == IF ReObserve /\ ClosingSteps(p) # <<>> THEN "closing" ELSE "running"
+
 Converged(lateNow) ==
     /\ \A t \in Tiers :
         LET ap == {i \in DOMAIN prices : prices[i].act /\ prices[i].t = t}
@@ -188,8 +200,8 @@ Observe ==
     /\ IF PinCheck /\ keyAccount = "other"
        THEN /\ phase' = "aborted"
             /\ plan' = <<>>
-       ELSE /\ phase' = "running"
-            /\ plan' = PlanFor(prices, links, late)
+       ELSE /\ phase' = PhaseOf(PlanFor(prices, links, late))
+            /\ plan' = Scheduled(PlanFor(prices, links, late))
     /\ plannedLate' = late
     /\ stale' = FALSE
     /\ UNCHANGED <<prices, links, keyAccount, crashes, sells, late, writes, g2a, g2b, g4>>
@@ -200,8 +212,17 @@ Tick ==
     /\ UNCHANGED <<prices, links, keyAccount, plan, phase, crashes, sells,
                    plannedLate, stale, writes, g2a, g2b, g4>>
 
+(* sync() in apply.ts: after the closing steps, read the account again and plan again. *)
+ReObserveStep ==
+    /\ phase = "closing" /\ plan = <<>>
+    /\ phase' = PhaseOf(PlanFor(prices, links, late))
+    /\ plan' = Scheduled(PlanFor(prices, links, late))
+    /\ plannedLate' = late
+    /\ stale' = FALSE
+    /\ UNCHANGED <<prices, links, keyAccount, crashes, sells, late, writes, g2a, g2b, g4>>
+
 Sell ==
-    /\ phase = "running"
+    /\ phase \in {"running", "closing"}
     /\ sells < MaxSells
     /\ \E j \in DOMAIN links :
         /\ links[j].act /\ links[j].cnt < links[j].lim
@@ -212,7 +233,7 @@ Sell ==
     /\ UNCHANGED <<prices, keyAccount, plan, phase, crashes, late, plannedLate,
                    writes, g2a, g2b, g4>>
 
-Next0 == /\ phase = "running" /\ plan # <<>>
+Next0 == /\ phase \in {"running", "closing"} /\ plan # <<>>
 
 CreatePrice ==
     /\ Next0 /\ Head(plan).k = "createPrice"
@@ -289,7 +310,7 @@ Rest ==
     /\ UNCHANGED vars
 
 Next ==
-    \/ Observe \/ Tick \/ Sell
+    \/ Observe \/ ReObserveStep \/ Tick \/ Sell
     \/ CreatePrice \/ DeactivateLink \/ CreateLink \/ SetLimit \/ DeactivatePrice
     \/ Crash \/ Finish \/ Rest
 

@@ -52,7 +52,7 @@ const transfer = lines(
 
 const deadTier = '    if (spec === undefined || share[tier] === 0) {';
 
-const updateDelta = '        return after - open(link, capacity);';
+const updateDelta = '      return after - open(link, capacity);';
 
 const pinCheck = lines(
   '  if (account.id !== pinned) {',
@@ -120,7 +120,7 @@ export const VARIANTS = [
     id: 'v6-raise-before-lower',
     file: 'stripe/plan.ts',
     find: updateDelta,
-    replace: '        return 0;',
+    replace: '      return 0;',
     model: 'P4',
     breaks: ['P4'],
   },
