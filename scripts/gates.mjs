@@ -90,7 +90,10 @@ function flakeShards() {
   if (gate === undefined || !hasWork(gate)) return {};
   try {
     return { flake: shardCount(flakeRuns(changedTestFiles(BASE))) };
-  } catch {
+  } catch (error) {
+    console.error(
+      `sized-matrix: could not size the flake gate, using one job\n${error instanceof Error ? error.message : String(error)}`,
+    );
     return {};
   }
 }
