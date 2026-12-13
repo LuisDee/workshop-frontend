@@ -5,11 +5,14 @@ import '../styles/e4.css';
 import { APP_ENV, SOURCE_DATE_EPOCH } from 'astro:env/server';
 import { getCollection, getEntry } from 'astro:content';
 import Contact from '../components/Contact.astro';
+import WorkshopBlock from '../components/WorkshopBlock.astro';
 import Layout from '../layouts/Layout.astro';
 import { assertUniqueSlugs } from '../lib/content-schema';
+import { unknownPlaces } from '../lib/availability';
 import { buildClock } from '../lib/clock';
 import { formatPrice, priceAt } from '../lib/price';
 import { eventJsonLd, headTags, serializeJsonLd } from '../lib/seo';
+import { workshopBlockView } from '../lib/workshop-block';
 import { booking, payments } from '../ports';
 
 const entries = await getCollection('workshops');
@@ -32,26 +35,15 @@ const seo = {
   now: buildClock(SOURCE_DATE_EPOCH, new Date()),
 };
 const head = headTags(seo);
+const view = workshopBlockView(workshop, unknownPlaces, seo.now);
 const buyHref = await payments.checkoutUrl(workshop.slug);
 const availabilityUrl = payments.availabilityUrl(workshop.slug);
+const pillPrice = formatPrice(
+  priceAt(workshop, seo.now).amount,
+  workshop.currency,
+);
 const zone = workshop.start.zone;
-const day = new Intl.DateTimeFormat('en-US', {
-  timeZone: zone,
-  dateStyle: 'full',
-});
-const clock = new Intl.DateTimeFormat('en-US', {
-  timeZone: zone,
-  timeStyle: 'short',
-});
 const at = (epoch: number) => new Date(epoch * 1000);
-const price = (minorUnits: number) =>
-  formatPrice(minorUnits, workshop.currency);
-const when = `${day.format(at(workshop.start.epoch))}, ${clock.format(at(workshop.start.epoch))} to ${clock.format(at(workshop.end.epoch))} (${zone})`;
-const earlyBird = workshop.earlyBird;
-const early =
-  earlyBird && priceAt(workshop, seo.now).tier === 'early'
-    ? `Early bird ${price(earlyBird.price)} until ${day.format(at(earlyBird.deadline.epoch))}, ${clock.format(at(earlyBird.deadline.epoch))}`
-    : undefined;
 
 const ordinals = { one: 'st', two: 'nd', few: 'rd', other: 'th' } as const;
 const ordinal = new Intl.PluralRules('en-US', { type: 'ordinal' });
@@ -82,11 +74,6 @@ const hosts = new Intl.ListFormat('en-US', { type: 'conjunction' }).format(
   workshop.hosts,
 );
 const hostsAmp = workshop.hosts.join(' & ');
-const now = priceAt(workshop, seo.now);
-const deadline =
-  earlyBird && now.tier === 'early'
-    ? pieces(earlyBird.deadline.epoch, 'long')
-    : null;
 const steps = workshop.whatToExpect;
 const cards = [
   'Foundation + technique',
@@ -115,12 +102,6 @@ const cards = [
       set:html={serializeJsonLd(eventJsonLd(seo))}
     />
   </Fragment>
-  <a class="pill" data-testid="buy-link" data-pill href={buyHref}>
-    <span class="glass pill__face">
-      Buy now <small>{price(now.amount)}</small>
-    </span>
-  </a>
-
   <section class="hero" data-scene="hero-parallax">
     <div class="reel" aria-hidden="true">
       <div data-reel>
@@ -144,7 +125,9 @@ const cards = [
     <div class="scrim"></div>
     <div class="titleblock">
       <p class="date">{dateShort}</p>
-      <h1 class="disp">{workshop.title}</h1>
+      <h1 class="disp" id="workshop-title" data-testid="workshop-title">
+        {workshop.title}
+      </h1>
       <p class="hosts">{hostsAmp}</p>
       <ul class="cards">
         {cards.map((card): astroHTML.JSX.Element => (
@@ -180,55 +163,29 @@ const cards = [
             stroke-linecap="round"
             aria-hidden="true"
           >
-            <circle cx="12" cy="12" r="9"></circle>
-            <path d="M12 7v5l3 2"></path>
-          </svg>
-          {clock.format(at(workshop.start.epoch))} -{' '}
-          {clock.format(at(workshop.end.epoch))}
-        </span>
-        <span>
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
             <rect x="3.5" y="5" width="17" height="15.5" rx="3"></rect>
             <path d="M3.5 10h17M8 3v4M16 3v4"></path>
           </svg>
           {dateYear}
         </span>
       </p>
-      <p
-        class="fine"
-        data-rise
-        data-testid="availability"
-        data-state="limited"
-        data-availability-url={availabilityUrl}
-      >
-        Limited places
-      </p>
-      <p class="price" data-rise>
-        {earlyBird && deadline ? (
-          <>
-            <b>{price(earlyBird.price)}</b> early bird until {deadline.day}{' '}
-            {deadline.month}, then {price(workshop.price)}.
-          </>
-        ) : (
-          <b>{price(workshop.price)}</b>
-        )}{' '}
-        {workshop.venue.name}.
-      </p>
-      <p class="fine" data-rise>
-        <time datetime={workshop.start.at}>{when}</time>
-      </p>
-      {early && (
-        <p class="fine" data-rise>
-          {early}
-        </p>
-      )}
+      <WorkshopBlock view={view} showTitle={false}>
+        <Fragment slot="buy">
+          <a class="pill" data-testid="buy-link" data-pill href={buyHref}>
+            <span class="glass pill__face">
+              Buy now <small>{pillPrice}</small>
+            </span>
+          </a>
+          <p
+            class="fine"
+            data-testid="availability"
+            data-state="limited"
+            data-availability-url={availabilityUrl}
+          >
+            Limited places
+          </p>
+        </Fragment>
+      </WorkshopBlock>
     </div>
   </section>
 

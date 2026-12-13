@@ -105,6 +105,7 @@ jobs:
       - name: Run the gate
         if: steps.work.outputs.has_work == 'true'
         env:
+          GATES_FULL: '1'
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_TITLE: ${{ github.event.pull_request.title }}
