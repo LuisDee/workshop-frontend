@@ -7,7 +7,8 @@
   "mutate": [
     "src/lib/**/*.ts",
     "src/stripe/{desired,plan,render,apply}.ts",
-    "src/availability/read.ts"
+    "src/availability/read.ts",
+    "src/availability/handler.ts"
   ],
   "reporters": ["clear-text", "html", "json"],
   "htmlReporter": {
