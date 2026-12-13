@@ -15,19 +15,32 @@ any that exist.
 `after_completion`. It has no expiry or schedule field. So Stripe cannot end the early link by itself. A job must.
 
 **What ends the early link.** The sync takes `now`. After `earlyBird.deadline` the desired state has no early link, so
-the plan deactivates the early link and its price. The `inactive_message` of the early link reads "This early-bird link is
-closed. See the workshop page for the current price and places." (true after the cut-off and when the link is full).
-Whether a hand-deactivated link shows that message is
-unconfirmed and is checked in the sandbox (evidence `docs/evidence/6.15/`).
+the plan deactivates the early link and its price. The `inactive_message` of the early link reads "This early-bird link
+is closed. See the workshop page for the current price and places." It is true for both ways the link can close, the
+cut-off and a full pool. **Confirmed in the sandbox (task 6.15, `docs/evidence/6.15/`, cases C3 and C4):** a deactivated
+Payment Link answers HTTP 200 with no pay form, and the page shows the link's own `inactive_message`. The same page
+shows when the link closes because it is full (B4, D4).
 
-**What runs it.** `.github/workflows/cutoff-sync.yml`, a GitHub Actions `schedule` every 10 minutes (not on minute 0),
-plus `workflow_dispatch`. It runs `npm run stripe:sync -- --apply`, then `npm run stripe:verify`, then rebuilds and
-deploys the page. The key is the restricted sync key in the Actions secret `STRIPE_SECRET_KEY`. No key is on a laptop.
-Until a live account is pinned in `src/env/guard.ts` the job runs against the sandbox only.
+**What runs it.** `.github/workflows/cutoff-sync.yml`, a GitHub Actions `schedule` at minutes 7, 17, 27, 37, 47 and 57
+(not on minute 0, where GitHub documents the heaviest delay), plus `workflow_dispatch`. It runs `npm ci`,
+`npm run stripe:sync -- --apply`, `npm run stripe:verify`, then `npm run build`. The key is the restricted sync key in
+the Actions secret `STRIPE_SECRET_KEY`. No key is on a laptop. The job sets `APP_ENV=development`, because production
+has no pinned account in `src/env/guard.ts` and the sync refuses an unpinned environment. Until the owner pins a live
+account the job runs against the sandbox only. At launch the job changes to `APP_ENV=production` and
+`stripe:sync -- --apply --live`, with a live restricted key in the secret. `tests/unit/cutoff-workflow.test.ts` parses
+the file: the schedule, no key in the file, the secret reference, pinned action hashes, and `verify` after `apply`
+after `npm ci`.
+
+**Not done: the deploy.** The repository has no deploy workflow, and `docs/decisions/hosting.md` says the first deploy
+is not made yet. So the job stops at the build. For the early link this changes nothing, because Stripe holds the truth
+and the dead link is dead whatever the page says. For the page, the server HTML keeps the early link after the cut-off
+until a deploy runs. What is missing: a deploy step after the build (`cf deploy` for the Cloudflare Worker), the
+secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the repository, and the Worker created in the account.
+The build in the job proves the page still builds against the current content, nothing more.
 
 **Worst case, stated.** GitHub documents that scheduled runs can be delayed under load and dropped, and publishes no
-punctuality figure. So after the cut-off a buyer holding the early address can still pay the early price until the
-first run that succeeds. In the normal case that is under 10 minutes. If runs are dropped or the job is red, it is
+punctuality figure. **Measured (C0):** after the deadline and before the next successful run the early address still
+opens a payable page at 50.00. In the normal case that is under 10 minutes. If runs are dropped or the job is red, it is
 until someone fixes the job. A failed sync or a failed verify turns the job red and GitHub emails the repository
 owner. Task 8.5's canary also fails when an early link is active after the deadline. Money at risk per early sale after
 the cut-off is the price difference, 15.00 USD. Nothing is oversold, because the capacity rule below holds with no
@@ -36,18 +49,33 @@ clock.
 **The page.** The page is static. The server HTML states both prices and the deadline in a sentence that stays true
 after it. Before the deadline the buy control is the early link, after it the standard link, both plain `<a href>`
 (rule 1, no script). A build before the cut-off holds the early link. If the page is stale after the cut-off the
-buyer reaches the dead early link and its message, never a lower price than the page promised. The job rebuilds and
-deploys after each sync, so the HTML switches at the first successful run. Correctness lives in Stripe, not in the
-rebuild.
+buyer reaches the dead early link and its message, never a lower price than the page promised. Once a deploy step exists
+the job rebuilds and deploys after each sync, so the HTML switches at the first successful run. Correctness lives in
+Stripe, not in the rebuild.
 
 **One pool of 50.** A link's limit counts only its own sessions. Let `sold` be the sum of `count` over every link of
 the workshop, active or not, and `R = capacity - sold`. Each active link gets `limit = its own count + share`, and the
-shares sum to `R`. Before the cut-off the standard link gets a share of 1 when `R` is 2 or more and 0 when `R` is 1 or 0, and the early
-link gets the rest, so the last place sells at the early price the page promises. After the cut-off the standard link gets `R`. So the limits never sum above `capacity` whatever the clock or the
-order of events, and the sync never lowers a limit below `count`. This replaces `carried_sales`. When the sync changes
-two limits it lowers first and raises second, so a crash leaves the sum at or below `capacity`. The cost is that the
-early link can read full while the last place still sits on the standard link, until the next run gives it the early link. The availability
-endpoint sums both links and says sold out only when `sold >= capacity`.
+shares sum to `R`. Before the cut-off the standard link gets a share of 1 when `R >= 2` and 0 otherwise, and the early
+link gets the rest, so **the early link takes the last place**. After the cut-off the standard link gets `R`. A link
+with share 0 is deactivated. So the limits never sum above `capacity` whatever the clock or the order of events, and
+the sync never lowers a limit below `count`. This replaces `carried_sales`. When the sync changes two limits it lowers
+first and raises second, so a crash leaves the sum at or below `capacity`. The cost is that the early link can read
+full while a place sits on the standard link, until the next run moves it. The availability endpoint sums both links and
+says sold out only when `sold >= capacity`.
+
+**Measured in the sandbox (`docs/evidence/6.15/`).** Stripe accepts a limit equal to the count and closes the link in
+the same call (A3). Stripe closes a link when its count reaches its limit (A2b, B1b), and the sync reopens it when it
+has a share again (A4). Capacity 3: one standard sale, then a sync wrote the early limit 2 to 1 first and the standard
+limit 1 to 2 second (B2), then two buyers on the two links at once took the last two places: 3 paid sessions, never 4
+(B3, B5). Capacity 2: after one standard sale the standard link stayed shut and the last place sold on the early link at
+50.00 (D2, D3). A third buyer straight after the last sale did not complete (D3c). Seen twice in an earlier run
+(`logs/run2-limit-lag.txt`): Stripe can read `active: true` for a moment after count reaches limit, and a fresh page
+still showed a pay form then.
+
+**Open, found by the formal check (`formal/sync-planner/README.md`).** A sale that lands between `observe` and the
+write that closes or lowers a link can leave more sellable places than the pool, by the number of sales in that window,
+about a second. The limits are worked out from the counts read before the sale. A fix is to observe and plan again after
+the lowering writes and before any raise. Not fixed in this task.
 
 **Cut-off instant.** One content value, `earlyBird.deadline`, default 2026-12-31 23:59:59 Los Angeles time. The owner
 answers sheet Q36 (start or end of 1 January, Pacific) and the value changes in the file only.
