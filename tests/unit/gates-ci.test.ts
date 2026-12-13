@@ -157,6 +157,7 @@ test('the manifest lists every plan gate', () => {
       'flake',
       'audit',
       'lighthouse',
+      'sabotage',
     ]),
   );
 });

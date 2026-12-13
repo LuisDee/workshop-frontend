@@ -1,4 +1,20 @@
+import type { Locator } from '@playwright/test';
 import { test, expect } from './fixtures';
+
+function hiddenBy(locator: Locator) {
+  return locator.evaluate((element) => {
+    for (let node: Element | null = element; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (Number(style.opacity) < 1) {
+        return `opacity ${style.opacity} on <${node.tagName.toLowerCase()}>`;
+      }
+      if (style.clipPath !== 'none') {
+        return `clip-path ${style.clipPath} on <${node.tagName.toLowerCase()}>`;
+      }
+    }
+    return undefined;
+  });
+}
 
 test.describe('sample scene content without motion', () => {
   test.describe('javascript off', () => {
@@ -13,6 +29,13 @@ test.describe('sample scene content without motion', () => {
         page.getByText('The words stay put without it.'),
       ).toBeVisible();
       await expect(page.getByTestId('sample-bar')).toBeVisible();
+      for (const content of [
+        page.getByRole('heading', { name: 'Scroll scene' }),
+        page.getByText('The words stay put without it.'),
+        page.getByTestId('sample-bar'),
+      ]) {
+        expect(await hiddenBy(content)).toBeUndefined();
+      }
     });
   });
 
