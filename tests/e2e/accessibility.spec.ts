@@ -69,7 +69,8 @@ test.describe('every built page', () => {
     test(`${built.visit} has no accessibility violations (${built.file})`, async ({
       page,
     }) => {
-      await page.goto(built.visit);
+      const response = await page.goto(built.visit);
+      expect(response?.status()).toBe(built.status);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       expect(await pageProblems(page)).toEqual([]);
     });
