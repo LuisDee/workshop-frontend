@@ -398,3 +398,4 @@ test.describe('the availability line follows what the page may promise', () => {
     await expect(line(page)).toHaveText(leftText(capacity - 2));
   });
 });
+// probe

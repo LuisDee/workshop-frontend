@@ -169,3 +169,4 @@ test('the home page carries the same block with the buy link in its slot', async
     /^\$\d+\.\d{2} USD$/,
   );
 });
+// probe
