@@ -54,7 +54,7 @@ const reEscape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * @typedef {{
  *   id: string; group: string;
  *   expect: { payment: 'paid' | 'unpaid'; countDelta: 0 | 1; reachesThanks: boolean };
- *   note: string; shop?: string; cannot?: string; earlyPrice?: boolean;
+ *   note: string; shop?: string; cannot?: string;
  *   expectOpen?: boolean; byTime?: boolean;
  *   drive?: (k: Kit, shop: Shop | undefined, email: string, context: import('playwright').BrowserContext) => Promise<Drive>;
  * }} Spec
@@ -63,7 +63,7 @@ const reEscape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  *   workshop: import('../src/lib/content-schema').Workshop;
  *   want: import('../src/stripe/model').Desired;
  *   link: import('../src/stripe/model').ObservedLink;
- *   url: string; code: string | undefined;
+ *   url: string;
  * }} Shop
  * @typedef {{
  *   browser: import('playwright').Browser; stripe: Stripe;
@@ -72,7 +72,6 @@ const reEscape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  *   desired: typeof import('../src/stripe/desired');
  *   sessionsFor: (shop: Shop, email: string) => Promise<import('stripe').Stripe.Checkout.Session[]>;
  *   paidIntents: { id: string; thanks: string }[];
- *   waitUntil: (at: number) => Promise<void>;
  * }} Kit
  * @typedef {import('../src/stripe/matrix').Observed} Observed
  * @typedef {import('../src/stripe/matrix').Row} Row
@@ -403,22 +402,24 @@ const methodsOffered = async (k, shop, email, context) => {
   await page.goto(need(shop).url, { timeout: WAIT });
   await useUsd(page);
   const items = await accordionItems(page);
-  const extra = items.filter((i) => i !== 'card' && i !== 'cashapp');
+  const extra = items.filter(
+    (i) => i !== 'card' && i !== 'cashapp' && i !== 'link_instant_debit',
+  );
   return {
     saw: `US buyer, USD: accordion items: ${items.length === 0 ? 'none (card form only)' : items.join(', ')}`,
     finalUrl: page.url(),
     error:
       extra.length === 0
         ? null
-        : `methods offered besides card and Cash App Pay: ${extra.join(', ')}`,
+        : `methods offered besides card, Cash App Pay and Link's bank option: ${extra.join(', ')}`,
   };
 };
 
-const LINK_OWNER_STEP =
-  'Link is an account setting only the owner can change: in the Stripe Dashboard open Settings, Payment methods, Link, and turn Link off';
+const LINK_KEPT =
+  'owner keeps Link for now (2026-12-13) and turns it off later in the Dashboard under Settings, Payment methods, Link; the page shows Link as expected';
 
 /** @type {NonNullable<Spec['drive']>} */
-const linkHidden = async (k, shop, email, context) => {
+const linkOffered = async (k, shop, email, context) => {
   const page = await context.newPage();
   await page.goto(need(shop).url, { timeout: WAIT });
   await useUsd(page);
@@ -429,16 +430,17 @@ const linkHidden = async (k, shop, email, context) => {
     ...(button === undefined ? [] : [`express button "${button}"`]),
     ...(debit ? ['link_instant_debit accordion item'] : []),
   ];
+  const missing = [
+    ...(button === undefined ? ['Link express button'] : []),
+    ...(debit ? [] : ['link_instant_debit accordion item']),
+  ];
   return {
-    saw:
-      shown.length === 0
-        ? 'no Link express button, no link_instant_debit item'
-        : `Link still shown: ${shown.join(' and ')}`,
+    saw: `${shown.length === 0 ? 'Link not shown' : `Link shown: ${shown.join(' and ')}`}; ${LINK_KEPT}`,
     finalUrl: page.url(),
     error:
-      shown.length === 0
+      missing.length === 0
         ? null
-        : `Link is still shown (${shown.join(' and ')}). ${LINK_OWNER_STEP}`,
+        : `Link is not shown (missing: ${missing.join(' and ')}), so the owner's 2026-12-13 decision to keep Link has changed and this row's text is stale`,
   };
 };
 
@@ -459,22 +461,28 @@ const wechatNotOffered = async (k, shop, email, context) => {
 
 /** @type {NonNullable<Spec['drive']>} */
 const discountCodeBox = async (k, shop, email, context) => {
+  const s = need(shop);
   const page = await context.newPage();
-  await page.goto(need(shop).url, { timeout: WAIT });
+  await page.goto(s.url, { timeout: WAIT });
   await useUsd(page);
-  const box = await waitForText(page, /add promotion code/i, 5000);
-  const load = await totals(page);
-  const early = `$${((need(shop).workshop.earlyBird?.price ?? 0) / 100).toFixed(2)}`;
+  const box = await waitForText(page, /promotion code/i, 5000);
+  const field = await page
+    .locator('input[name=promotionCode], input[id*=promotion i]')
+    .count();
+  const text = await pageText(page);
+  const total = (/Total due\s*\n?\s*([^\n]*)/i.exec(text)?.[1] ?? '').trim();
+  const full = new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: s.workshop.currency,
+  }).format(s.workshop.price / 100);
   const problems = [
-    ...(box === undefined
-      ? ['no "Add promotion code" field is on the page']
-      : []),
-    ...(load.includes(early)
+    ...(box === undefined && field === 0
       ? []
-      : [`the checkout did not show ${early} at load`]),
+      : ['a promotion code control is on the page']),
+    ...(total === full ? [] : [`total due "${total}", expected ${full}`]),
   ];
   return {
-    saw: `promotion code field: ${box === undefined ? 'not on the page' : `"${box}"`}; at load: ${load}. With the box off the prefilled code gives no discount (measured 2026-12-13, total stayed 65.00), so the box has to stay on for the early-bird price`,
+    saw: `promotion code control: ${box === undefined && field === 0 ? 'not on the page' : `"${box ?? 'input field'}"`}; total due "${total}"`,
     finalUrl: page.url(),
     error: problems.length === 0 ? null : problems.join('; '),
   };
@@ -610,69 +618,6 @@ const deactivated = async (k, shop, email, context) => {
     saw: `link set active=false through the SDK; page: ${await snippet(page)}; card form present: ${form > 0 ? 'yes' : 'no'}`,
     finalUrl: page.url(),
     error: form > 0 ? 'a checkout form is offered on a deactivated link' : null,
-  };
-};
-
-/** @param {import('playwright').Page} page */
-async function totals(page) {
-  const text = await pageText(page);
-  const total =
-    /Total due\s*\n?\s*([^\n]*)/i.exec(text)?.[1] ?? 'no total line';
-  const code = /(This code (?:has expired|is invalid)\.?)/i.exec(text)?.[1];
-  const prices = [...text.matchAll(/[$£€]\s?\d+(?:,\d{3})*\.\d\d/g)]
-    .map((m) => m[0])
-    .slice(0, 6)
-    .join(' ');
-  return `total due "${total.trim()}"${code === undefined ? '' : `, "${code}"`}, amounts on page: ${prices}`;
-}
-
-/** @type {NonNullable<Spec['drive']>} */
-const earlyFuture = async (k, shop, email, context) => {
-  const s = need(shop);
-  const page = await context.newPage();
-  await page.goto(s.url, { timeout: WAIT });
-  await useUsd(page);
-  const load = await totals(page);
-  const early = `$${((shop.workshop.earlyBird?.price ?? 0) / 100).toFixed(2)}`;
-  await fillCard(page, CARD.visa, email);
-  await pressPay(page);
-  await expectThanks(page);
-  return {
-    saw: `at load: ${load}; paid with the prefilled code`,
-    finalUrl: page.url(),
-    error: load.includes(early)
-      ? null
-      : `the checkout did not show ${early} at load`,
-  };
-};
-
-/**
- * @param {boolean} openBefore
- * @returns {NonNullable<Spec['drive']>}
- */
-const timed = (openBefore) => async (k, shop, email, context) => {
-  const s = need(shop);
-  if (s.want.earlyBird === undefined) throw new Error('no early bird');
-  const deadline = s.want.earlyBird.redeemBy * 1000;
-  const page = await context.newPage();
-  if (!openBefore) await k.waitUntil(deadline + 3000);
-  await page.goto(s.url, { timeout: WAIT });
-  await page.waitForTimeout(2500);
-  const load = await totals(page);
-  if (openBefore) await k.waitUntil(deadline + 3000);
-  await fillCard(page, CARD.visa, email);
-  await pressPay(page);
-  await page.waitForTimeout(5000);
-  const first = page.url().includes('/thanks/')
-    ? 'went to /thanks/'
-    : await totals(page);
-  if (!page.url().includes('/thanks/')) {
-    await pressPay(page).catch(() => undefined);
-  }
-  await expectThanks(page);
-  return {
-    saw: `at load: ${load}; after the first pay press: ${first}; finished on /thanks/`,
-    finalUrl: page.url(),
   };
 };
 
@@ -894,7 +839,7 @@ const SPECS = [
     id: 'wechat-not-offered',
     group: 'payment methods',
     expect: UNPAID,
-    note: 'WeChat Pay is not offered: the main link pins payment_method_types to card and cashapp',
+    note: 'WeChat Pay is not offered: the main link pins payment_method_types to card and Cash App Pay',
     shop: 'main',
     expectOpen: true,
     byTime: true,
@@ -904,21 +849,21 @@ const SPECS = [
     id: 'methods-offered-us-usd',
     group: 'payment methods',
     expect: UNPAID,
-    note: 'a US buyer with the USD toggle is offered only card and Cash App Pay',
+    note: 'a US buyer with the USD toggle is offered only card, Cash App Pay and Link (link_instant_debit)',
     shop: 'main',
     expectOpen: true,
     byTime: true,
     drive: methodsOffered,
   },
   {
-    id: 'link-hidden',
+    id: 'link-offered',
     group: 'payment methods',
     expect: UNPAID,
-    note: 'no Link express button and no link_instant_debit item (owner turns Link off in the Dashboard)',
+    note: 'Link express button and bank option are shown: the owner keeps Link for now',
     shop: 'main',
     expectOpen: true,
     byTime: true,
-    drive: linkHidden,
+    drive: linkOffered,
   },
   {
     id: 'link-bank-debit',
@@ -926,14 +871,14 @@ const SPECS = [
     expect: PAID,
     note: 'Link instant bank debit',
     cannot:
-      'not offered once the owner turns Link off; today it still shows because Link is an account setting',
+      'Link sign-in rejects the sandbox test emails, so the bank test page is not reachable',
   },
   {
     id: 'discount-code-box',
-    group: 'early bird',
+    group: 'discount',
     expect: UNPAID,
-    note: 'the early-bird link shows the promotion code box, with the prefilled code applied and 50.00 due at load',
-    shop: 'early',
+    note: 'the checkout has no promotion code box and the full price is due',
+    shop: 'main',
     expectOpen: true,
     byTime: true,
     drive: discountCodeBox,
@@ -1045,29 +990,12 @@ const SPECS = [
     drive: noTermsBox,
   },
   {
-    id: 'early-bird-future',
-    group: 'early bird',
+    id: 'early-bird',
+    group: 'discount',
     expect: PAID,
-    note: 'deadline in the future, prefilled code',
-    shop: 'early',
-    earlyPrice: true,
-    drive: earlyFuture,
-  },
-  {
-    id: 'early-bird-expires-before-pay',
-    group: 'early bird',
-    expect: PAID,
-    note: 'checkout opened before the deadline, pay pressed after it',
-    shop: 'timed',
-    drive: timed(true),
-  },
-  {
-    id: 'early-bird-opened-after-deadline',
-    group: 'early bird',
-    expect: PAID,
-    note: 'link with the code opened after the deadline',
-    shop: 'timed',
-    drive: timed(false),
+    note: 'early-bird price on the main link',
+    cannot:
+      'the early bird becomes a second payment link in task 6.15, so it is not on the single USD 65 link; measured 2026-12-13: with the code box off a prefilled code gives no discount',
   },
   {
     id: 'sold-out',
@@ -1101,30 +1029,12 @@ const SPECS = [
   },
 ];
 
-/** @type {Record<string, { capacity: number; offset: number; early?: string }>} */
+/** @type {Record<string, { capacity: number; offset: number }>} */
 const SHOPS = {
   main: { capacity: 100, offset: 0 },
-  early: { capacity: 100, offset: 1, early: 'future' },
   soldout: { capacity: 1, offset: 2 },
   deact: { capacity: 100, offset: 3 },
-  timed: { capacity: 100, offset: 4, early: 'timed' },
 };
-
-/** @param {number} epochMs */
-function losAngeles(epochMs) {
-  return new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'America/Los_Angeles',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  })
-    .format(epochMs)
-    .replace(' ', 'T');
-}
 
 /**
  * @param {string} key
@@ -1154,21 +1064,6 @@ function shopFile(key, runId, template) {
     waiverRequired: false,
   };
   delete next.earlyBird;
-  const earlyPrice = /** @type {{ price: number }} */ (base.earlyBird).price;
-  if (spec.early === 'future') {
-    next.earlyBird = {
-      price: earlyPrice,
-      deadline: { at: '2026-12-31T23:59:59', zone: 'America/Los_Angeles' },
-    };
-  } else if (spec.early === 'timed') {
-    next.earlyBird = {
-      price: earlyPrice,
-      deadline: {
-        at: losAngeles(Date.now() + 4 * 60_000),
-        zone: 'America/Los_Angeles',
-      },
-    };
-  }
   return next;
 }
 
@@ -1191,7 +1086,6 @@ const scratch = {
   links: new Set(/** @type {string[]} */ ([])),
   prices: new Set(/** @type {string[]} */ ([])),
   products: new Set(/** @type {string[]} */ ([])),
-  codes: new Set(/** @type {string[]} */ ([])),
 };
 /** @type {Stripe | undefined} */
 let stripeClient;
@@ -1349,7 +1243,6 @@ try {
     const result = await runSync(shopDir);
     const [workshop] = files.loadWorkshops(shopDir);
     const want = desired.desiredFrom(workshop, APP);
-    if (want.earlyBird !== undefined) scratch.codes.add(want.earlyBird.code);
     const prices = await reader.listPrices({ lookupKey: want.price.lookupKey });
     for (const price of prices) scratch.prices.add(price.id);
     const ids = new Set(prices.map((p) => p.id));
@@ -1373,8 +1266,7 @@ try {
       workshop,
       want,
       link,
-      code: want.earlyBird?.code,
-      url: desired.buyUrl(link.url, want.earlyBird?.code),
+      url: link.url,
     });
   }
 
@@ -1406,10 +1298,6 @@ try {
     sessionsFor,
     shopErrors,
     paidIntents,
-    /** @param {number} at */
-    waitUntil: async (at) => {
-      while (Date.now() < at) await sleep(Math.min(5000, at - Date.now()));
-    },
   };
 
   /**
@@ -1457,10 +1345,7 @@ try {
       }
       if (session.payment_status === 'paid') {
         observed.saw += `; charged ${String(session.amount_total)} ${session.currency ?? 'no currency'}`;
-        const expected =
-          spec.earlyPrice === true
-            ? (shop.workshop.earlyBird?.price ?? shop.workshop.price)
-            : shop.workshop.price;
+        const expected = shop.workshop.price;
         if (session.amount_total !== expected) {
           errors.push(
             `amount_total ${String(session.amount_total)}, expected ${String(expected)}`,
@@ -1577,11 +1462,9 @@ try {
 
   try {
     for (const key of Object.keys(SHOPS)) {
-      if (key === 'timed') continue;
       if (selected.some((s) => s.shop === key)) await ensureShop(key);
     }
     for (const spec of selected) {
-      if (spec.shop === 'timed') await ensureShop('timed');
       const row = await runCase(spec);
       rows.set(row.id, row);
       writeOutputs();
@@ -1622,18 +1505,6 @@ try {
           .catch((/** @type {unknown} */ e) => {
             say(`could not archive price ${id}: ${message(e)}`);
           });
-      }
-      for (const code of scratch.codes) {
-        const found = await stripe.promotionCodes
-          .list({ code, active: true })
-          .catch(() => ({ data: [] }));
-        for (const promo of found.data) {
-          await stripe.promotionCodes
-            .update(promo.id, { active: false })
-            .catch((/** @type {unknown} */ e) => {
-              say(`could not deactivate code ${code}: ${message(e)}`);
-            });
-        }
       }
       for (const id of scratch.products) {
         await stripe.products
