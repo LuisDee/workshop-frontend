@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""One check for the overseer at each wake. Prints a short summary and what needs a decision.
+
+  fleet-check                 print the summary now, mark the board read, remember what was shown
+  fleet-check --wait [secs]   block until something new needs a decision (default 1500 s), then print; runs no model
+
+Exit codes: 0 nothing needs a decision, 10 something does, 20 a part of the check is broken (named on stderr).
+Panes come from panes.tsv and assignments.tsv in BOARD_DIR, posts from the board, session status from
+`claude agents --json`, token numbers and playbook gaps from comply.
+"""
+import dataclasses, importlib.machinery, importlib.util, json, os, subprocess, sys, time
+
+os.environ.setdefault("BOARD_AS", "Overseer")
+HERE = os.path.dirname(os.path.abspath(__file__))  # not realpath: the scripts are symlinked into the fleet home
+
+
+def load(name):
+    loader = importlib.machinery.SourceFileLoader(name, os.path.join(HERE, name))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader))
+    loader.exec_module(module)
+    return module
+
+
+comply, board = load("comply"), load("board")
+
+SESSION_STATUSES = {"busy": False, "waiting": True, "idle": True}  # harness status -> is the pane waiting for someone
+POST_ITEMS = ("done", "blocked", "ask")  # board post kinds that need the overseer; every other kind is only counted
+URGENT_POSTS = ("ask", "blocked")  # these end the wait's quiet period at once
+UNREAD_POST, IDLE, MISSING, WASTE = "unread-post", "idle", "missing", "waste"
+EXIT_NONE, EXIT_ITEMS, EXIT_BROKEN = 0, 10, 20
+POLL, SEEN, MISSING_SHOWN = 2, "fleet-check.seen", 3  # a done task can carry twenty MISSING lines: show a few, point at comply
+
+
+@dataclasses.dataclass(frozen=True)
+class Item:
+    kind: str
+    pane: str
+    task: str
+    key: str
+    text: str
+
+
+def urgent(item):
+    return item.kind == UNREAD_POST and item.text.split()[2] in URGENT_POSTS
+
+
+def post_kind(line):
+    return line.split()[2]
+
+
+def done_posted(board_rows, pane, job):
+    return any(r[1] == pane and r[3] == "done" and r[4] == job["task"] and r[0] >= job["since"] for r in board_rows)
+
+
+def session_of(sessions, worktree):
+    """The harness's view of the session in a worktree: (status, waitingFor), or None with no live session."""
+    here = [s for s in sessions if isinstance(s, dict) and str(s.get("cwd") or "").rstrip("/") == worktree.rstrip("/")]
+    for s in here:
+        if s.get("status") not in SESSION_STATUSES:
+            raise ValueError(f"unknown session status {s.get('status')!r} for {worktree}")
+    for status in SESSION_STATUSES:  # busy comes first: any busy session in the worktree means the pane is working
+        for s in here:
+            if s["status"] == status:
+                return status, s.get("waitingFor")
+    return None
+
+
+def compute_items(panes, jobs, board_rows, unread, live, stats):
+    """What needs the overseer, from inputs already collected. `live` is None when session status is unknown."""
+    items = []
+    for line in unread:
+        if post_kind(line) in POST_ITEMS:
+            parts = line.split()
+            items.append(Item(UNREAD_POST, parts[1].split(">")[0], parts[3].rstrip(":"), "post|" + line, line))
+    for name, _ in panes:
+        job = jobs.get(name)
+        if not job:
+            continue
+        task, finished = job["task"], done_posted(board_rows, name, job)
+        label = f"{name} task {task}"
+        if live is not None and not finished:
+            state = live.get(name)
+            if state is None:
+                items.append(Item(IDLE, name, task, f"idle|{name}|{task}", f"{label}: idle, no live session and no done posted"))
+            elif SESSION_STATUSES[state[0]]:
+                wait = f", waiting for: {state[1]}" if state[0] == "waiting" and state[1] else ""
+                items.append(Item(IDLE, name, task, f"idle|{name}|{task}", f"{label}: {state[0]}{wait}, no done posted"))
+        st = stats.get(name)
+        if not st:
+            continue
+        if finished:
+            for p in st["ev"]["hard"] + st["ev"]["missing"]:
+                items.append(Item(MISSING, name, task, f"missing|{name}|{task}|{p}", f"{label}: MISSING {p}"))
+        for flag in st["flags"]:
+            items.append(Item(WASTE, name, task, f"waste|{name}|{task}|{flag.split()[0]}", f"{label}: WASTE {flag}"))
+    return items
+
+
+def numbers(label, calls, read, peak):
+    return f"{label}: {calls} calls, {read / 1e6:.1f}M cached input read, context peak {peak // 1000}k"
+
+
+@dataclasses.dataclass
+class Collected:
+    lines: list
+    items: list
+    broken: list
+    board_end: int = None
+
+
+def read_sessions():
+    run = subprocess.run(["claude", "agents", "--json"], capture_output=True, text=True, timeout=60)
+    if run.returncode:
+        raise RuntimeError(f"claude agents --json exited {run.returncode}: {run.stderr.strip()[:200]}")
+    data = json.loads(run.stdout)
+    if not isinstance(data, list):
+        raise ValueError("claude agents --json did not print a list")
+    return data
+
+
+def overseer_transcript():
+    named = os.environ.get("OVERSEER_SESSION")
+    if named:
+        if not os.path.isfile(named):
+            raise FileNotFoundError(f"OVERSEER_SESSION names no file: {named}")
+        return named
+    files = comply.transcripts(comply.project_dir(os.path.expanduser("~")), False)
+    if not files:
+        raise FileNotFoundError("no transcript under the overseer's project folder; set OVERSEER_SESSION")
+    return max(files, key=os.path.getmtime)
+
+
+def collect():
+    broken = []
+
+    def step(component, fn, default):
+        try:
+            return fn()
+        except Exception as e:  # any failure is reported by name, and never hides the other steps
+            broken.append(f"{component}: {type(e).__name__}: {e}")
+            return default
+
+    panes = [(r[0], r[4]) for r in comply.rows("panes.tsv")]
+    jobs = {name: comply.assignment(name) for name, _ in panes}
+    rows = step("board", lambda: [l.rstrip("\n").split("\t", 5) for l in open(board.LOG) if l.strip()] if os.path.exists(board.LOG) else [], [])
+    unread, end = step("board unread", board.peek_unread, ([], None))
+    sessions = step("sessions", read_sessions, None)
+    live = step("sessions", lambda: None if sessions is None else {n: session_of(sessions, wt) for n, wt in panes}, None)
+    stats = {}
+    lines = []
+    for name, wt in panes:
+        job = jobs[name]
+        if not job:
+            lines.append(f"{name}: no assignment")
+            continue
+        stats[name] = step(f"stats {name}", lambda: comply.pane_stats(name, wt, job), None)
+        st = stats[name]
+        lines.append(numbers(f"{name} task {job['task']}", st["calls"], st["read"], st["peak"]) if st else f"{name} task {job['task']}: numbers unavailable")
+
+    def overseer():
+        path = overseer_transcript()
+        found, _, peak = comply.calls(path, "")
+        return numbers("OVERSEER session", len(found), comply.waste(path, "")[0], peak)
+
+    lines.append(step("overseer transcript", overseer, "OVERSEER session: numbers unavailable"))
+    other = sum(1 for l in unread if post_kind(l) not in POST_ITEMS)
+    if other:
+        lines.append(f"board: {other} other posts ({'/'.join(k for k in board.KINDS if k not in POST_ITEMS)}), see board tail")
+    items = compute_items(panes, jobs, rows, unread, live, stats)
+    return Collected(lines, items, broken, end)
+
+
+def code_of(result):
+    return EXIT_BROKEN if result.broken else EXIT_ITEMS if result.items else EXIT_NONE
+
+
+def seen_keys():
+    try:
+        return set(open(os.path.join(board.DIR, SEEN)).read().splitlines())
+    except FileNotFoundError:
+        return set()
+
+
+def emit(result):
+    """Print the summary, remember which items were shown, and mark the board read."""
+    print("\n".join(result.lines))
+    print("NEEDS OVERSEER:" + ("" if result.items else " none"))
+    shown = {}
+    for item in result.items:
+        shown[item.pane] = shown.get(item.pane, 0) + (item.kind == MISSING)
+        if item.kind != MISSING or shown[item.pane] <= MISSING_SHOWN:
+            print(f"  - {item.text}")
+        elif shown[item.pane] == MISSING_SHOWN + 1:
+            print(f"  - {item.pane}: more MISSING lines, run `comply report {item.pane}`")
+    for why in result.broken:
+        print(f"CHECK BROKEN: {why}", file=sys.stderr)
+    os.makedirs(board.DIR, exist_ok=True)
+    with open(os.path.join(board.DIR, SEEN), "w") as f:
+        f.write("\n".join(i.key for i in result.items))
+    if result.board_end is not None:
+        board.commit(result.board_end)
+    return code_of(result)
+
+
+def size_of(path):
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
+
+
+def wait(seconds):
+    """Poll the board file's size every few seconds and recompute in full on growth or on a timer, since idle,
+    MISSING and WASTE change without a post. Returns when an item that was not shown before appears."""
+    end = time.time() + seconds
+    every = float(os.environ.get("FLEET_CHECK_EVERY", "60"))
+    last_size, last_full = None, 0.0
+    result = None
+    while True:
+        now = time.time()
+        if last_size is None or size_of(board.LOG) != last_size or now - last_full >= every:
+            last_size, last_full = size_of(board.LOG), now
+            result = collect()
+            if result.broken:
+                return emit(result)
+            new = [i for i in result.items if i.key not in seen_keys()]
+            if new:
+                if not any(urgent(i) for i in new):
+                    time.sleep(board.QUIET)  # panes finish in clusters: one wake for the cluster
+                    result = collect()
+                return emit(result)
+        if time.time() >= end:
+            return emit(result)
+        time.sleep(POLL)
+
+
+def main(argv):
+    if not argv:
+        return emit(collect())
+    if argv[0] == "--wait" and len(argv) <= 2:
+        return wait(int(argv[1]) if len(argv) > 1 else 1500)
+    sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
