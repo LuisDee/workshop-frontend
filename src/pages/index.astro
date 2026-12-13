@@ -32,6 +32,11 @@ const seo = {
 };
 const head = headTags(seo);
 const view = workshopBlockView(workshop, unknownPlaces, seo.now);
+const buyHref =
+  payments.describe().mode === 'offline'
+    ? await payments.checkoutUrl(workshop.slug)
+    : '#motion-sample';
+const availabilityUrl = payments.availabilityUrl(workshop.slug);
 ---
 
 <Layout
@@ -79,11 +84,20 @@ const view = workshopBlockView(workshop, unknownPlaces, seo.now);
     }
   </style>
   <WorkshopBlock view={view}>
-    <p slot="buy">
-      <a data-testid="buy-link" href="#motion-sample">
-        Buy a ticket
-      </a>
-    </p>
+    <Fragment slot="buy">
+      <p>
+        <a data-testid="buy-link" href={buyHref}>
+          Buy a ticket
+        </a>
+      </p>
+      <p
+        data-testid="availability"
+        data-state="limited"
+        data-availability-url={availabilityUrl}
+      >
+        Limited places
+      </p>
+    </Fragment>
   </WorkshopBlock>
   <p>This page is a placeholder while the site is built.</p>
   <Contact />
@@ -103,5 +117,6 @@ const view = workshopBlockView(workshop, unknownPlaces, seo.now);
   </section>
   <script>
     import '../motion/index';
+    import '../availability/client';
   </script>
 </Layout>

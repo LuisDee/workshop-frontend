@@ -29,11 +29,12 @@ export const PHONE_FAULTS_DIR = path.join(faultsDir, 'phones');
  * )} RuleFault
  * @typedef {{ kind: 'script'; name: string; script: string; args: string[]; message?: string; env?: Record<string, string>; exit: number; says?: string }} ScriptFault
  * @typedef {{ kind: 'hook'; name: string; message: string; exit: number }} HookFault
+ * @typedef {{ kind: 'playwright'; name: string; changes: Change[]; spec: string; project: string; grep: string; fails: string[] }} PlaywrightFault
  * @typedef {{ kind: 'affected'; name: string; gate: string; file: string } & (
  *   | { content: string; edit?: undefined }
  *   | { content?: undefined; edit: Edit }
  * )} AffectedFault
- * @typedef {MutationFault | CommandFault | SyncFault | TypeFault | FormatFault | LintFault | RuleFault | AffectedFault | ScriptFault | HookFault} CheckFault
+ * @typedef {MutationFault | PlaywrightFault | CommandFault | SyncFault | TypeFault | FormatFault | LintFault | RuleFault | AffectedFault | ScriptFault | HookFault} CheckFault
  * @typedef {{ name: string; command: string; env?: Record<string, string>; git?: boolean; solo?: true; clean?: (dir: string) => Promise<void> } & (
  *   | { file: string; content: string; edit?: undefined; seed?: undefined }
  *   | { file: string; content?: undefined; edit: Edit; seed?: undefined }
@@ -48,6 +49,13 @@ export const PHONE_FAULTS_DIR = path.join(faultsDir, 'phones');
  */
 const KINDS = {
   mutation: { changes: 'changes', expect: 'string' },
+  playwright: {
+    changes: 'changes',
+    spec: 'string',
+    project: 'string',
+    grep: 'string',
+    fails: 'strings',
+  },
   command: { file: 'string', edit: 'edit', command: 'string' },
   sync: { file: 'string', content: 'string', says: 'string' },
   type: { file: 'string', content: 'string', code: 'string' },
