@@ -172,6 +172,12 @@ const phoneSizeFiles = [
   'playwright.config.ts',
 ];
 
+const portModules = ['payments', 'booking'];
+const portImplementations = portModules.flatMap((name) => [
+  `**/${name}/real*`,
+  `**/${name}/offline*`,
+]);
+
 export default defineConfig(
   globalIgnores([
     'dist/',
@@ -193,6 +199,24 @@ export default defineConfig(
         projectService: true,
         tsconfigRootDir: import.meta.dirname,
       },
+    },
+  },
+  {
+    files: ['**/*.ts', '**/*.mts', '**/*.mjs', '**/*.astro'],
+    ignores: portModules.map((name) => `src/${name}/**`),
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: portImplementations,
+              message:
+                'Import the port from src/ports.ts. Only its own module may import an implementation.',
+            },
+          ],
+        },
+      ],
     },
   },
   {

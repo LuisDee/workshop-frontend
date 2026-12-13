@@ -176,6 +176,14 @@ const LINT_FAULTS = [
       'no-restricted-syntax',
     ],
   },
+  ...['payments', 'booking'].flatMap((name) =>
+    ['real', 'offline'].map((kind) => ({
+      name: `${name} ${kind} implementation imported outside its module`,
+      file: `src/seeded-${name}-${kind}-import.ts`,
+      content: `export { ${kind}${name === 'payments' ? 'Payments' : 'Booking'} } from './${name}/${kind}';\n`,
+      rules: ['no-restricted-imports'],
+    })),
+  ),
   {
     name: 'stripe variable read in the playwright config',
     file: 'playwright.config.ts',
