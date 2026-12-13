@@ -42,6 +42,7 @@ function sandboxRun(): ContractRun {
     prices: new Set<string>(),
     links: new Set<string>(),
     promos: new Set<string>(),
+    coupons: new Set<string>(),
   };
   const run = `contract-${Date.now().toString(36)}`;
 
@@ -65,6 +66,11 @@ function sandboxRun(): ContractRun {
       made.links.add(out.id);
       return out;
     },
+    createCoupon: async (input) => {
+      const out = await real.createCoupon(input);
+      made.coupons.add(out.id);
+      return out;
+    },
     createPromoCode: async (input) => {
       const out = await real.createPromoCode(input);
       made.promos.add(out.id);
@@ -86,6 +92,7 @@ function sandboxRun(): ContractRun {
         promos: [...made.promos],
         prices: [...made.prices],
         products: [...made.products],
+        coupons: [...made.coupons],
       };
       for (const id of ids.links) {
         await client.paymentLinks.update(id, { active: false });
@@ -99,7 +106,12 @@ function sandboxRun(): ContractRun {
       for (const id of ids.products) {
         await client.products.update(id, { active: false });
       }
-      console.log(`sandbox run ${run}: archived ${JSON.stringify(ids)}`);
+      for (const id of ids.coupons) {
+        await client.coupons.del(id);
+      }
+      console.log(
+        `sandbox run ${run}: archived or deleted ${JSON.stringify(ids)}`,
+      );
     },
   };
 }
