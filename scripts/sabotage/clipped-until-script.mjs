@@ -5,8 +5,8 @@ export default {
   edits: [
     {
       file: 'src/pages/index.astro',
-      from: '      .sample__card {\n',
-      to: '      html:not(.ready) .sample__card {\n        clip-path: inset(100%);\n      }\n      .sample__card {\n',
+      from: '    .sample__card {\n',
+      to: '    html:not(.ready) .sample__card {\n      clip-path: inset(100%);\n    }\n    .sample__card {\n',
     },
     {
       file: 'src/motion/index.ts',
