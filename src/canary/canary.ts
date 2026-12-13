@@ -59,6 +59,12 @@ export function isStripeLink(href: string): boolean {
   return STRIPE_LINK.test(href);
 }
 
+const STRIPE_HOST = /^https:\/\/([a-z0-9-]+\.)?stripe\.com(\/|$)/;
+
+export function isStripeHost(url: string): boolean {
+  return STRIPE_HOST.test(url);
+}
+
 export function findBuyHref(html: string): string | null {
   const tag = /<a\b[^>]*\bdata-testid=["']buy-link["'][^>]*>/i.exec(html);
   if (tag === null) return null;
@@ -139,6 +145,10 @@ export async function runCanary(input: CanaryInput): Promise<string[]> {
       if (status !== 200) {
         failures.push(
           `checkout: expected 200 from ${link}, got ${String(status)}`,
+        );
+      } else if (!isStripeHost(checkout.value.finalUrl)) {
+        failures.push(
+          `checkout: expected to stay on stripe.com, ended on ${checkout.value.finalUrl}`,
         );
       } else if (text.includes(want.inactive)) {
         failures.push(

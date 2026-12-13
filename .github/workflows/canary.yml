@@ -22,9 +22,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
-      - name: Skip when no address is set
+      - name: Fail when no address is set
         if: env.CANARY_URL == ''
-        run: echo "::notice::Set the Actions variable CANARY_URL to turn the canary on."
+        run: |
+          echo "::error::Set the Actions variable CANARY_URL. With no address nothing is being checked."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.CANARY_URL != ''
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

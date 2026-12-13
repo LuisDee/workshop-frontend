@@ -1,6 +1,6 @@
 # Canary
 
-**Decision.** An hourly GitHub Actions run (`.github/workflows/canary.yml`, `npm run canary`) checks the live site and goes loud when it breaks. The address comes from the Actions variable `CANARY_URL`; with it empty the run prints a notice and passes. The owner must set that variable. Schedules run only on the default branch, so the first run is after merge.
+**Decision.** An hourly GitHub Actions run (`.github/workflows/canary.yml`, `npm run canary`) checks the live site and goes loud when it breaks. The address comes from the Actions variable `CANARY_URL`; with it empty the run fails with an error naming the variable, so a missing setup is red and not silent. The owner must set that variable. Schedules run only on the default branch, so the first run is after merge.
 
 **What it checks** (`src/canary/canary.ts`, expectations derived from the content file, never typed):
 

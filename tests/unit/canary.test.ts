@@ -149,6 +149,16 @@ describe('canary', () => {
     expect(names(await run(world), 'checkout')).toBe(true);
   });
 
+  test('a checkout that ends off stripe.com fails even with the right text', async () => {
+    const world = green();
+    world.checkout = {
+      status: 200,
+      finalUrl: 'https://stripe.com.example.net/pay',
+      bodyText: `${workshop.title}\n${standard}`,
+    };
+    expect(names(await run(world), 'checkout')).toBe(true);
+  });
+
   test('a buy link that is not a Stripe address fails and skips checkout', async () => {
     const world = green();
     world.page = { status: 200, text: pageWith('#motion-sample') };
@@ -211,8 +221,8 @@ describe('canary workflow', () => {
     expect(yaml).toContain('contents: read');
   });
 
-  test('skips when the address variable is empty', () => {
-    expect(yaml).toContain("env.CANARY_URL == ''");
+  test('fails loudly when the address variable is empty', () => {
+    expect(yaml).toMatch(/if: env\.CANARY_URL == ''\n\s+run: \|[\s\S]*?exit 1/);
     expect(yaml).toContain('vars.CANARY_URL');
   });
 });
