@@ -26,7 +26,7 @@ Preconditions:
 - Nothing to launch. Playwright builds and serves the offline site itself.
 
 - **Spec.** Run `npx playwright test tests/e2e/failure-drills.spec.ts --project=offline-desktop --project=phone-iphone-17 --workers=2`. Exit 0. Each slow 3G test runs on one engine and is skipped on the other.
-- **Evidence.** Set `DRILL_EVIDENCE_DIR=<folder>` to write one contact sheet per drill and project, `<drill>-<project>.png`, five scroll positions from top to bottom. Without it nothing is written. Task 7.4 keeps them under `docs/evidence/7.4/`.
+- **Evidence.** Set `DRILL_EVIDENCE_DIR=<folder>` to write one contact sheet per drill and project, `<drill>-<project>.png`, five scroll positions from top to bottom. Without it nothing is written. Task 7.4 keeps them under `docs/evidence/7.4/main` and `docs/evidence/7.4/front-page` (the run against `task/3.1g-e4-front-page`, 10 passed).
 - **Seeded faults.** `scripts/faults/checks/e2e-buy-link-hidden-*` and `e2e-buy-link-loses-its-address-when-the-network-drops.mjs` each break one drill. Run one with `node scripts/check-the-checks.mjs "<part of the name>"`.
 
 ## Gotchas
