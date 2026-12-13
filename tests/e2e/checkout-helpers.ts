@@ -1,7 +1,7 @@
 import path from 'node:path';
 import type { APIResponse, BrowserContext, Page } from '@playwright/test';
 import { IPHONES, slugOf } from '../../scripts/phones.mjs';
-import { loadWorkshops } from '../../src/stripe/cli';
+import { loadWorkshops } from '../../src/lib/workshop-files';
 import { desiredFrom } from '../../src/stripe/desired';
 import { expect } from './fixtures';
 
