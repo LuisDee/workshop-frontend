@@ -22,6 +22,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Build the site so the specs can list
+        run: npm run build
       - id: plan
         run: |
           matrix=$(node scripts/flake-audit.mjs matrix)
