@@ -406,6 +406,17 @@ test('the matrix fails when a gate file has an unknown key', () => {
   expect(odd.stderr).toContain('15-odd.mjs');
 });
 
+test('the sizing job builds the site before it lists the specs', () => {
+  const { jobs } = parse(ci) as {
+    jobs: Record<string, { steps?: { id?: string; run?: string }[] }>;
+  };
+  const runs = (jobs.gates?.steps ?? []).map((step) => step.run ?? '');
+  const build = runs.indexOf('npm run build');
+  const size = runs.findIndex((run) => run.includes('sized-matrix'));
+  expect(build).toBeGreaterThan(-1);
+  expect(build).toBeLessThan(size);
+});
+
 test('the gate job stops at 25 minutes and names its shard', () => {
   const { jobs } = parse(ci) as {
     jobs: Record<string, { name?: string; 'timeout-minutes'?: number }>;

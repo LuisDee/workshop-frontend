@@ -104,6 +104,22 @@ function countTests(suite) {
 /** @type {(text: string) => { suites: unknown[] }} */
 const parseReport = JSON.parse;
 
+/** @type {(text: string) => { errors?: { message?: string }[] }} */
+const parseErrors = JSON.parse;
+
+/**
+ * @param {string} stdout
+ * @returns {string}
+ */
+function listErrors(stdout) {
+  try {
+    const { errors = [] } = parseErrors(stdout);
+    return errors.map((error) => error.message ?? '').join('\n');
+  } catch {
+    return stdout.slice(-2000);
+  }
+}
+
 /**
  * @param {string[]} specFiles
  * @returns {number}
@@ -116,7 +132,9 @@ export function playwrightTestCount(specFiles) {
     { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
   );
   if (result.status !== 0) {
-    throw new Error(`playwright --list failed\n${result.stderr}`);
+    throw new Error(
+      `playwright --list failed\n${result.stderr}${listErrors(result.stdout)}`,
+    );
   }
   const report = parseReport(result.stdout);
   return report.suites.reduce(
