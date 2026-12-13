@@ -97,6 +97,21 @@ test('CI builds the matrix by running the manifest', () => {
   expect(JSON.parse(printed)).toEqual({ include: GATES });
 });
 
+test('the gates job builds the site before it sizes the flake gate', () => {
+  const { jobs } = parse(ci) as {
+    jobs: Record<
+      string,
+      { steps?: { id?: string; run?: string; if?: string }[] }
+    >;
+  };
+  const steps = jobs.gates?.steps ?? [];
+  const build = steps.findIndex((step) => step.run === 'npm run build');
+  const size = steps.findIndex((step) => step.id === 'matrix');
+  expect(build).toBeGreaterThan(-1);
+  expect(build).toBeLessThan(size);
+  expect(steps[build]?.if).toBe("steps.flake.outputs.has_work == 'true'");
+});
+
 test('every gate script exists in package.json', () => {
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as {
     scripts: Record<string, string>;

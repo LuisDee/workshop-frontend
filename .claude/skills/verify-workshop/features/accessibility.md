@@ -1,0 +1,35 @@
+---
+summary: Covers axe on every built page, the keyboard path to the buy link, text over video on its worst frame and reduced motion, on desktop and the phone matrix.
+---
+
+# Accessibility
+
+One spec, `tests/e2e/accessibility.spec.ts`, with its helpers in `tests/e2e/a11y-support.ts`, checks every page the build writes. The pages are found from the built output, so a page added later is covered with no edit. Source of the fixes it forced: `src/components/Contact.astro`.
+
+## Sub-features
+
+- `a11y-axe` every built page, the 404 page and each offline workshop block state, has no axe violation. The scan runs every default rule plus `target-size`. A `color-contrast` result axe cannot decide fails unless a video sample covers that element.
+- `a11y-keyboard` Tab from page load reaches `[data-testid="buy-link"]`. At every stop the element is in the viewport, not covered, and its pixels differ between focused and blurred. A focus trap or a loop fails and names the last stops.
+- `a11y-video-contrast` for every text element over a `<video>`, the video is seeked to six frames from 0 to its end and the text box is read with the text hidden. The 5th-percentile contrast must reach 3 for large text and 4.5 otherwise. `main` has no video, so a fixture clip proves a scrim passes and bare text fails.
+- `a11y-reduced-motion` with `prefers-reduced-motion: reduce`, no video plays and no CSS animation or transition longer than 10 ms runs on a visible element, on every page.
+
+## How to get to it (user POV)
+
+- Press Tab from the top of `/`: skip link, header link, buy link, contact links, footer links. Each shows a focus mark.
+
+## Driving it with Playwright
+
+Preconditions:
+
+- Nothing to start by hand, the Playwright web server builds and previews the site.
+
+- **Spec.** Run `npx playwright test tests/e2e/accessibility.spec.ts --project=offline-desktop --project=phone-iphone-17`. 54 tests pass. Exit 0.
+- **Seeded faults.** `node scripts/check-the-checks.mjs --group=commands "a11y:"` prints `PASS` for a contact link with no name, a text colour that fails contrast and a focus trap on the buy link.
+
+Evidence: both runs above, 2026-12-13.
+
+## Gotchas
+
+- WebKit on macOS does not Tab to links. The walk presses `Alt+Tab` there, and `Tab` everywhere else.
+- Inline scripts are blocked by the page policy unless Astro hashes them, so a seeded fault that adds a script must use a bundled `<script>`, not `is:inline`.
+- The fixture clip has white and black areas. Light text on it needs a scrim, as a real hero would have.

@@ -1,0 +1,411 @@
+import { readdirSync } from 'node:fs';
+import path from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
+import type { JSHandle, Page } from '@playwright/test';
+import sharp from 'sharp';
+import { coverOf } from './fixtures';
+
+const BUILT = '.cloudflare/output/v1/workers/default/assets';
+const MISSING = '/no-such-page';
+const TAB_CAP = 200;
+const FRAME_STEP = 0.25;
+const FRAME_CAP = 240;
+const FOCUS_PAD = 8;
+const MEDIA_PRESSES = 12;
+const WORST_PERCENTILE = 0.95;
+
+export interface BuiltPage {
+  file: string;
+  visit: string;
+  status: number;
+}
+
+export interface Stop {
+  name: string;
+  testid: string | null;
+}
+
+export interface TextOverVideo {
+  text: string;
+  ratio: number;
+  needed: number;
+  time: number;
+  frames: number;
+}
+
+function htmlFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return htmlFiles(full);
+    return entry.name.endsWith('.html') ? [full] : [];
+  });
+}
+
+export function builtPages(): BuiltPage[] {
+  const files = htmlFiles(BUILT);
+  if (files.length === 0) throw new Error(`no built pages under ${BUILT}`);
+  return files.sort().map((full) => {
+    const file = path.relative(BUILT, full).split(path.sep).join('/');
+    if (file === '404.html') return { file, visit: MISSING, status: 404 };
+    return {
+      file,
+      visit: `/${file.replace(/(^|\/)index\.html$/, '$1')}`,
+      status: 200,
+    };
+  });
+}
+
+function overlapsVideo(selector: string): boolean {
+  const element = document.querySelector(selector);
+  if (element === null) return false;
+  const box = element.getBoundingClientRect();
+  return [...document.querySelectorAll('video')].some((video) => {
+    const clip = video.getBoundingClientRect();
+    return (
+      box.left < clip.right &&
+      box.right > clip.left &&
+      box.top < clip.bottom &&
+      box.bottom > clip.top
+    );
+  });
+}
+
+export async function scan(page: Page): Promise<string[]> {
+  const results = await new AxeBuilder({ page })
+    .options({ rules: { 'target-size': { enabled: true } } })
+    .analyze();
+  const problems = results.violations.map(
+    (violation) =>
+      `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`,
+  );
+  const incomplete = results.incomplete
+    .filter((item) => item.id === 'color-contrast')
+    .flatMap((item) => item.nodes);
+  for (const node of incomplete) {
+    const [selector, ...rest] = node.target;
+    const measured =
+      typeof selector === 'string' &&
+      rest.length === 0 &&
+      (await page.evaluate(overlapsVideo, selector));
+    if (!measured) {
+      problems.push(
+        `color-contrast could not be decided and no video sample covers it: ${node.target.join(' ')}`,
+      );
+    }
+  }
+  return problems;
+}
+
+export const lowContrast = (measured: TextOverVideo[]) =>
+  measured.filter((item) => item.ratio < item.needed);
+
+export async function pageProblems(page: Page): Promise<string[]> {
+  const problems = await scan(page);
+  for (const item of lowContrast(await worstFrameContrast(page))) {
+    problems.push(
+      `text over video "${item.text}" is ${item.ratio.toFixed(2)}:1, needs ${String(item.needed)}:1, at ${item.time.toFixed(2)}s`,
+    );
+  }
+  return problems;
+}
+
+function focusFacts(element: Element | null, pad: number) {
+  if (element === null || element === document.body) return null;
+  const box = element.getBoundingClientRect();
+  const id = element.id === '' ? '' : `#${element.id}`;
+  return {
+    name: `<${element.tagName.toLowerCase()}${id}> "${element.textContent.trim().slice(0, 30)}"`,
+    testid: element.getAttribute('data-testid'),
+    controlledMedia:
+      (element instanceof HTMLVideoElement ||
+        element instanceof HTMLAudioElement) &&
+      element.hasAttribute('controls'),
+    box: {
+      x: Math.max(0, box.left - pad),
+      y: Math.max(0, box.top - pad),
+      width:
+        Math.min(window.innerWidth, box.right + pad) -
+        Math.max(0, box.left - pad),
+      height:
+        Math.min(window.innerHeight, box.bottom + pad) -
+        Math.max(0, box.top - pad),
+    },
+    inViewport:
+      box.width > 0 &&
+      box.height > 0 &&
+      box.top >= 0 &&
+      box.left >= 0 &&
+      box.bottom <= window.innerHeight &&
+      box.right <= window.innerWidth,
+  };
+}
+
+async function wasSeen(seen: JSHandle[], current: JSHandle) {
+  for (const earlier of seen) {
+    if (await earlier.evaluate((a, b) => a === b, current)) return true;
+  }
+  return false;
+}
+
+export async function walkTabs(page: Page): Promise<Stop[]> {
+  await page.evaluate(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+  });
+  const nextKey =
+    page.context().browser()?.browserType().name() === 'webkit' &&
+    process.platform === 'darwin'
+      ? 'Alt+Tab'
+      : 'Tab';
+  const stops: Stop[] = [];
+  const problems: string[] = [];
+  let previous = '';
+  let mediaPresses = 0;
+  const seen: JSHandle[] = [];
+  for (let step = 0; step < TAB_CAP; step += 1) {
+    await page.keyboard.press(nextKey);
+    const active = await page.evaluateHandle(() => document.activeElement);
+    const facts = await active.evaluate(focusFacts, FOCUS_PAD);
+    if (facts === null) return report(stops, problems);
+    const revisit = await wasSeen(seen, active);
+    seen.push(active);
+    // Tab walks through a native media element's own controls while
+    // activeElement stays on the element, so those presses are one stop.
+    if (
+      revisit &&
+      facts.controlledMedia &&
+      facts.name === previous &&
+      mediaPresses < MEDIA_PRESSES
+    ) {
+      mediaPresses += 1;
+      continue;
+    }
+    previous = facts.name;
+    mediaPresses = 0;
+    if (revisit) {
+      if (stops[0]?.name === facts.name && stops.length > 1) {
+        return report(stops, problems);
+      }
+      problems.push(
+        `focus came back to ${facts.name}; the last stops were ${stops
+          .slice(-5)
+          .map((stop) => stop.name)
+          .join(', ')}`,
+      );
+      return report(stops, problems);
+    }
+    stops.push({ name: facts.name, testid: facts.testid });
+    if (!facts.inViewport)
+      problems.push(`${facts.name} is not in the viewport`);
+    const cover = await active.evaluate(coverOf);
+    if (cover !== undefined)
+      problems.push(`${facts.name} is covered by ${cover}`);
+    const focused = await page.screenshot({ clip: facts.box });
+    await active.evaluate((element) => {
+      (element as HTMLElement).blur();
+    });
+    const blurred = await page.screenshot({ clip: facts.box });
+    await active.evaluate((element) => {
+      (element as HTMLElement).focus();
+    });
+    if (focused.equals(blurred)) {
+      problems.push(`${facts.name} shows no focus mark`);
+    }
+  }
+  problems.push(
+    `focus did not leave the page in ${String(TAB_CAP)} presses; the last stops were ${stops
+      .slice(-5)
+      .map((stop) => stop.name)
+      .join(', ')}`,
+  );
+  return report(stops, problems);
+}
+
+function report(stops: Stop[], problems: string[]): Stop[] {
+  if (problems.length > 0) {
+    throw new Error(`keyboard walk failed:\n${problems.join('\n')}`);
+  }
+  return stops;
+}
+
+interface Probe {
+  index: number;
+  text: string;
+  rgb: [number, number, number];
+  large: boolean;
+  box: { x: number; y: number; width: number; height: number };
+  video: number;
+}
+
+function probeTexts(): Probe[] {
+  const videos = [...document.querySelectorAll('video')];
+  const found: Probe[] = [];
+  let index = 0;
+  for (const element of document.body.querySelectorAll('*')) {
+    const own = [...element.childNodes]
+      .filter((node) => node.nodeType === Node.TEXT_NODE)
+      .map((node) => node.textContent ?? '')
+      .join('')
+      .trim();
+    if (own === '') continue;
+    const box = element.getBoundingClientRect();
+    const video = videos.findIndex((clip) => {
+      const clipBox = clip.getBoundingClientRect();
+      return (
+        box.width > 0 &&
+        box.left < clipBox.right &&
+        box.right > clipBox.left &&
+        box.top < clipBox.bottom &&
+        box.bottom > clipBox.top
+      );
+    });
+    if (video < 0) continue;
+    const style = getComputedStyle(element);
+    const [red = 0, green = 0, blue = 0] = (
+      style.color.match(/[\d.]+/g) ?? []
+    ).map(Number);
+    const size = parseFloat(style.fontSize);
+    const bold = Number(style.fontWeight) >= 700;
+    element.setAttribute('data-a11y-probe', String(index));
+    found.push({
+      index,
+      text: own.slice(0, 40),
+      rgb: [red, green, blue],
+      large: size >= 24 || (bold && size >= 18.66),
+      box: {
+        x: Math.max(0, box.left) + window.scrollX,
+        y: Math.max(0, box.top) + window.scrollY,
+        width: box.width,
+        height: box.height,
+      },
+      video,
+    });
+    index += 1;
+  }
+  return found;
+}
+
+function luminance(red: number, green: number, blue: number): number {
+  const lin = (channel: number) => {
+    const value = channel / 255;
+    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(red) + 0.7152 * lin(green) + 0.0722 * lin(blue);
+}
+
+function ratioOf(first: number, second: number): number {
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
+async function seekTo(page: Page, video: number, time: number) {
+  await page.evaluate(
+    async ({ index, at }) => {
+      const clip = document.querySelectorAll('video')[index];
+      if (!clip) return;
+      clip.pause();
+      if (clip.readyState < 2) {
+        await new Promise((resolve) => {
+          clip.addEventListener('loadeddata', resolve, { once: true });
+        });
+      }
+      await new Promise((resolve) => {
+        clip.addEventListener('seeked', resolve, { once: true });
+        clip.currentTime = at;
+      });
+      await new Promise((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(resolve);
+        });
+      });
+    },
+    { index: video, at: time },
+  );
+}
+
+async function durationOf(page: Page, video: number): Promise<number> {
+  return page.evaluate(async (index) => {
+    const clip = document.querySelectorAll('video')[index];
+    if (!clip) return 0;
+    if (clip.readyState < 2) {
+      await new Promise((resolve) => {
+        clip.addEventListener('loadeddata', resolve, { once: true });
+      });
+    }
+    return clip.duration;
+  }, video);
+}
+
+export function frameTimes(duration: number): number[] {
+  if (!Number.isFinite(duration) || duration <= 0) return [0];
+  const count = Math.min(FRAME_CAP, Math.ceil(duration / FRAME_STEP) + 1);
+  return Array.from({ length: count }, (_, step) =>
+    Math.max(0, Math.min(duration - 0.05, (duration * step) / (count - 1))),
+  );
+}
+
+export async function worstFrameContrast(page: Page): Promise<TextOverVideo[]> {
+  const probes = await page.evaluate(probeTexts);
+  if (probes.length === 0) return [];
+  await page.evaluate(() => {
+    const hide = document.createElement('style');
+    hide.id = 'a11y-hide-text';
+    hide.textContent =
+      '* { color: transparent !important; text-shadow: none !important; }';
+    document.head.append(hide);
+  });
+  const worst = new Map<number, TextOverVideo>();
+  try {
+    const videos = [...new Set(probes.map((probe) => probe.video))];
+    for (const video of videos) {
+      const duration = await durationOf(page, video);
+      const times = frameTimes(duration);
+      for (const time of times) {
+        await seekTo(page, video, time);
+        for (const probe of probes.filter((item) => item.video === video)) {
+          const { data, info } = await sharp(
+            await page.screenshot({ clip: probe.box, fullPage: true }),
+          )
+            .removeAlpha()
+            .raw()
+            .toBuffer({ resolveWithObject: true });
+          const text = luminance(...probe.rgb);
+          const ratios: number[] = [];
+          for (let at = 0; at < info.width * info.height; at += 1) {
+            ratios.push(
+              ratioOf(
+                text,
+                luminance(
+                  data[at * 3] ?? 0,
+                  data[at * 3 + 1] ?? 0,
+                  data[at * 3 + 2] ?? 0,
+                ),
+              ),
+            );
+          }
+          ratios.sort((a, b) => a - b);
+          const ratio =
+            ratios[Math.floor(ratios.length * (1 - WORST_PERCENTILE))] ?? 0;
+          const before = worst.get(probe.index);
+          if (before === undefined || ratio < before.ratio) {
+            worst.set(probe.index, {
+              text: probe.text,
+              ratio,
+              needed: probe.large ? 3 : 4.5,
+              time,
+              frames: times.length,
+            });
+          }
+        }
+      }
+    }
+  } finally {
+    await page.evaluate(() => {
+      document.getElementById('a11y-hide-text')?.remove();
+    });
+    await page.evaluate(() => {
+      document.querySelectorAll('[data-a11y-probe]').forEach((node) => {
+        node.removeAttribute('data-a11y-probe');
+      });
+    });
+  }
+  return [...worst.values()];
+}

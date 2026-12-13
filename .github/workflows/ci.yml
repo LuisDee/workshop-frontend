@@ -34,6 +34,9 @@ jobs:
         run: echo "has_work=$(node scripts/gates.mjs has-work flake)" >> "$GITHUB_OUTPUT"
       - if: steps.flake.outputs.has_work == 'true'
         run: npm ci
+      - name: Build the site so playwright --list can read the built pages
+        if: steps.flake.outputs.has_work == 'true'
+        run: npm run build
       - id: matrix
         run: echo "matrix=$(node scripts/gates.mjs sized-matrix)" >> "$GITHUB_OUTPUT"
   gate:
