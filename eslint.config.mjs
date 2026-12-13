@@ -162,6 +162,8 @@ const noEnvReads = ['error', ...envSelectors];
 const appVariableFiles = [
   'lab/vite.config.js',
   'playwright.config.ts',
+  'scripts/check-credit.mjs',
+  'scripts/check-features.mjs',
   'scripts/check-the-checks.mjs',
   'scripts/check-the-gates.mjs',
   'scripts/doctor.mjs',
