@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>E4. What to expect and scroll motion</title>
+    <link
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      crossorigin
+      href="/node_modules/@fontsource/anton/files/anton-latin-400-normal.woff2"
+    />
+    <link rel="stylesheet" href="/src/e.css" />
+    <link rel="stylesheet" href="/src/e4.css" />
+  </head>
+  <body>
+    <div class="tintswitch" role="radiogroup" aria-label="Footage colour">
+      <input type="radio" name="tint" id="tint-shot" checked /><label
+        for="tint-shot"
+        >As shot</label
+      >
+      <input type="radio" name="tint" id="tint-lilac" /><label for="tint-lilac"
+        >Lilac</label
+      >
+    </div>
+    <a class="pill glass" href="https://buy.stripe.com/lab-placeholder"
+      >Buy now <small>$50</small></a
+    >
+
+    <header class="hero" data-par-host data-par-top>
+      <div class="reel" aria-hidden="true">
+        <div data-par="0,22">
+          <video
+            muted
+            loop
+            playsinline
+            preload="auto"
+            poster="media/reel/hero.poster.jpg"
+          >
+            <source
+              src="media/reel/hero.av1.mp4"
+              type='video/mp4; codecs="av01.0.05M.08"'
+            />
+            <source src="media/reel/hero.h264.mp4" type="video/mp4" />
+          </video>
+        </div>
+      </div>
+      <div class="scrim"></div>
+      <div class="titleblock">
+        <p class="date">23rd Jan</p>
+        <h1 class="disp">Beginner Heels Workshop</h1>
+        <p class="hosts">Steph Smith &amp; Deja Douglas</p>
+        <ul class="cards">
+          <li class="glass"><span>Foundation + technique</span></li>
+          <li class="glass"><span>Community connections</span></li>
+          <li class="glass">
+            <span>Made for beginners, open to everyone</span>
+          </li>
+        </ul>
+      </div>
+    </header>
+
+    <section class="band" data-par-host>
+      <i class="swash s1" data-par="-18,18" aria-hidden="true"></i>
+      <i class="swash s2" data-par="22,-22" aria-hidden="true"></i>
+      <i class="swash s3" data-par="-10,26" aria-hidden="true"></i>
+      <div class="bandin">
+        <a
+          class="bigbuy glass light"
+          href="https://buy.stripe.com/lab-placeholder"
+          >Buy now</a
+        >
+        <p class="facts">
+          <span
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3 2" /></svg
+            >12pm - 4pm</span
+          ><span
+            ><svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <rect x="3.5" y="5" width="17" height="15.5" rx="3" />
+              <path d="M3.5 10h17M8 3v4M16 3v4" /></svg
+            >23rd Jan 2027</span
+          >
+        </p>
+        <p class="price">
+          <b>$50</b> early bird until 1 January, then $65. Playground LA.
+        </p>
+      </div>
+    </section>
+
+    <section class="introsec">
+      <div class="intro">
+        <video
+          controls
+          playsinline
+          preload="none"
+          poster="media/reel/intro.poster.jpg"
+          aria-label="Intro video, no sound"
+        >
+          <source src="media/reel/intro.h264.mp4" type="video/mp4" />
+        </video>
+        <button
+          class="playbtn glass"
+          type="button"
+          aria-label="Play the intro video"
+        >
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M6 3.5v17l14-8.5z" />
+          </svg>
+        </button>
+      </div>
+    </section>
+    <section class="copy lead">
+      <h2>The workshop</h2>
+      <p>
+        Four hours of heels for people who have never done it. Steph and Deja
+        walk you through every step, in a room where nobody is watching to
+        judge.
+      </p>
+    </section>
+    <section class="scene expect" data-scene aria-labelledby="exp-h">
+      <div class="bg reel" aria-hidden="true">
+        <video
+          muted
+          loop
+          playsinline
+          preload="none"
+          data-lazy
+          poster="media/reel/floor.poster.jpg"
+        >
+          <source
+            src="media/reel/floor.av1.mp4"
+            type='video/mp4; codecs="av01.0.05M.08"'
+          />
+          <source src="media/reel/floor.h264.mp4" type="video/mp4" />
+        </video>
+      </div>
+      <i class="glow" aria-hidden="true"></i>
+      <div class="plate glass">
+        <h2 id="exp-h" class="label">What to expect</h2>
+        <ol>
+          <li class="item">
+            <span class="n">01</span><span class="t">Warm up</span>
+          </li>
+          <li class="item">
+            <span class="n">02</span
+            ><span class="t">Foundations and technique</span>
+          </li>
+          <li class="item">
+            <span class="n">03</span
+            ><span class="t">Across the floor progressions</span>
+          </li>
+          <li class="item">
+            <span class="n">04</span><span class="t">Hands-on feedback</span>
+          </li>
+          <li class="item">
+            <span class="n">05</span><span class="t">Choreography</span>
+          </li>
+          <li class="item">
+            <span class="n">06</span><span class="t">Filming</span>
+          </li>
+        </ol>
+        <p class="dots" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i><i></i>
+        </p>
+      </div>
+    </section>
+    <section class="contact">
+      <h2>Contact us</h2>
+      <a class="mail" href="mailto:hello@example.com">hello@example.com</a>
+      <div class="pills">
+        <a
+          class="glass"
+          href="https://www.instagram.com/smithayy_"
+          rel="noopener"
+          >Steph</a
+        >
+        <a
+          class="glass"
+          href="https://www.instagram.com/dejadouglas23"
+          rel="noopener"
+          >Deja</a
+        >
+      </div>
+    </section>
+    <p class="labnote">
+      <b>About this page.</b> The six parts in the order of the hand-drawn
+      layout, plus a "What to expect" section in place of the text block. The
+      hero video moves slower than the page, sections slide in as you reach
+      them, and "What to expect" holds the screen while you scroll through its
+      six steps. With reduced motion on, all of that stops and the steps are a
+      plain list. The buy link and the email address are placeholders. On a
+      phone the small glass buy button stays on screen after the hero, and hides
+      while the big one is in view.
+    </p>
+    <script type="module" src="/src/e4.js"></script>
+  </body>
+</html>

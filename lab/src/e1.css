@@ -1,0 +1,195 @@
+/* E1. As drawn. */
+.hero {
+  position: relative;
+  height: 100svh;
+  height: 100dvh;
+  min-height: 520px;
+  overflow: hidden;
+  background: var(--ink);
+}
+.hero .reel,
+.hero .reel > div,
+.hero video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.hero video {
+  object-fit: cover;
+  object-position: 50% 40%;
+}
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    100% 60% at 50% 52%,
+    rgba(8, 5, 18, 0.74),
+    rgba(8, 5, 18, 0.55) 60%,
+    rgba(8, 5, 18, 0) 100%
+  );
+  pointer-events: none;
+}
+.titleblock {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 56px var(--pad) calc(var(--pill-h) + 18px);
+  text-align: center;
+}
+.titleblock .date {
+  font: 700 15px/1 var(--text);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.titleblock h1 {
+  font-size: min(15.5vw, 12vh);
+  line-height: 0.95;
+  text-wrap: balance;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
+}
+.titleblock .hosts {
+  font: 600 17px/1.2 var(--text);
+}
+
+.cards {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+  max-width: 960px;
+  margin-top: 14px;
+  justify-self: stretch;
+}
+.cards li {
+  min-height: 96px;
+  border-radius: 20px;
+  padding: 12px 8px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font: 700 clamp(11.5px, 3.3vw, 14px) / 1.2 var(--text);
+  overflow-wrap: break-word;
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  background:
+    linear-gradient(150deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.1)),
+    rgba(30, 20, 60, 0.62);
+}
+.cards li span {
+  position: relative;
+}
+
+.band {
+  position: relative;
+  overflow: hidden;
+  background: var(--lilac);
+  color: var(--ink);
+  padding: 90px var(--pad) 90px;
+  min-height: 70svh;
+  display: grid;
+  align-items: center;
+}
+.swash {
+  position: absolute;
+  height: 70px;
+  border-radius: 999px;
+  background: #b79be8;
+  opacity: 0.75;
+}
+.s1 {
+  width: 120%;
+  left: -10%;
+  top: 8%;
+  transform: rotate(-9deg);
+}
+.s2 {
+  width: 90%;
+  right: -20%;
+  bottom: 10%;
+  transform: rotate(7deg);
+  background: #e2d8fa;
+}
+.s3 {
+  width: 60%;
+  left: -12%;
+  bottom: 28%;
+  transform: rotate(-4deg);
+  background: #9b7fe0;
+  opacity: 0.55;
+}
+.bandin {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 24px;
+}
+.band .bigbuy {
+  color: var(--ink);
+}
+
+.introsec {
+  background: var(--ink);
+  padding: 44px var(--pad) 12px;
+}
+.intro {
+  border-radius: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+.copy {
+  background: var(--ink);
+  padding: 30px var(--pad) 20px;
+}
+.contact {
+  background: var(--ink);
+  padding: 36px var(--pad) 48px;
+}
+.contact .pills a {
+  color: #fff;
+}
+@media (max-height: 680px) and (max-width: 899px) {
+  .titleblock {
+    gap: 6px;
+    padding-top: 48px;
+  }
+  .titleblock h1 {
+    font-size: min(15.5vw, 9.5vh);
+  }
+  .cards {
+    margin-top: 8px;
+  }
+  .cards li {
+    min-height: 80px;
+    padding: 8px 6px;
+  }
+}
+@media (min-width: 900px) {
+  .titleblock h1 {
+    font-size: min(9vw, 14vh);
+  }
+  .introsec,
+  .copy {
+    max-width: 960px;
+    margin-inline: auto;
+  }
+  .cards {
+    gap: 14px;
+  }
+  .cards li {
+    min-height: 150px;
+    font-size: 21px;
+  }
+  .copy,
+  .introsec,
+  .contact {
+    padding-inline: var(--pad);
+  }
+  .hero .reel,
+  .hero .reel > div {
+    inset: 0;
+  }
+}

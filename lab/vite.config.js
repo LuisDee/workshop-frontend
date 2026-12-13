@@ -45,7 +45,7 @@ export default defineConfig(({ mode }) => {
     build: {
       rollupOptions: {
         input: Object.fromEntries(
-          ['index', 'a', 'b', 'd'].map((n) => [
+          ['index', 'a', 'b', 'd', 'e1', 'e2', 'e3', 'e4'].map((n) => [
             n,
             path.resolve(here, `${n}.html`),
           ]),
@@ -55,7 +55,8 @@ export default defineConfig(({ mode }) => {
     plugins: [
       {
         name: 'lab-stamp',
-        transformIndexHtml(html) {
+        transformIndexHtml(html, ctx) {
+          if (/\/e\d\.html$/.test(ctx.path)) return html;
           const tag = `<span class="stamp">${stamp}</span>`;
           return html.includes('class="rail"')
             ? html.replace(
