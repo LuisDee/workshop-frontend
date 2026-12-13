@@ -85,7 +85,23 @@ const COMMAND_FAULTS = [
     },
     command: 'test:unit -- tests/unit/fake-checkout-build.test.ts',
   },
+  {
+    name: 'images: a rendered image over its byte budget',
+    file: 'scripts/images/budgets.mjs',
+    edit: {
+      from: 'gif: { budgetBytes: 150_000 }',
+      to: 'gif: { budgetBytes: 1 }',
+    },
+    command: 'images:check -- --dir tests/fixtures/images',
+  },
 ];
+
+const IMAGE_ALT_FAULT = {
+  name: 'images: a content image with no alt text',
+  file: 'src/content/images/seeded-no-alt.json',
+  content: '{ "src": "./placeholder-studio.jpg" }\n',
+  says: 'alt: write a description, or set decorative: true',
+};
 
 const TYPE_FAULT = {
   name: 'type error in astro file',
@@ -246,6 +262,13 @@ const RULE_FAULTS = [
     content: `export const price = ${String(FACTS_PRICE)};\n`,
     rules: ['no-restricted-syntax'],
     says: `${FACTS_DIR}/${FACTS_FILE ?? ''}`,
+  },
+  {
+    name: 'images: raw img outside ContentImage',
+    file: 'src/pages/seeded-raw-img.astro',
+    content: '---\n---\n\n<img src="/x.jpg" alt="x" />\n',
+    rules: ['no-restricted-syntax'],
+    says: 'ContentImage',
   },
   {
     name: 'facts: date typed outside the content file',
@@ -946,6 +969,22 @@ async function commandRows(faults) {
   return rows;
 }
 
+async function imageAltRow() {
+  const fault = IMAGE_ALT_FAULT;
+  const { dir } = await makeCopy(root, PREFIX);
+  await seed(dir, fault.file, fault.content);
+  const result = await exec('npx', ['astro', 'sync'], dir);
+  const ok =
+    result.status !== 0 &&
+    result.output.includes(path.basename(fault.file)) &&
+    result.output.includes(fault.says);
+  return {
+    name: fault.name,
+    ok,
+    text: `astro sync  exit ${String(result.status)}  ${ok ? `names ${fault.file} and its alt field` : `does not name ${fault.file} and its alt field: ${result.output.slice(-600)}`}`,
+  };
+}
+
 const OFFLINE_NAME = 'e2e: outside request in offline mode';
 const OUTSIDE_URL = 'https://outside.invalid/seeded.png';
 
@@ -1019,23 +1058,25 @@ const sharedNames = [...LINT_FAULTS, TYPE_FAULT, FORMAT_FAULT, ...RULE_FAULTS];
 let failed = false;
 try {
   await sweepStale(PREFIX);
-  const [shared, scripts, commands, offline, ...mutation] = await Promise.all([
-    inGroup('core') && sharedNames.some(wanted) ? sharedRows() : [],
-    inGroup('core')
-      ? Promise.all([
-          ...SCRIPT_CASES.filter(wanted).map(scriptRow),
-          gateRows(),
-          ...HOOK_CASES.filter(wanted).map(hookRow),
-        ]).then((rows) => rows.flat())
-      : [],
-    commandRows(inGroup('commands') ? COMMAND_FAULTS.filter(wanted) : []),
-    inGroup('commands') && wanted({ name: OFFLINE_NAME }) ? offlineRow() : [],
-    ...MUTATION_FAULTS.map((fault, position) =>
-      inGroup('mutants') && inShard(position) && wanted(fault)
-        ? mutationRow(fault)
+  const [shared, scripts, commands, offline, imageAlt, ...mutation] =
+    await Promise.all([
+      inGroup('core') && sharedNames.some(wanted) ? sharedRows() : [],
+      inGroup('core')
+        ? Promise.all([
+            ...SCRIPT_CASES.filter(wanted).map(scriptRow),
+            gateRows(),
+            ...HOOK_CASES.filter(wanted).map(hookRow),
+          ]).then((rows) => rows.flat())
         : [],
-    ),
-  ]);
+      commandRows(inGroup('commands') ? COMMAND_FAULTS.filter(wanted) : []),
+      inGroup('commands') && wanted({ name: OFFLINE_NAME }) ? offlineRow() : [],
+      inGroup('commands') && wanted(IMAGE_ALT_FAULT) ? imageAltRow() : [],
+      ...MUTATION_FAULTS.map((fault, position) =>
+        inGroup('mutants') && inShard(position) && wanted(fault)
+          ? mutationRow(fault)
+          : [],
+      ),
+    ]);
   const lintCount = LINT_FAULTS.length;
   const order = [
     ...shared.slice(0, lintCount + 2),
@@ -1044,6 +1085,7 @@ try {
     ...shared.slice(lintCount + 2),
     ...scripts,
     ...[offline].flat(),
+    ...[imageAlt].flat(),
   ];
   for (const { name, ok, text } of order.filter(wanted)) {
     failed ||= !ok;
