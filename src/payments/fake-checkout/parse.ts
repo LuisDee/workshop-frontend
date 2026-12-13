@@ -22,7 +22,6 @@ export const controlSchema = z.discriminatedUnion('action', [
   }),
 ]);
 
-/** A path on this origin, or `/` for anything else. */
 export function sameOriginPath(raw: string | null, origin: string): string {
   if (raw === null || raw === '') return '/';
   try {

@@ -1,4 +1,3 @@
-/** The headers `public/_headers` gives every path, as [name, value] pairs. */
 export function headersForAllPaths(file: string): [string, string][] {
   const block = file
     .split(/\n\s*\n/)

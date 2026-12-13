@@ -41,7 +41,6 @@ afterAll(() => {
   for (const dir of copies) rmSync(dir, { recursive: true, force: true });
 });
 
-/** Builds a private copy of the repo, so no other build shares its output folder. */
 function buildInCopy(variables: Record<string, string>) {
   const dir = mkdtempSync(path.join(tmpdir(), 'fake-checkout-build-'));
   copies.push(dir);

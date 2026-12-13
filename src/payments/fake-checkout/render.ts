@@ -49,7 +49,6 @@ function form(
 </form>`;
 }
 
-/** The HTML of every screen except a redirect, which has no body. */
 export function renderScreen(
   screen: Exclude<Screen, { kind: 'redirect' }>,
   back: string,

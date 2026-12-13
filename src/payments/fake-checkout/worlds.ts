@@ -2,7 +2,6 @@ import type { World } from './types';
 
 const worlds = new Map<string, Promise<World>>();
 
-/** One world per browser context and workshop, made on first use. */
 export function worldFor(
   key: string,
   make: () => Promise<World>,
