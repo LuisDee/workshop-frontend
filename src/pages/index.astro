@@ -3,7 +3,9 @@ import { getCollection } from 'astro:content';
 import Contact from '../components/Contact.astro';
 import Layout from '../layouts/Layout.astro';
 import { assertUniqueSlugs } from '../lib/content-schema';
-import { formatPrice } from '../lib/price';
+import WorkshopBlock from '../components/WorkshopBlock.astro';
+import { unknownPlaces } from '../lib/availability';
+import { workshopBlockView } from '../lib/workshop-block';
 import { workshopWhen } from '../lib/workshop-when';
 import { booking, payments } from '../ports';
 
@@ -18,23 +20,7 @@ if (!workshop) {
 
 const where = workshopWhen(workshop);
 const description = `${workshop.title}: ${where.date}, ${where.place}. Buy your ticket online.`;
-const zone = workshop.start.zone;
-const day = new Intl.DateTimeFormat('en-US', {
-  timeZone: zone,
-  dateStyle: 'full',
-});
-const clock = new Intl.DateTimeFormat('en-US', {
-  timeZone: zone,
-  timeStyle: 'short',
-});
-const at = (epoch: number) => new Date(epoch * 1000);
-const price = (minorUnits: number) =>
-  formatPrice(minorUnits, workshop.currency);
-const when = `${day.format(at(workshop.start.epoch))}, ${clock.format(at(workshop.start.epoch))} to ${clock.format(at(workshop.end.epoch))} (${zone})`;
-const earlyBird = workshop.earlyBird;
-const early = earlyBird
-  ? `Early bird ${price(earlyBird.price)} until ${day.format(at(earlyBird.deadline.epoch))}, ${clock.format(at(earlyBird.deadline.epoch))}`
-  : undefined;
+const view = workshopBlockView(workshop, unknownPlaces, new Date());
 ---
 
 <Layout
@@ -70,17 +56,13 @@ const early = earlyBird
       border: 2px solid #111;
     }
   </style>
-  <h1>{workshop.title}</h1>
-  <p>
-    <time datetime={workshop.start.at}>{when}</time>
-  </p>
-  <p>{price(workshop.price)}</p>
-  {early && <p>{early}</p>}
-  <p>
-    <a data-testid="buy-link" href="#motion-sample">
-      Buy a ticket
-    </a>
-  </p>
+  <WorkshopBlock view={view}>
+    <p slot="buy">
+      <a data-testid="buy-link" href="#motion-sample">
+        Buy a ticket
+      </a>
+    </p>
+  </WorkshopBlock>
   <p>This page is a placeholder while the site is built.</p>
   <Contact />
   <section

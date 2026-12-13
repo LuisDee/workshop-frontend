@@ -1,0 +1,38 @@
+---
+import { getCollection } from 'astro:content';
+import WorkshopBlock from '../../components/WorkshopBlock.astro';
+import { workshopBlockView } from '../../lib/workshop-block';
+import { cases, DAY } from './cases';
+
+export function getStaticPaths() {
+  return Object.keys(cases).map((state) => ({ params: { state } }));
+}
+
+const entries = await getCollection('workshops');
+const [entry] = entries;
+if (!entry) {
+  throw new Error('src/content/workshops has no workshop file');
+}
+const { state = '' } = Astro.params;
+const chosen = cases[state];
+if (!chosen) {
+  throw new Error(`no offline workshop block state ${state}`);
+}
+const workshop = { ...entry.data, status: chosen.status };
+const now = new Date(workshop.start.epoch * 1000 + chosen.daysFromStart * DAY);
+const view = workshopBlockView(workshop, chosen.places(workshop.capacity), now);
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="robots" content="noindex" />
+    <title>{`Workshop block: ${state}`}</title>
+  </head>
+  <body>
+    <main>
+      <WorkshopBlock view={view} />
+    </main>
+  </body>
+</html>

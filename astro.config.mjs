@@ -4,6 +4,7 @@ import { cacheCloudflare } from '@astrojs/cloudflare/cache';
 import { schema } from './src/env/schema.ts';
 import { environmentGuard } from './src/env/integration.ts';
 import { fakeCheckout } from './src/payments/fake-checkout/integration.ts';
+import { offlineWorkshopBlock } from './src/offline/workshop-block/integration.ts';
 
 export default defineConfig({
   adapter: cloudflare({ inspectorPort: false }),
@@ -21,6 +22,6 @@ export default defineConfig({
       ],
     },
   },
-  integrations: [environmentGuard(), fakeCheckout()],
+  integrations: [environmentGuard(), fakeCheckout(), offlineWorkshopBlock()],
   env: { schema, validateSecrets: true },
 });
