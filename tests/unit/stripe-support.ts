@@ -86,7 +86,6 @@ export const activeLinks = (fake: FakeStripe) =>
 export const activePromos = (fake: FakeStripe) =>
   [...fake.state.promos.values()].filter((p) => p.active);
 
-/** Writes a site file in a scratch folder and returns its path. */
 export function siteFileWith(extra: Record<string, string>): string {
   const dir = mkdtempSync(path.join(tmpdir(), 'site-'));
   const file = path.join(dir, 'site.json');

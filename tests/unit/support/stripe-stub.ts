@@ -52,7 +52,6 @@ const paymentLink = {
   metadata: { workshop: lookupKey },
 };
 
-/** Answers the reads the build makes, so a fake key never reaches api.stripe.com. */
 function answer(route: string): { status: number; body: unknown } {
   if (route === '/v1/account') return { status: 200, body: { id: PINNED } };
   if (route.startsWith('/v1/products/') || route.startsWith('/v1/coupons/')) {

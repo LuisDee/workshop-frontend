@@ -27,7 +27,6 @@ export type StripeClient = Pick<
   | 'promotionCodes'
 >;
 
-/** `apiHost` has passed the environment guard, so it is a loopback stub or undefined. */
 export function createStripeClient(
   key: string,
   apiHost?: string,

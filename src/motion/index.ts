@@ -56,7 +56,6 @@ function runFrozen(held: { name: string; progress: number }) {
   for (const { scene, root } of found) {
     const progress =
       scene.name === held.name ? held.progress : (scene.rest ?? 0);
-    // seeking from the end makes GSAP draw the state at 0 as well
     timelineOf(scene, root).progress(1).progress(progress).pause();
   }
 }

@@ -1,6 +1,5 @@
 import type { Scene } from '../registry';
 
-/** The sticky buy pill gives way while the big buy button is fully on screen. */
 export const buyPill: Scene = {
   name: 'buy-pill',
   track: '[data-scene="buy-pill"]',

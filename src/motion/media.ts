@@ -7,7 +7,6 @@ function startWhenReady(video: HTMLVideoElement) {
   else video.addEventListener('loadedmetadata', start, { once: true });
 }
 
-/** Loops that play on their own once script runs. Never called with reduced motion. */
 export function playLoops() {
   document
     .querySelectorAll<HTMLVideoElement>('video[data-loop]')
@@ -28,11 +27,6 @@ export function playLoops() {
     });
 }
 
-/**
- * The intro video: its glass play button, its sound button, and (when motion
- * is allowed) a muted autoplay loop while it is in view. A visitor's tap starts
- * it, so the buttons work with reduced motion too.
- */
 export function wireIntro(reducedMotion: boolean) {
   const frame = document.querySelector<HTMLElement>('[data-intro]');
   const video = frame?.querySelector('video');

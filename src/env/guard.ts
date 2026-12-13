@@ -73,7 +73,6 @@ function checkKeyMode(
 
 const LOOPBACK_HOST = /^(127\.0\.0\.1|localhost)(?::(\d{1,5}))?$/;
 
-/** The only Stripe API host the guard accepts: a loopback stub, never a real address. */
 export function parseApiHost(
   value: string,
 ): { readonly host: string; readonly port: number | undefined } | undefined {

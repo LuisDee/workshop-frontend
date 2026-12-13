@@ -33,10 +33,6 @@ async function watchViolations(page: Page) {
     });
   });
   const consoleProblems: string[] = [];
-  // Playwright's WebKit build logs this for every <video> it draws, with or
-  // without a Content-Security-Policy that allows blob: images. It is the
-  // engine's own control icons, not the page. CSP violations are still caught
-  // by the securitypolicyviolation listener above.
   const webkitControlIcon = /^Button failed to load, iconName = [\w-]+-placard/;
   page.on('console', (message) => {
     if (

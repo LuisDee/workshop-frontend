@@ -9,7 +9,6 @@ const { whatToExpect: steps } = JSON.parse(
   readFileSync('src/content/workshops/beginner-heels-workshop.json', 'utf8'),
 ) as WorkshopFile;
 
-/** Each step holds for 3 of the scene's 17.8 seconds. This is the middle of step `index`. */
 function middleOf(index: number) {
   return Math.round(((index * 3 + 1.5) / 17.8) * 1000) / 1000;
 }
@@ -20,7 +19,6 @@ async function boxOf(locator: Locator) {
   return box;
 }
 
-/** The box that the words of the shown step really take, as numbers. */
 function textBoxOf(page: Page, step: string) {
   return page
     .getByTestId('steps')

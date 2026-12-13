@@ -17,7 +17,6 @@ function need(root: Element, selector: string): Element {
   return found;
 }
 
-/** The page holds still while the steps change. With reduced motion the steps stay a plain list. */
 export const whatToExpect: Scene = {
   name: 'expect',
   track: '[data-scene="expect"]',

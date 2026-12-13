@@ -58,7 +58,6 @@ function parseFlags(argv: readonly string[]): Flags {
   return { apply: applyFlag, check, live, siteUrl };
 }
 
-/** The return URL's origin: the flag, else the site file's sandboxUrl (or url for --live). No default. */
 export function resolveSiteUrl(flags: Flags, siteFile: string): string {
   if (flags.siteUrl !== undefined) return flags.siteUrl;
   const parsed = siteSchema.safeParse(

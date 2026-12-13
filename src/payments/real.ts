@@ -12,7 +12,6 @@ export interface RealDeps {
   readonly createGateway: (secretKey: string, apiHost?: string) => ReadGateway;
 }
 
-/** Only the redirect uses the site address, and a read never looks at it. */
 const UNUSED_SITE = 'https://unused.invalid';
 
 async function lookUp(deps: RealDeps, slug: string): Promise<string> {
@@ -48,7 +47,6 @@ async function lookUp(deps: RealDeps, slug: string): Promise<string> {
   return buyUrl(link.url, want.earlyBird?.code);
 }
 
-/** `source` runs on the first call, so offline builds never load the content or read a key. */
 export function createRealPayments(source: () => Promise<RealDeps>): Payments {
   return {
     describe: () => ({ mode: 'real' }),
