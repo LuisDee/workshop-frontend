@@ -3,6 +3,7 @@ import cloudflare from '@astrojs/cloudflare';
 import { cacheCloudflare } from '@astrojs/cloudflare/cache';
 import { schema } from './src/env/schema.ts';
 import { environmentGuard } from './src/env/integration.ts';
+import { fakeCheckout } from './src/payments/fake-checkout/integration.ts';
 
 export default defineConfig({
   adapter: cloudflare(),
@@ -20,6 +21,6 @@ export default defineConfig({
       ],
     },
   },
-  integrations: [environmentGuard()],
+  integrations: [environmentGuard(), fakeCheckout()],
   env: { schema, validateSecrets: true },
 });
