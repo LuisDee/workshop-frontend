@@ -415,10 +415,7 @@ const methodsOffered = async (k, shop, email, context) => {
   };
 };
 
-/**
- * The Link express button sits inside the express checkout frames.
- * @param {import('playwright').Page} page
- */
+/** @param {import('playwright').Page} page */
 async function findLinkButton(page) {
   const deadline = Date.now() + 10_000;
   while (Date.now() < deadline) {
