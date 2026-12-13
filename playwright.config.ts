@@ -56,6 +56,7 @@ export default defineConfig({
   outputDir: 'test-results',
   retries: 0,
   fullyParallel: true,
+  ...(CI ? {} : { workers: 2 }),
   forbidOnly: !!CI,
   use: {
     trace: 'retain-on-failure',

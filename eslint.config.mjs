@@ -168,6 +168,7 @@ const appVariableFiles = [
   'scripts/check-the-gates.mjs',
   'scripts/doctor.mjs',
   'scripts/gates.mjs',
+  'scripts/heavy.mjs',
   'scripts/lighthouse-variance.mjs',
   'scripts/lighthouse.mjs',
   'scripts/lib/scratch-copy.mjs',
