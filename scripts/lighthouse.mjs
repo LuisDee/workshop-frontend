@@ -4,6 +4,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { METRICS, median, toRun } from './lighthouse-variance.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -100,6 +101,23 @@ function checkPosters() {
   return status;
 }
 
+/** @type {(text: string) => import('./lighthouse-variance.mjs').Report} */
+const parseReport = JSON.parse;
+
+function printMedians() {
+  const dir = path.join(root, '.lighthouseci');
+  const runs = readdirSync(dir)
+    .filter((name) => /^lhr-.*\.json$/.test(name))
+    .map((name) =>
+      toRun(parseReport(readFileSync(path.join(dir, name), 'utf8'))),
+    );
+  for (const { metric, label } of METRICS) {
+    console.log(
+      `median of ${String(runs.length)}  ${label}: ${String(median(runs.map((run) => run[metric])))}`,
+    );
+  }
+}
+
 const entry = process.argv[1];
 if (
   entry !== undefined &&
@@ -107,6 +125,7 @@ if (
 ) {
   const collected = lhci(['collect', ...collectOverrides()]);
   if (collected !== 0) process.exit(collected);
+  printMedians();
   const posters = checkPosters();
   const asserted = lhci(['assert']);
   process.exit(posters === 0 ? asserted : posters);
