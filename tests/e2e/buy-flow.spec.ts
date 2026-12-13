@@ -183,9 +183,7 @@ test.describe('the page says limited places once', () => {
   test('with JavaScript on, while the availability answer is awaited', async ({
     page,
   }) => {
-    await page.route(availabilityPath, () => {
-      /* never answers */
-    });
+    await page.route(availabilityPath, () => undefined);
     await page.goto('/');
     await expect(limitedWords(page)).toHaveCount(1);
   });
