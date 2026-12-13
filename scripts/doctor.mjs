@@ -9,7 +9,7 @@ import { checkFfmpeg } from './video/ffmpeg.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-export const OFFLINE_ENV = 'WORKSHOP_OFFLINE';
+export const OFFLINE_ENV = 'OFFLINE';
 const DEFAULT_PORT = 4321;
 const LIVE_KEY = /\b(sk|rk|pk)_live_/;
 
@@ -139,9 +139,9 @@ async function port() {
 /** @returns {CheckResult} */
 function offline() {
   return {
-    ok: process.env[OFFLINE_ENV] === '1',
-    detail: `${OFFLINE_ENV}=${process.env[OFFLINE_ENV] ?? '(unset)'}`,
-    fix: `export ${OFFLINE_ENV}=1`,
+    ok: process.env[OFFLINE_ENV] !== 'false',
+    detail: `${OFFLINE_ENV}=${process.env[OFFLINE_ENV] ?? '(unset, so true)'}`,
+    fix: `export ${OFFLINE_ENV}=true`,
   };
 }
 

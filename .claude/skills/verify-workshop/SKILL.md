@@ -30,7 +30,7 @@ If the wait loop runs over 60 seconds, read `evidence/server.log`, go to Cleanup
 
 - `node` FAIL: wrong Node for `.nvmrc`. Switch with `nvm use` or `fnm use` if one is installed. Do not install Node or any system tool. If neither exists, go on and say so in the report.
 - `dependencies`, `playwright browsers`: run the printed fix.
-- `offline mode`: run `export WORKSHOP_OFFLINE=1` in the same shell.
+- `offline mode`: run `export OFFLINE=true` in the same shell, or start the site with `npm run dev:offline`.
 - `no live stripe key`: stop. Unset the named variable. Never print its value.
 - `port`: always PASS. If busy it names a free port to use.
 - `gitleaks`: only needed for `npm run secret-scan`. Not needed to drive the page.
