@@ -89,6 +89,15 @@ const MUTATION_FAULTS = [
     command: 'test:e2e -- --project=phone-iphone-17',
   },
   {
+    name: 'title overflows sideways on a 360 wide Chromium phone',
+    file: 'src/pages/index.astro',
+    edit: {
+      from: '<style>',
+      to: '<style>\n      @media (max-width: 500px) {\n        main > h1 {\n          min-width: 600px;\n        }\n      }',
+    },
+    command: 'test:e2e -- --project=phone-galaxy-s24',
+  },
+  {
     name: 'schema tests lose their assertions',
     file: 'tests/unit/content-schema.test.ts',
     content:

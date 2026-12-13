@@ -44,11 +44,15 @@ Instagram at 658 is within 1 px of Playwright's `iPhone 15` height of 659. So th
 
 ## What the checks do
 
-- A lint rule fails on a literal phone-sized viewport in `tests/`, `scripts/` and `lab/`. A phone size is an object with a width from 280 to 500 and a height from 500 to 1000, or a `--window-size=390,844` argument. Take sizes from `devices[...]` or from `scripts/phones.mjs`. The desktop size 1440x900 is not matched.
-- `npm run check:checks` seeds three typed phone sizes, one each in `tests/e2e`, `scripts` and `lab/src`, and requires lint to fail on each.
+- A lint rule fails on a literal phone-sized viewport in `tests/`, `scripts/`, `lab/` and `playwright.config.ts`. A phone size is an object with a width from 280 to 500 and a height from 500 to 1000, or a `--window-size=390,844` argument. Take sizes from `devices[...]` or from `scripts/phones.mjs`. The desktop size 1440x900 is not matched.
+- `npm run check:checks` seeds four typed phone sizes, one each in `tests/e2e`, `scripts`, `lab/src` and a new project in `playwright.config.ts`, and requires lint to fail on each.
 - The lint rule reads literal numbers only. It does not follow a size held in a variable, such as `const width = 390`. A reviewer catches that form.
 - `toBeFullyVisible` in `tests/e2e/fixtures.ts` passes when the element is entirely inside the page area and `document.elementFromPoint` at nine points (the corners, the edge midpoints and the centre) finds the element, a child or a parent. It fails with the name of the covering element. `tests/e2e/visible-at-load.spec.ts` applies it to the title and the buy link on every project.
 - `npm run check:checks` also seeds a fixed bar over the link and requires `test:e2e` to fail. Run by hand, the seeded bar failed all 16 `visible-at-load` tests, which is both tests on each of the 8 projects.
+- `tests/unit/phone-matrix.test.ts` loads `playwright.config.ts` and requires the e2e projects to be exactly the eight pinned names. `check:checks` removes `iPhone 17e` from `scripts/phones.mjs` and requires that test to fail.
+- `tests/e2e/engine.spec.ts` reads `navigator.vendor` from the running page in every project: Apple for the iPhones, Google for Galaxy and `offline-desktop`. It does not use the user agent, because the device descriptor sets the iPhone user agent even when the project runs Chromium. `check:checks` switches the iPhone projects to Chromium and requires the `phone-iphone-17` run to fail.
+- Sideways overflow: with `isMobile`, Chromium grows the layout viewport to fit wide content, so `window.innerWidth` becomes the content width (measured 632 on `phone-galaxy-s24` with a 600 px title, against 360 configured) and `toBeFullyVisible` passes. WebKit keeps the viewport, so it failed on the iPhones. `visible-at-load` now compares `scrollWidth` and the right edge of the title and the buy link with the width the project configures, in every engine. `check:checks` applies the rule `@media (max-width: 500px) { main > h1 { min-width: 600px } }` and requires the `phone-galaxy-s24` run to fail.
+- The brief asked for no 600 px tall case and no `iPhone SE (3rd gen)`, so neither is in the matrix.
 - The page has no real buy link yet. The placeholder link points to an in-page anchor. The task that adds the Stripe Payment Link replaces it.
 
 ## Time
