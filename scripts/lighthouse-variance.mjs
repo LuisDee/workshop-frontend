@@ -16,7 +16,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(root, 'evidence', 'lighthouse', 'runs.json');
 const RESAMPLES = 10_000;
 
-/** @typedef {{ lcp: number; cls: number; tbt: number; scriptBytes: number }} Run */
+/** @typedef {{ lcp: number; cls: number; tbt: number; scriptBytes: number; mediaBytes: number; imageBytes: number }} Run */
 /** @typedef {keyof Run} Metric */
 
 /** @type {{ metric: Metric; assertion: string; label: string }[]} */
@@ -28,6 +28,16 @@ export const METRICS = [
     metric: 'scriptBytes',
     assertion: 'resource-summary:script:size',
     label: 'script bytes',
+  },
+  {
+    metric: 'mediaBytes',
+    assertion: 'resource-summary:media:size',
+    label: 'media bytes',
+  },
+  {
+    metric: 'imageBytes',
+    assertion: 'resource-summary:image:size',
+    label: 'image bytes',
   },
 ];
 
@@ -88,7 +98,10 @@ export function bootstrapExceedRate(values, budget, size, resamples) {
  * @typedef {{ numericValue: number }} Numeric
  * @typedef {{ resourceType: string; size?: number; transferSize?: number }} ResourceItem
  * @typedef {{
- *   audits: Record<string, Numeric> & {
+ *   audits: {
+ *     'largest-contentful-paint'?: Numeric;
+ *     'cumulative-layout-shift'?: Numeric;
+ *     'total-blocking-time'?: Numeric;
  *     'resource-summary': { details: { items: ResourceItem[] } };
  *   };
  * }} Report
@@ -113,15 +126,20 @@ const parseRuns = JSON.parse;
  * @param {Report} lhr
  * @returns {Run}
  */
-function toRun({ audits }) {
-  const script = audits['resource-summary'].details.items.find(
-    (item) => item.resourceType === 'script',
-  );
+export function toRun({ audits }) {
+  const { items } = audits['resource-summary'].details;
+  /** @param {string} type */
+  const bytes = (type) => {
+    const item = items.find((entry) => entry.resourceType === type);
+    return item?.transferSize ?? item?.size ?? 0;
+  };
   return {
     lcp: audits['largest-contentful-paint']?.numericValue ?? 0,
     cls: audits['cumulative-layout-shift']?.numericValue ?? 0,
     tbt: audits['total-blocking-time']?.numericValue ?? 0,
-    scriptBytes: script?.size ?? script?.transferSize ?? 0,
+    scriptBytes: bytes('script'),
+    mediaBytes: bytes('media'),
+    imageBytes: bytes('image'),
   };
 }
 

@@ -87,5 +87,9 @@ export const FLAKY_FILE = 'tests/e2e/seeded-flaky.spec.ts';
 export const BLOAT_FILE = 'public/seeded-bloat.js';
 export const BLOAT = `const end = Date.now() + 600;\nwhile (Date.now() < end) {}\n/* ${'x'.repeat(120_000)} */\n`;
 
+export const RAW_IMAGE_FILE = 'public/seeded-raw.jpg';
+export const SEEDED_VIDEO_FILE = 'public/seeded.mp4';
+export const RAW_IMAGE_TRAILING_BYTES = 400_000;
+
 /** @type {(text: string) => { packages: Record<string, Record<string, unknown>> }} */
 export const parseLock = JSON.parse;
