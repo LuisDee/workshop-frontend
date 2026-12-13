@@ -42,7 +42,7 @@ A check that never failed proves nothing, so the failures are part of a pass. If
 
 `formal/sync-planner/README.md` maps each model action to file and line, lists the bounds, and lists what is not modelled: product rename, drift fields other than the limit, races inside Stripe, and more than 2 prices or 2 links at the start.
 
-**Last confirmed against commit `f9fbe39`.** If `git diff f9fbe39 -- src/stripe` is not empty, the check may describe old code. Run it. If it passes, compare the diff with the README table. Move the commit forward only once the model and the table describe the code at the new commit.
+**Last confirmed against commit `b2c5a93`.** If `git diff b2c5a93 -- src/stripe` is not empty, the check may describe old code. Run it. If it passes, compare the diff with the README table. Move the commit forward only once the model and the table describe the code at the new commit.
 
 ## When it fails
 
