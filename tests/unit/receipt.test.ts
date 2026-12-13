@@ -12,7 +12,10 @@ import { expect, test } from 'vitest';
 import { GATES } from '../../scripts/gates.mjs';
 import {
   buildReceipt,
+  checkPullRequest,
   checkReceipt,
+  crossReviewLines,
+  formatPullRequest,
   mergedTree,
   receiptPath,
   workingTree,
@@ -250,25 +253,6 @@ function openPull(f: { origin: string; work: string }, number: number) {
   git(f.work, 'push', '-q', f.origin, `HEAD:refs/pull/${String(number)}/head`);
 }
 
-test('receipt pr says PASS with the gates when the pull request head has a receipt', () => {
-  const f = setUpPassing();
-  record(f.work);
-  openPull(f, 7);
-  const out = run(f.work, 'pr', '7');
-  expect(out.status).toBe(0);
-  expect(out.stdout).toMatch(/PASS/);
-  for (const name of gateNames) expect(out.stdout).toContain(name);
-});
-
-test('receipt pr says REFUSED when the head has no receipt', () => {
-  const f = setUpPassing();
-  openPull(f, 7);
-  const out = run(f.work, 'pr', '7');
-  expect(out.status).toBe(1);
-  expect(out.stdout).toMatch(/REFUSED/);
-  expect(out.stdout).toMatch(/no receipt/);
-});
-
 test('receipt pr exits 3 naming the conflicting files when the pull request does not merge', () => {
   const f = fixture();
   commit(f.work, 'a.txt', 'topic version\n');
@@ -277,4 +261,133 @@ test('receipt pr exits 3 naming the conflicting files when the pull request does
   const out = run(f.work, 'pr', '9');
   expect(out.status).toBe(3);
   expect(out.stdout + out.stderr).toContain('a.txt');
+});
+
+function fakeVerify(over: { gates?: unknown[]; exit?: number } = {}) {
+  return (dir: string) => {
+    record(dir, { gates: over.gates ?? passingGates() });
+    return over.exit ?? 0;
+  };
+}
+
+function prInput(f: { work: string }) {
+  return { number: 7, cwd: f.work, gateNames, install: () => 0 };
+}
+
+test('pr merges the head onto main, runs verify there, and prints PASS with the gates', () => {
+  const f = setUpPassing();
+  openPull(f, 7);
+  pushToMain(f, 'other.txt', 'main moved\n');
+  const result = checkPullRequest({ ...prInput(f), verify: fakeVerify() });
+  const out = formatPullRequest(7, result, []);
+  expect(out.exit).toBe(0);
+  expect(out.lines[0]).toMatch(/^PASS/);
+  const text = out.lines.join('\n');
+  for (const name of gateNames) expect(text).toContain(name);
+  expect(text).toMatch(/pane receipt: not matched/);
+  expect(text).toMatch(
+    /receipt: commit \w+, tree \w+, origin\/main \w+, digest \w+/,
+  );
+});
+
+test('pr says the pane receipt matched when the pane already verified this head', () => {
+  const f = setUpPassing();
+  record(f.work);
+  openPull(f, 7);
+  const result = checkPullRequest({ ...prInput(f), verify: fakeVerify() });
+  expect(formatPullRequest(7, result, []).lines.join('\n')).toMatch(
+    /pane receipt: matched/,
+  );
+});
+
+test('pr exits non-zero and names the failed gate when verify fails', () => {
+  const f = setUpPassing();
+  openPull(f, 7);
+  const result = checkPullRequest({
+    ...prInput(f),
+    verify: fakeVerify({ gates: failing(1, 2), exit: 1 }),
+  });
+  const out = formatPullRequest(7, result, []);
+  expect(out.exit).toBe(1);
+  expect(out.lines[0]).toMatch(/^REFUSED/);
+  expect(out.lines.join('\n')).toContain(`${String(gateNames[1])}  exit 2`);
+});
+
+test('pr refuses when verify exits non-zero without writing a receipt', () => {
+  const f = setUpPassing();
+  openPull(f, 7);
+  const result = checkPullRequest({ ...prInput(f), verify: () => 1 });
+  const out = formatPullRequest(7, result, []);
+  expect(out.exit).toBe(1);
+  expect(out.lines.join('\n')).toMatch(/verify exited 1/);
+});
+
+test('pr stops with exit 1 when the install fails, without running verify', () => {
+  const f = setUpPassing();
+  openPull(f, 7);
+  let ran = false;
+  const result = checkPullRequest({
+    ...prInput(f),
+    install: () => 4,
+    verify: () => {
+      ran = true;
+      return 0;
+    },
+  });
+  expect(ran).toBe(false);
+  expect(formatPullRequest(7, result, []).exit).toBe(1);
+});
+
+test('pr on a conflict exits 3 naming the files and never runs verify', () => {
+  const f = fixture();
+  commit(f.work, 'a.txt', 'topic version\n');
+  openPull(f, 7);
+  pushToMain(f, 'a.txt', 'main version\n');
+  const result = checkPullRequest({
+    ...prInput(f),
+    verify: () => {
+      throw new Error('verify must not run');
+    },
+  });
+  const out = formatPullRequest(7, result, []);
+  expect(out.exit).toBe(3);
+  expect(out.lines.join('\n')).toContain('a.txt');
+});
+
+const body = [
+  '## Why',
+  'Cross-review is mentioned here but not under Verification.',
+  '',
+  '## Verification',
+  '- `npm run verify` passed',
+  '- Cross-review: codex, 3 findings kept, 1 dropped',
+  '',
+  '## Scope',
+  'cross-review again, outside the section',
+].join('\n');
+
+test('the cross-review line under Verification is extracted, case-insensitive', () => {
+  expect(crossReviewLines(body)).toEqual([
+    '- Cross-review: codex, 3 findings kept, 1 dropped',
+  ]);
+});
+
+test('a body without a cross-review line prints that plainly', () => {
+  const lines = crossReviewLines('## Verification\n- verify passed\n');
+  expect(lines).toEqual([]);
+  const f = setUpPassing();
+  openPull(f, 7);
+  const result = checkPullRequest({ ...prInput(f), verify: fakeVerify() });
+  expect(formatPullRequest(7, result, lines).lines.join('\n')).toContain(
+    'no cross-review line in the pull request body',
+  );
+});
+
+test('the cross-review line is printed with the receipt', () => {
+  const f = setUpPassing();
+  openPull(f, 7);
+  const result = checkPullRequest({ ...prInput(f), verify: fakeVerify() });
+  expect(
+    formatPullRequest(7, result, crossReviewLines(body)).lines.join('\n'),
+  ).toContain('codex, 3 findings kept, 1 dropped');
 });

@@ -130,8 +130,9 @@ the first hour). Three rules keep wakes for work only the overseer can do:
   characters is refused, and a silenced refusal left a pane idle for ten minutes (2026-12-12).
 - Read the board before each wait, and review from the receipt plus one break attempt of your own. Run
   `npm run receipt -- pr <n>`: it clones origin afresh, merges the pull request head with current `main`
-  (exit 3 and the conflicting files when that fails), and prints PASS or REFUSED with the reason and the gates
-  that ran. Do not rerun gates a passing receipt already covers on an up-to-date branch.
+  (exit 3 and the conflicting files when that fails), runs `npm ci` and the whole `npm run verify` there (no
+  subset mode, so it takes as long as verify), and prints PASS or REFUSED with the reason and the gates that
+  ran, whether the pane's own receipt matched, and the pull request body's cross-review line (or that it has none).
 
 Panes rarely need each other: briefs carry the interfaces, and the `done` rule makes a pane find a moved
 `main` by itself. Post to a pane directly only for a shared-file question the brief could not settle.

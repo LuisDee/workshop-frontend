@@ -1,28 +1,23 @@
+import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 import { GATES } from './gates.mjs';
 import {
   checkPullRequest,
   checkReceipt,
+  crossReviewLines,
   fetchBase,
-  RERUN,
+  formatPullRequest,
 } from './lib/receipt.mjs';
 
 const USAGE = `usage:
   npm run receipt -- check --head <sha>   exit 1 with the reason when no passing receipt matches
-  npm run receipt -- pr <number>          fresh clone, merge, receipt lookup; exit 3 on a merge conflict`;
+  npm run receipt -- pr <number>          fresh clone, merge the head onto main, npm ci, the whole npm run verify,
+                                          then print its receipt and the body's cross-review line.
+                                          exit 3 naming the files on a merge conflict, 1 when verify fails`;
 
 const gateNames = GATES.map((gate) => gate.name);
 const cwd = process.cwd();
 const [command, ...rest] = process.argv.slice(2);
-
-/** @param {{ name: string; exit: number; seconds: number }[]} gates */
-function printGates(gates) {
-  for (const gate of gates) {
-    console.log(
-      `  ${gate.name}  exit ${String(gate.exit)}  ${gate.seconds.toFixed(1)}s`,
-    );
-  }
-}
 
 if (command === 'check') {
   const at = rest.indexOf('--head');
@@ -48,19 +43,15 @@ if (command === 'check') {
   }
   fetchBase(cwd);
   const result = checkPullRequest({ number, cwd, gateNames });
-  const where = `pull request ${String(number)} head ${result.head.slice(0, 9)}, origin/main ${result.base.slice(0, 9)}`;
-  if (result.status === 'conflict') {
-    console.log(`CONFLICT: ${where} do not merge. Conflicting files:`);
-    for (const file of result.files) console.log(`  ${file}`);
-    process.exit(3);
-  }
-  if (!result.verdict.ok) {
-    console.log(`REFUSED: ${where}`);
-    console.log(`  ${result.verdict.reason}. Rerun with \`${RERUN}\`.`);
-    process.exit(1);
-  }
-  console.log(`PASS: ${where}`);
-  printGates(result.verdict.gates ?? []);
+  const body = spawnSync(
+    'gh',
+    ['pr', 'view', String(number), '--json', 'body', '-q', '.body'],
+    { cwd, encoding: 'utf8' },
+  );
+  const crossReview = body.status === 0 ? crossReviewLines(body.stdout) : null;
+  const { lines, exit } = formatPullRequest(number, result, crossReview);
+  for (const line of lines) console.log(line);
+  process.exit(exit);
 } else {
   console.error(USAGE);
   process.exit(2);

@@ -82,9 +82,6 @@ export function gitOut(cwd, args) {
 }
 
 /**
- * The tree git would write for `head` merged with `base`, or the files that
- * conflict. No merge base is passed, so git finds it.
- *
  * @param {string} head
  * @param {string} base
  * @param {string} cwd
@@ -111,9 +108,6 @@ export function mergedTree(head, base, cwd) {
 }
 
 /**
- * The tree of what is on disk now, through a throwaway index so a dirty
- * working directory is not mistaken for the commit.
- *
  * @param {string} cwd
  */
 export function workingTree(cwd) {
@@ -205,8 +199,6 @@ export function buildReceipt(facts) {
 }
 
 /**
- * One file per tree, written to a temporary name and renamed into place.
- *
  * @param {string} cwd
  * @param {Receipt} receipt
  */
@@ -264,8 +256,6 @@ const refuse = (reason) => ({ ok: false, reason, command: RERUN });
 const short = (/** @type {string} */ sha) => sha.slice(0, 9);
 
 /**
- * `objects` is the repository that holds `head`, when that is not `cwd`.
- *
  * @param {{ head: string; base: string; cwd: string; gateNames: readonly string[]; objects?: string }} input
  * @returns {Verdict}
  */
@@ -316,8 +306,6 @@ export function checkReceipt({ head, base, cwd, gateNames, objects = cwd }) {
 }
 
 /**
- * Fetch origin's main and return its commit.
- *
  * @param {string} cwd
  */
 export function fetchBase(cwd) {
@@ -329,17 +317,60 @@ export function fetchBase(cwd) {
 }
 
 /**
- * Clone origin afresh, merge the pull request's head with main there, and look
- * the receipt up in this repository's common dir.
- *
- * @param {{ number: number; cwd: string; gateNames: readonly string[] }} input
- * @returns {{ status: 'conflict'; files: string[]; head: string; base: string } | { status: 'checked'; head: string; base: string; verdict: Verdict }}
+ * @param {string} body
+ * @returns {string[]}
  */
-export function checkPullRequest({ number, cwd, gateNames }) {
+export function crossReviewLines(body) {
+  const lines = body.split(/\r?\n/);
+  const start = lines.findIndex((line) => /^##\s+verification\b/i.test(line));
+  let section = lines;
+  if (start !== -1) {
+    const rest = lines.slice(start + 1);
+    const end = rest.findIndex((line) => /^#{1,2}\s/.test(line));
+    section = end === -1 ? rest : rest.slice(0, end);
+  }
+  return section
+    .filter((line) => /cross-review/i.test(line))
+    .map((line) => line.trim());
+}
+
+/**
+ * @param {string} dir
+ * @param {string[]} command
+ */
+function runIn(dir, command) {
+  const [file = '', ...args] = command;
+  return spawnSync(file, args, { cwd: dir, stdio: 'inherit' }).status ?? 1;
+}
+
+/** @typedef {(dir: string) => number} Step */
+
+/** @type {Step} */
+const defaultInstall = (dir) => runIn(dir, ['npm', 'ci']);
+/** @type {Step} */
+const defaultVerify = (dir) => runIn(dir, ['npm', 'run', 'verify']);
+
+/**
+ * @typedef {{ status: 'conflict'; files: string[]; head: string; base: string }
+ *   | { status: 'install-failed'; exit: number; head: string; base: string }
+ *   | { status: 'checked'; head: string; base: string; verifyExit: number; verdict: Verdict; pane: Verdict; receipt: Receipt | null }} PullRequestResult
+ */
+
+/**
+ * @param {{ number: number; cwd: string; gateNames: readonly string[]; install?: Step; verify?: Step }} input
+ * @returns {PullRequestResult}
+ */
+export function checkPullRequest({
+  number,
+  cwd,
+  gateNames,
+  install = defaultInstall,
+  verify = defaultVerify,
+}) {
   const remote = gitOut(cwd, ['remote', 'get-url', 'origin']);
   const dir = mkdtempSync(path.join(tmpdir(), 'receipt-pr-'));
   try {
-    gitOut(dir, ['clone', '--quiet', '--bare', remote, dir]);
+    gitOut(dir, ['clone', '--quiet', '--branch', 'main', remote, dir]);
     gitOut(dir, [
       'fetch',
       '--quiet',
@@ -348,12 +379,118 @@ export function checkPullRequest({ number, cwd, gateNames }) {
     ]);
     const head = gitOut(dir, ['rev-parse', 'refs/receipt/pr']);
     const base = gitOut(dir, ['rev-parse', 'refs/heads/main']);
-    const merged = mergedTree(head, base, dir);
-    if (!merged.ok)
-      return { status: 'conflict', files: merged.files, head, base };
-    const verdict = checkReceipt({ head, base, cwd, gateNames, objects: dir });
-    return { status: 'checked', head, base, verdict };
+    const merge = git(dir, [
+      '-c',
+      'user.name=receipt',
+      '-c',
+      'user.email=receipt@localhost',
+      'merge',
+      '--no-edit',
+      'refs/receipt/pr',
+    ]);
+    if (merge.status !== 0) {
+      const files = gitOut(dir, ['diff', '--name-only', '--diff-filter=U'])
+        .split('\n')
+        .filter((line) => line !== '');
+      return { status: 'conflict', files, head, base };
+    }
+    const pane = checkReceipt({ head, base, cwd, gateNames, objects: dir });
+    const installExit = install(dir);
+    if (installExit !== 0) {
+      return { status: 'install-failed', exit: installExit, head, base };
+    }
+    const verifyExit = verify(dir);
+    const tested = gitOut(dir, ['rev-parse', 'HEAD']);
+    const verdict = checkReceipt({ head: tested, base, cwd: dir, gateNames });
+    const receipt = readReceipt(
+      receiptPath(dir, gitOut(dir, ['rev-parse', 'HEAD^{tree}'])),
+    );
+    if (verifyExit !== 0 || !verdict.ok) {
+      return {
+        status: 'checked',
+        head,
+        base,
+        verifyExit,
+        pane,
+        receipt,
+        verdict: {
+          ok: false,
+          reason:
+            verifyExit !== 0
+              ? `npm run verify exited ${String(verifyExit)}${verdict.ok ? '' : `; ${verdict.reason}`}`
+              : verdict.reason,
+          gates: receipt?.gates,
+        },
+      };
+    }
+    return {
+      status: 'checked',
+      head,
+      base,
+      verifyExit,
+      verdict,
+      pane,
+      receipt,
+    };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/**
+ * @param {number} number
+ * @param {PullRequestResult} result
+ * @param {string[] | null} crossReview
+ * @returns {{ lines: string[]; exit: number }}
+ */
+export function formatPullRequest(number, result, crossReview) {
+  const where = `pull request ${String(number)} head ${short(result.head)} merged with origin/main ${short(result.base)}`;
+  /** @type {string[]} */
+  const lines = [];
+  /** @type {number} */
+  let exit;
+  if (result.status === 'conflict') {
+    lines.push(`CONFLICT: ${where} do not merge. Conflicting files:`);
+    for (const file of result.files) lines.push(`  ${file}`);
+    return { lines, exit: 3 };
+  }
+  if (result.status === 'install-failed') {
+    lines.push(
+      `REFUSED: ${where}`,
+      `  npm ci exited ${String(result.exit)} in the clone, so verify did not run.`,
+    );
+    return { lines, exit: 1 };
+  }
+  const { verdict } = result;
+  if (verdict.ok) {
+    lines.push(`PASS: ${where}`);
+    exit = 0;
+  } else {
+    lines.push(`REFUSED: ${where}`, `  ${verdict.reason}.`);
+    exit = 1;
+  }
+  const { receipt } = result;
+  if (receipt !== null) {
+    lines.push(
+      `  receipt: commit ${short(receipt.commit)}, tree ${short(receipt.tree)}, origin/main ${short(receipt.base)}, digest ${short(receipt.digest)}, ${receipt.startedAt} to ${receipt.endedAt}`,
+    );
+  }
+  for (const gate of verdict.gates ?? []) {
+    lines.push(
+      `  ${gate.name}  exit ${String(gate.exit)}  ${gate.seconds.toFixed(1)}s`,
+    );
+  }
+  lines.push(
+    result.pane.ok
+      ? 'pane receipt: matched this head merged with origin/main'
+      : `pane receipt: not matched (${result.pane.reason})`,
+  );
+  if (crossReview === null) {
+    lines.push('cross-review: could not read the pull request body');
+  } else if (crossReview.length === 0) {
+    lines.push('no cross-review line in the pull request body');
+  } else {
+    for (const line of crossReview) lines.push(`cross-review: ${line}`);
+  }
+  return { lines, exit };
 }
