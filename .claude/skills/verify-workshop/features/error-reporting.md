@@ -9,12 +9,12 @@ The page tells the owner when something breaks. A script error, a failed availab
 ## Sub-features
 
 - `report-script` an uncaught error or an unhandled rejection posts `{kind:'script', message, path}`.
-- `report-availability` the availability address answering non-2xx, aborting or answering garbage posts `{kind:'availability', message, path}`. The page still shows "Limited places".
+- `report-availability` the availability address answering non-2xx or failing to connect posts `{kind:'availability', message, path}`. The page still shows "Limited places".
 - `report-video` an `error` event on a `<video>` or `<source>` posts `{kind:'video', message, path}` with the file path only. No video exists on the page yet. The listener covers the ones that come.
 - `report-allowlist` the body holds three fields. The message is cut at the first `?` and limited to 200 characters. The path is `location.pathname`, never the query or the hash.
 - `report-cap` at most three reports leave one page load.
 - `report-transport` `navigator.sendBeacon`, with a `fetch` and `keepalive` fallback. Both are fire and forget inside `try`.
-- `report-endpoint` `POST /api/client-error` answers 204 with no body for a valid report, 400 for an invalid one, 413 for a body over 2048 bytes and 405 for any other method. The log line is `{"event":"client-error","kind","message","path"}` and nothing else.
+- `report-endpoint` `POST /api/client-error` answers 204 with no body for a valid report, 400 for an invalid one, and 413 for a body over 2048 bytes. Other methods get Astro's 404, because the route exports only `POST`. The log line is `{"event":"client-error","kind","message","path"}` and nothing else.
 - `report-blocked` with the endpoint aborted, the buy link still reaches `/offline/checkout/<slug>`. With JavaScript off it does too.
 
 ## How to get to it (user POV)
