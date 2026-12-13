@@ -1,6 +1,6 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
-import { siteSchema, workshopSchema } from './lib/content-schema';
+import { imageRef, siteSchema, workshopSchema } from './lib/content-schema';
 
 const workshops = defineCollection({
   loader: glob({
@@ -20,4 +20,13 @@ const site = defineCollection({
   schema: siteSchema,
 });
 
-export const collections = { workshops, site };
+const images = defineCollection({
+  loader: glob({
+    pattern: '*.json',
+    base: './src/content/images',
+    generateId: ({ entry }) => entry.replace(/\.json$/, ''),
+  }),
+  schema: ({ image }) => imageRef(image),
+});
+
+export const collections = { workshops, site, images };
