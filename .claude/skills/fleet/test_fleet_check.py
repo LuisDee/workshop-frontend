@@ -260,6 +260,15 @@ class FleetCheckTest(unittest.TestCase):
         self.assertIn("Tango>Overseer done 2.4", out)
         self.assertIn("Mambo>Overseer done 2.5", out)
 
+    def test_wait_never_outlasts_its_timeout_while_gathering_a_cluster(self):
+        self.add_pane("Tango")
+        self.post("Tango", "Overseer", "done", "2.4", "evidence/x")
+        start = time.time()
+        out = subprocess.run([FLEET_CHECK, "--wait", "3"], capture_output=True, text=True, env=self.env(BOARD_QUIET="60"), timeout=90)
+        self.assertLess(time.time() - start, 20)
+        self.assertEqual(out.returncode, 10, out.stderr)
+        self.assertIn("Tango>Overseer done 2.4", out.stdout)
+
     def test_wait_does_not_wake_for_a_note(self):
         self.add_pane("Tango")
         waiter = subprocess.Popen([FLEET_CHECK, "--wait", "5"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=self.env())

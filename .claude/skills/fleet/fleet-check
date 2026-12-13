@@ -226,7 +226,7 @@ def wait(seconds):
             new = [i for i in result.items if i.key not in seen_keys()]
             if new:
                 if not any(urgent(i) for i in new):
-                    time.sleep(board.QUIET)
+                    time.sleep(max(0.0, min(board.QUIET, end - time.time())))
                     result = collect()
                 return emit(result)
         if time.time() >= end:
