@@ -1,35 +1,58 @@
 # Lighthouse budgets
 
-Gate: `npm run lighthouse` (`lighthouserc.json`). It builds the site, serves it with `astro preview`, runs Lighthouse five times on a phone profile (the Lighthouse default: mobile emulation, simulated slow 4G, 4x CPU slowdown) and fails when the **median of the five** is over a budget. Task 7.3 tightens these.
+> **Placeholder numbers.** The budgets below come from one three-run measurement taken while the machine was at a load of 40 or more. They are not final. Rerun `node scripts/lighthouse-variance.mjs --runs 3` on an idle machine or on CI, and set `lighthouserc.json` from that before this task is closed. The video-bytes and image-bytes values are floors in any case.
+
+Gate: `npm run lighthouse` (`lighthouserc.json`). It builds the site, serves it with `astro preview`, runs Lighthouse five times on a phone profile and fails when the **median of the five** is over a budget. It also fails when a built page has a `<video>` with no `poster` attribute, because Lighthouse has no audit for that.
+
+## Phone profile
+
+`settings.formFactor` is pinned to `mobile`, so Lighthouse applies its own built-in phone emulation (Moto G Power class, from `core/config/constants.js` in 13.8.0) with simulated slow 4G and a 4x CPU slowdown. No screen size is typed here. AGENTS.md rule 12 forbids typing a phone size by hand, and the Playwright device list does not feed Lighthouse.
 
 ## Budgets
 
-Rule: `ceil(measured p95 x 1.5)`, rounded up to a round unit. Where the page measures 0, the budget is an absolute floor, because 1.5 x 0 is 0 and a budget of 0 would fail on any change at all.
+Rule: the median of three runs on `main`, plus about 15 percent, rounded up to a round unit. Where the page measures 0, or has none of the thing, the budget is an absolute floor, because 1.15 x 0 is 0 and a budget of 0 would fail on any change at all.
 
-| Metric                  | Measured p95 (30 runs) | Budget  | Headroom | Chance a clean PR fails |
-| ----------------------- | ---------------------- | ------- | -------- | ----------------------- |
-| Largest paint           | 636.9 ms               | 1000 ms | x1.57    | 0.00%                   |
-| Layout shift            | 0                      | 0.05    | floor    | 0.00%                   |
-| Total blocking time     | 0 ms                   | 100 ms  | floor    | 0.00%                   |
-| Script bytes (resource) | 137813                 | 210000 B | x1.52   | 0.00%                   |
+| Metric                     | Median of 3 runs on main | Budget     | Basis                                |
+| -------------------------- | ------------------------ | ---------- | ------------------------------------ |
+| Largest paint              | 610.2 ms                 | 750 ms     | x1.23, the slowest run was 676.4 ms  |
+| Layout shift               | 0                        | 0.05       | floor, half of Lighthouse's "good"   |
+| Total blocking time        | 0 ms                     | 100 ms     | floor, half of Lighthouse's "good"   |
+| Script bytes (transferred) | 139646                   | 170000 B   | x1.22, rounded up to 10000 B         |
+| Video bytes (transferred)  | 0                        | 1000000 B  | floor, see below                     |
+| Image bytes (transferred)  | 0                        | 300000 B   | floor, see below                     |
 
-Floors: layout shift 0.05 is half of Lighthouse's "good" limit (0.1); blocking time 100 ms is half of its "good" limit (200 ms). Script bytes are not a floor: the page already ships the motion code, 137813 B in every run, and the budget is that times 1.5 rounded up to 10000 B.
+`resource-summary:<type>:size` in Lighthouse CI asserts the transferred size of that resource type, so the media and image budgets measure bytes on the wire.
 
-Raw numbers: min / median / p95 / max over 30 runs. Largest paint 604.4 / 608.3 / 636.9 / 663.1 ms. Layout shift and blocking time were 0 in every run. Script bytes were 137813 in every run.
+The main page has no video and no image today, so the media and image budgets are floors, not measurements. They are set above what the E4 front page ships (below) so that branch does not start red on bytes, and below the seeded 400 KB raw image fault, which pushes the image total over 300000 B. When a page with real media lands, rerun `node scripts/lighthouse-variance.mjs --runs 3` and set both from that measurement.
+
+## E4 front page, for information only, not a budget
+
+Branch `task/3.1g-e4-front-page`, three runs with the same profile and the scripts of this branch, on a scratch checkout.
+
+| Metric                  | Min     | Median  | Max     |
+| ----------------------- | ------- | ------- | ------- |
+| Largest paint (ms)      | 772.1   | 778.8   | 1746.7  |
+| Layout shift            | 0.0035  | 0.0035  | 0.0035  |
+| Total blocking time (ms) | 7.5    | 13.5    | 53.5    |
+| Script bytes            | 150913  | 150913  | 150913  |
+| Video bytes             | 561165  | 561165  | 561165  |
+| Image bytes             | 152559  | 152559  | 152559  |
+
+Largest paint on E4 is over the 750 ms budget by its median (and one run measured 1747 ms). That branch must either bring largest paint down or move the budget with this document, with a new measurement.
 
 ## Method
 
-- 30 separate Lighthouse runs of the built page at the commit that merged the motion code (the first measurement, on the page before it, put script bytes at 0 and failed the gate on the next rebase), one `lhci collect` each, from `node scripts/lighthouse-variance.mjs` (raw per-run values in `evidence/lighthouse/runs.json`, which is not committed).
-- Statistic gated on: the median of 5 runs per metric (`aggregationMethod: median`).
-- Chance of a chance failure: 10000 bootstrap resamples. Each draws 5 of the 30 measured runs with replacement, takes the median, and counts how often it is over the budget. Rerun with `node scripts/lighthouse-variance.mjs --from evidence/lighthouse/runs.json`.
+- Three separate Lighthouse runs of the built page, one `lhci collect` each, from `node scripts/lighthouse-variance.mjs --runs 3` (raw values in `evidence/lighthouse/runs.json`, which is not committed). The script prints min, median, p95 and max for every metric in the gate, and the chance that a median of five exceeds the budget.
+- Statistic gated on: the median of five runs per metric (`aggregationMethod: median`). Five runs follow the Lighthouse variability guidance, which recommends five runs and the median. Throttling stays `simulate`, which is what the guidance recommends for a CI runner, because it models the slow phone from one fast load instead of slowing the machine down.
+- Everything except largest paint was identical in every run on `main`. Largest paint moved 66 ms across the three runs.
+- Gate time on this laptop: see the pull request body. The gate has to stay under five minutes on CI: build, five runs and the poster check.
 
-## What bounds the variance
+## Seeded faults
 
-Measured, not assumed. The 30 runs were taken on a laptop shared with other agents that were building and testing at the same time (load average above 20), and largest paint moved 58.7 ms (10%) between the fastest and slowest run, and 32.6 ms between the median and the p95. Layout shift, blocking time and script bytes did not move at all.
+`npm run check:gates` seeds each of these into a copy of the repo and expects the gate to go red, after confirming the clean copy is green:
 
-Two things explain it:
+- a page with a 120 KB blocking script (largest paint and blocking time),
+- a page with an unoptimised 400 KB image (image bytes),
+- a page with a video that has no poster (the poster check).
 
-- Lighthouse's default simulated throttling does not slow the browser down. It loads the page once at full speed and computes the phone-on-slow-4G numbers from a model of that load, so most of the machine's noise is removed. The only input that varies is the timing of a localhost load.
-- The page has no images or video yet and its scripts do not run long tasks under the model, so nothing shifts and nothing blocks. Zero stays zero. Script bytes are the size of the built files, so they cannot vary between runs of one build.
-
-So today the gate fails by chance almost never: 0 of 10000 resamples went over any budget. That will not stay true. Once the page carries video and fonts, blocking time and largest paint will have real spread. Task 7.3 must rerun `lighthouse-variance.mjs` on the real page and set the budgets again from that measurement.
+A fourth fault, a 1.2 MB video with a poster, stayed green: Lighthouse does not count the bytes of a file the browser cannot play, and a real encoded video of that size is not worth committing for a fixture. The video byte budget is therefore asserted but not seeded; the first page with a real video should add that fault with a small real mp4.
