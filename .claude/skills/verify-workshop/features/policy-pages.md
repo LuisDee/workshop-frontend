@@ -1,0 +1,38 @@
+# Policy pages and FAQ
+
+A buyer can find the refund, privacy and terms pages and the FAQ from a footer on every page. The words live in `src/content/pages/*.json`, and every legal or commercial promise is a `placeholder` block that the page shows next to a visible `OWNER TO CONFIRM` mark. A production build (`APP_ENV=production`) stops while any such block remains.
+
+## Sub-features
+
+- `policy-footer` the footer on `/` and on each policy page lists every page, in the order the files give, linking to `/refund`, `/privacy`, `/terms` and `/faq`.
+- `policy-page` each page has one h1, a banner, a main and a contentinfo landmark, the title and description from its file, and no sideways scroll.
+- `policy-marker` every placeholder block shows the `OWNER TO CONFIRM` mark. No price, date, venue or capacity from the workshop file appears on these pages.
+- `policy-no-js` with JavaScript off the whole text and every mark are present.
+- `policy-guard` `APP_ENV=production npm run build` exits non-zero with `owner text guard: N placeholder(s) remain` while a placeholder remains. A development build passes.
+- `policy-headers` each page carries the five security headers.
+
+## How to get to it (user POV)
+
+- A visitor scrolls to the footer of the home page and taps Refunds, Privacy, Terms or Frequently asked questions.
+- The FAQ answers link to `/refund`, and the contact block gives email, WhatsApp and Instagram from `src/content/site.json`.
+- The owner opens a page, sees each `OWNER TO CONFIRM` mark, and replaces that block's wording. The mark goes away when the block's `kind` is changed from `placeholder` to `text`.
+
+## Driving it with Playwright
+
+Preconditions:
+
+- Nothing runs yet. The spec builds and serves its own preview.
+
+- **Pages in the browser.** Run `npx playwright test tests/e2e/policy-pages.spec.ts --project=offline-desktop`, then `--project=phone-iphone-17`. Each run passes 27 tests (footer order, landmarks, axe, marks, no workshop facts, no sideways scroll, headers, JavaScript off, contact links). Exit 0.
+- **Content and schema.** Run `npx vitest run tests/unit/pages-schema.test.ts tests/unit/pages-content.test.ts`. The files parse, use each order once, hold no marker string, and the refund file holds only the more-payments-than-places case. Exit 0.
+- **Guard.** Run `npx vitest run tests/unit/owner-text-guard.test.ts`. A production build exits non-zero and prints `owner text guard`, never `rule "account-pinned" broken`. A development build exits 0.
+- **Look.** Open `/refund` and `/faq` in the preview and read the marks by eye. The look is the placeholder style, not a design.
+
+Evidence:
+
+## Gotchas
+
+- The owner text guard runs before the environment guard in `astro.config.mjs`, because the environment guard refuses every production build until the production account is pinned. Once placeholders are gone, production builds reach the environment guard again.
+- The marker string lives once, in `src/lib/pages-schema.ts`. Content files never contain it, and a unit test fails if one does.
+- The FAQ text says the buy link goes to Stripe's checkout. The home page buy link is still an anchor to the sample scene until the payment task wires it, so that sentence is ahead of the page.
+- The workshop price, date and venue must never be typed in these files. The lint gate and the e2e spec both fail on them.
