@@ -160,7 +160,7 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 - [ ] **5.7 FAQ and policy pages.** Refund, privacy, terms, with placeholder text marked for the owner.
 - [x] **5.8 Success, cancelled and not-found pages.** The success page only thanks the buyer and points to the Stripe receipt: a session id in the URL proves nothing, so it never shows a "paid" state.
 - [ ] **5.9 Motion layer.** Lenis (off for touch), SplitText reveals, marquee, mask reveals, reduced-motion versions through `gsap.matchMedia`, every scene registered with the freeze mode. Done when: the page is complete and sells with GSAP blocked.
-- [ ] **5.10 Search and sharing.** Event structured data, share image, sitemap, robots. Done when: a test parses the structured data and finds the same price and date as the content file.
+- [x] **5.10 Search and sharing.** Event structured data, share image, sitemap, robots. Done when: a test parses the structured data and finds the same price and date as the content file.
 
 ### Phase 6: payment, availability and booking
 
