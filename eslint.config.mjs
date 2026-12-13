@@ -158,6 +158,20 @@ const appVariableSelectors = [
 
 const noEnvReads = ['error', ...envSelectors];
 
+const appVariableFiles = [
+  'lab/vite.config.js',
+  'playwright.config.ts',
+  'scripts/check-the-checks.mjs',
+  'scripts/doctor.mjs',
+  'scripts/media.mjs',
+  'scripts/scratch-tmp.mjs',
+];
+const phoneSizeFiles = [
+  'scripts/**/*.{js,mjs,ts}',
+  'lab/**/*.{js,mjs,ts}',
+  'playwright.config.ts',
+];
+
 export default defineConfig(
   globalIgnores([
     'dist/',
@@ -199,17 +213,6 @@ export default defineConfig(
     rules: { 'no-restricted-syntax': noEnvReads },
   },
   {
-    files: [
-      'lab/vite.config.js',
-      'playwright.config.ts',
-      'scripts/check-the-checks.mjs',
-      'scripts/doctor.mjs',
-      'scripts/media.mjs',
-      'scripts/scratch-tmp.mjs',
-    ],
-    rules: { 'no-restricted-syntax': ['error', ...appVariableSelectors] },
-  },
-  {
     files: ['**/*.astro'],
     extends: [...typed, astro.configs.recommended],
     languageOptions: {
@@ -223,13 +226,24 @@ export default defineConfig(
     },
   },
   {
-    files: [
-      'scripts/**/*.{js,mjs,ts}',
-      'lab/**/*.{js,mjs,ts}',
-      'playwright.config.ts',
-    ],
+    files: phoneSizeFiles,
+    ignores: appVariableFiles,
     rules: {
-      'no-restricted-syntax': ['error', ...phoneSizeRestrictedSyntax],
+      'no-restricted-syntax': [
+        'error',
+        ...envSelectors,
+        ...phoneSizeRestrictedSyntax,
+      ],
+    },
+  },
+  {
+    files: appVariableFiles,
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...appVariableSelectors,
+        ...phoneSizeRestrictedSyntax,
+      ],
     },
   },
   {
