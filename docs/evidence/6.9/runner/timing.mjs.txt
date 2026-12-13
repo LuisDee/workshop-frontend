@@ -20,7 +20,6 @@ for (let i = 0; i < N; i++) {
   const deadline = Date.now() + 60000;
   while (Date.now() < deadline && !polls.some((x) => x.count > start.count && x.t >= tClick - 1)) await new Promise((r) => setTimeout(r, 250));
   const rise = polls.find((x) => x.count > start.count);
-  // Polls are 1 s apart, so the true rise is within 1 s before the poll that saw it.
   const prev = polls[polls.indexOf(rise) - 1];
   clearInterval(poller);
   const row = { n: i + 1, countBefore: start.count, success_after_click_ms: tSuccess - tClick,

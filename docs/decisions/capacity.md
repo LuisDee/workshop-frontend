@@ -118,9 +118,12 @@ the count had already risen.
 
 ## Gaps and clean-up
 
-- The sync cannot archive objects whose workshop file is gone. The test products, prices and links were archived by
-  hand with `active=false` calls, all recorded in `docs/evidence/6.9/archive-calls.txt`. This is a gap against rule 3.
-  Each call is a sandbox write with the restricted key.
+- The sync cannot archive objects whose workshop file is gone. Six products and six prices were archived by hand
+  with `active=false` calls, and one link (the timing link, still active). The other five links had closed
+  themselves at their limit (`active=false`). Every call is in `docs/evidence/6.9/archive-calls.txt`. This is a gap
+  against rule 3. Each call is a sandbox write with the restricted key.
+- Per-case console output is in `docs/evidence/6.9/case-results.jsonl`. Run 1 of case A was a first attempt whose
+  output was not saved. Its result comes from the session list and one screenshot, which was later deleted.
 - After clean-up, `npm run stripe:sync` plans "no changes" and 0 write calls.
 - Not tested: a buyer who is mid 3-D Secure when the last place goes, live mode, the effect of a refund on `count`,
   the timing of the `active` flip.
