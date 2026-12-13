@@ -48,7 +48,7 @@ A rule with nothing in the right-hand column is only text, and text gets skipped
 | 9 Done means `npm run verify` passes | One gate list drives verify and CI; the fleet board refuses `done` on a red pull request |
 | 10 Tests assert behaviour | Test lint rules, mutation gate on `src/lib`, `check:checks` seeded faults |
 | 11 Drive the real page | No gate can see a browser session. Rule 13's check forces a feature file that names the journey, and task 7.8 drives every feature once |
-| 12 Phone sizes from the device list | Lint rule on `tests/`, `scripts/`, `lab/` and `playwright.config.ts`; `check:checks` seeded faults for it, for a removed matrix row, for a project that changes engine and for sideways overflow on Chromium; matrix pin test; `visible-at-load` on every project |
+| 12 Phone sizes from the device list | Lint rule on `tests/`, `scripts/`, `lab/`, `.claude/skills/` and `playwright.config.ts`; `check:checks` seeded faults for it, for a removed matrix row, for a project that changes engine and for sideways overflow on Chromium; matrix pin test; `visible-at-load` on every project |
 | 13 Feature file per visible change | `check:features` gate fails a pull request that changes `src/pages` or `src/components` without touching `.claude/skills/verify-workshop/features/`, and the error names that folder |
 | Git: no model or tool credit | `commit-msg` hook locally, and the `check:credit` gate in CI over the pull request's commits, title and body |
 

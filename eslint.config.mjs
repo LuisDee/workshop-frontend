@@ -176,6 +176,7 @@ const appVariableFiles = [
 const phoneSizeFiles = [
   'scripts/**/*.{js,mjs,ts}',
   'lab/**/*.{js,mjs,ts}',
+  '.claude/skills/**/*.{js,mjs,ts}',
   'playwright.config.ts',
 ];
 

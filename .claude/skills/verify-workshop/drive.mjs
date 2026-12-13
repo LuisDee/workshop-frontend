@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* global document */
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -132,5 +132,19 @@ for (const profile of profiles) {
     `${row.pass ? 'PASS' : 'FAIL'}  ${row.profile}  h1="${row.h1}" scrollWidth=${String(row.scrollWidth)}/${String(row.configuredWidth)}${row.pass ? '' : `  ${row.problems.join('; ')}`}`,
   );
 }
-await writeFile(path.join(out, 'drive.json'), `${JSON.stringify(rows, null, 2)}\n`);
+const driveJson = path.join(out, 'drive.json');
+/** @type {unknown} */
+const earlier = await readFile(driveJson, 'utf8').then(
+  (text) => /** @type {unknown} */ (JSON.parse(text)),
+  () => [],
+);
+const ran = new Set(rows.map((r) => r.profile));
+/** @type {unknown[]} */
+const kept = Array.isArray(earlier)
+  ? earlier.filter((r) => !ran.has(String(Reflect.get(Object(r), 'profile'))))
+  : [];
+await writeFile(
+  driveJson,
+  `${JSON.stringify([...kept, ...rows], null, 2)}\n`,
+);
 process.exit(rows.every((r) => r.pass) ? 0 : 1);

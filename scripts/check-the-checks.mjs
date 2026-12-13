@@ -401,6 +401,12 @@ const RULE_FAULTS = [
     rules: ['no-restricted-syntax'],
   },
   {
+    name: 'phone size: typed viewport in a skill script',
+    file: '.claude/skills/verify-workshop/seeded-phone-viewport.mjs',
+    content: 'export const size = { width: 390, height: 844 };\n',
+    rules: ['no-restricted-syntax'],
+  },
+  {
     name: 'phone size: typed window-size argument in lab',
     file: 'lab/src/seeded-phone-size.js',
     content: `export const args = ['--window-size=${String(SEED_PHONE.across)},${String(SEED_PHONE.down)}'];\n`,

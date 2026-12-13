@@ -4,7 +4,7 @@ This directory is the maintained source for verifying what a visitor sees and do
 
 ## Baseline preconditions
 
-- Node matches `.nvmrc` and `WORKSHOP_OFFLINE=1` is set. `npm run doctor` passes, or its failures are understood (see `SKILL.md`, Doctor).
+- Node matches `.nvmrc` and `OFFLINE=true` is set. `npm run doctor` passes, or its failures are understood (see `SKILL.md`, Doctor).
 - The page journeys run against a preview you started with `SKILL.md`, Launch, on `http://127.0.0.1:<port from evidence/server.port>`.
 - Never stop a preview or dev server another session started. Use `--ignore-lock` and your own port.
 

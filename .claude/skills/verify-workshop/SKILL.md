@@ -75,7 +75,7 @@ For any other feature, open its file under `.claude/skills/verify-workshop/featu
 
 Keep these under `evidence/` after Cleanup:
 
-- `drive.json` (a row per profile) and `drive-<profile>.png` (viewport screenshot, one per profile)
+- `drive.json` (a row per profile; a run replaces only the rows of the profiles it ran) and `drive-<profile>.png` (viewport screenshot, one per profile)
 - `verify.json` (from `npm run verify`, when you ran it)
 - `server.log`, `server.port`
 - `filmstrips/<scene>-<width>.png` (from `npm run filmstrip`)
