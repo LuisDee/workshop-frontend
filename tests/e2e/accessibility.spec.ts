@@ -172,7 +172,7 @@ test.describe('the keyboard walk over a fixture page', () => {
   }) => {
     test.skip(
       browserName === 'webkit',
-      "WebKit draws a video's controls from blob: images, which the external-request guard in fixtures.ts aborts",
+      "WebKit with a controlled video: the links before and after it show no focus mark in the walk's blur/focus screenshot comparison (not a blob: problem; blob: is allowed now)",
     );
     await serve(
       page,
