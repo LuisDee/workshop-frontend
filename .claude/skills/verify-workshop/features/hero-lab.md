@@ -1,3 +1,7 @@
+---
+summary: Covers the three throwaway heroes in `lab/` on every profile.
+---
+
 # Hero lab
 
 `lab/` is a throwaway Vite app with three hero designs for the workshop: A Stacked Poster, B Poster over film, C Ticket (`docs/design-lab/README.md`). Nothing in it ships. It is checked on phones because the lab once hid the dancers' faces behind the title on a real iPhone (2026-12-12).
