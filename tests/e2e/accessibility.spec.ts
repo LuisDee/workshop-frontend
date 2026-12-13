@@ -135,7 +135,9 @@ test.describe('text over video', () => {
   });
 });
 
-test('a page with no video has nothing to measure', async ({ page }) => {
-  await page.goto('/');
+test('the thanks page has no video, so nothing to measure', async ({
+  page,
+}) => {
+  await page.goto('/thanks/');
   expect(await worstFrameContrast(page)).toEqual([]);
 });
