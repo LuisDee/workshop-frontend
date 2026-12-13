@@ -1,7 +1,4 @@
-import {
-  appVariableSelectors,
-  phoneSizeRestrictedSyntax,
-} from '../shared.mjs';
+import { appVariableSelectors, phoneSizeRestrictedSyntax } from '../shared.mjs';
 
 export default {
   files: ['scripts/lib/receipt.mjs'],
