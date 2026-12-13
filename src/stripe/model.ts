@@ -8,24 +8,26 @@ export interface LinkSettings {
   readonly metadata: Readonly<Record<string, string>>;
 }
 
-export interface EarlyBird {
-  readonly couponId: string;
-  readonly amountOff: number;
-  readonly currency: string;
-  readonly redeemBy: number;
-  readonly code: string;
-  readonly expiresAt: number;
-}
+export const TIERS = ['early', 'standard'] as const;
+export type Tier = (typeof TIERS)[number];
 
-export interface Desired {
-  readonly product: { readonly id: string; readonly name: string };
+export interface TierSpec {
+  readonly tier: Tier;
   readonly price: {
     readonly amount: number;
     readonly currency: string;
     readonly lookupKey: string;
   };
-  readonly link: LinkSettings & { readonly limit: number };
-  readonly earlyBird?: EarlyBird;
+  readonly link: LinkSettings;
+}
+
+/** The standard tier is always wanted. The early tier is wanted until the cut-off. */
+export interface Desired {
+  readonly product: { readonly id: string; readonly name: string };
+  /** The workshop's lookup key, written to every link as the `workshop` metadata. */
+  readonly workshop: string;
+  readonly capacity: number;
+  readonly tiers: readonly TierSpec[];
 }
 
 export interface ObservedProduct {
@@ -63,13 +65,6 @@ export interface ObservedLink {
   metadata: Record<string, string>;
 }
 
-export interface ObservedCoupon {
-  id: string;
-  amountOff: number | null;
-  currency: string | null;
-  redeemBy: number | null;
-}
-
 export interface ObservedPromo {
   id: string;
   code: string;
@@ -82,9 +77,9 @@ export interface ObservedPromo {
 export interface Observed {
   readonly product: ObservedProduct | undefined;
   readonly activePrices: readonly ObservedPrice[];
-  readonly priceHoldingKey: ObservedPrice | undefined;
+  /** Prices that hold the lookup key of either tier, active or not. */
+  readonly keyHolders: readonly ObservedPrice[];
   readonly links: readonly ObservedLink[];
-  readonly coupon: ObservedCoupon | undefined;
   readonly promos: readonly ObservedPromo[];
 }
 
@@ -122,27 +117,13 @@ export type Action =
       readonly transferLookupKey: boolean;
     }
   | { readonly kind: 'deactivatePrice'; readonly price: ObservedPrice }
-  | {
-      readonly kind: 'createCoupon';
-      readonly id: string;
-      readonly amountOff: number;
-      readonly currency: string;
-      readonly redeemBy: number;
-    }
-  | { readonly kind: 'deleteCoupon'; readonly id: string }
   | { readonly kind: 'deactivatePromo'; readonly promo: ObservedPromo }
   | {
-      readonly kind: 'createPromo';
-      readonly code: string;
-      readonly couponId: string;
-      readonly expiresAt: number;
-      readonly workshop: string;
-    }
-  | {
       readonly kind: 'createLink';
+      readonly tier: Tier;
       readonly priceId: string | null;
+      readonly priceLookupKey: string;
       readonly limit: number;
-      readonly carried: number;
       readonly settings: LinkSettings;
     }
   | {

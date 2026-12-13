@@ -1,48 +1,68 @@
 import type { Workshop } from '../lib/content-schema';
-import type { Desired } from './model';
+import { priceAt } from '../lib/price';
+import type { Desired, ObservedLink, Tier, TierSpec } from './model';
 
 export const WORKSHOP_METADATA_KEY = 'workshop';
-export const CARRIED_SALES_KEY = 'carried_sales';
+export const TIER_METADATA_KEY = 'tier';
 export const SUCCESS_PATH = '/thanks/';
 export const CANCEL_PATH = '/cancelled/';
 
-export function desiredFrom(workshop: Workshop, siteUrl: string): Desired {
-  const lookupKey = workshop.stripeLookupKey;
-  const currency = workshop.currency.toLowerCase();
-  const early = workshop.earlyBird;
-  const base: Desired = {
-    product: { id: `workshop-${workshop.slug}`, name: workshop.title },
-    price: { amount: workshop.price, currency, lookupKey },
-    link: {
-      limit: workshop.capacity,
-      redirectUrl: `${siteUrl.replace(/\/+$/, '')}${SUCCESS_PATH}?session_id={CHECKOUT_SESSION_ID}`,
-      inactiveMessage: `Sorry, ${workshop.title} is sold out.`,
-      allowPromotionCodes: early !== undefined,
-      automaticTax: false,
-      termsRequired: workshop.waiverRequired,
-      paymentMethodTypes: [...new Set(workshop.paymentMethods)].sort(),
-      metadata: { [WORKSHOP_METADATA_KEY]: lookupKey },
-    },
-  };
-  if (early === undefined) return base;
-  const amountOff = workshop.price - early.price;
-  const redeemBy = early.deadline.epoch;
-  return {
-    ...base,
-    earlyBird: {
-      couponId: `${lookupKey}-early-${String(amountOff)}-${String(redeemBy)}`,
-      amountOff,
-      currency,
-      redeemBy,
-      code: `EARLY${workshop.start.at.slice(0, 10).replaceAll('-', '')}`,
-      expiresAt: redeemBy,
-    },
-  };
+export const EARLY_ENDED_MESSAGE =
+  'The early-bird price has ended. See the workshop page for the current price.';
+
+/** The standard price keeps the workshop's own key, so a page built before tiers still finds it. */
+export function tierLookupKey(workshopKey: string, tier: Tier): string {
+  return tier === 'early' ? `${workshopKey}-early` : workshopKey;
 }
 
-export function buyUrl(linkUrl: string, code: string | undefined): string {
-  if (code === undefined) return linkUrl;
-  const url = new URL(linkUrl);
-  url.searchParams.set('prefilled_promo_code', code);
-  return url.toString();
+/** A link made before tiers existed has no `tier` metadata and is the standard link. */
+export function tierOfLink(link: Pick<ObservedLink, 'metadata'>): Tier {
+  return link.metadata[TIER_METADATA_KEY] === 'early' ? 'early' : 'standard';
+}
+
+export function tierOf(desired: Desired, tier: Tier): TierSpec | undefined {
+  return desired.tiers.find((t) => t.tier === tier);
+}
+
+export function desiredFrom(
+  workshop: Workshop,
+  siteUrl: string,
+  now: Date,
+): Desired {
+  const key = workshop.stripeLookupKey;
+  const currency = workshop.currency.toLowerCase();
+  const quote = priceAt(workshop, now);
+  const shared = {
+    redirectUrl: `${siteUrl.replace(/\/+$/, '')}${SUCCESS_PATH}?session_id={CHECKOUT_SESSION_ID}`,
+    allowPromotionCodes: false,
+    automaticTax: false,
+    termsRequired: workshop.waiverRequired,
+    paymentMethodTypes: [...new Set(workshop.paymentMethods)].sort(),
+  } as const;
+  const spec = (
+    tier: Tier,
+    amount: number,
+    inactiveMessage: string,
+  ): TierSpec => ({
+    tier,
+    price: { amount, currency, lookupKey: tierLookupKey(key, tier) },
+    link: {
+      ...shared,
+      inactiveMessage,
+      metadata: { [WORKSHOP_METADATA_KEY]: key, [TIER_METADATA_KEY]: tier },
+    },
+  });
+  const tiers: TierSpec[] = [];
+  if (quote.tier === 'early') {
+    tiers.push(spec('early', quote.amount, EARLY_ENDED_MESSAGE));
+  }
+  tiers.push(
+    spec('standard', workshop.price, `Sorry, ${workshop.title} is sold out.`),
+  );
+  return {
+    product: { id: `workshop-${workshop.slug}`, name: workshop.title },
+    workshop: key,
+    capacity: workshop.capacity,
+    tiers,
+  };
 }
