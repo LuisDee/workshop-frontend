@@ -20,7 +20,6 @@ const secret = env.STRIPE_SECRET_KEY;
 const WAIT = 30_000;
 const APP = 'http://localhost:47321';
 
-/** Raised when a case cannot be driven; the row becomes CANNOT, never PASS. */
 class CannotDrive extends Error {
   /**
    * @param {string} reason
@@ -110,8 +109,6 @@ function parseArgs(argv) {
   return options;
 }
 
-// ---------------------------------------------------------------- page helpers
-
 /** @param {import('playwright').Page} page */
 async function pageText(page) {
   const parts = [];
@@ -151,11 +148,7 @@ async function waitForText(page, pattern, timeout = 20_000) {
   return undefined;
 }
 
-/**
- * Headless Chromium is geolocated to GB and offered GBP, so click the dollar
- * amount of the currency toggle and pick the United States.
- * @param {import('playwright').Page} page
- */
+/** @param {import('playwright').Page} page */
 async function useUsd(page) {
   await page.waitForSelector('select[name=billingCountry]', {
     timeout: WAIT,
@@ -235,7 +228,6 @@ async function waitForFrame(page, part) {
 }
 
 /**
- * The test challenge ignores a click made before it settles; click every 2 s.
  * @param {import('playwright').Frame} frame
  * @param {string} name
  */
@@ -259,8 +251,6 @@ function need(shop) {
   if (shop === undefined) throw new Error('this case needs a scratch link');
   return shop;
 }
-
-// -------------------------------------------------------------------- drivers
 
 /**
  * @param {{ number: string; cvc: string }} card
@@ -306,7 +296,6 @@ const cardDrive = (card, outcome, see) => async (k, shop, email, context) => {
 };
 
 /**
- * Two honest tries of 60 s, each in a fresh context; else CANNOT with the reason.
  * @param {Kit} k
  * @param {(context: import('playwright').BrowserContext) => Promise<Drive>} fn
  */
@@ -333,8 +322,6 @@ async function attempt(k, fn) {
 }
 
 /**
- * Click "Simulate scan" on Stripe's QR page, then press the test button on the
- * test payment page it opens.
  * @param {import('playwright').BrowserContext} context
  * @param {import('playwright').Page} page
  * @param {RegExp} button
@@ -756,8 +743,6 @@ const refund = async (k) => {
   }
 };
 
-// --------------------------------------------------------------------- catalog
-
 /** @type {Spec['expect']} */
 const PAID = { payment: 'paid', countDelta: 1, reachesThanks: true };
 /** @type {Spec['expect']} */
@@ -1080,8 +1065,6 @@ const SPECS = [
   },
 ];
 
-// ------------------------------------------------------------- scratch shops
-
 /** @type {Record<string, { capacity: number; offset: number; early?: string }>} */
 const SHOPS = {
   main: { capacity: 100, offset: 0 },
@@ -1108,8 +1091,6 @@ function losAngeles(epochMs) {
 }
 
 /**
- * Each shop starts on its own day so the early-bird code text never collides,
- * and the day moves with the run so a rerun does not reuse a code.
  * @param {string} key
  * @param {string} runId
  * @param {string} template
@@ -1153,8 +1134,6 @@ function shopFile(key, runId, template) {
   }
   return next;
 }
-
-// ----------------------------------------------------------------------- main
 
 const options = parseArgs(process.argv.slice(2));
 const server = await createServer({
@@ -1283,7 +1262,6 @@ try {
   const shopErrors = new Map();
 
   /**
-   * Stripe objects come only from the sync script (rule 3).
    * @param {string} target
    * @returns {Promise<{ code: number | null; output: string }>}
    */
