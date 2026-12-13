@@ -1,0 +1,24 @@
+---
+import { getCollection } from 'astro:content';
+import StatusPage from '../../layouts/StatusPage.astro';
+import { assertUniqueSlugs } from '../../lib/content-schema';
+import { workshopWhen } from '../../lib/workshop-when';
+
+const workshops = (await getCollection('workshops')).map((entry) => entry.data);
+assertUniqueSlugs(workshops);
+const [workshop] = workshops;
+if (!workshop) {
+  throw new Error('src/content/workshops has no workshop file');
+}
+const when = workshopWhen(workshop);
+---
+
+<StatusPage title={`Thank you, ${workshop.title}`} heading="Thank you">
+  <p>Thank you for buying a ticket. Stripe sends your receipt by email.</p>
+  <p>{workshop.title}</p>
+  <p>{when.date}</p>
+  <p>
+    {when.startTime} to {when.endTime} ({when.zone})
+  </p>
+  <p>{when.place}</p>
+</StatusPage>

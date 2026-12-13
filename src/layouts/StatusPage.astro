@@ -1,0 +1,43 @@
+---
+import { getEntry } from 'astro:content';
+
+interface Props {
+  title: string;
+  heading: string;
+}
+
+const { title, heading } = Astro.props;
+const site = await getEntry('site', 'site');
+if (!site) {
+  throw new Error('src/content/site.json is missing');
+}
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="robots" content="noindex" />
+    <title>{title}</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+      }
+      main > h1,
+      main > p {
+        margin: 0;
+        padding: 1rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>{heading}</h1>
+      <slot />
+      <p>
+        <a href={site.data.contact.email}>Contact us</a>
+      </p>
+    </main>
+  </body>
+</html>
