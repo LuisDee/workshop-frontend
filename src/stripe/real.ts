@@ -73,7 +73,11 @@ export function createRealGateway(
       call('getProduct', async () => {
         try {
           const product = await client.products.retrieve(id);
-          return { id: product.id, name: product.name };
+          return {
+            id: product.id,
+            name: product.name,
+            active: product.active,
+          };
         } catch (error) {
           if (missing(error)) return undefined;
           throw error;
@@ -85,7 +89,7 @@ export function createRealGateway(
         id: (await client.products.create(input)).id,
       })),
 
-    updateProduct: (id: string, input: { name: string }) =>
+    updateProduct: (id: string, input: { name: string; active: boolean }) =>
       write('updateProduct', async () => {
         await client.products.update(id, input);
       }),
@@ -268,6 +272,11 @@ export function createRealGateway(
           })
         ).id,
       })),
+
+    deleteCoupon: (id: string) =>
+      write('deleteCoupon', async () => {
+        await client.coupons.del(id);
+      }),
 
     listActivePromoCodes: () =>
       call('listActivePromoCodes', async (): Promise<ObservedPromo[]> => {

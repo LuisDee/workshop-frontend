@@ -25,7 +25,10 @@ function recordingClient(calls: Call[]): StripeClient {
       create: record('paymentLinks.create'),
       update: record('paymentLinks.update'),
     },
-    coupons: { create: record('coupons.create') },
+    coupons: {
+      create: record('coupons.create'),
+      del: record('coupons.del'),
+    },
     promotionCodes: {
       create: record('promotionCodes.create'),
       update: record('promotionCodes.update'),
@@ -187,6 +190,17 @@ describe('the request bodies the real gateway sends', () => {
     const { gateway } = setup();
     await gateway.createProduct({ id: 'p', name: 'n' });
     await gateway.deactivatePromoCode('promo_1');
+    expect(gateway.writeCalls).toBe(2);
+  });
+
+  it('deletes a coupon by id and reactivates a product with its name', async () => {
+    const { calls, gateway } = setup();
+    await gateway.deleteCoupon('c1');
+    await gateway.updateProduct('p1', { name: 'N', active: true });
+    expect(calls).toEqual([
+      ['coupons.del', 'c1'],
+      ['products.update', 'p1', { name: 'N', active: true }],
+    ]);
     expect(gateway.writeCalls).toBe(2);
   });
 });

@@ -26,6 +26,12 @@ export interface Desired {
   readonly earlyBird?: EarlyBird;
 }
 
+export interface ObservedProduct {
+  id: string;
+  name: string;
+  active: boolean;
+}
+
 export interface ObservedPrice {
   id: string;
   productId: string;
@@ -70,7 +76,7 @@ export interface ObservedPromo {
 }
 
 export interface Observed {
-  readonly product: { readonly id: string; readonly name: string } | undefined;
+  readonly product: ObservedProduct | undefined;
   readonly activePrices: readonly ObservedPrice[];
   readonly priceHoldingKey: ObservedPrice | undefined;
   readonly links: readonly ObservedLink[];
@@ -100,6 +106,7 @@ export type Action =
       readonly id: string;
       readonly from: string;
       readonly name: string;
+      readonly reactivate?: true;
     }
   | {
       readonly kind: 'createPrice';
@@ -117,6 +124,7 @@ export type Action =
       readonly currency: string;
       readonly redeemBy: number;
     }
+  | { readonly kind: 'deleteCoupon'; readonly id: string }
   | { readonly kind: 'deactivatePromo'; readonly promo: ObservedPromo }
   | {
       readonly kind: 'createPromo';
@@ -138,3 +146,10 @@ export type Action =
       readonly changes: LinkChanges;
     }
   | { readonly kind: 'deactivateLink'; readonly link: ObservedLink };
+
+export interface Drift {
+  readonly object: string;
+  readonly field: string;
+  readonly file: string;
+  readonly stripe: string;
+}
