@@ -116,7 +116,9 @@ export function playwrightTestCount(specFiles) {
     { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
   );
   if (result.status !== 0) {
-    throw new Error(`playwright --list failed\n${result.stderr}`);
+    throw new Error(
+      `playwright --list failed\n${result.stderr}${result.stdout.slice(-2000)}`,
+    );
   }
   const report = parseReport(result.stdout);
   return report.suites.reduce(

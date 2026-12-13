@@ -24,8 +24,10 @@ jobs:
       - run: npm ci
       - id: plan
         run: |
-          echo "matrix=$(node scripts/flake-audit.mjs matrix)" >> "$GITHUB_OUTPUT"
-          echo "expected=$(node scripts/flake-audit.mjs expected)" >> "$GITHUB_OUTPUT"
+          matrix=$(node scripts/flake-audit.mjs matrix)
+          expected=$(node scripts/flake-audit.mjs expected)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "expected=$expected" >> "$GITHUB_OUTPUT"
   shard:
     name: shard ${{ matrix.shard }}
     needs: plan
