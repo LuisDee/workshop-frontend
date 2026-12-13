@@ -1,18 +1,14 @@
-import { apply, observe } from '../../stripe/apply';
+import { sync } from '../../stripe/apply';
 import { desiredFrom, tierOfLink } from '../../stripe/desired';
 import { EARLY_ENDED_MESSAGE } from '../../stripe/desired';
 import { FakeStripe } from '../../stripe/fake';
 import type { ObservedLink, Tier } from '../../stripe/model';
-import { plan } from '../../stripe/plan';
 import type { Workshop } from '../../lib/content-schema';
 import type { CheckoutPath, Price, Screen, World } from './types';
 
 export async function syncWorld(world: World, now: Date): Promise<void> {
   world.desired = desiredFrom(world.workshop, world.origin, now);
-  await apply(
-    world.stripe,
-    plan(world.desired, await observe(world.stripe, world.desired)),
-  );
+  await sync(world.stripe, world.desired);
 }
 
 export async function createWorld(

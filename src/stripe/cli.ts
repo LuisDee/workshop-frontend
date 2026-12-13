@@ -1,7 +1,7 @@
 import { PINNED_ACCOUNTS, checkEnvironment, scrubKeys } from '../env/guard';
 import { parseEnvironment } from '../env/parse';
 import { loadWorkshops } from '../lib/workshop-files';
-import { apply, observe } from './apply';
+import { observe, sync } from './apply';
 import { desiredFrom, tierOfLink } from './desired';
 import { driftOf } from './drift';
 import { readOnly, type StripeGateway } from './gateway';
@@ -133,10 +133,11 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   for (const workshop of workshops) {
     const desired = desiredFrom(workshop, flags.siteUrl, now);
     out(`\nworkshop ${workshop.slug}`);
-    const actions = plan(desired, await observe(gateway, desired));
+    const observed = await observe(gateway, desired);
+    const actions = plan(desired, observed);
     for (const line of renderPlan(actions)) out(`  ${line}`);
     if (flags.apply) {
-      for (const { action, id } of await apply(gateway, actions)) {
+      for (const { action, id } of await sync(gateway, desired, observed)) {
         out(`  applied ${action.kind} ${id ?? ''}`.trimEnd());
       }
     }

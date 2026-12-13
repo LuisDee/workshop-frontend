@@ -60,40 +60,62 @@ function open(link: ObservedLink, capacity: number): number {
   return Math.max(0, (link.limit ?? capacity + link.count) - link.count);
 }
 
+function openChange(
+  action: Action,
+  byId: ReadonlyMap<string, ObservedLink>,
+  capacity: number,
+): number {
+  switch (action.kind) {
+    case 'createLink':
+      return action.limit;
+    case 'deactivateLink':
+      return -open(action.link, capacity);
+    case 'updateLink': {
+      const link = byId.get(action.id);
+      if (link === undefined) return 0;
+      const after =
+        (action.changes.active ?? link.active)
+          ? Math.max(
+              0,
+              (action.changes.limit ?? link.limit ?? capacity + link.count) -
+                link.count,
+            )
+          : 0;
+      return after - open(link, capacity);
+    }
+    default:
+      return 0;
+  }
+}
+
 function lowerFirst(
   actions: readonly Action[],
   observed: readonly ObservedLink[],
   capacity: number,
 ): Action[] {
   const byId = new Map(observed.map((l) => [l.id, l]));
-  const change = (action: Action): number => {
-    switch (action.kind) {
-      case 'createLink':
-        return action.limit;
-      case 'deactivateLink':
-        return -open(action.link, capacity);
-      case 'updateLink': {
-        const link = byId.get(action.id);
-        if (link === undefined) return 0;
-        const after =
-          (action.changes.active ?? link.active)
-            ? Math.max(
-                0,
-                (action.changes.limit ?? link.limit ?? capacity + link.count) -
-                  link.count,
-              )
-            : 0;
-        return after - open(link, capacity);
-      }
-      default:
-        return 0;
-    }
-  };
-  const changes = actions.map((action) => ({ action, delta: change(action) }));
+  const changes = actions.map((action) => ({
+    action,
+    delta: openChange(action, byId, capacity),
+  }));
   return [
     ...changes.filter((c) => c.delta < 0),
     ...changes.filter((c) => c.delta >= 0),
   ].map((c) => c.action);
+}
+
+/** The steps up to and including the last one that closes or lowers a link. */
+export function closingSteps(
+  actions: readonly Action[],
+  observed: Observed,
+  capacity: number,
+): Action[] {
+  const byId = new Map(observed.links.map((l) => [l.id, l]));
+  let last = -1;
+  actions.forEach((action, i) => {
+    if (openChange(action, byId, capacity) < 0) last = i;
+  });
+  return actions.slice(0, last + 1);
 }
 
 export function plan(desired: Desired, observed: Observed): Action[] {

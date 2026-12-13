@@ -1,3 +1,4 @@
+import { closingSteps, plan } from './plan';
 import { tierLookupKey, WORKSHOP_METADATA_KEY } from './desired';
 import {
   TIERS,
@@ -101,4 +102,32 @@ export async function apply(
         return action.link.id;
     }
   }
+}
+
+const MAX_ROUNDS = 10;
+
+/**
+ * A link that is closed has a final count, and lowering a link to its count
+ * plus a share only uses up open places. So the steps that close or lower run
+ * first, then the account is read again and planned again, and the places that
+ * the next round raises or creates come from counts that can no longer move.
+ */
+export async function sync(
+  gateway: StripeGateway,
+  desired: Desired,
+  observed?: Observed,
+): Promise<Done[]> {
+  const done: Done[] = [];
+  let seen = observed ?? (await observe(gateway, desired));
+  for (let round = 0; round < MAX_ROUNDS; round += 1) {
+    const actions = plan(desired, seen);
+    const closing = closingSteps(actions, seen, desired.capacity);
+    if (closing.length === 0) {
+      done.push(...(await apply(gateway, actions)));
+      return done;
+    }
+    done.push(...(await apply(gateway, closing)));
+    seen = await observe(gateway, desired);
+  }
+  throw new Error('sync did not settle: the account kept changing');
 }
