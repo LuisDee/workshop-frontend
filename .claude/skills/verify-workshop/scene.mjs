@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* global window, getComputedStyle */
 import process from 'node:process';
-import { chromium, devices, webkit } from '@playwright/test';
+import { buildProfiles, ENGINES } from './profiles.mjs';
 
 const flag = process.argv.indexOf('--origin');
 const given = process.argv[flag + 1];
@@ -10,8 +10,6 @@ if (flag === -1 || given === undefined) {
   process.exit(2);
 }
 const origin = new URL(given).origin;
-const phone = { ...devices['iPhone 17'] };
-Reflect.deleteProperty(phone, 'defaultBrowserType');
 
 const checks = [];
 /**
@@ -30,10 +28,8 @@ const barTransform = (page) =>
     .getByTestId('sample-bar')
     .evaluate((el) => getComputedStyle(el).transform);
 
-for (const [engine, label, options] of /** @type {const} */ ([
-  [chromium, 'desktop', { viewport: { width: 1440, height: 900 } }],
-  [webkit, 'iphone-17', phone],
-])) {
+for (const { engine: engineName, slug: label, options } of buildProfiles()) {
+  const engine = ENGINES[engineName];
   const browser = await engine.launch();
   const context = await browser.newContext(options);
   const page = await context.newPage();

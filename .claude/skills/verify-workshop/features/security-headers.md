@@ -21,10 +21,10 @@ Preconditions:
 - A preview is running from `SKILL.md`, Launch. For the last step the machine has internet access.
 
 - **Local headers.** Run `curl -sI "http://127.0.0.1:$(cat evidence/server.port)/" | tee evidence/headers-local.txt`. The five headers appear once each with the values in `public/_headers`. Exit 0.
-- **Browser behaviour.** Run `npm run test:e2e -- --project=offline-desktop tests/e2e/security-headers.spec.ts`. It builds and serves its own preview. 8 tests pass (headers, policy text, zero violations, inline and foreign script refused, framing refused, GSAP, Lenis and video still work). Exit 0.
+- **Browser behaviour.** Run `npm run test:e2e -- tests/e2e/security-headers.spec.ts`. It builds and serves its own preview and runs on every project of the phone matrix and on desktop. Every project passes the 8 tests (headers, policy text, zero violations, inline and foreign script refused, framing refused, GSAP, Lenis and video still work). Exit 0.
 - **Preview host.** Run `curl -sI https://workshop-frontend.luisdeburnaybastos.workers.dev/ | tee evidence/headers-workers-dev.txt`. The output must contain `x-robots-tag: noindex, nofollow` and the five headers. Exit 0.
 
-Evidence: `curl -sI` on the local preview exit 0, wrote `evidence/headers-local.txt` (five headers, no `x-robots-tag`). The spec run exit 0, 8 passed. `curl -sI` on the workers.dev host exit 0, wrote `evidence/headers-workers-dev.txt` (all five headers and `x-robots-tag: noindex, nofollow`). Run 2026-12-13.
+Evidence: `curl -sI` on the local preview exit 0, wrote `evidence/headers-local.txt` (five headers, no `x-robots-tag`). The spec run on all 8 projects exit 0, 64 passed (8 tests each). `curl -sI` on the workers.dev host exit 0, wrote `evidence/headers-workers-dev.txt` (all five headers and `x-robots-tag: noindex, nofollow`). Run 2026-12-13.
 
 ## Gotchas
 
