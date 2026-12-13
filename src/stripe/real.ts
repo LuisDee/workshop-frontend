@@ -17,6 +17,9 @@ import type {
 export const API_VERSION = '2026-11-18.endive';
 const PAGE_LIMIT = 10_000;
 
+const asMethods = (types: readonly string[]) =>
+  [...types] as Stripe.PaymentLinkCreateParams.PaymentMethodType[];
+
 export type StripeClient = Pick<
   Stripe,
   | 'accounts'
@@ -178,6 +181,7 @@ export function createRealGateway(
             automaticTax: l.automatic_tax.enabled,
             termsRequired:
               l.consent_collection?.terms_of_service === 'required',
+            paymentMethodTypes: l.payment_method_types,
             metadata: { ...l.metadata },
           };
         });
@@ -199,6 +203,7 @@ export function createRealGateway(
             consent_collection: {
               terms_of_service: input.termsRequired ? 'required' : 'none',
             },
+            payment_method_types: asMethods(input.paymentMethodTypes),
             metadata: { ...input.metadata },
           })
         ).id,
@@ -230,6 +235,9 @@ export function createRealGateway(
           ...(changes.automaticTax === undefined
             ? {}
             : { automatic_tax: { enabled: changes.automaticTax } }),
+          ...(changes.paymentMethodTypes === undefined
+            ? {}
+            : { payment_method_types: asMethods(changes.paymentMethodTypes) }),
           ...(changes.metadata === undefined
             ? {}
             : { metadata: { ...changes.metadata } }),

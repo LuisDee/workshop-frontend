@@ -4,6 +4,7 @@ export interface LinkSettings {
   readonly allowPromotionCodes: boolean;
   readonly automaticTax: false;
   readonly termsRequired: boolean;
+  readonly paymentMethodTypes: readonly string[];
   readonly metadata: Readonly<Record<string, string>>;
 }
 
@@ -58,6 +59,7 @@ export interface ObservedLink {
   allowPromotionCodes: boolean;
   automaticTax: boolean;
   termsRequired: boolean;
+  paymentMethodTypes: readonly string[] | null;
   metadata: Record<string, string>;
 }
 
@@ -92,6 +94,7 @@ export interface LinkChanges {
   readonly inactiveMessage?: string;
   readonly allowPromotionCodes?: boolean;
   readonly automaticTax?: false;
+  readonly paymentMethodTypes?: readonly string[];
   readonly metadata?: Readonly<Record<string, string>>;
   readonly active?: boolean;
   readonly fixLineItem?: string;

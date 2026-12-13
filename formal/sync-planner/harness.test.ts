@@ -297,6 +297,7 @@ function build(start: Start): Watched {
       allowPromotionCodes: want.link.allowPromotionCodes,
       automaticTax: false,
       termsRequired: want.link.termsRequired,
+      paymentMethodTypes: [...want.link.paymentMethodTypes],
       metadata: { ...want.link.metadata },
     };
     fake.state.links.set(link.id, link);

@@ -16,6 +16,15 @@ function carriedSales(link: ObservedLink): number {
   return Number.isInteger(carried) && carried > 0 ? carried : 0;
 }
 
+export function sameSet(
+  observed: readonly string[] | null,
+  want: readonly string[],
+): boolean {
+  if (observed === null) return false;
+  const have = new Set(observed);
+  return have.size === want.length && want.every((m) => have.has(m));
+}
+
 function linkDrift(desired: Desired, link: ObservedLink): LinkChanges {
   const want = desired.link;
   const changes: Record<string, unknown> = {};
@@ -32,6 +41,9 @@ function linkDrift(desired: Desired, link: ObservedLink): LinkChanges {
     changes.allowPromotionCodes = want.allowPromotionCodes;
   }
   if (link.automaticTax) changes.automaticTax = false;
+  if (!sameSet(link.paymentMethodTypes, want.paymentMethodTypes)) {
+    changes.paymentMethodTypes = want.paymentMethodTypes;
+  }
   if (link.quantity !== 1 || link.adjustableQuantityEnabled) {
     changes.fixLineItem = link.lineItemId;
   }
@@ -174,6 +186,7 @@ export function plan(desired: Desired, observed: Observed): Action[] {
           allowPromotionCodes: want.allowPromotionCodes,
           automaticTax: want.automaticTax,
           termsRequired: want.termsRequired,
+          paymentMethodTypes: want.paymentMethodTypes,
           metadata:
             carried > 0
               ? { ...want.metadata, [CARRIED_SALES_KEY]: String(carried) }

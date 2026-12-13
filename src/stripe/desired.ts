@@ -20,6 +20,7 @@ export function desiredFrom(workshop: Workshop, siteUrl: string): Desired {
       allowPromotionCodes: early !== undefined,
       automaticTax: false,
       termsRequired: workshop.waiverRequired,
+      paymentMethodTypes: [...new Set(workshop.paymentMethods)].sort(),
       metadata: { [WORKSHOP_METADATA_KEY]: lookupKey },
     },
   };

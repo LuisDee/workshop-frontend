@@ -180,6 +180,7 @@ export class FakeStripe implements StripeGateway {
       allowPromotionCodes: input.allowPromotionCodes,
       automaticTax: input.automaticTax,
       termsRequired: input.termsRequired,
+      paymentMethodTypes: [...input.paymentMethodTypes],
       metadata: { ...input.metadata },
     });
     return Promise.resolve({ id });
@@ -199,6 +200,9 @@ export class FakeStripe implements StripeGateway {
     }
     if (changes.automaticTax !== undefined) {
       link.automaticTax = changes.automaticTax;
+    }
+    if (changes.paymentMethodTypes !== undefined) {
+      link.paymentMethodTypes = [...changes.paymentMethodTypes];
     }
     if (changes.metadata !== undefined) {
       link.metadata = { ...link.metadata, ...changes.metadata };

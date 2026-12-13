@@ -129,6 +129,18 @@ function linkChangeDrift(
       drift(object, 'automatic_tax', changes.automaticTax, link.automaticTax),
     );
   }
+  if (changes.paymentMethodTypes !== undefined) {
+    lines.push(
+      drift(
+        object,
+        'payment_method_types',
+        changes.paymentMethodTypes.join(','),
+        link.paymentMethodTypes === null
+          ? 'account default'
+          : [...link.paymentMethodTypes].sort().join(','),
+      ),
+    );
+  }
   if (changes.fixLineItem !== undefined) {
     if (link.quantity !== 1) {
       lines.push(drift(object, 'quantity', 1, link.quantity));

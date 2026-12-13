@@ -53,6 +53,7 @@ describe('a fresh account', () => {
       allowPromotionCodes: true,
       automaticTax: false,
       termsRequired: true,
+      paymentMethodTypes: ['card', 'cashapp'],
       metadata: { workshop: 'beginner-heels-2027-01-23' },
     });
     expect(fake.state.coupons.get(promo.couponId)).toMatchObject({
@@ -82,6 +83,7 @@ async function addSecondLink(f: FakeStripe) {
     allowPromotionCodes: true,
     automaticTax: false,
     termsRequired: true,
+    paymentMethodTypes: ['card', 'cashapp'],
     metadata: first.metadata,
   });
 }
@@ -222,6 +224,30 @@ describe('an earlier run that stopped half way', () => {
   );
 });
 
+describe('a link whose payment methods differ from the file', () => {
+  it.each([
+    ['null', null],
+    ['with WeChat Pay', ['card', 'cashapp', 'wechat_pay']],
+  ])(
+    'is updated in place when it reads %s, and the second plan is empty',
+    async (_name, observed) => {
+      const fake = await synced();
+      const link = only(activeLinks(fake));
+      fake.sell(link.id, 3);
+      link.paymentMethodTypes = observed;
+      const first = await sync(fake);
+      expect(first.map((a) => a.kind)).toEqual(['updateLink']);
+      expect(only(activeLinks(fake))).toMatchObject({
+        id: link.id,
+        count: 3,
+        paymentMethodTypes: ['card', 'cashapp'],
+      });
+      expect(await planFor(fake, desired)).toEqual([]);
+      expect(await writesDuring(fake, () => sync(fake))).toBe(0);
+    },
+  );
+});
+
 describe('a link whose waiver setting differs from the file', () => {
   it('is replaced by one with the waiver, keeping the sold count, and then plans nothing', async () => {
     const fake = await synced();
@@ -232,6 +258,7 @@ describe('a link whose waiver setting differs from the file', () => {
     expect(fake.state.links.get(old.id)?.active).toBe(false);
     expect(only(activeLinks(fake))).toMatchObject({
       termsRequired: true,
+      paymentMethodTypes: ['card', 'cashapp'],
       limit: 47,
       metadata: { carried_sales: '3' },
     });

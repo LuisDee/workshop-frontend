@@ -394,6 +394,27 @@ describe('workshop schema accepts', () => {
     ).toBe(false);
   });
 
+  it('offers cards and Cash App Pay unless the file says otherwise', () => {
+    expect(workshopSchema.parse(base).paymentMethods).toEqual([
+      'card',
+      'cashapp',
+    ]);
+    expect(
+      workshopSchema.parse(edit(base, ['paymentMethods'], ['card']))
+        .paymentMethods,
+    ).toEqual(['card']);
+  });
+
+  it.each([
+    ['an empty list', []],
+    ['an unknown method', ['card', 'wechat_pay']],
+    ['a string', 'card'],
+  ])('rejects paymentMethods that is %s', (_n, value) => {
+    expect(failingPaths([edit(base, ['paymentMethods'], value)])[0]?.[0]).toBe(
+      'paymentMethods',
+    );
+  });
+
   it('rejects a waiverRequired that is not a boolean', () => {
     expect(failingPaths([edit(base, ['waiverRequired'], 'yes')])).toEqual([
       ['waiverRequired'],
@@ -463,6 +484,7 @@ const rawWorkshop = fc
     currency: fc.constantFrom('USD', 'EUR', 'GBP'),
     capacity: fc.integer({ min: 1, max: 5000 }),
     waiverRequired: fc.boolean(),
+    paymentMethods: fc.subarray(['card', 'cashapp'], { minLength: 1 }),
     status: fc.constantFrom(
       'draft',
       'on-sale',
@@ -507,6 +529,7 @@ const rawWorkshop = fc
       tone: 'Calm',
       capacity: g.capacity,
       waiverRequired: g.waiverRequired,
+      paymentMethods: g.paymentMethods,
       stripeLookupKey: 'generated_key-1',
       status: g.status,
       ...(g.withEarlyBird

@@ -60,6 +60,7 @@ const link = (over: Partial<ObservedLink> = {}): ObservedLink => ({
   allowPromotionCodes: true,
   automaticTax: false,
   termsRequired: true,
+  paymentMethodTypes: ['card', 'cashapp'],
   metadata: { workshop: KEY },
   ...over,
 });
@@ -179,6 +180,7 @@ describe('renderAction', () => {
       allowPromotionCodes: true,
       automaticTax: false as const,
       termsRequired: true,
+      paymentMethodTypes: ['card', 'cashapp'],
       metadata: {},
     };
     expect(
@@ -189,7 +191,9 @@ describe('renderAction', () => {
         carried: 0,
         settings,
       }),
-    ).toBe('+ link  limit=50  waiver=required  redirect=https://r.example/t');
+    ).toBe(
+      '+ link  limit=50  waiver=required  payment_methods=card,cashapp  redirect=https://r.example/t',
+    );
     expect(
       renderAction({
         kind: 'createLink',
@@ -199,7 +203,7 @@ describe('renderAction', () => {
         settings,
       }),
     ).toBe(
-      '+ link  limit=47  (3 already sold on the old link)  waiver=required  redirect=https://r.example/t',
+      '+ link  limit=47  (3 already sold on the old link)  waiver=required  payment_methods=card,cashapp  redirect=https://r.example/t',
     );
   });
 
@@ -264,6 +268,7 @@ describe('desiredFrom', () => {
         allowPromotionCodes: true,
         automaticTax: false,
         termsRequired: true,
+        paymentMethodTypes: ['card', 'cashapp'],
         metadata: { workshop: KEY },
       },
       earlyBird: {
@@ -336,6 +341,7 @@ describe('plan on an empty account', () => {
           allowPromotionCodes: true,
           automaticTax: false,
           termsRequired: true,
+          paymentMethodTypes: ['card', 'cashapp'],
           metadata: { workshop: KEY },
         },
       },
@@ -665,6 +671,7 @@ describe('plan on links', () => {
           allowPromotionCodes: true,
           automaticTax: false,
           termsRequired: true,
+          paymentMethodTypes: ['card', 'cashapp'],
           metadata: { workshop: KEY, carried_sales: '3' },
         },
       },
@@ -686,6 +693,7 @@ describe('plan on links', () => {
           allowPromotionCodes: true,
           automaticTax: false,
           termsRequired: true,
+          paymentMethodTypes: ['card', 'cashapp'],
           metadata: { workshop: KEY, carried_sales: '4' },
         },
       },
@@ -696,6 +704,75 @@ describe('plan on links', () => {
     const closed = link({ termsRequired: false, active: false, count: 2 });
     const actions = plan(desired, settledWith({ links: [closed] }));
     expect(actions.map((a) => a.kind)).toEqual(['createLink']);
+  });
+
+  it.each([
+    ['null (the account default)', null],
+    ['a different set', ['card', 'cashapp', 'wechat_pay']],
+    ['a subset', ['card']],
+  ])(
+    'updates a link whose payment methods are %s to the pinned set',
+    (_n, observed) => {
+      const wrong = link({ paymentMethodTypes: observed });
+      expect(plan(desired, settledWith({ links: [wrong] }))).toEqual([
+        {
+          kind: 'updateLink',
+          id: 'plink_a',
+          changes: { paymentMethodTypes: ['card', 'cashapp'] },
+        },
+      ]);
+    },
+  );
+
+  it('reopens a switched-off link and fixes its payment methods in one update', () => {
+    const off = link({ active: false, paymentMethodTypes: null });
+    expect(plan(desired, settledWith({ links: [off] }))).toEqual([
+      {
+        kind: 'updateLink',
+        id: 'plink_a',
+        changes: { paymentMethodTypes: ['card', 'cashapp'], active: true },
+      },
+    ]);
+  });
+
+  it('plans nothing when the same payment methods come back in another order', () => {
+    const reordered = link({ paymentMethodTypes: ['cashapp', 'card'] });
+    expect(plan(desired, settledWith({ links: [reordered] }))).toEqual([]);
+  });
+
+  it('pins the methods the file lists, sorted, and nothing else', () => {
+    const cardOnly = desiredFrom(
+      workshopWith({ paymentMethods: ['card'] }),
+      SITE,
+    );
+    expect(cardOnly.link.paymentMethodTypes).toEqual(['card']);
+    expect(desired.link.paymentMethodTypes).toEqual(['card', 'cashapp']);
+    const flipped = desiredFrom(
+      workshopWith({ paymentMethods: ['cashapp', 'card'] }),
+      SITE,
+    );
+    expect(flipped.link.paymentMethodTypes).toEqual(['card', 'cashapp']);
+    expect(plan(cardOnly, settledWith({ links: [link()] }))).toEqual([
+      {
+        kind: 'updateLink',
+        id: 'plink_a',
+        changes: { paymentMethodTypes: ['card'] },
+      },
+    ]);
+  });
+
+  it('prints the payment methods on a new link and on an update', () => {
+    expect(
+      renderAction({
+        kind: 'updateLink',
+        id: 'plink_a',
+        changes: { paymentMethodTypes: ['card', 'cashapp'] },
+      }),
+    ).toBe('~ link  plink_a  paymentMethodTypes=["card","cashapp"]');
+    const lines = renderPlan(plan(desired, nothing));
+    expect(lines.filter((l) => l.startsWith('+ link'))).toEqual([
+      expect.stringContaining('payment_methods=card,cashapp'),
+    ]);
   });
 
   it('asks for the waiver on the new link only when the file does', () => {
@@ -797,6 +874,7 @@ describe('apply', () => {
       allowPromotionCodes: true,
       automaticTax: false,
       termsRequired: true,
+      paymentMethodTypes: ['card', 'cashapp'],
       metadata: { workshop: KEY },
     });
     const made = link({ id: madeId });

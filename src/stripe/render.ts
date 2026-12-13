@@ -40,7 +40,7 @@ export function renderAction(action: Action): string {
     case 'createPromo':
       return `+ promo code  ${action.code}  coupon=${action.couponId}  expires_at=${String(action.expiresAt)}`;
     case 'createLink':
-      return `+ link  limit=${String(action.limit)}${action.carried > 0 ? `  (${String(action.carried)} already sold on the old link)` : ''}  waiver=${action.settings.termsRequired ? 'required' : 'none'}  redirect=${action.settings.redirectUrl}`;
+      return `+ link  limit=${String(action.limit)}${action.carried > 0 ? `  (${String(action.carried)} already sold on the old link)` : ''}  waiver=${action.settings.termsRequired ? 'required' : 'none'}  payment_methods=${action.settings.paymentMethodTypes.join(',')}  redirect=${action.settings.redirectUrl}`;
     case 'updateLink':
       return `~ link  ${action.id}  ${describeChanges({ ...action.changes })}`;
     case 'deactivateLink':

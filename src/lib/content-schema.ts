@@ -7,6 +7,7 @@ export type MinorUnits = number & z.$brand<'MinorUnits'>;
 export type EpochSeconds = number & z.$brand<'EpochSeconds'>;
 
 export const currencies = ['USD', 'EUR', 'GBP'] as const;
+export const paymentMethods = ['card', 'cashapp'] as const;
 export const statuses = [
   'draft',
   'on-sale',
@@ -100,6 +101,10 @@ export const workshopSchema = z
     tone: text,
     capacity: z.number().int().positive(),
     waiverRequired: z.boolean().default(true),
+    paymentMethods: z
+      .array(z.enum(paymentMethods))
+      .min(1)
+      .default(['card', 'cashapp']),
     stripeLookupKey: z
       .string()
       .regex(/^[A-Za-z0-9_-]+$/, 'letters, digits, underscore and hyphen only'),

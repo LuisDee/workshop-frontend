@@ -110,6 +110,28 @@ describe('the fake refuses what Stripe refuses', () => {
 });
 
 describe('links in the fake', () => {
+  it('keep the payment methods as created and change them on update', async () => {
+    const fake = new FakeStripe();
+    const price = await withPrice(fake);
+    const { id } = await fake.createLink({
+      priceId: price.id,
+      limit: 5,
+      redirectUrl: 'https://r.example/t',
+      inactiveMessage: 'm',
+      allowPromotionCodes: false,
+      automaticTax: false,
+      termsRequired: true,
+      paymentMethodTypes: ['card', 'cashapp'],
+      metadata: {},
+    });
+    expect((await fake.listLinks())[0]?.paymentMethodTypes).toEqual([
+      'card',
+      'cashapp',
+    ]);
+    await fake.updateLink(id, { paymentMethodTypes: ['card'] });
+    expect((await fake.listLinks())[0]?.paymentMethodTypes).toEqual(['card']);
+  });
+
   it.each([true, false])(
     'keep termsRequired=%s as created',
     async (termsRequired) => {
@@ -123,6 +145,7 @@ describe('links in the fake', () => {
         allowPromotionCodes: false,
         automaticTax: false,
         termsRequired,
+        paymentMethodTypes: ['card', 'cashapp'],
         metadata: {},
       });
       const listed = await fake.listLinks();
