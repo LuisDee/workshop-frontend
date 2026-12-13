@@ -1,4 +1,4 @@
-import type { ReportKind } from './report';
+import { MESSAGE_LIMIT, type ReportKind } from './report';
 
 const ENDPOINT = '/api/client-error';
 const MAX_REPORTS_PER_PAGE = 3;
@@ -28,7 +28,8 @@ export function reportError(kind: ReportKind, message: string): void {
   try {
     if (sent >= MAX_REPORTS_PER_PAGE) return;
     sent += 1;
-    send(JSON.stringify({ kind, message, path: location.pathname }));
+    const text = (message.split('?')[0] ?? '').slice(0, MESSAGE_LIMIT);
+    send(JSON.stringify({ kind, message: text, path: location.pathname }));
   } catch {
     // The reporter must never break the page.
   }
