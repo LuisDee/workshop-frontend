@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import { assertUniqueSlugs } from '../lib/content-schema';
 import { formatPrice } from '../lib/price';
+import { booking, payments } from '../ports';
 
 const entries = await getCollection('workshops');
 const workshops = entries.map((entry) => entry.data);
@@ -31,7 +32,11 @@ const early = earlyBird
   : undefined;
 ---
 
-<html lang="en">
+<html
+  lang="en"
+  data-payments={payments.describe().mode}
+  data-booking={booking.describe().mode}
+>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />

@@ -1,0 +1,2 @@
+01:40:53 [ERROR] [environment-guard] An unhandled error occurred while running the "astro:config:setup" hook
+environment guard: rule "required-when-online" broken: OFFLINE is off but STRIPE_SECRET_KEY, STRIPE_PUBLISHABLE_KEY, STRIPE_ACCOUNT_ID are missing
