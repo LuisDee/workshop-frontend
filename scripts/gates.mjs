@@ -38,6 +38,7 @@ export const GATES = [
   },
   { name: 'audit', script: 'audit' },
   { name: 'lighthouse', script: 'lighthouse', setup: 'chromium' },
+  { name: 'sabotage', script: 'sabotage', setup: 'playwright' },
   { name: 'secret-scan', script: 'secret-scan', setup: 'gitleaks' },
 ];
 
