@@ -1,0 +1,22 @@
+/** @type {import('../../lib/fault-registry.mjs').PlaywrightFault} */
+const fault = {
+  kind: 'playwright',
+  name: 'e2e: buy link hidden when the page loads slowly, chromium throttle',
+  changes: [
+    {
+      file: 'src/pages/index.astro',
+      edit: {
+        from: "  <script>\n    import '../motion/index';",
+        to: "  <script>\n    window.addEventListener('load', () => {\n      if (performance.now() > 2000) {\n        document.querySelector(\"[data-testid='buy-link']\").hidden = true;\n      }\n    });\n  </script>\n  <script>\n    import '../motion/index';",
+      },
+    },
+  ],
+  spec: 'tests/e2e/failure-drills.spec.ts',
+  project: 'offline-desktop',
+  grep: 'chromium throttle',
+  fails: [
+    'slow 3G, chromium throttle at 1.6 Mbps and 750 ms: the buy link, the content and the scroll survive',
+  ],
+};
+
+export default fault;
