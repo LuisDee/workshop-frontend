@@ -1,6 +1,6 @@
 import { createServer } from 'node:net';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { fanout, limiter } from '../../scripts/lib/fanout.mjs';
+import { fanout, limiter, runSolo } from '../../scripts/lib/fanout.mjs';
 import { acquireSlot, parsePorts } from '../../scripts/lib/slots.mjs';
 
 afterEach(() => {
@@ -151,5 +151,32 @@ describe('default slots', () => {
     const slot = await waiting;
     expect(second).toBe(true);
     await slot.release();
+  });
+});
+
+describe('runSolo', () => {
+  test('a solo task runs with nothing else running, and the rest share the limit', async () => {
+    let live = 0;
+    let peak = 0;
+    const overlap: string[] = [];
+    const task = async (name: string) => {
+      live += 1;
+      peak = Math.max(peak, live);
+      if (name === 'solo' && live > 1) overlap.push(name);
+      for (let turn = 0; turn < 5; turn += 1) await Promise.resolve();
+      if (name === 'solo' && live > 1) overlap.push(name);
+      live -= 1;
+      return name;
+    };
+    const names = ['a', 'solo', 'b', 'c'];
+    const results = await runSolo(
+      names,
+      (name) => name === 'solo',
+      limiter(2),
+      task,
+    );
+    expect(results).toEqual(names);
+    expect(overlap).toEqual([]);
+    expect(peak).toBe(2);
   });
 });
