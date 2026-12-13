@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs';
 import js from '@eslint/js';
 import vitest from '@vitest/eslint-plugin';
 import { defineConfig, globalIgnores } from 'eslint/config';
@@ -194,6 +195,37 @@ const restrictPortImports = (group) => [
   },
 ];
 
+/** @type {(text: string) => { price?: number; capacity?: number; earlyBird?: { price?: number } }} */
+const parseFacts = JSON.parse;
+
+const workshopsDir = 'src/content/workshops';
+
+/** @type {{ selector: string; message: string }[]} */
+const factRestrictedSyntax = [];
+for (const name of readdirSync(workshopsDir).filter((file) =>
+  file.endsWith('.json'),
+)) {
+  const where = `${workshopsDir}/${name}`;
+  const facts = parseFacts(readFileSync(where, 'utf8'));
+  /** @type {[string, number | undefined][]} */
+  const numbers = [
+    ['price', facts.price],
+    ['earlyBird.price', facts.earlyBird?.price],
+    ['capacity', facts.capacity],
+  ];
+  for (const [field, value] of numbers) {
+    if (value === undefined) continue;
+    factRestrictedSyntax.push({
+      selector: `Literal[value=${String(value)}]`,
+      message: `${field} lives in ${where} (${field}). Read it from the content collection.`,
+    });
+  }
+}
+factRestrictedSyntax.push({
+  selector: String.raw`Literal[value=/\d{4}-\d{2}-\d{2}/], TemplateElement[value.raw=/\d{4}-\d{2}-\d{2}/]`,
+  message: `A date lives in ${workshopsDir}/*.json. Read it from the content collection.`,
+});
+
 export default defineConfig(
   globalIgnores([
     'dist/',
@@ -282,6 +314,17 @@ export default defineConfig(
         'error',
         ...appVariableSelectors,
         ...phoneSizeRestrictedSyntax,
+      ],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,astro}'],
+    ignores: ['src/content/**', 'src/lib/content-schema.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...envSelectors,
+        ...factRestrictedSyntax,
       ],
     },
   },
