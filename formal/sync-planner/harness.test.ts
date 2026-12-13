@@ -1,13 +1,3 @@
-/*
- * Whatever state Stripe is in, including a run that died half way, does running
- * sync again always end with exactly one active price on one active link, and
- * never leave a buyer able to pay both the old and the new price at once, and
- * never write when the key belongs to another account than the pinned one?
- *
- * Leg B of task 6.12: every start state in a bounded space, every crash point,
- * the real planner and the FakeStripe. Promotions and coupons are out of scope.
- * SYNC_SRC names the source directory to check; the default is the repo's src.
- */
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -49,7 +39,6 @@ interface Violation {
 }
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-// eslint-disable-next-line no-restricted-syntax -- SYNC_SRC is this harness's own switch, not an app variable
 const sourceDir = process.env.SYNC_SRC ?? path.resolve(here, '../../src');
 const load = <T>(file: string): Promise<T> =>
   import(/* @vite-ignore */ path.join(sourceDir, file)) as Promise<T>;
@@ -115,7 +104,6 @@ function* starts(): Generator<Start> {
   }
 }
 
-// eslint-disable-next-line no-restricted-syntax -- a switch of this harness, not an app variable
 const includeClosedLinks = process.env.FORMAL_CLOSED_LINKS === '1';
 
 function onlyClosedLinksOnFilePrice(start: Start): boolean {

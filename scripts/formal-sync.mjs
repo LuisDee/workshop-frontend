@@ -12,8 +12,9 @@ import {
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const folder = path.join(root, 'formal', 'sync-planner');
-// eslint-disable-next-line no-restricted-syntax -- a dev tool passes the shell environment to its children
-const environment = { ...process.env };
+const environment = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith('STRIPE_')),
+);
 const quick = process.argv.includes('--quick');
 
 /** @type {Record<string, string>} */
