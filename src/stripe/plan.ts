@@ -66,8 +66,6 @@ function openChange(
   capacity: number,
 ): number {
   switch (action.kind) {
-    case 'createLink':
-      return action.limit;
     case 'deactivateLink':
       return -open(action.link, capacity);
     case 'updateLink': {
@@ -184,19 +182,16 @@ export function plan(desired: Desired, observed: Observed): Action[] {
       continue;
     }
     const priceId = kept.get(tier);
-    const current =
-      priceId === undefined
-        ? []
-        : mine.filter(
-            (l) =>
-              l.priceId === priceId &&
-              l.termsRequired === spec.link.termsRequired,
-          );
+    const current = mine.filter(
+      (l) =>
+        l.priceId === priceId && l.termsRequired === spec.link.termsRequired,
+    );
     const superseded = mine.filter((l) => !current.includes(l));
     const [primary, ...extras] = current
       .filter((l) => l.active)
       .sort(oldestFirst);
-    const [switchedOff] = current.filter((l) => !l.active).sort(oldestFirst);
+    // With no active link in `current`, every link in it is switched off.
+    const [switchedOff] = [...current].sort(oldestFirst);
 
     for (const link of superseded.filter((l) => l.active)) {
       linkActions.push({ kind: 'deactivateLink', link });
@@ -216,7 +211,7 @@ export function plan(desired: Desired, observed: Observed): Action[] {
           active: true,
         },
       });
-    } else if (current.length === 0) {
+    } else {
       linkActions.push({
         kind: 'createLink',
         tier,
