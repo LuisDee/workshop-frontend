@@ -18,6 +18,8 @@
     "filmstrip": "node scripts/filmstrip.mjs",
     "check:credit": "node scripts/check-credit.mjs",
     "check:features": "node scripts/check-features.mjs",
+    "features:index": "node scripts/features-index.mjs",
+    "features:index:check": "node scripts/features-index.mjs --check",
     "check:checks": "node scripts/heavy.mjs node scripts/check-the-checks.mjs",
     "check:checks:core": "node scripts/heavy.mjs node scripts/check-the-checks.mjs --group=core",
     "check:checks:commands": "node scripts/heavy.mjs node scripts/check-the-checks.mjs --group=commands",

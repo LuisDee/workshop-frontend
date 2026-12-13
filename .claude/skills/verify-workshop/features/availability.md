@@ -1,3 +1,7 @@
+---
+summary: Covers `GET /api/availability/<slug>`, with places left, sold out, unknown on any failure, the 30 second cache and no key in the answer.
+---
+
 # Availability endpoint
 
 `GET /api/availability/<slug>` tells the page how many places are left, or that it does not know. It never fails the visitor and never touches the buy link. Sources: `src/pages/api/availability/[slug].ts`, `src/availability/handler.ts`, `src/availability/read.ts`, `src/availability/types.ts`.

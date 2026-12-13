@@ -1,3 +1,7 @@
+---
+summary: Covers the contact region on `/`, with the email link, one Instagram link per host, JavaScript off and the link format rules.
+---
+
 # Contact
 
 The page at `/` has a contact region with one email link and one Instagram link per host. Every word and link comes from `contact` in `src/content/site.json`. Source: `src/components/Contact.astro`, mounted in `src/pages/index.astro`. The region has structure only, no styling yet. The email is a placeholder (`emailIsPlaceholder`) and WhatsApp is not shown (open, Q32).

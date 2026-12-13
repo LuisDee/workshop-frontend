@@ -1,3 +1,7 @@
+---
+summary: Covers `npm run media` and `npm run media:check`.
+---
+
 # Media command
 
 `npm run media` turns the source clips named in `media/manifest.json` into the web renditions the hero plays: two AV1 and two H.264 files (540 px for phones, 720 px for full) and two posters per loop, under `public/media/<loop>/`. `npm run media:check` verifies those files without writing.
