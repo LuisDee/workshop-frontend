@@ -174,5 +174,25 @@ class GateTest(unittest.TestCase):
             self.assertIsNone(self.gate("Bash", command=cmd), cmd)
 
 
+class WasteTest(unittest.TestCase):
+    def test_bulk_in_a_panes_own_context_is_flagged_and_a_lean_session_is_not(self):
+        def session(folder, results, reads):
+            lines = []
+            for i, f in enumerate(reads):
+                lines.append({"timestamp": "2026-01-02", "message": {"role": "assistant", "usage": {"cache_read_input_tokens": 1000},
+                              "content": [{"type": "tool_use", "id": f"r{i}", "name": "Read", "input": {"file_path": f}}]}})
+            lines.append({"timestamp": "2026-01-02", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "r0", "content": results}]}})
+            with open(os.path.join(folder, "s.jsonl"), "w") as fh:
+                fh.write("\n".join(json.dumps(x) for x in lines))
+        with tempfile.TemporaryDirectory() as lean, tempfile.TemporaryDirectory() as heavy:
+            session(lean, [{"type": "text", "text": "ok"}], ["/a.ts", "/b.ts"])
+            session(heavy, [{"type": "image"}] * 7 + [{"type": "text", "text": "x" * 70_000}], ["/a.ts"] * 4)
+            self.assertEqual(comply.waste(lean, "2026-01-01"), (2000, 0, []))
+            read, images, flags = comply.waste(heavy, "2026-01-01")
+            self.assertEqual((read, images), (4000, 7))
+            self.assertEqual([f.split(" ")[0] for f in flags], ["7", "one", "read"])
+            self.assertEqual(comply.waste(heavy, "2026-01-03"), (0, 0, []))
+
+
 if __name__ == "__main__":
     unittest.main()

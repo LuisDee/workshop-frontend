@@ -95,6 +95,11 @@ spend is context size times number of calls.
 - The playbook's helpers (scout, worker, comment pass, cross-review) cost about as much as the pane itself
   on a small task. Size tasks so that fixed cost is worth it: fewer, larger tasks beat many tiny ones.
 
+At every wake run `comply report`: it prints playbook compliance and token use side by side for each pane,
+with a `WASTE` line for images loaded into the pane's own context, an oversized tool result, a file read
+four times or more, or a context peak over 250k. Act on a `WASTE` line the way you act on a `MISSING` one
+(the owner's instruction, 2026-12-13).
+
 ## Keeping the overseer asleep
 
 Each wake is one overseer turn at full context, which costs far more than the board's text (45 posts, 7 KB, in

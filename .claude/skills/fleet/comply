@@ -235,6 +235,49 @@ def gate():
              "post `ask` to Overseer for a waiver.\n- " + "\n- ".join(problems))
 
 
+def waste(project, since):
+    """Where a pane's own session spends tokens since a time, and what looks wasteful. Helpers are not counted."""
+    read, images, biggest, opened, names = 0, 0, (0, ""), {}, {}
+    for path in glob.glob(os.path.join(project, "*.jsonl")):
+        for line in open(path, errors="replace"):
+            try:
+                d = json.loads(line)
+            except ValueError:
+                continue
+            m = d.get("message")
+            if not isinstance(m, dict) or (d.get("timestamp") or "") < since:
+                continue
+            content = m.get("content") if isinstance(m.get("content"), list) else []
+            if m.get("role") == "assistant":
+                read += (m.get("usage") or {}).get("cache_read_input_tokens") or 0
+                for c in content:
+                    if isinstance(c, dict) and c.get("type") == "tool_use":
+                        names[c.get("id")] = c.get("name")
+                        if c.get("name") == "Read":
+                            f = (c.get("input") or {}).get("file_path") or ""
+                            opened[f] = opened.get(f, 0) + 1
+            for c in content:
+                if isinstance(c, dict) and c.get("type") == "tool_result":
+                    body = c.get("content")
+                    parts = body if isinstance(body, list) else []
+                    images += sum(1 for x in parts if isinstance(x, dict) and x.get("type") == "image")
+                    text = body if isinstance(body, str) else "".join(x.get("text") or "" for x in parts if isinstance(x, dict))
+                    if len(text) > biggest[0]:
+                        biggest = (len(text), names.get(c.get("tool_use_id")) or "?")
+    again = sorted(((n, f) for f, n in opened.items() if n >= 4), reverse=True)
+    flags = []
+    if images > IMAGES:
+        flags.append(f"{images} images loaded into its own context (limit {IMAGES}): look through a subagent or one small sheet")
+    if biggest[0] > RESULT:
+        flags.append(f"one {biggest[1]} result of {biggest[0] // 1000}k characters: filter the output before it comes back")
+    for n, f in again[:2]:
+        flags.append(f"read {os.path.basename(f)} {n} times: read the part needed, once")
+    return read, images, flags
+
+
+IMAGES, RESULT, PEAK = 6, 60_000, 250_000  # above these a pane's context is being spent on bulk (seen 2026-12-13: 16 MB of screenshots, peak 335k)
+
+
 def report(only=None):
     for name, colour, pane_id, session, worktree in rows("panes.tsv"):
         if only and name != only:
@@ -248,6 +291,12 @@ def report(only=None):
         kinds = {k: ev["agents"].count(k) for k in dict.fromkeys(ev["agents"])}
         print(f"{name} task {job['task']} ({job['playbook']}) since {job['since']}: {len(found)} calls, {tokens // 1000}k out, context peak {peak // 1000}k")
         print(f"  playbooks read in full: {', '.join(ev['books']) or 'none'} | task list: {ev['tasks']} | agents: {kinds or 'none'} | seat runs: {ev['seat']} | edits after comment-sicko: {ev['edits_after_sicko']}")
+        read, images, flags = waste(project_dir(worktree), job["since"])
+        if peak > PEAK:
+            flags.insert(0, f"context peak {peak // 1000}k (limit {PEAK // 1000}k): the task is too big for one session, split it or clear")
+        print(f"  tokens: {read / 1e6:.1f}M cached input read by the pane itself | images in context: {images}")
+        for p in flags:
+            print(f"  WASTE {p}")
         for p in ev["bad_agents"]:
             print(f"  REFUSED by the gate, pane had to retry: {p}")
         for p in ev["hard"] + ev["missing"]:
