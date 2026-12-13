@@ -1,0 +1,40 @@
+---
+import type { WorkshopBlockView } from '../lib/workshop-block';
+
+interface Props {
+  view: WorkshopBlockView;
+}
+
+const { view } = Astro.props;
+---
+
+<section
+  class="workshop-block"
+  aria-labelledby="workshop-title"
+  data-state={view.state.kind}
+>
+  <h1 id="workshop-title" data-testid="workshop-title">
+    {view.title}
+  </h1>
+  <p>
+    <time data-testid="workshop-when" datetime={view.startAt}>
+      {view.when}
+    </time>
+  </p>
+  <p>
+    Times are in <span data-testid="workshop-zone">{view.zone}</span>.
+  </p>
+  <p data-testid="workshop-venue">{view.venue}</p>
+  <p data-testid="workshop-price">{view.price}</p>
+  {view.earlyBird && <p data-testid="workshop-early-bird">{view.earlyBird}</p>}
+  <p data-testid="workshop-price-note">{view.priceNote}</p>
+  <p data-testid="workshop-state">{view.state.text}</p>
+  <slot name="buy" />
+</section>
+
+<style>
+  .workshop-block > :global(*) {
+    margin: 0;
+    padding: 1rem;
+  }
+</style>

@@ -6,6 +6,7 @@ import { cacheCloudflare } from '@astrojs/cloudflare/cache';
 import { schema } from './src/env/schema.ts';
 import { environmentGuard } from './src/env/integration.ts';
 import { fakeCheckout } from './src/payments/fake-checkout/integration.ts';
+import { offlineWorkshopBlock } from './src/offline/workshop-block/integration.ts';
 import { shareImage } from './src/seo/integration.ts';
 import { siteSchema } from './src/lib/content-schema.ts';
 
@@ -32,6 +33,12 @@ export default defineConfig({
       ],
     },
   },
-  integrations: [environmentGuard(), fakeCheckout(), sitemap(), shareImage()],
+  integrations: [
+    environmentGuard(),
+    fakeCheckout(),
+    sitemap(),
+    shareImage(),
+    offlineWorkshopBlock(),
+  ],
   env: { schema, validateSecrets: true },
 });
