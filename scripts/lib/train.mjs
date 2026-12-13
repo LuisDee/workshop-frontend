@@ -84,7 +84,7 @@ export function gitIsNewEnough(text) {
 }
 
 /**
- * @param {string} text board.tsv content: time, from, to, kind, task, text
+ * @param {string} text
  * @returns {number[]}
  */
 export function parseDonePrs(text) {
