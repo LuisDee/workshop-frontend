@@ -961,11 +961,14 @@ async function offlineRow() {
     config,
     original.replace(csp, `"img-src 'self' data: https://outside.invalid"`),
   );
-  const page = path.join(dir, 'src/pages/index.astro');
+  const page = path.join(dir, 'src/layouts/Layout.astro');
   const markup = await readFile(page, 'utf8');
   await writeFile(
     page,
-    markup.replace('<main>', `<main><img src="${OUTSIDE_URL}" alt="" />`),
+    markup.replace(
+      '<main id="main" tabindex="-1">',
+      `<main id="main" tabindex="-1"><img src="${OUTSIDE_URL}" alt="" />`,
+    ),
   );
   const result = await exec(
     'npx',

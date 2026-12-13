@@ -184,7 +184,7 @@ const GATE_FAULTS = [
       await put(dir, BLOAT_FILE, BLOAT);
       await replaceIn(
         dir,
-        'src/pages/index.astro',
+        'src/layouts/Layout.astro',
         '</head>',
         '<script is:inline src="/seeded-bloat.js"></script>\n  </head>',
       );
@@ -196,10 +196,10 @@ const GATE_FAULTS = [
 const PHONE_FAULTS = [
   {
     name: 'fixed bar covers the title and buy link',
-    file: 'src/pages/index.astro',
+    file: 'src/layouts/Layout.astro',
     edit: {
-      from: '<main>',
-      to: '<main>\n      <div style="position:fixed;top:0;left:0;right:0;height:100vh;z-index:9"></div>',
+      from: '<main id="main" tabindex="-1">',
+      to: '<main id="main" tabindex="-1">\n      <div style="position:fixed;top:0;left:0;right:0;height:100vh;z-index:9"></div>',
     },
     command: 'test:e2e',
   },
@@ -214,10 +214,10 @@ const PHONE_FAULTS = [
   },
   {
     name: 'title overflows sideways on a 360 wide Chromium phone',
-    file: 'src/pages/index.astro',
+    file: 'src/layouts/Layout.astro',
     edit: {
-      from: '<style>',
-      to: '<style>\n      @media (max-width: 500px) {\n        main > h1 {\n          min-width: 600px;\n        }\n      }',
+      from: '<style is:global>',
+      to: '<style is:global>\n      @media (max-width: 500px) {\n        main > h1 {\n          min-width: 600px;\n        }\n      }',
     },
     command: 'test:e2e -- --project=phone-galaxy-s24',
   },
