@@ -38,7 +38,7 @@ A rule with nothing in the right-hand column is only text, and text gets skipped
 | Rule | Enforced by |
 | --- | --- |
 | 1 Buy control is a plain link | Nothing yet (no page). Planned: JavaScript-off buy test, task 6.7 |
-| 2 Facts live once | Content schema fails the build on a bad file. The `lint` gate fails a price, capacity or ISO date typed in `src/` outside the content files, and the error names the content file. It does not see a price written as plain text in an `.astro` template, arithmetic such as `65 * 100`, or a date built with `new Date(2027, 0, 23)`, and no `.tsx` files exist, so those gaps stay open. Task 5.10 adds a test that finds the same price and date in the structured data as in the content file |
+| 2 Facts live once | Content schema fails the build on a bad file. The `lint` gate fails a price, capacity or ISO date typed in `src/` outside the content files, and the error names the content file. It does not see a price written as plain text in an `.astro` template, arithmetic such as `65 * 100`, or a date built with `new Date(2027, 0, 23)`, and no `.tsx` files exist, so those gaps stay open. `tests/unit/facts-live-once.test.ts` also fails when `src/pages`, `src/lib/seo.ts` or `src/lib/share-image.ts` type a title, venue, host, date or price from the content file, and `tests/unit/seo-build.test.ts` builds the page and compares its structured data with the content file |
 | 3 Stripe objects only by the sync script | `npm run stripe:verify` (manual, sandbox only, no key in CI) |
 | 4 No live key on a laptop or preview | Lands with task 2.3 (build fails on a mode mismatch); `npm run doctor` |
 | 5 No secret committed | gitleaks in pre-commit and CI |

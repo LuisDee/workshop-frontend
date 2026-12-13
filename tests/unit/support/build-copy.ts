@@ -1,0 +1,74 @@
+import { spawnSync } from 'node:child_process';
+import {
+  cpSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import path from 'node:path';
+
+const root = path.resolve(import.meta.dirname, '../../..');
+const nodeBin = path.dirname(process.execPath);
+const COPIED = [
+  'package.json',
+  'astro.config.mjs',
+  'tsconfig.json',
+  'cloudflare.config.ts',
+  'src',
+  'public',
+];
+
+export interface SiteCopy {
+  dir: string;
+  assets: string;
+  read: (name: string) => string;
+}
+
+export function buildCopy(options: {
+  env?: Record<string, string>;
+  edit?: (dir: string) => void;
+}): SiteCopy {
+  const dir = mkdtempSync(path.join(tmpdir(), 'build-copy-'));
+  for (const name of COPIED) {
+    cpSync(path.join(root, name), path.join(dir, name), { recursive: true });
+  }
+  symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'));
+  options.edit?.(dir);
+  const result = spawnSync('npm', ['run', 'build'], {
+    cwd: dir,
+    encoding: 'utf8',
+    env: {
+      PATH: `${nodeBin}:/usr/bin:/bin`,
+      HOME: homedir(),
+      ...options.env,
+    },
+  });
+  if (result.status !== 0) {
+    throw new Error(`build failed\n${result.stdout}\n${result.stderr}`);
+  }
+  const assets = path.join(dir, '.cloudflare/output/v1/workers/default/assets');
+  return {
+    dir,
+    assets,
+    read: (name) => readFileSync(path.join(assets, name), 'utf8'),
+  };
+}
+
+export function editJson(
+  file: string,
+  change: (value: Record<string, unknown>) => void,
+) {
+  const value = JSON.parse(readFileSync(file, 'utf8')) as Record<
+    string,
+    unknown
+  >;
+  change(value);
+  writeFileSync(file, JSON.stringify(value));
+}
+
+export function removeCopy(copy: SiteCopy) {
+  rmSync(copy.dir, { recursive: true, force: true });
+}
