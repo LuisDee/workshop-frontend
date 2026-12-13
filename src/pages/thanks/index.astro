@@ -14,7 +14,10 @@ const when = workshopWhen(workshop);
 ---
 
 <StatusPage title={`Thank you, ${workshop.title}`} heading="Thank you">
-  <p>Thank you for buying a ticket. Stripe sends your receipt by email.</p>
+  <p>
+    Thank you. If you paid, Stripe sends your receipt by email to the address
+    you gave at checkout.
+  </p>
   <p>{workshop.title}</p>
   <p>{when.date}</p>
   <p>
