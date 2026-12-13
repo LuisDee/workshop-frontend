@@ -4,13 +4,12 @@ stripe:sync dry run  env=development  account=acct_1UlmcvDGJ9tJxXeB
 
 workshop beginner-heels-workshop
   + price  USD 70.00  lookup_key=beginner-heels-2027-01-23  (moves the key from the old price)
-  + coupon  beginner-heels-2027-01-23-early-2000-1798790399  USD 20.00 off  redeem_by=1798790399
-  - promo code  EARLY20270123  promo_1Um0DGDGJ9tJxXeBkc58HDZe  deactivate
+  - promo code  EARLY20270123  promo_1Um0EKDGJ9tJxXeBPNFycZTW  deactivate
   + promo code  EARLY20270123  coupon=beginner-heels-2027-01-23-early-2000-1798790399  expires_at=1798790399
+  - link  plink_1Um0EKDGJ9tJxXeBSVByRIbP  deactivate
   + link  limit=50  redirect=http://localhost:4321/thanks/?session_id={CHECKOUT_SESSION_ID}
-  - link  plink_1Um0DGDGJ9tJxXeB6VnW076r  deactivate
-  - price  price_1Um0DGDGJ9tJxXeBevD71F0z  USD 65.00  deactivate
-  buy link: https://buy.stripe.com/test_fZu8wP8Dn9PRatH21s6c000?prefilled_promo_code=EARLY20270123
+  - price  price_1Um0EKDGJ9tJxXeBrWkvtjQh  USD 65.00  deactivate
+  buy link: https://buy.stripe.com/test_3cI4gzg5P4vxdFT8pQ6c002?prefilled_promo_code=EARLY20270123
 
 write calls: 0
 $ npm run stripe:sync -- --apply   (file price 70.00)
@@ -19,29 +18,27 @@ stripe:sync apply  env=development  account=acct_1UlmcvDGJ9tJxXeB
 
 workshop beginner-heels-workshop
   + price  USD 70.00  lookup_key=beginner-heels-2027-01-23  (moves the key from the old price)
-  + coupon  beginner-heels-2027-01-23-early-2000-1798790399  USD 20.00 off  redeem_by=1798790399
-  - promo code  EARLY20270123  promo_1Um0DGDGJ9tJxXeBkc58HDZe  deactivate
+  - promo code  EARLY20270123  promo_1Um0EKDGJ9tJxXeBPNFycZTW  deactivate
   + promo code  EARLY20270123  coupon=beginner-heels-2027-01-23-early-2000-1798790399  expires_at=1798790399
+  - link  plink_1Um0EKDGJ9tJxXeBSVByRIbP  deactivate
   + link  limit=50  redirect=http://localhost:4321/thanks/?session_id={CHECKOUT_SESSION_ID}
-  - link  plink_1Um0DGDGJ9tJxXeB6VnW076r  deactivate
-  - price  price_1Um0DGDGJ9tJxXeBevD71F0z  USD 65.00  deactivate
-  applied createPrice price_1Um0EADGJ9tJxXeBAGnQDsKr
-  applied createCoupon beginner-heels-2027-01-23-early-2000-1798790399
-  applied deactivatePromo promo_1Um0DGDGJ9tJxXeBkc58HDZe
-  applied createPromo promo_1Um0EBDGJ9tJxXeBUb2CXQU2
-  applied createLink plink_1Um0EBDGJ9tJxXeBYWgTiv6D
-  applied deactivateLink plink_1Um0DGDGJ9tJxXeB6VnW076r
-  applied deactivatePrice price_1Um0DGDGJ9tJxXeBevD71F0z
-  buy link: https://buy.stripe.com/test_3cIeVdg5P8LNcBP8pQ6c001?prefilled_promo_code=EARLY20270123
+  - price  price_1Um0EKDGJ9tJxXeBrWkvtjQh  USD 65.00  deactivate
+  applied createPrice price_1Um0WqDGJ9tJxXeBwsRKtjXQ
+  applied deactivatePromo promo_1Um0EKDGJ9tJxXeBPNFycZTW
+  applied createPromo promo_1Um0WqDGJ9tJxXeBBEyxZdl5
+  applied deactivateLink plink_1Um0EKDGJ9tJxXeBSVByRIbP
+  applied createLink plink_1Um0WrDGJ9tJxXeBB6xk7cem
+  applied deactivatePrice price_1Um0EKDGJ9tJxXeBrWkvtjQh
+  buy link: https://buy.stripe.com/test_28EcN5g5P9PR7hvgWm6c003?prefilled_promo_code=EARLY20270123
 
-write calls: 7
+write calls: 6
 $ npm run stripe:sync -- --apply   (file price 70.00, second run)
 <claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
 stripe:sync apply  env=development  account=acct_1UlmcvDGJ9tJxXeB
 
 workshop beginner-heels-workshop
   no changes
-  buy link: https://buy.stripe.com/test_3cIeVdg5P8LNcBP8pQ6c001?prefilled_promo_code=EARLY20270123
+  buy link: https://buy.stripe.com/test_28EcN5g5P9PR7hvgWm6c003?prefilled_promo_code=EARLY20270123
 
 write calls: 0
 $ npm run stripe:sync -- --apply   (file price put back to 65.00)
@@ -50,18 +47,18 @@ stripe:sync apply  env=development  account=acct_1UlmcvDGJ9tJxXeB
 
 workshop beginner-heels-workshop
   + price  USD 65.00  lookup_key=beginner-heels-2027-01-23  (moves the key from the old price)
-  - promo code  EARLY20270123  promo_1Um0EBDGJ9tJxXeBUb2CXQU2  deactivate
+  - promo code  EARLY20270123  promo_1Um0WqDGJ9tJxXeBBEyxZdl5  deactivate
   + promo code  EARLY20270123  coupon=beginner-heels-2027-01-23-early-1500-1798790399  expires_at=1798790399
+  - link  plink_1Um0WrDGJ9tJxXeBB6xk7cem  deactivate
   + link  limit=50  redirect=http://localhost:4321/thanks/?session_id={CHECKOUT_SESSION_ID}
-  - link  plink_1Um0EBDGJ9tJxXeBYWgTiv6D  deactivate
-  - price  price_1Um0EADGJ9tJxXeBAGnQDsKr  USD 70.00  deactivate
-  applied createPrice price_1Um0EKDGJ9tJxXeBrWkvtjQh
-  applied deactivatePromo promo_1Um0EBDGJ9tJxXeBUb2CXQU2
-  applied createPromo promo_1Um0EKDGJ9tJxXeBPNFycZTW
-  applied createLink plink_1Um0EKDGJ9tJxXeBSVByRIbP
-  applied deactivateLink plink_1Um0EBDGJ9tJxXeBYWgTiv6D
-  applied deactivatePrice price_1Um0EADGJ9tJxXeBAGnQDsKr
-  buy link: https://buy.stripe.com/test_3cI4gzg5P4vxdFT8pQ6c002?prefilled_promo_code=EARLY20270123
+  - price  price_1Um0WqDGJ9tJxXeBwsRKtjXQ  USD 70.00  deactivate
+  applied createPrice price_1Um0WxDGJ9tJxXeBZlGy4MJP
+  applied deactivatePromo promo_1Um0WqDGJ9tJxXeBBEyxZdl5
+  applied createPromo promo_1Um0WxDGJ9tJxXeBDNWF7ynQ
+  applied deactivateLink plink_1Um0WrDGJ9tJxXeBB6xk7cem
+  applied createLink plink_1Um0WyDGJ9tJxXeBYh6xVoF4
+  applied deactivatePrice price_1Um0WqDGJ9tJxXeBwsRKtjXQ
+  buy link: https://buy.stripe.com/test_fZu8wP9Hre67cBPdKa6c004?prefilled_promo_code=EARLY20270123
 
 write calls: 6
 $ npm run stripe:sync -- --apply   (file price 65.00, second run)
@@ -70,6 +67,6 @@ stripe:sync apply  env=development  account=acct_1UlmcvDGJ9tJxXeB
 
 workshop beginner-heels-workshop
   no changes
-  buy link: https://buy.stripe.com/test_3cI4gzg5P4vxdFT8pQ6c002?prefilled_promo_code=EARLY20270123
+  buy link: https://buy.stripe.com/test_fZu8wP9Hre67cBPdKa6c004?prefilled_promo_code=EARLY20270123
 
 write calls: 0
