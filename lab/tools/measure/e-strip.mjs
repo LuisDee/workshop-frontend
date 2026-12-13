@@ -16,6 +16,7 @@ const PARTS = [
   '.band',
   '.introsec',
   '.copy',
+  '.expect',
   '.contact',
 ];
 
@@ -70,7 +71,9 @@ for (const pg of pages)
     await page.goto(`${BASE}/${pg}.html`);
     await page.waitForTimeout(1800);
     const shots = [];
-    for (const [i, sel] of PARTS.entries()) {
+    for (const [i, sel] of PARTS.filter(
+      (p) => p !== '.expect' || pg === 'e4',
+    ).entries()) {
       await page.evaluate((sel) => {
         const y = sel
           ? document

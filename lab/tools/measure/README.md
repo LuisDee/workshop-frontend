@@ -6,3 +6,4 @@ Throwaway measurement scripts for task 3.1b. Run from a scratch directory with `
 - `faces.mjs`, `faces-all.sh`, `clip.mjs` (task 3.1c): face band, clipping and buy bar checks on WebKit device profiles at three safe areas, and with JavaScript off and reduced motion. Dev server on 5199. These replace `devices.mjs`.
 - `strip.mjs`: filmstrips. B and D filmstrips in 3.1c were joined from `faces.mjs` screenshots, see the README open items.
 - `e-check.mjs`, `e-contrast.mjs`, `e-perf.mjs`, `e-strip.mjs` (task 3.1d): checks, text contrast on playing footage, frame rate and filmstrips for E1 to E3. They need `playwright-core` and `sharp` from the repository root and the dev server on 5199.
+- `e4-scene.mjs` (task 3.1e): E4's What to expect steps at fixed progress on four profiles, contrast of the step text, and the plain list with JavaScript off and with reduced motion. `e-check.mjs`, `e-perf.mjs` and `e-strip.mjs` take `e4` as a page.

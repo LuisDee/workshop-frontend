@@ -224,3 +224,33 @@ Open.
 - The intro poster is the reel's first frame. A frame with the hosts' faces would sell the video better.
 - The intro has an H.264 file only. The real build runs the full 4.1 renditions.
 - Filmstrips of the lazy floor loop show whichever frame was playing when the shot was taken. The hero frame is fixed at 2.0 s.
+
+## E4. Her layout with What to expect and the motion of A, B and D (task 3.1e)
+
+The teacher saw A, B and D and said she loves the "What to expect" section and the animations and parallax scrolling. E1 to E3 had neither. `lab/e4.html` (`src/e4.css`, `src/e4.js`) is E1's layout, her six parts in her colours with glass, plus those two things. The text block (part 5) is absorbed, not dropped: its two lines ("The workshop", Steph and Deja walk you through every step) lead into a pinned "What to expect" section, and its list of what you get became the six steps of A, B and D (Warm up, Foundations and technique, Across the floor progressions, Hands-on feedback, Choreography, Filming).
+
+What A, B and D do on scroll, and where E4 uses it.
+
+| From | What it does | In E4 |
+| --- | --- | --- |
+| A, B | Title letters rise out of a mask on load, the facts fade up | Hero title and date and hosts |
+| B | Reel stays behind, page moves over it | Hero loop moves slower than the page (E1's parallax) |
+| D | Hero video grows as it scrolls away | Hero video scales to 1.12 |
+| A, B, D | "What to expect" holds the screen, six steps swap, letters rise and leave | Same, on a dark glass plate over the floor loop, with a lilac light that drifts per step and six progress dashes |
+| A, B, D | Blocks fade up as they arrive | Cards, band, intro frame, text and contact slide up once |
+
+With reduced motion on, none of it runs: no parallax, no pin, the loops pause, and "What to expect" is a plain list on a glass plate. With JavaScript off the same list shows. `?freeze=0.5` holds the pinned scene at 50%.
+
+### Measured (2026-12-13, `lab/tools/measure/e-check.mjs`, `e4-scene.mjs`, `e-perf.mjs`, `e-strip.mjs`)
+
+- **Buy reachable.** One buy link is fully on screen at every 300 px step on iPhone 17, iPhone SE, iPhone 17 cut to 600 px tall (all WebKit) and Chromium at 1440. No sideways scroll on any of the four.
+- **Faces.** The hero is E1's, so the same share of the face band is under the title: 57% on iPhone 17, 56% on SE, 61% at 600 px, 28% at 1440.
+- **What to expect.** At fixed progress, each of the six steps shows one step, inside the plate, on all four profiles. Text contrast on the worst of 24 frames of the playing loop: lowest 4.06 (large text needs 3), on iPhone 17 at 600 px tall. With JavaScript off and with reduced motion, all six steps are visible on phone and desktop.
+- **Frame rate.** Whole page in 9 s, iPhone 17 profile on WebKit, three runs per state. Glass as shot 60, 60, 60 fps (p95 19 ms, 0 frames over 20 ms). Glass with the lilac tint 60, 60, 59.6. Glass off 59.8, 59.2, 59.2. This is a Mac's WebKit, not an iPhone GPU. The first build ran 54 fps with 31 slow frames in every run. Switching one layer off at a time found the cause: a 70 px blur on a large lilac light behind the plate, recoloured on every step. The light is now a plain radial gradient that moves and scales, and the page runs at E1's rate.
+- **Filmstrips.** `filmstrip-e4-390.jpg`, `filmstrip-e4-1440.jpg`. The What to expect frame shows step 1.
+
+### Index wording
+
+The lab index no longer carries the task line. Titles and descriptions say what each mock-up is, and the "Lab note" under E1 to E3 reads "About this page". The `?freeze` note lives in this file only.
+
+Open. The step text is solid white. A chrome gradient on it vanished in WebKit once the split letters were transformed, so E4 leaves chrome to E3.
