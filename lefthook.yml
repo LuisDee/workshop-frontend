@@ -14,3 +14,8 @@ pre-commit:
       run: npx eslint --max-warnings 0 {staged_files}
     - name: prettier
       run: npx prettier --check --ignore-unknown {staged_files}
+
+commit-msg:
+  jobs:
+    - name: no model or tool credit
+      run: node scripts/check-credit.mjs --file {1}

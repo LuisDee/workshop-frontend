@@ -102,5 +102,11 @@ jobs:
             RANGE="${PUSH_BEFORE}..${PUSH_AFTER}"
           fi
           echo "GITLEAKS_RANGE=$RANGE" >> "$GITHUB_ENV"
-      - if: steps.work.outputs.has_work == 'true'
+      - name: Run the gate
+        if: steps.work.outputs.has_work == 'true'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: npm run ${{ matrix.script }}
