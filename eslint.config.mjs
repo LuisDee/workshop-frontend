@@ -294,7 +294,7 @@ export default defineConfig(
     files: ['**/*.astro'],
     extends: [...typed, astro.configs.recommended],
     languageOptions: {
-      globals: { ...globals.browser },
+      globals: { ...globals.browser, astroHTML: 'readonly' },
       parserOptions: {
         projectService: false,
         project: true,
