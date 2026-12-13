@@ -30,6 +30,7 @@ Astro (static output), TypeScript strict, GSAP with Lenis for motion, Stripe Pay
 
 12. Phone checks use Playwright's device list on WebKit (`devices['iPhone 17']` and the like), which gives the page the height a phone browser really leaves it. Never type a phone size by hand: `390x844` is the whole screen, and on 2026-12-12 a hero that passed at that size hid the dancers' faces on the owner's phone.
 13. A task that adds or changes something a visitor can see or do adds or updates its file under `.claude/skills/verify-workshop/features/` and runs that journey once. The first three features after the skill was written added none (2026-12-12).
+14. Cross-model review (the `agy` seat) runs only on a pull request that touches payments or pricing (`src/stripe/`, `src/lib/price*`, `src/lib/availability*`, `src/env/`), CI gates (`.github/`, `scripts/gates.mjs`, `scripts/check-the-checks.mjs`, lint and mutation config) or repo-rule enforcement (`AGENTS.md`, `.claude/`, hooks), or that the brief marks high-risk. Every other pull request skips it: the overseer's review stands. If `agy` answers that its limit is reached, go on without it and say so in the pull request. Codex is not used.
 
 ## What enforces each rule
 
@@ -50,6 +51,7 @@ A rule with nothing in the right-hand column is only text, and text gets skipped
 | 11 Drive the real page | Nothing. The `verify-workshop` skill exists but nothing requires its use |
 | 12 Phone sizes from the device list | Nothing yet. Planned: lint in task 2.6c |
 | 13 Feature file per visible change | Nothing |
+| 14 Cross-review only on the risk list | The overseer's waiver on each assignment. Planned: the gate reads the list (task 2.15) |
 | Git: no model or tool credit | Nothing (checked by hand: none in history on 2026-12-12) |
 
 ## Where to look things up
