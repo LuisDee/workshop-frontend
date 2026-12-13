@@ -39,6 +39,14 @@ const answer = (limit: number, count: number, over: object = {}) => ({
   ...over,
 });
 
+const settle = (page: Page) =>
+  page.evaluate(async () => {
+    await fetch(location.href, { cache: 'no-store' });
+    await new Promise<void>((resolve) => {
+      queueMicrotask(resolve);
+    });
+  });
+
 const leftText = (places: number) =>
   places === 1 ? '1 place left' : `${String(places)} places left`;
 
@@ -327,6 +335,46 @@ test.describe('the availability line follows what the page may promise', () => {
     await page.clock.install({ time: new Date() });
     await page.goto('/');
     await expect(line(page)).toHaveText('Limited places');
+  });
+
+  test('an error status with a valid-looking body is still limited places', async ({
+    page,
+  }) => {
+    await page.route(availabilityPath, (route) =>
+      route.fulfill({ status: 500, json: answer(capacity, 4) }),
+    );
+    await page.clock.install({ time: new Date() });
+    await page.goto('/');
+    await expect(line(page)).toHaveText('Limited places');
+    await settle(page);
+    await expect(line(page)).toHaveText('Limited places');
+  });
+
+  test('an older answer that arrives late does not replace a newer one', async ({
+    page,
+  }) => {
+    const held: (() => Promise<void>)[] = [];
+    let asked = 0;
+    await page.route(availabilityPath, async (route) => {
+      asked += 1;
+      if (asked === 1) {
+        held.push(() =>
+          route.fulfill({ json: answer(capacity, capacity - 5) }),
+        );
+        return;
+      }
+      await route.fulfill({ json: answer(capacity, capacity - 3) });
+    });
+    await page.clock.install({ time: new Date() });
+    await page.goto('/');
+    await expect.poll(() => held.length).toBe(1);
+    await page.evaluate(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect(line(page)).toHaveText(leftText(3));
+    await held[0]?.();
+    await settle(page);
+    await expect(line(page)).toHaveText(leftText(3));
   });
 
   test('coming back to the tab asks again', async ({ page }) => {
