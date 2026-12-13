@@ -7,10 +7,10 @@
 **What is reported.** Three kinds, each `{kind, message, path}`:
 
 - `script`: an uncaught error or an unhandled promise rejection.
-- `availability`: the availability read answering non-2xx, aborting, timing out or answering something the page cannot read. The page still shows "Limited places".
+- `availability`: the availability read answering non-2xx, aborting or timing out. A 200 answer the page cannot parse is not reported. The page still shows "Limited places".
 - `video`: an `error` event on a `<video>` or `<source>`. The message holds the file path only. No video exists on the page yet. The listener covers the ones that come.
 
-**What is not reported.** No IP address, user agent, referrer, cookie, header, user id, screen size or timing. The path is `location.pathname`, never the query or the hash. The message is cut at the first `?` and limited to 200 characters. The page strips it before sending and the Worker strips it again. The Worker copies the three allowlisted fields and ignores every other field. It refuses a body over 2048 bytes and any method but POST, and it never echoes the body. The log line is `{"event":"client-error","kind","message","path"}` and nothing else. `observability.redactQueryString` is on in `cloudflare.config.ts`, so Cloudflare's own request log drops query strings too.
+**What is not reported.** No IP address, user agent, referrer, cookie, header, user id, screen size or timing. The path is `location.pathname`, never the query or the hash. The message is cut at the first `?` and limited to 200 characters. The page strips it before sending and the Worker strips it again. The Worker copies the three allowlisted fields and ignores every other field. It refuses a body over 2048 bytes and never echoes the body. The route exports only `POST`, so Astro answers 404 to any other method. The log line is `{"event":"client-error","kind","message","path"}` and nothing else. `observability.redactQueryString` is on in `cloudflare.config.ts`, so Cloudflare's own request log drops query strings too.
 
 **Where the owner reads it.**
 
