@@ -10,65 +10,89 @@ Leg A is the TLA+ model in this folder. Leg B (`harness.test.ts`, `variants.mjs`
 | --- | --- |
 | `SyncPlanner.tla` | The model. Init is every state in the bounded space. |
 | `real.cfg` | The planner as written. Must pass. |
-| `v1-open-before-close.cfg` ... `v5-no-pin-check.cfg` | One planted bug each. Each must break exactly the rule named below. |
+| `v1-open-before-close.cfg` ... `v7-early-left-open.cfg` | One planted bug each. Each must break exactly the rule named below. |
+| `race.cfg` | The real planner with one sale allowed while a run is in flight. It must break P4 (open finding, below). |
 | `view.mjs` | Plain-English labels for `statechart`. |
 
 ## Properties
 
 | Rule in the model | Meaning |
 | --- | --- |
-| `P1_Converges` | When a run ends (finished or failed), exactly one price is active, it has the file's amount and holds the lookup key, there is exactly one active link and it is on that price, and planning again gives no steps. |
-| `P2a_NoDoubleBuyWindow` | No write opens a link while a link on another price is open. |
+| `P1_Converges` | When a run ends with no sale in flight, each tier the clock wants has one active price with the file's amount holding its key. A wanted tier with a share has one open link on that price whose limit is its count plus its share. Planning again gives no steps. |
+| `P2a_NoDoubleBuyWindow` | No write opens a link while another link of the same tier is open on a different price. |
 | `P2b_NoStrandedLink` | No write archives a price that an open link uses. |
 | `P3_PinnedAccountOnly` | Zero writes when the key belongs to another account than the pinned one. |
-| `TypeOK` | The state stays inside the bounded space (one key holder at most). |
+| `P4_ShareHolds` | No write raises the places that can still be sold (open links up to their limit, closed links as sold) above the pool, unless it was already above. This is "the limits never sum above capacity after any single write", and it is what makes lower before raise matter. |
+| `P5_EarlyDeadAfterCutoff` | A run that planned after the cut-off leaves no open early link. |
+| `TypeOK` | The state stays inside the bounded space. |
 
 ## Variants
 
-| Id | File | Breaks | Toggle | Code change it stands for |
-| --- | --- | --- | --- | --- |
-| V1 | `v1-open-before-close.cfg` | P2a | `LinkOrder = "openFirst"` | `plan.ts:141-143` moved after the link branch (`plan.ts:144-176`) |
-| V2 | `v2-archive-price-first.cfg` | P2b | `PriceOrder = "first"` | `plan.ts:181-183` moved to the top of the actions |
-| V3 | `v3-no-key-transfer.cfg` | P1 | `TransferKey = FALSE` | `plan.ts:73` set to `false` |
-| V4 | `v4-duplicates-kept.cfg` | P1 | `CloseExtras = FALSE` | `plan.ts:177-179` removed |
-| V5 | `v5-no-pin-check.cfg` | P3 | `PinCheck = FALSE` | `cli.ts:117-121` removed |
+| Id | File | Model breaks | Real code breaks | Toggle | Code change it stands for |
+| --- | --- | --- | --- | --- | --- |
+| V1 | `v1-open-before-close.cfg` | P2a | P2a, P4 | `LinkOrder = "openFirst"` | `lowerFirst` returns the link closes after every other step |
+| V2 | `v2-archive-price-first.cfg` | P2b | P2b | `PriceOrder = "first"` | the stale price loop moved to the top of the actions |
+| V3 | `v3-no-key-transfer.cfg` | P1 | P1 | `TransferKey = FALSE` | `transferLookupKey` set to `false` |
+| V4 | `v4-duplicates-kept.cfg` | P1 | P1, P4 | `CloseExtras = FALSE` | the `extras` loop removed |
+| V5 | `v5-no-pin-check.cfg` | P3 | P3 | `PinCheck = FALSE` | the account pin removed from `cli.ts` |
+| V6 | `v6-raise-before-lower.cfg` | P4 | P4 | `LowerLimits = FALSE` | an `updateLink` limit change counts as 0 in `lowerFirst`, so a lowered limit keeps its place in the plan |
+| V7 | `v7-early-left-open.cfg` | P5 | P2b, P4, P5 | `CloseDeadTier = FALSE` | the loop that closes the links of a tier the clock no longer wants is skipped (a tier with share 0 is still closed) |
+
+Each variant cfg lists only TypeOK and the one property in the "Model breaks" column, so TLC reports one rule. In the real
+code the same patch can trip a second property: closing the old link after opening the new one (V1) and leaving the early
+link open while the standard link takes the whole pool (V7) also raise the sellable places above the pool. A duplicate link
+left open (V4) keeps its places on top of the primary link's share. V7 archives the early price under the early link that
+stayed open, which is P2b.
 
 ## Action to code mapping
 
+Line numbers are not kept here. Search for the name.
+
 | Action in `SyncPlanner.tla` | Code it mirrors |
 | --- | --- |
-| `Observe` (pin check, then read and plan) | pin: `cli.ts:116-121`. read: `apply.ts:6-28` (`priceHoldingKey` at `apply.ts:16` lists archived prices too). plan: `cli.ts:158`, `plan.ts:41` |
-| `PlanFor` (the plan, in order) | `kept` `plan.ts:60-65`. `createPrice` `plan.ts:66-76`. `ours`/`current`/`superseded`/`primary`/`extras` `plan.ts:127-134`. close superseded `plan.ts:141-143`. open or reopen a link `plan.ts:144-176`. close extras `plan.ts:177-179`. archive stale `plan.ts:181-183` |
-| `CreatePrice` (moves the key; fails if the key is held and not transferred) | `apply.ts:59-69`, `fake.ts:122-137` |
-| `DeactivateLink` | `apply.ts:113-115` |
-| `CreateLink` (on the kept price, or the price this run just created) | `apply.ts:97-111` (`priceId ?? createdPriceId`) |
-| `DeactivatePrice` | `apply.ts:70-72` |
-| `Crash` (the run stops after any write, plan dropped) | `fake.ts:34-36`, `fake.ts:54`; real-code crash tests `tests/unit/stripe-sync.test.ts:172-205, 249-268` |
-| `Finish` | `apply.ts:42-45`, `cli.ts:161` |
+| `Observe` (pin check, then read and plan) | pin in `cli.ts` `connect`. read in `apply.ts` `observe`. plan in `plan.ts` `plan` |
+| `PlanFor`, `PriceStepsFor` | `kept` and `createPrice` per tier in `plan.ts`; the clock decides which tiers `desiredFrom` returns |
+| `ShareOf`, `StdShare` | `shares` in `plan.ts` |
+| `LinkStepsFor` | the per tier loop in `plan.ts`: close links of a tier with no share, close superseded links, update, reopen or create the primary link, close extras |
+| `LowerFirst` | `lowerFirst` in `plan.ts` |
+| `CreatePrice` (moves the key; fails if the key is held and not transferred) | `apply.ts` `createPrice`, `fake.ts` `createPrice` |
+| `DeactivateLink`, `SetLimit`, `CreateLink` | `apply.ts` `deactivateLink`, `updateLink`, `createLink`. `SetLimit` closes a link whose count reaches the new limit, which Stripe does (measured, task 6.15) |
+| `DeactivatePrice` | `apply.ts` `deactivatePrice` |
+| `Tick` (the clock passes the cut-off at any moment) | `now` in `desiredFrom` |
+| `Sell` (a buyer completes while a run is in flight; Stripe closes the link at its limit) | none; `race.cfg` only |
+| `Crash` (the run stops after any write, plan dropped) | `fake.ts` `crashAfter` |
+| `Finish` | `apply.ts`, `cli.ts` |
 | `Rest` | none; the end state, so TLC does not report a deadlock |
 
 ## Scope
 
-Modelled: one workshop whose product exists, the price steps and link steps of `plan()` in their real order, the key transfer, the account pin, and a run that dies after any write followed by new runs.
+Modelled: one workshop whose product exists, two tiers, the price steps and link steps of `plan()` in their real order, the
+share rule (the standard link keeps one place only while two or more are left, the early link takes the last place), lower
+before raise, the key transfer, the account pin, the clock passing the cut-off at any moment, and a run that dies after any
+write followed by new runs.
 
-Bounds: up to 2 prices and 2 links at the start (3 of each after a run adds one), each price with amount good or bad, active or archived, holding the key or not (one holder at most), each link on any price and open or closed, key account pinned or other, `MaxCrashes = 2`. Prices and links are sequences, oldest first, so there are no empty slots in the middle. Leg B uses slots; the state sets match for 2 links and 3 prices but the model also adds a third link after an add.
+Bounds: pool of 2, up to 2 prices and 2 links at the start (4 of each after a run adds some), each price with a tier, the
+file's amount or not, active or archived, holding its tier's key or not, each link with a tier, a price, open or closed and a
+count and limit from the set (0,1), (0,2), (1,1), (1,2), key account pinned or other (other only with an empty account),
+`MaxCrashes = 2`. Prices and links are sequences, oldest first. Leg B uses slots; its bounds are a pool of 3 and the link
+states listed in `harness.test.ts`.
 
 Not modelled:
 
-- Coupon, promo code and the early bird.
-- Product creation and rename.
-- Link limit, sales and carried sales. `createLink` is planned only when `want.limit - carried >= 1` (`plan.ts:158`); the model always plans it. Leg B checks the limit.
-- Drift fields (redirect URL, inactive message, promotion codes, automatic tax, quantity). `updateLink` on an open link (`plan.ts:144-148`) changes none of price, active or key, so it is left out. The reopen of a closed link with places left (`plan.ts:149-154`) is in the model as a plain link open.
+- Product creation and rename, promotion codes.
+- Drift fields other than the limit (redirect URL, inactive message, payment methods, automatic tax, quantity, waiver).
+- The sale of a link during a run, except in `race.cfg`.
 - Stripe-side races, retries, and anything another writer does between observe and apply.
-- More than 3 prices or more than 2 links at the start.
-
-Convergence allows one case that sync leaves alone by design: a link on the file's price that is closed because it sold out. A closed link with places left is reopened by the planner, and the harness checks that.
+- More than 2 prices or 2 links at the start, or a pool above 3.
 
 ## Findings about the real code
 
-None. The earlier gap, a closed link on the current price that was never reopened, is closed by the `switchedOff` branch (`plan.ts:137-153`). A link that sold out stays closed on purpose.
-
-`real.cfg` passes.
+**Open, money.** A sale that lands between observe and the write that closes or lowers a link can leave more sellable
+places than the pool. `race.cfg` finds the shortest case: a superseded standard link with its last place open is closed by the
+plan, a buyer takes that place first, and the new standard link is created with a limit worked out before the sale. Two
+places are then sold and a third can be sold. The window is the time between `observe` and the first lowering write, a
+second or so, and the excess is the number of sales in it. A fix is outside the planner's pure functions: after the lowering
+writes, observe again and plan again before any raise. `P4_ShareHolds` is checked without a sale in flight in `real.cfg`.
 
 ## Run it
 
@@ -77,12 +101,10 @@ Raw TLC, from a scratch folder with `SyncPlanner.tla` and the `.cfg` files copie
 ```sh
 JAVA="$(mise which java --tool java@temurin-25)"
 JAR="$(mise where http:tla2tools)/tla2tools.jar"
-"$JAVA" -cp "$JAR" tlc2.TLC -workers 1 -metadir meta -config real.cfg SyncPlanner.tla
+"$JAVA" -cp "$JAR" tlc2.TLC -workers auto -metadir meta -config real.cfg SyncPlanner.tla
 ```
 
-Change `-config` for each variant.
-
-Read each result with the `/statechart` skill, using `SyncPlanner.tla`, the cfg and `view.mjs` from this folder.
+Change `-config` for each variant. Read each result with the `/statechart` skill, using `SyncPlanner.tla`, the cfg and `view.mjs` from this folder.
 
 ## Results
 
