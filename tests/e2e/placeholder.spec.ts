@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { Temporal } from 'temporal-polyfill';
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures';
 
@@ -69,6 +70,13 @@ function money(minorUnits: number, currency: string) {
   return `${symbols[currency] ?? ''}${whole}.${cents}`;
 }
 
+const earlyBirdOpen =
+  file.earlyBird !== undefined &&
+  Date.now() <=
+    Temporal.PlainDateTime.from(file.earlyBird.deadline.at).toZonedDateTime(
+      file.earlyBird.deadline.zone,
+    ).epochMilliseconds;
+
 const earlyBirdLine = file.earlyBird
   ? `Early bird ${money(file.earlyBird.price, file.currency)} until ${longDate(file.earlyBird.deadline.at)}, ${clock(file.earlyBird.deadline.at)}`
   : '';
@@ -83,8 +91,8 @@ test('the page shows the workshop facts from the content file', async ({
     `${longDate(file.start.at)}, ${clock(file.start.at)} to ${clock(file.end.at)} (${file.start.zone})`,
   );
   expect(text).toContain(money(file.price, file.currency));
-  expect(text.includes('Early bird')).toBe(file.earlyBird !== undefined);
-  expect(text).toContain(earlyBirdLine);
+  expect(text.includes('Early bird')).toBe(earlyBirdOpen);
+  expect(text).toContain(earlyBirdOpen ? earlyBirdLine : '');
 });
 
 test('the page has no accessibility violations', async ({ page }) => {
