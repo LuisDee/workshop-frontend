@@ -63,7 +63,7 @@ Every URL below was fetched today. The signed-in Stripe server was used read-onl
 | Key | Resources | Level |
 |---|---|---|
 | Sync script (creates and updates) | Products, Prices, Payment Links | Write |
-| Drift check (read only) | Products, Prices, Payment Links | Read |
+| Drift check (read only) | Products, Prices, Payment Links, Coupons, Promotion Codes, Accounts | Read |
 | Availability endpoint | Payment Links | Read |
 | Sandbox buy-flow check (6.8), sandbox only | Checkout Sessions | Read |
 
@@ -162,3 +162,16 @@ Run with the sandbox key `workshop-dev` against `acct_1UlmcvDGJ9tJxXeB`. Output 
 - The sync sets `automatic_tax` to off. The seller's tax registrations are still open (Q1), so tax cannot be on.
 - `redactKey` in `src/env/guard.ts` prints the last four characters of a key in a guard error. The evidence files hold
   none of the real key.
+
+## Drift check (task 6.4, 2026-12-13)
+
+- `npm run stripe:verify` runs the 6.3 planner against what Stripe holds and reports every field where Stripe differs
+  from the workshop file. "In sync" means the plan is empty. There is no second comparison.
+- It checks the account id first, then makes read calls only (the gateway it uses has no write methods). It compares
+  product name and active, price amount, currency, active and lookup key, link limit, fixed quantity, success URL,
+  inactive message, automatic tax, active and promotion codes allowed, coupon amount, currency and `redeem_by`, and
+  promotion code state, coupon and expiry. A link that Stripe closed because it sold out is not drift. A link someone
+  closed by hand while places are left is.
+- Exit code 0 means in sync, 2 means drift (one line per field: object, field, file value, Stripe value), 1 means the
+  run failed. `npm run stripe:sync -- --apply` puts every drifted field back. A coupon cannot be edited, so the sync
+  deactivates its promotion codes, deletes the coupon and makes it again.
