@@ -6,22 +6,16 @@ export const CARRIED_SALES_KEY = 'carried_sales';
 export const SUCCESS_PATH = '/thanks/';
 export const CANCEL_PATH = '/cancelled/';
 
-export function desiredFrom(workshop: Workshop, siteUrl: string): Desired {
+export type ReadTarget = Pick<Desired, 'product' | 'price' | 'earlyBird'>;
+
+export function readTargetFrom(workshop: Workshop): ReadTarget {
   const lookupKey = workshop.stripeLookupKey;
   const currency = workshop.currency.toLowerCase();
-  const early = workshop.earlyBird;
-  const base: Desired = {
+  const base = {
     product: { id: `workshop-${workshop.slug}`, name: workshop.title },
     price: { amount: workshop.price, currency, lookupKey },
-    link: {
-      limit: workshop.capacity,
-      redirectUrl: `${siteUrl.replace(/\/+$/, '')}${SUCCESS_PATH}?session_id={CHECKOUT_SESSION_ID}`,
-      inactiveMessage: `Sorry, ${workshop.title} is sold out.`,
-      allowPromotionCodes: early !== undefined,
-      automaticTax: false,
-      metadata: { [WORKSHOP_METADATA_KEY]: lookupKey },
-    },
   };
+  const early = workshop.earlyBird;
   if (early === undefined) return base;
   const amountOff = workshop.price - early.price;
   const redeemBy = early.deadline.epoch;
@@ -34,6 +28,21 @@ export function desiredFrom(workshop: Workshop, siteUrl: string): Desired {
       redeemBy,
       code: `EARLY${workshop.start.at.slice(0, 10).replaceAll('-', '')}`,
       expiresAt: redeemBy,
+    },
+  };
+}
+
+export function desiredFrom(workshop: Workshop, siteUrl: string): Desired {
+  const target = readTargetFrom(workshop);
+  return {
+    ...target,
+    link: {
+      limit: workshop.capacity,
+      redirectUrl: `${siteUrl.replace(/\/+$/, '')}${SUCCESS_PATH}?session_id={CHECKOUT_SESSION_ID}`,
+      inactiveMessage: `Sorry, ${workshop.title} is sold out.`,
+      allowPromotionCodes: workshop.earlyBird !== undefined,
+      automaticTax: false,
+      metadata: { [WORKSHOP_METADATA_KEY]: workshop.stripeLookupKey },
     },
   };
 }

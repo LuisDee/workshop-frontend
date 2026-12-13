@@ -2,7 +2,7 @@ import { PINNED_ACCOUNTS, checkEnvironment, scrubKeys } from '../env/guard';
 import { parseEnvironment } from '../env/parse';
 import type { Workshop } from '../lib/content-schema';
 import { observe } from '../stripe/apply';
-import { buyUrl, desiredFrom } from '../stripe/desired';
+import { buyUrl, readTargetFrom } from '../stripe/desired';
 import type { ReadGateway } from '../stripe/gateway';
 import type { Payments } from './types';
 
@@ -11,8 +11,6 @@ export interface RealDeps {
   readonly workshops: readonly Workshop[];
   readonly createGateway: (secretKey: string, apiHost?: string) => ReadGateway;
 }
-
-const UNUSED_SITE = 'https://unused.invalid';
 
 async function lookUp(deps: RealDeps, slug: string): Promise<string> {
   const workshop = deps.workshops.find((candidate) => candidate.slug === slug);
@@ -34,7 +32,7 @@ async function lookUp(deps: RealDeps, slug: string): Promise<string> {
       `payments: the key belongs to ${account.id}, but ${environment} is pinned to ${String(pinned)}`,
     );
   }
-  const want = desiredFrom(workshop, UNUSED_SITE);
+  const want = readTargetFrom(workshop);
   const { links } = await observe(gateway, want);
   const link = links
     .filter((candidate) => candidate.active)

@@ -1,11 +1,11 @@
-import { WORKSHOP_METADATA_KEY } from './desired';
-import type { Desired, Observed } from './model';
+import { WORKSHOP_METADATA_KEY, type ReadTarget } from './desired';
+import type { Observed } from './model';
 import type { Action } from './model';
 import type { ReadGateway, StripeGateway } from './gateway';
 
 export async function observe(
   gateway: ReadGateway,
-  desired: Desired,
+  desired: ReadTarget,
 ): Promise<Observed> {
   const { lookupKey } = desired.price;
   const product = await gateway.getProduct(desired.product.id);
