@@ -29,7 +29,7 @@ function coverOf(element: Element): string | undefined {
   return undefined;
 }
 
-export const test = base.extend<{ blockExternal: undefined }>({
+export const test = base.extend<{ blockExternal: string[] }>({
   baseURL: async ({ baseURL }, use) => {
     await use(baseURL ?? `http://localhost:${process.env.PREVIEW_PORT ?? ''}`);
   },
@@ -43,7 +43,7 @@ export const test = base.extend<{ blockExternal: undefined }>({
           return route.abort('blockedbyclient');
         },
       );
-      await use(undefined);
+      await use(blocked);
       expect(blocked, 'external requests were attempted').toEqual([]);
     },
     { auto: true },
