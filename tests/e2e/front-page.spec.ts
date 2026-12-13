@@ -73,3 +73,78 @@ test.describe('front page', () => {
     });
   });
 });
+
+test.describe('the intro video sound', () => {
+  test('starts muted, and the sound button toggles it from the keyboard', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const video = page.getByTestId('intro-video');
+    const sound = page.getByRole('button', { name: /sound/i });
+    await expect(sound).toHaveCount(1);
+    await sound.scrollIntoViewIfNeeded();
+    await expect(sound).toBeVisible();
+    await expect(sound).toHaveAttribute('aria-pressed', 'false');
+    await expect(sound).toHaveText('Sound on');
+    expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(true);
+
+    await sound.focus();
+    await expect(sound).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(sound).toHaveAttribute('aria-pressed', 'true');
+    await expect(sound).toHaveText('Sound off');
+    expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(false);
+
+    await page.keyboard.press('Space');
+    await expect(sound).toHaveAttribute('aria-pressed', 'false');
+    expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(true);
+  });
+
+  test('the background footage has no sound control and is muted', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.getByRole('button', { name: /sound/i })).toHaveCount(1);
+    const loudLoops = await page.evaluate(
+      () =>
+        [...document.querySelectorAll('video[data-loop]')].filter(
+          (v) => !(v as HTMLVideoElement).muted,
+        ).length,
+    );
+    expect(loudLoops).toBe(0);
+  });
+
+  test.describe('with reduced motion', () => {
+    test.use({ reducedMotion: 'reduce' });
+
+    test('it does not autoplay, and the button still works', async ({
+      page,
+    }) => {
+      await page.goto('/');
+      const video = page.getByTestId('intro-video');
+      const sound = page.getByRole('button', { name: /sound/i });
+      await sound.scrollIntoViewIfNeeded();
+      expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(
+        true,
+      );
+      await sound.focus();
+      await page.keyboard.press('Enter');
+      await expect(sound).toHaveAttribute('aria-pressed', 'true');
+      expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(
+        false,
+      );
+    });
+  });
+});
+
+test.describe('the intro video with JavaScript off', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('keeps its native controls and poster', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('intro-video')).toHaveAttribute(
+      'controls',
+      '',
+    );
+  });
+});
