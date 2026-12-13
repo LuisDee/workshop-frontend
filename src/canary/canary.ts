@@ -1,0 +1,218 @@
+// Early bird: expected comes from priceAt(now), so after the cut-off the
+// standard price is expected. This is the only early-link check until task
+// 6.15 adds the second link; the early price is also accepted on the checkout
+// page because the early discount is a coupon on the standard-price link.
+import type { Workshop } from '../lib/content-schema';
+import { formatPrice, priceAt } from '../lib/price';
+import { inactiveMessage } from '../stripe/desired';
+
+export const FETCH_TIMEOUT_MS = 10_000;
+export const CHECKOUT_TIMEOUT_MS = 30_000;
+
+export interface TextResponse {
+  readonly status: number;
+  readonly text: string;
+}
+
+export interface CheckoutObservation {
+  readonly status: number;
+  readonly finalUrl: string;
+  readonly bodyText: string;
+}
+
+export interface Expected {
+  readonly title: string;
+  readonly slug: string;
+  readonly tier: 'early' | 'standard';
+  readonly prices: readonly string[];
+  readonly inactive: string;
+}
+
+export interface CanaryInput {
+  readonly siteUrl: string;
+  readonly workshop: Workshop;
+  readonly now: Date;
+  readonly fetch: (url: string) => Promise<TextResponse>;
+  readonly readCheckout: (href: string) => Promise<CheckoutObservation>;
+  readonly timeoutMs?: number;
+  readonly checkoutTimeoutMs?: number;
+}
+
+export function expectedFor(workshop: Workshop, now: Date): Expected {
+  const quote = priceAt(workshop, now);
+  const prices = [formatPrice(quote.amount, quote.currency)];
+  if (quote.tier === 'early') {
+    prices.push(formatPrice(workshop.price, workshop.currency));
+  }
+  return {
+    title: workshop.title,
+    slug: workshop.slug,
+    tier: quote.tier,
+    prices,
+    inactive: inactiveMessage(workshop),
+  };
+}
+
+const STRIPE_LINK = /^https:\/\/(buy|book|donate)\.stripe\.com\/\S+$/;
+
+export function isStripeLink(href: string): boolean {
+  return STRIPE_LINK.test(href);
+}
+
+export function findBuyHref(html: string): string | null {
+  const tag = /<a\b[^>]*\bdata-testid=["']buy-link["'][^>]*>/i.exec(html);
+  if (tag === null) return null;
+  const href = /\bhref=(?:"([^"]*)"|'([^']*)')/i.exec(tag[0]);
+  return href?.[1] ?? href?.[2] ?? null;
+}
+
+const squash = (text: string) => text.replace(/\s+/g, ' ');
+
+function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`no answer within ${String(ms)} ms`));
+    }, ms);
+  });
+  return Promise.race([work, limit]).finally(() => {
+    clearTimeout(timer);
+  });
+}
+
+async function attempt<T>(
+  work: () => Promise<T>,
+  ms: number,
+): Promise<{ ok: true; value: T } | { ok: false; error: string }> {
+  try {
+    return { ok: true, value: await withTimeout(work(), ms) };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+function joinUrl(siteUrl: string, pathname: string): string {
+  return `${siteUrl.replace(/\/+$/, '')}${pathname}`;
+}
+
+export async function runCanary(input: CanaryInput): Promise<string[]> {
+  const { workshop, now } = input;
+  const timeoutMs = input.timeoutMs ?? FETCH_TIMEOUT_MS;
+  const checkoutMs = input.checkoutTimeoutMs ?? CHECKOUT_TIMEOUT_MS;
+  const want = expectedFor(workshop, now);
+  const failures: string[] = [];
+
+  const pageUrl = joinUrl(input.siteUrl, '/');
+  const page = await attempt(() => input.fetch(pageUrl), timeoutMs);
+  let href: string | null = null;
+  if (!page.ok) {
+    failures.push(`page: expected 200 from ${pageUrl}, got ${page.error}`);
+  } else if (page.value.status !== 200) {
+    failures.push(
+      `page: expected 200 from ${pageUrl}, got ${String(page.value.status)}`,
+    );
+  } else {
+    href = findBuyHref(page.value.text);
+    if (href === null) {
+      failures.push(
+        'buy link: expected an anchor with data-testid="buy-link", found none',
+      );
+    } else if (!isStripeLink(href)) {
+      failures.push(
+        `buy link: expected a https://buy.stripe.com/ address, got ${href}`,
+      );
+      href = null;
+    }
+  }
+
+  if (href !== null) {
+    const link = href;
+    const checkout = await attempt(() => input.readCheckout(link), checkoutMs);
+    if (!checkout.ok) {
+      failures.push(`checkout: could not read ${link}, got ${checkout.error}`);
+    } else {
+      const { status, bodyText } = checkout.value;
+      const text = squash(bodyText);
+      if (status !== 200) {
+        failures.push(
+          `checkout: expected 200 from ${link}, got ${String(status)}`,
+        );
+      } else if (text.includes(want.inactive)) {
+        failures.push(
+          `checkout: expected an active link, got the inactive message "${want.inactive}"`,
+        );
+      } else {
+        if (!text.includes(want.title)) {
+          failures.push(
+            `checkout: expected the title "${want.title}", got "${text.slice(0, 120)}"`,
+          );
+        }
+        if (!want.prices.some((price) => text.includes(price))) {
+          failures.push(
+            `checkout: expected the price ${want.prices.join(' or ')}, got "${text.slice(0, 120)}"`,
+          );
+        }
+      }
+    }
+  }
+
+  const availabilityUrl = joinUrl(
+    input.siteUrl,
+    `/api/availability/${want.slug}`,
+  );
+  const availability = await attempt(
+    () => input.fetch(availabilityUrl),
+    timeoutMs,
+  );
+  if (!availability.ok) {
+    failures.push(
+      `availability: expected 200 from ${availabilityUrl}, got ${availability.error}`,
+    );
+  } else if (availability.value.status !== 200) {
+    failures.push(
+      `availability: expected 200 from ${availabilityUrl}, got ${String(availability.value.status)}`,
+    );
+  } else {
+    const kind = availabilityKind(availability.value.text);
+    if (kind === 'unknown') {
+      failures.push(
+        'availability: expected kind "known", got "unknown" (the server cannot read Stripe)',
+      );
+    } else if (kind !== 'known') {
+      failures.push(
+        `availability: expected kind "known", got ${kind === undefined ? 'an unreadable answer' : `"${kind}"`}`,
+      );
+    }
+  }
+
+  const thanksUrl = joinUrl(input.siteUrl, '/thanks/');
+  const thanks = await attempt(() => input.fetch(thanksUrl), timeoutMs);
+  if (!thanks.ok) {
+    failures.push(
+      `thanks: expected 200 from ${thanksUrl}, got ${thanks.error}`,
+    );
+  } else if (thanks.value.status !== 200) {
+    failures.push(
+      `thanks: expected 200 from ${thanksUrl}, got ${String(thanks.value.status)}`,
+    );
+  } else if (!squash(thanks.value.text).includes(want.title)) {
+    failures.push(`thanks: expected the title "${want.title}", not found`);
+  }
+
+  return failures;
+}
+
+function availabilityKind(text: string): string | undefined {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (typeof parsed === 'object' && parsed !== null && 'kind' in parsed) {
+      return typeof parsed.kind === 'string' ? parsed.kind : undefined;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
