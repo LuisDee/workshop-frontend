@@ -54,7 +54,7 @@ const reEscape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * @typedef {{
  *   id: string; group: string;
  *   expect: { payment: 'paid' | 'unpaid'; countDelta: 0 | 1; reachesThanks: boolean };
- *   note: string; shop?: string; cannot?: string; amount?: number;
+ *   note: string; shop?: string; cannot?: string; earlyPrice?: boolean;
  *   expectOpen?: boolean; byTime?: boolean;
  *   drive?: (k: Kit, shop: Shop | undefined, email: string, context: import('playwright').BrowserContext) => Promise<Drive>;
  * }} Spec
@@ -608,15 +608,16 @@ const earlyFuture = async (k, shop, email, context) => {
   await page.goto(s.url, { timeout: WAIT });
   await useUsd(page);
   const load = await totals(page);
+  const early = `$${((shop.workshop.earlyBird?.price ?? 0) / 100).toFixed(2)}`;
   await fillCard(page, CARD.visa, email);
   await pressPay(page);
   await expectThanks(page);
   return {
     saw: `at load: ${load}; paid with the prefilled code`,
     finalUrl: page.url(),
-    error: load.includes('50.00')
+    error: load.includes(early)
       ? null
-      : 'the checkout did not show 50.00 at load',
+      : `the checkout did not show ${early} at load`,
   };
 };
 
@@ -1014,7 +1015,7 @@ const SPECS = [
     expect: PAID,
     note: 'deadline in the future, prefilled code',
     shop: 'early',
-    amount: 5000,
+    earlyPrice: true,
     drive: earlyFuture,
   },
   {
@@ -1118,14 +1119,15 @@ function shopFile(key, runId, template) {
     waiverRequired: false,
   };
   delete next.earlyBird;
+  const earlyPrice = /** @type {{ price: number }} */ (base.earlyBird).price;
   if (spec.early === 'future') {
     next.earlyBird = {
-      price: 5000,
+      price: earlyPrice,
       deadline: { at: '2026-12-31T23:59:59', zone: 'America/Los_Angeles' },
     };
   } else if (spec.early === 'timed') {
     next.earlyBird = {
-      price: 5000,
+      price: earlyPrice,
       deadline: {
         at: losAngeles(Date.now() + 4 * 60_000),
         zone: 'America/Los_Angeles',
@@ -1414,7 +1416,10 @@ try {
       }
       if (session.payment_status === 'paid') {
         observed.saw += `; charged ${String(session.amount_total)} ${session.currency ?? 'no currency'}`;
-        const expected = spec.amount ?? shop.workshop.price;
+        const expected =
+          spec.earlyPrice === true
+            ? (shop.workshop.earlyBird?.price ?? shop.workshop.price)
+            : shop.workshop.price;
         if (session.amount_total !== expected) {
           errors.push(
             `amount_total ${String(session.amount_total)}, expected ${String(expected)}`,
