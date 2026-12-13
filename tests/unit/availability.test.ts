@@ -6,7 +6,10 @@ import { readPlaces } from '../../src/availability/read';
 import type { LinkReader } from '../../src/availability/types';
 import { workshopSchema } from '../../src/lib/content-schema';
 import { apply } from '../../src/stripe/apply';
-import { WORKSHOP_METADATA_KEY } from '../../src/stripe/desired';
+import {
+  TIER_METADATA_KEY,
+  WORKSHOP_METADATA_KEY,
+} from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
 import { StripePermissionDenied } from '../../src/stripe/gateway';
 import { createRealGateway, type StripeClient } from '../../src/stripe/real';
@@ -14,7 +17,9 @@ import type { ObservedLink } from '../../src/stripe/model';
 import { fakeKey } from './fake-keys';
 import { desired, planFor, workshopWith } from './stripe-support';
 
-const KEY = desired.price.lookupKey;
+const KEY = desired.workshop;
+const CAPACITY = desired.capacity;
+const WORKSHOP = { lookupKey: KEY, capacity: CAPACITY };
 const TIMEOUT_MS = 3000;
 const READ_AT = new Date('2027-01-02T03:04:05.000Z');
 const READ_AT_ISO = '2027-01-02T03:04:05.000Z';
@@ -55,183 +60,141 @@ const failing = (error: Error): LinkReader => ({
   listLinks: () => Promise.reject(error),
 });
 
-describe('a place count from a Payment Link', () => {
-  it('is known from the link the sync made, after a sale', async () => {
+const known = (count: number, capacity = CAPACITY) => ({
+  kind: 'known',
+  limit: capacity,
+  count,
+  left: Math.max(0, capacity - count),
+  soldOut: count >= capacity,
+  readAt: READ_AT_ISO,
+});
+
+const tiered = (tier: string, changes: Record<string, unknown> = {}) =>
+  link({
+    id: `plink_${tier}`,
+    metadata: { [WORKSHOP_METADATA_KEY]: KEY, [TIER_METADATA_KEY]: tier },
+    ...changes,
+  });
+
+describe('the places left from the two Payment Links', () => {
+  it('is the capacity less the sales of both links, from the links the sync made', async () => {
     const fake = await syncedFake();
-    const [made] = [...fake.state.links.values()];
-    fake.sell(made?.id ?? '', 4);
+    const [early, standard] = ['early', 'standard'].map((tier) =>
+      [...fake.state.links.values()].find(
+        (l) => (l.metadata.tier ?? 'standard') === tier,
+      ),
+    );
+    fake.sell(early?.id ?? '', 4);
+    fake.sell(standard?.id ?? '', 1);
     const { lines, options } = harness();
-    expect(await readPlaces(fake, KEY, options)).toEqual({
-      kind: 'known',
-      limit: 50,
-      count: 4,
-      left: 46,
-      soldOut: false,
-      readAt: READ_AT_ISO,
-    });
+    expect(await readPlaces(fake, WORKSHOP, options)).toEqual(known(5));
     expect(lines).toEqual([{ event: 'availability', outcome: 'known' }]);
   });
 
-  it('ignores links of other workshops and inactive links', async () => {
+  it('adds the sales of an inactive link and ignores links of other workshops', async () => {
     const { options } = harness();
     const places = await readPlaces(
       readerOf(
+        tiered('early', { active: false, count: 7 }),
+        tiered('standard', { count: 2 }),
         link({
-          id: 'a',
+          id: 'other',
           metadata: { [WORKSHOP_METADATA_KEY]: 'other' },
           count: 9,
         }),
-        link({ id: 'b', active: false, count: 8 }),
-        link({ id: 'c', count: 2 }),
       ),
-      KEY,
+      WORKSHOP,
       options,
     );
-    expect(places).toEqual({
-      kind: 'known',
-      limit: 50,
-      count: 2,
-      left: 48,
-      soldOut: false,
-      readAt: READ_AT_ISO,
-    });
+    expect(places).toEqual(known(9));
   });
 
-  it('accepts an empty and a full link', async () => {
+  it('reads a workshop made before tiers, one link with no tier, as the standard link', async () => {
     const { options } = harness();
     expect(
-      await readPlaces(readerOf(link({ count: 0 })), KEY, options),
-    ).toEqual({
-      kind: 'known',
-      limit: 50,
-      count: 0,
-      left: 50,
-      soldOut: false,
-      readAt: READ_AT_ISO,
-    });
-    expect(
-      await readPlaces(readerOf(link({ count: 50 })), KEY, options),
-    ).toEqual({
-      kind: 'known',
-      limit: 50,
-      count: 50,
-      left: 0,
-      soldOut: true,
-      readAt: READ_AT_ISO,
-    });
-    expect(
-      await readPlaces(readerOf(link({ limit: 1, count: 0 })), KEY, options),
-    ).toEqual({
-      kind: 'known',
-      limit: 1,
-      count: 0,
-      left: 1,
-      soldOut: false,
-      readAt: READ_AT_ISO,
-    });
-  });
-});
-
-describe('closed links', () => {
-  it('reads a full closed link as sold out', async () => {
-    const { options } = harness();
-    expect(
-      await readPlaces(
-        readerOf(link({ active: false, count: 50 })),
-        KEY,
-        options,
-      ),
-    ).toEqual({
-      kind: 'known',
-      limit: 50,
-      count: 50,
-      left: 0,
-      soldOut: true,
-      readAt: READ_AT_ISO,
-    });
+      await readPlaces(readerOf(link({ count: 3 })), WORKSHOP, options),
+    ).toEqual(known(3));
   });
 
-  it('prefers the one open link over a full closed one', async () => {
+  it('is sold out only when the sales reach the capacity, whichever link made them', async () => {
     const { options } = harness();
     expect(
       await readPlaces(
         readerOf(
-          link({ id: 'old', active: false, count: 50 }),
-          link({ id: 'new', limit: 20, count: 5 }),
+          tiered('early', { active: false, count: 49 }),
+          tiered('standard', { count: 0 }),
         ),
-        KEY,
+        WORKSHOP,
         options,
       ),
-    ).toMatchObject({ limit: 20, count: 5, left: 15, soldOut: false });
+    ).toEqual(known(49));
+    expect(
+      await readPlaces(
+        readerOf(
+          tiered('early', { active: false, count: 49 }),
+          tiered('standard', { active: false, count: 1 }),
+        ),
+        WORKSHOP,
+        options,
+      ),
+    ).toEqual(known(50));
   });
 
-  it('ignores a full closed link of another workshop', async () => {
+  it('says no places are left, not a negative number, when the links sold more than the capacity', async () => {
     const { options } = harness();
     expect(
       await readPlaces(
         readerOf(
-          link({
-            active: false,
-            count: 50,
-            metadata: { [WORKSHOP_METADATA_KEY]: 'other' },
-          }),
+          tiered('early', { count: 40 }),
+          tiered('standard', { count: 12 }),
         ),
-        KEY,
+        WORKSHOP,
         options,
       ),
-    ).toEqual({ kind: 'unknown' });
+    ).toEqual(known(52));
+  });
+
+  it('does not call a workshop with every link switched off and places left sold out', async () => {
+    const { options } = harness();
+    expect(
+      await readPlaces(
+        readerOf(
+          tiered('early', { active: false, count: 10 }),
+          tiered('standard', { active: false, count: 0 }),
+        ),
+        WORKSHOP,
+        options,
+      ),
+    ).toEqual(known(10));
   });
 });
 
 describe.each([
   ['no link', [], 'link-missing'],
   [
-    'a link closed by hand with places left',
-    [link({ active: false, count: 10 })],
+    'only links of other workshops',
+    [link({ metadata: { [WORKSHOP_METADATA_KEY]: 'other' } })],
     'link-missing',
   ],
   [
-    'two full closed links',
-    [
-      link({ id: 'a', active: false, count: 50 }),
-      link({ id: 'b', active: false, count: 50 }),
-    ],
-    'link-ambiguous',
+    'one link whose count is missing, beside a good one',
+    [tiered('early', { count: undefined }), tiered('standard')],
+    'malformed',
   ],
+  ['a negative count', [tiered('standard', { count: -1 })], 'malformed'],
+  ['a string count', [tiered('standard', { count: '3' })], 'malformed'],
+  ['a float count', [tiered('standard', { count: 1.5 })], 'malformed'],
+  ['an unsafe count', [tiered('standard', { count: 2 ** 53 })], 'malformed'],
+  ['a NaN count', [tiered('standard', { count: Number.NaN })], 'malformed'],
   [
-    'two open links beside a closed one',
-    [
-      link({ id: 'a' }),
-      link({ id: 'b' }),
-      link({ id: 'c', active: false, count: 50 }),
-    ],
-    'link-ambiguous',
+    'a bad count on an inactive link',
+    [tiered('early', { active: false, count: null }), tiered('standard')],
+    'malformed',
   ],
-  [
-    'only other workshops and a hand-closed link',
-    [
-      link({ metadata: { [WORKSHOP_METADATA_KEY]: 'other' } }),
-      link({ active: false }),
-    ],
-    'link-missing',
-  ],
-  ['two links', [link({ id: 'a' }), link({ id: 'b' })], 'link-ambiguous'],
-  ['no cap', [link({ limit: null })], 'malformed'],
-  ['a zero cap', [link({ limit: 0 })], 'malformed'],
-  ['a string limit', [link({ limit: '50' })], 'malformed'],
-  ['a float limit', [link({ limit: 50.5 })], 'malformed'],
-  ['an unsafe limit', [link({ limit: 2 ** 53 })], 'malformed'],
-  ['a NaN limit', [link({ limit: Number.NaN })], 'malformed'],
-  ['a negative count', [link({ count: -1 })], 'malformed'],
-  ['a string count', [link({ count: '3' })], 'malformed'],
-  ['a float count', [link({ count: 1.5 })], 'malformed'],
-  ['an unsafe count', [link({ count: 2 ** 53 })], 'malformed'],
-  ['a NaN count', [link({ count: Number.NaN })], 'malformed'],
-  ['a missing count', [link({ count: undefined })], 'malformed'],
 ] as const)('%s', (_name, links, reason) => {
   it('says unknown and logs why', async () => {
     const { lines, options } = harness();
-    expect(await readPlaces(readerOf(...links), KEY, options)).toEqual({
+    expect(await readPlaces(readerOf(...links), WORKSHOP, options)).toEqual({
       kind: 'unknown',
     });
     expect(lines).toEqual([
@@ -246,7 +209,7 @@ describe('when Stripe cannot be asked', () => {
     const { lines, options } = harness();
     const places = await readPlaces(
       failing(new Error(`bad key ${key} at https://api.stripe.com/v1`)),
-      KEY,
+      WORKSHOP,
       options,
     );
     expect(places).toEqual({ kind: 'unknown' });
@@ -262,7 +225,7 @@ describe('when Stripe cannot be asked', () => {
   it('says unknown for a rejection that is not an Error', async () => {
     const { lines, options } = harness();
     expect(
-      await readPlaces(failing('boom' as unknown as Error), KEY, options),
+      await readPlaces(failing('boom' as unknown as Error), WORKSHOP, options),
     ).toEqual({
       kind: 'unknown',
     });
@@ -278,7 +241,9 @@ describe('when Stripe cannot be asked', () => {
         throw new Error('sync boom');
       },
     };
-    expect(await readPlaces(reader, KEY, options)).toEqual({ kind: 'unknown' });
+    expect(await readPlaces(reader, WORKSHOP, options)).toEqual({
+      kind: 'unknown',
+    });
     expect(lines).toEqual([
       { event: 'availability', outcome: 'unknown', reason: 'stripe' },
     ]);
@@ -288,7 +253,7 @@ describe('when Stripe cannot be asked', () => {
     const { lines, options } = harness();
     await readPlaces(
       failing(new StripePermissionDenied('listLinks', 'needs more')),
-      KEY,
+      WORKSHOP,
       options,
     );
     expect(lines).toEqual([
@@ -309,7 +274,7 @@ describe('a Stripe that never answers', () => {
 
   it('says unknown once the time is up, and not before', async () => {
     const { lines, options } = harness();
-    const pending = readPlaces(hanging, KEY, options);
+    const pending = readPlaces(hanging, WORKSHOP, options);
     await vi.advanceTimersByTimeAsync(TIMEOUT_MS - 1);
     expect(lines).toEqual([]);
     await vi.advanceTimersByTimeAsync(1);
@@ -321,15 +286,15 @@ describe('a Stripe that never answers', () => {
 
   it('leaves no timer behind after an answer or a failure', async () => {
     const { options } = harness();
-    await readPlaces(readerOf(link({})), KEY, options);
+    await readPlaces(readerOf(link({})), WORKSHOP, options);
     expect(vi.getTimerCount()).toBe(0);
-    await readPlaces(failing(new Error('x')), KEY, options);
+    await readPlaces(failing(new Error('x')), WORKSHOP, options);
     expect(vi.getTimerCount()).toBe(0);
   });
 
   it('does not wait for the timer when Stripe answers', async () => {
     const { options } = harness();
-    const pending = readPlaces(readerOf(link({})), KEY, options);
+    const pending = readPlaces(readerOf(link({})), WORKSHOP, options);
     expect(await pending).toMatchObject({ kind: 'known' });
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -348,7 +313,13 @@ describe('offline', () => {
   it('answers from the workshop file: its capacity, nobody booked', async () => {
     const reader = await offlineReader(file);
     const { options } = harness();
-    expect(await readPlaces(reader, file.stripeLookupKey, options)).toEqual({
+    expect(
+      await readPlaces(
+        reader,
+        { lookupKey: file.stripeLookupKey, capacity: file.capacity },
+        options,
+      ),
+    ).toEqual({
       kind: 'known',
       limit: file.capacity,
       count: 0,
@@ -364,7 +335,7 @@ describe('offline', () => {
     expect(
       await readPlaces(
         await offlineReader(other),
-        other.stripeLookupKey,
+        { lookupKey: other.stripeLookupKey, capacity: other.capacity },
         options,
       ),
     ).toEqual({
@@ -384,8 +355,9 @@ describe('offline', () => {
       workshop: file,
     });
     const links = await reader?.listLinks();
-    expect(links).toHaveLength(1);
-    expect(links?.[0]?.limit).toBe(file.capacity);
+    const limits = (links ?? []).map((l) => l.limit ?? 0);
+    expect(limits.length).toBeGreaterThan(0);
+    expect(limits.reduce((sum, limit) => sum + limit, 0)).toBe(file.capacity);
   });
 });
 
@@ -442,7 +414,7 @@ describe('a Payment Link as Stripe returns it', () => {
     const { lines, options } = harness();
     const places = await readPlaces(
       gatewayReturning(rawLink({ limit: 50, count: 7 })),
-      KEY,
+      WORKSHOP,
       options,
     );
     expect(places).toEqual({
@@ -460,7 +432,7 @@ describe('a Payment Link as Stripe returns it', () => {
     const { lines, options } = harness();
     const places = await readPlaces(
       gatewayReturning(rawLink({ limit: 50 })),
-      KEY,
+      WORKSHOP,
       options,
     );
     expect(places).toEqual({ kind: 'unknown' });

@@ -8,7 +8,7 @@ The buy link and the places line on `/` in an offline build, and every state of 
 
 ## Sub-features
 
-- `buy-link` `[data-testid=buy-link]` is a server-rendered `<a href>` to `/offline/checkout/<slug>`. A script never changes, hides or disables it.
+- `buy-link` `[data-testid=buy-link]` is a server-rendered `<a href>` to `/offline/checkout/<slug>?tier=early` (`?tier=standard` for a page built after the deadline). A script never changes, hides or disables it.
 - `places-line` `[data-testid=availability]` starts as `Limited places` with `data-state=limited`. A script replaces the text from `/offline/availability/<slug>`.
 - `places-count` `N places left` (`1 place left` for one), from the answer's `left`, only from a known read that was fetched and was made by the server no more than 30 seconds ago (a server stamp up to 5 seconds ahead is allowed for clock skew).
 - `places-sold-out` `Sold out` only from a fresh known read whose `soldOut` is true. After the last payment the endpoint answers known with `soldOut` true, so reloading `/` reads `Sold out`.

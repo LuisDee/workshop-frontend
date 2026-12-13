@@ -1,6 +1,6 @@
 import type { Workshop } from './content-schema';
 import { availability, type Availability, type Places } from './availability';
-import { formatPrice, priceAt } from './price';
+import { formatPrice } from './price';
 import { formatInstant, formatWhen } from './when';
 import { venuePlace } from './workshop-when';
 
@@ -48,7 +48,6 @@ export function workshopBlockView(
 ): WorkshopBlockView {
   const money = (minorUnits: number) =>
     `${formatPrice(minorUnits, workshop.currency)} ${workshop.currency}`;
-  const quote = priceAt(workshop, now);
   const state = availability({ workshop, places }, now);
   return {
     title: workshop.title,
@@ -58,9 +57,9 @@ export function workshopBlockView(
     venue: venuePlace(workshop.venue),
     price: money(workshop.price),
     earlyBird:
-      quote.tier === 'early'
-        ? `Early-bird price ${money(quote.amount)} until ${formatInstant(quote.deadline)}, then ${money(workshop.price)}.`
-        : undefined,
+      workshop.earlyBird === undefined
+        ? undefined
+        : `Early-bird price ${money(workshop.earlyBird.price)} until ${formatInstant(workshop.earlyBird.deadline)}, then ${money(workshop.price)}.`,
     priceNote: PRICE_NOTE,
     state: {
       kind: state.kind,

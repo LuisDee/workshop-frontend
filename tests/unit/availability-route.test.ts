@@ -102,15 +102,17 @@ describe('a known answer', () => {
     });
   });
 
-  it('says unknown for a link closed by hand with places left', async () => {
-    const { ask, cache } = setup({
+  it('counts the sales of a link closed by hand and still says places are left', async () => {
+    const { ask } = setup({
       makeReader: () =>
         Promise.resolve(readerOf(link({ active: false, count: 10 }))),
     });
-    const response = await ask();
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual(UNKNOWN);
-    expect(cache).toEqual([false]);
+    expect(await (await ask()).json()).toMatchObject({
+      kind: 'known',
+      count: 10,
+      left: 40,
+      soldOut: false,
+    });
   });
 
   it('answers from the offline workshop with no key', async () => {
@@ -146,7 +148,7 @@ describe('when the answer cannot be known', () => {
     [
       'the link data is malformed',
       {
-        makeReader: () => Promise.resolve(readerOf(link({ limit: null }))),
+        makeReader: () => Promise.resolve(readerOf(link({ count: null }))),
       },
       'malformed',
     ],

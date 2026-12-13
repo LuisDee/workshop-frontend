@@ -40,11 +40,15 @@ export function createAvailabilityHandler(deps: HandlerDeps) {
         workshop,
       });
       if (reader === undefined) return unknown(context, 'no-key');
-      const places = await readPlaces(reader, workshop.stripeLookupKey, {
-        timeoutMs: TIMEOUT_MS,
-        now,
-        log: deps.log,
-      });
+      const places = await readPlaces(
+        reader,
+        { lookupKey: workshop.stripeLookupKey, capacity: workshop.capacity },
+        {
+          timeoutMs: TIMEOUT_MS,
+          now,
+          log: deps.log,
+        },
+      );
       if (places.kind === 'unknown') {
         context.cache.set(false);
       } else {

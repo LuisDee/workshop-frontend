@@ -7,7 +7,7 @@ import type { LinkReader } from './types';
 
 export async function offlineReader(workshop: Workshop): Promise<LinkReader> {
   const fake = new FakeStripe();
-  const desired = desiredFrom(workshop, 'http://localhost');
+  const desired = desiredFrom(workshop, 'http://localhost', new Date());
   await apply(fake, plan(desired, await observe(fake, desired)));
   return fake;
 }

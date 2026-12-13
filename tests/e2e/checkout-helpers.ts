@@ -2,7 +2,8 @@ import path from 'node:path';
 import type { APIResponse, BrowserContext, Page } from '@playwright/test';
 import { IPHONES, slugOf } from '../../scripts/phones.mjs';
 import { loadWorkshops } from '../../src/lib/workshop-files';
-import { desiredFrom } from '../../src/stripe/desired';
+import { desiredFrom, tierOf } from '../../src/stripe/desired';
+import type { Tier } from '../../src/stripe/model';
 import { expect } from './fixtures';
 
 export const RUNS_ON = ['offline-desktop', `phone-${slugOf('iPhone 17')}`];
@@ -23,8 +24,15 @@ export function site(baseURL: string | undefined): string {
   return baseURL;
 }
 
+export interface LinkState {
+  limit: number | null;
+  count: number;
+  active: boolean;
+}
+
 export interface Control {
-  places: { limit: number; count: number; active: boolean };
+  places: { capacity: number; sold: number; left: number };
+  links: Partial<Record<Tier, LinkState>>;
   sessions: { id: string; state: string }[];
   charges: { sessionId: string; amount: number; tier: string }[];
   now: number;
@@ -49,8 +57,24 @@ export async function choosePath(
   ]);
 }
 
+export const checkoutPath = `/offline/checkout/${workshop.slug}`;
+export const checkoutPathOf = (tier: Tier) => `${checkoutPath}?tier=${tier}`;
+
 export const redirectPrefix = (baseURL: string | undefined) =>
-  desiredFrom(workshop, site(baseURL)).link.redirectUrl.replace(
-    '{CHECKOUT_SESSION_ID}',
-    '',
-  );
+  (
+    tierOf(desiredFrom(workshop, site(baseURL), new Date()), 'standard')?.link
+      .redirectUrl ?? ''
+  ).replace('{CHECKOUT_SESSION_ID}', '');
+
+/** Sell places on one link, as buyers who already paid. */
+export const sell = (page: Page, places: number, tier: Tier = 'early') =>
+  control(page, { action: 'sell', places, tier });
+
+/** Run the cut-off job once, at the fake clock. */
+export const runJob = (page: Page) => control(page, { action: 'sync' });
+
+/** Leave exactly one place, on the early link: 48 early and 1 standard sold. */
+export async function leaveOneEarlyPlace(page: Page) {
+  await sell(page, workshop.capacity - 2, 'early');
+  await sell(page, 1, 'standard');
+}

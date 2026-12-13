@@ -8,8 +8,11 @@ describe('payments port', () => {
   test('offline gives a local checkout address without error', async () => {
     const payments = createPayments(true);
     expect(payments.describe()).toEqual({ mode: 'offline' });
-    await expect(payments.checkoutUrl('heels')).resolves.toBe(
-      '/offline/checkout/heels',
+    await expect(payments.checkoutUrl('heels', 'early')).resolves.toBe(
+      '/offline/checkout/heels?tier=early',
+    );
+    await expect(payments.checkoutUrl('heels', 'standard')).resolves.toBe(
+      '/offline/checkout/heels?tier=standard',
     );
   });
 
@@ -25,7 +28,9 @@ describe('payments port', () => {
   test('real says it is not built yet', async () => {
     const payments = createPayments(false);
     expect(payments.describe()).toEqual({ mode: 'real' });
-    await expect(payments.checkoutUrl('heels')).rejects.toThrow(NOT_BUILT);
+    await expect(payments.checkoutUrl('heels', 'early')).rejects.toThrow(
+      NOT_BUILT,
+    );
   });
 });
 

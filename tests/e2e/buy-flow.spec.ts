@@ -1,10 +1,15 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { EARLY_ENDED_MESSAGE } from '../../src/stripe/desired';
 import {
   RUNS_ON,
+  checkoutPathOf,
   choosePath,
   control,
+  leaveOneEarlyPlace,
   redirectPrefix,
+  runJob,
+  sell,
   site,
   workshop,
 } from './checkout-helpers';
@@ -17,7 +22,9 @@ test.beforeEach(({}, info) => {
 });
 
 const { slug, capacity, title } = workshop;
-const checkoutPath = `/offline/checkout/${slug}`;
+const deadline = workshop.earlyBird?.deadline.epoch ?? 0;
+const checkoutPath = checkoutPathOf('early');
+const standardPath = checkoutPathOf('standard');
 const availabilityPath = `**/offline/availability/${slug}`;
 const pay = (page: Page) => page.getByRole('button', { name: /^Pay / });
 const screen = (page: Page) => page.getByRole('main');
@@ -26,8 +33,11 @@ const line = (page: Page) => page.getByTestId('availability');
 async function buy(page: Page) {
   await page.goto('/');
   await page.getByTestId('buy-link').click();
-  await expect(page).toHaveURL(new RegExp(`${checkoutPath}$`));
+  await expect(page).toHaveURL(toEndWith(checkoutPath));
 }
+
+const escaped = (path: string) => path.replace(/[?]/g, '\\?');
+const toEndWith = (path: string) => new RegExp(`${escaped(path)}$`);
 
 const answer = (limit: number, count: number, over: object = {}) => ({
   kind: 'known',
@@ -62,8 +72,10 @@ test.describe('journeys that start at the page and press the buy link', () => {
       url.href.startsWith(redirectPrefix(baseURL)),
     );
     const state = await control(page);
-    expect(state.charges).toHaveLength(1);
-    expect(state.places.count).toBe(1);
+    expect(state.charges.map((c) => [c.amount, c.tier])).toEqual([
+      [workshop.earlyBird?.price, 'early'],
+    ]);
+    expect(state.places.sold).toBe(1);
   });
 
   test('declined: the buyer sees the message, can try again and is not charged', async ({
@@ -79,7 +91,7 @@ test.describe('journeys that start at the page and press the buy link', () => {
     await expect(pay(page)).toBeVisible();
     const state = await control(page);
     expect(state.charges).toEqual([]);
-    expect(state.places.count).toBe(0);
+    expect(state.places.sold).toBe(0);
   });
 
   test('cancelled: the Back link returns to the page and nothing is charged', async ({
@@ -108,31 +120,34 @@ test.describe('journeys that start at the page and press the buy link', () => {
   test('sold out: the page counts the places down and the buyer after the last one is refused', async ({
     page,
   }) => {
-    await control(page, { action: 'sell', places: capacity - 1 });
+    await leaveOneEarlyPlace(page);
     await page.goto('/');
     await expect(line(page)).toHaveText(leftText(1));
     await page.getByTestId('buy-link').click();
     await pay(page).click();
     await expect(page).toHaveURL(/\/thanks\//);
     expect((await control(page)).places).toEqual({
-      limit: capacity,
-      count: capacity,
-      active: false,
+      capacity,
+      sold: capacity,
+      left: 0,
     });
     await page.goto('/');
     await expect(line(page)).toHaveText('Sold out');
     await page.getByTestId('buy-link').click();
+    await expect(screen(page)).toHaveAttribute('data-screen', 'sold-out');
+    await expect(page.getByRole('button')).toHaveCount(0);
+    await page.goto(standardPath);
     await expect(screen(page)).toHaveAttribute('data-screen', 'sold-out');
     await expect(page.getByText(`${title} is sold out.`)).toBeVisible();
     await expect(page.getByRole('button')).toHaveCount(0);
     expect((await control(page)).charges).toHaveLength(1);
   });
 
-  test('two buyers at the last place: exactly one pays and the other is refused', async ({
+  test('two buyers at the last place on the same link: exactly one pays and the other is refused', async ({
     page,
     context,
   }) => {
-    await control(page, { action: 'sell', places: capacity - 1 });
+    await leaveOneEarlyPlace(page);
     const other = await context.newPage();
     await buy(page);
     await buy(other);
@@ -148,7 +163,57 @@ test.describe('journeys that start at the page and press the buy link', () => {
       .toEqual({ paid: 1, refused: 1 });
     const state = await control(page);
     expect(state.charges).toHaveLength(1);
-    expect(state.places.count).toBe(capacity);
+    expect(state.places.sold).toBe(capacity);
+  });
+
+  test('three buyers for the last two places across both tiers: two pay, one is refused, never more than the capacity', async ({
+    page,
+    context,
+  }) => {
+    await sell(page, capacity - 2, 'early');
+    await runJob(page);
+    const second = await context.newPage();
+    const third = await context.newPage();
+    await page.goto(checkoutPath);
+    await second.goto(checkoutPath);
+    await third.goto(standardPath);
+    const buyers = [page, second, third];
+    await Promise.all(buyers.map((p) => pay(p).click()));
+    await expect
+      .poll(async () => ({
+        paid: buyers.filter((p) => p.url().includes('/thanks/')).length,
+        refused: await Promise.all(
+          buyers.map((p) => screen(p).getAttribute('data-screen')),
+        ).then((all) => all.filter((name) => name === 'sold-out').length),
+      }))
+      .toEqual({ paid: 2, refused: 1 });
+    const state = await control(page);
+    expect(state.places.sold).toBe(capacity);
+    expect(state.charges.map((c) => c.tier).sort()).toEqual([
+      'early',
+      'standard',
+    ]);
+  });
+
+  test('the places line counts the sales of both links', async ({ page }) => {
+    await sell(page, 3, 'early');
+    await sell(page, 1, 'standard');
+    await page.clock.install({ time: new Date() });
+    await page.goto('/');
+    await expect(line(page)).toHaveText(leftText(capacity - 4));
+  });
+
+  test('a buyer holding the early link after the cut-off is stopped with the message that points at the page', async ({
+    page,
+  }) => {
+    await buy(page);
+    await control(page, { action: 'setNow', epoch: deadline + 60 });
+    await runJob(page);
+    await pay(page).click();
+    await expect(screen(page)).toHaveAttribute('data-screen', 'sold-out');
+    await expect(page.getByText(EARLY_ENDED_MESSAGE)).toBeVisible();
+    await expect(page.getByRole('button')).toHaveCount(0);
+    expect((await control(page)).charges).toEqual([]);
   });
 });
 
@@ -162,17 +227,20 @@ test.describe('the buy control needs no script', () => {
       await page.goto('/');
       await expect(line(page)).toHaveText('Limited places');
       await page.getByTestId('buy-link').click();
-      await expect(page).toHaveURL(new RegExp(`${checkoutPath}$`));
+      await expect(page).toHaveURL(toEndWith(checkoutPath));
       await expect(screen(page)).toHaveAttribute('data-screen', 'pay');
+      await expect(page.getByTestId('tier')).toHaveText('(early price)');
     });
   });
 
-  test('the server sends the link with its address already in it', async ({
+  test('the server sends the link to the early link with its address already in it', async ({
     page,
   }) => {
     const html = await (await page.request.get('/')).text();
     expect(html).toMatch(
-      new RegExp(`<a[^>]*data-testid="buy-link"[^>]*href="${checkoutPath}"`),
+      new RegExp(
+        `<a[^>]*data-testid="buy-link"[^>]*href="${escaped(checkoutPath)}"`,
+      ),
     );
   });
 
@@ -253,7 +321,7 @@ test.describe('the buy control needs no script', () => {
     await expect.poll(() => asked).toBe(true);
     await expect(line(page)).toHaveText('Limited places');
     await page.getByTestId('buy-link').click();
-    await expect(page).toHaveURL(new RegExp(`${checkoutPath}$`));
+    await expect(page).toHaveURL(toEndWith(checkoutPath));
     await expect(screen(page)).toHaveAttribute('data-screen', 'pay');
   });
 });
