@@ -1,0 +1,11 @@
+/** @type {import('../../lib/fault-registry.mjs').LintFault} */
+const fault = {
+  kind: 'lint',
+  name: 'stripe variable read in a test fixture',
+  file: 'tests/e2e/fixtures.ts',
+  append: true,
+  content: '\nexport const seededKey = process.env.STRIPE_SECRET_KEY;\n',
+  rules: ['no-restricted-syntax'],
+};
+
+export default fault;

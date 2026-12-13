@@ -1,8 +1,9 @@
-import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { IPHONES, slugOf } from './phones.mjs';
+import { loadRegistry } from './lib/registry.mjs';
 import {
   exec as run,
   makeCopy,
@@ -89,22 +90,12 @@ export function failedTests(text) {
   }
 }
 
-/** @type {(href: string) => Promise<{ default: Patch }>} */
-const importPatch = (href) => import(href);
-
 /**
  * @param {string} dir
  * @returns {Promise<Patch[]>}
  */
-export async function loadPatches(dir) {
-  const names = (await readdir(dir)).filter((name) => name.endsWith('.mjs'));
-  /** @type {Patch[]} */
-  const patches = [];
-  for (const name of names.sort()) {
-    const loaded = await importPatch(pathToFileURL(path.join(dir, name)).href);
-    patches.push(loaded.default);
-  }
-  return patches;
+export function loadPatches(dir) {
+  return loadRegistry(dir, { label: 'patch' });
 }
 
 /**

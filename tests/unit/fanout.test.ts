@@ -82,6 +82,36 @@ describe('limiter', () => {
     expect(peak()).toBe(4);
   });
 
+  test('after a batch drains, the next batch gets the full limit again', async () => {
+    const run = limiter(2);
+    await Promise.all([
+      run(() => Promise.resolve(1)),
+      run(() => Promise.resolve(2)),
+    ]);
+    const { results, opens, peak } = (() => {
+      let live = 0;
+      let peakLive = 0;
+      const gates: (() => void)[] = [];
+      const started = Array.from({ length: 2 }, () =>
+        run(async () => {
+          live += 1;
+          peakLive = Math.max(peakLive, live);
+          await new Promise<void>((resolve) => gates.push(resolve));
+          live -= 1;
+        }),
+      );
+      return { results: started, opens: gates, peak: () => peakLive };
+    })();
+    await vi.waitFor(() => {
+      expect(opens).toHaveLength(2);
+    });
+    opens.forEach((open) => {
+      open();
+    });
+    await Promise.all(results);
+    expect(peak()).toBe(2);
+  });
+
   test('a rejecting task rejects and later tasks still run', async () => {
     const run = limiter(1);
     const failing = run(() => Promise.reject(new Error('boom')));

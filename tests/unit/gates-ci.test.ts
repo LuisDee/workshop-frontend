@@ -1,10 +1,19 @@
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
 import { expect, test } from 'vitest';
-import { GATES, hasWork } from '../../scripts/gates.mjs';
+import { GATES, GATES_DIR, hasWork } from '../../scripts/gates.mjs';
+import { loadRegistry } from '../../scripts/lib/registry.mjs';
 
 const MATRIX_RUN = 'npm run ${{ matrix.script }}';
 
@@ -304,4 +313,75 @@ test('the pre-commit hook scans staged changes for secrets', () => {
     /^gitleaks git --pre-commit --staged\b/.test(job.run ?? ''),
   );
   expect(scans).toHaveLength(1);
+});
+
+test('the real gate folder loads and every gate name is unique', async () => {
+  const loaded = await loadRegistry(GATES_DIR, { label: 'gate' });
+  expect(loaded).toEqual(GATES);
+  const names = GATES.map((gate) => gate.name);
+  expect(new Set(names).size).toBe(names.length);
+});
+
+test('the gates run lint, format, typecheck first', () => {
+  expect(GATES.slice(0, 3).map((gate) => gate.name)).toEqual([
+    'lint',
+    'format',
+    'typecheck',
+  ]);
+});
+
+test('the manifest keeps every gate the pull request flow relies on', () => {
+  expect(GATES.map((gate) => gate.name)).toEqual(
+    expect.arrayContaining([
+      'check-the-checks',
+      'lint',
+      'build',
+      'test',
+      'secret-scan',
+    ]),
+  );
+});
+
+function matrixWith(gatesDir: string) {
+  return spawnSync(
+    'env',
+    [`GATES_DIR=${gatesDir}`, 'node', 'scripts/gates.mjs', 'matrix'],
+    { encoding: 'utf8' },
+  );
+}
+
+function gatesCopy() {
+  const copy = mkdtempSync(path.join(tmpdir(), 'gates-copy-'));
+  cpSync(GATES_DIR, copy, { recursive: true });
+  const pathspecs = pathToFileURL(
+    path.join(root, 'scripts', 'lib', 'pathspecs.mjs'),
+  ).href;
+  for (const file of readdirSync(copy)) {
+    const where = path.join(copy, file);
+    writeFileSync(
+      where,
+      readFileSync(where, 'utf8').replace('../lib/pathspecs.mjs', pathspecs),
+    );
+  }
+  return copy;
+}
+
+test('the matrix fails when a gate file in the folder is broken', () => {
+  const copy = gatesCopy();
+  expect(matrixWith(copy).status).toBe(0);
+  writeFileSync(path.join(copy, '15-broken.mjs'), 'export default {{{');
+  const broken = matrixWith(copy);
+  expect(broken.status).not.toBe(0);
+  expect(broken.stderr).toContain('15-broken.mjs');
+});
+
+test('the matrix fails when a gate file has an unknown key', () => {
+  const copy = gatesCopy();
+  writeFileSync(
+    path.join(copy, '15-odd.mjs'),
+    "export default { name: 'odd', script: 'odd', extra: 1 };\n",
+  );
+  const odd = matrixWith(copy);
+  expect(odd.status).not.toBe(0);
+  expect(odd.stderr).toContain('15-odd.mjs');
 });
