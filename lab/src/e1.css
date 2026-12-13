@@ -23,7 +23,7 @@
   position: absolute;
   inset: 0;
   background: radial-gradient(
-    90% 40% at 50% 50%,
+    100% 60% at 50% 52%,
     rgba(8, 5, 18, 0.74),
     rgba(8, 5, 18, 0.55) 60%,
     rgba(8, 5, 18, 0) 100%
@@ -37,7 +37,7 @@
   place-content: center;
   justify-items: center;
   gap: 10px;
-  padding: 0 var(--pad);
+  padding: 56px var(--pad) calc(var(--pill-h) + 18px);
   text-align: center;
 }
 .titleblock .date {
@@ -56,47 +56,24 @@
 }
 
 .cards {
-  position: relative;
-  overflow: hidden;
-  padding: 26px 12px 34px;
-  background: linear-gradient(180deg, #120d22, #1c1336);
-}
-.blob {
-  position: absolute;
-  width: 70vw;
-  height: 70vw;
-  border-radius: 50%;
-  background: var(--lilac-deep);
-  filter: blur(34px);
-  opacity: 0.8;
-}
-.b1 {
-  left: -22vw;
-  top: -10vw;
-}
-.b2 {
-  right: -26vw;
-  bottom: -16vw;
-  background: var(--lilac);
-}
-.cards ul {
-  position: relative;
   list-style: none;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
+  width: 100%;
+  max-width: 960px;
+  margin-top: 14px;
+  justify-self: stretch;
 }
 .cards li {
-  min-height: 188px;
-  border-radius: 22px;
-  padding: 16px 10px;
+  min-height: 96px;
+  border-radius: 20px;
+  padding: 12px 8px;
   display: grid;
   place-items: center;
   text-align: center;
-  font: 700 14px/1.2 var(--text);
-  -webkit-hyphens: auto;
-  hyphens: auto;
-  overflow-wrap: anywhere;
+  font: 700 clamp(11.5px, 3.3vw, 14px) / 1.2 var(--text);
+  overflow-wrap: break-word;
   -webkit-backdrop-filter: blur(24px) saturate(1.6);
   backdrop-filter: blur(24px) saturate(1.6);
   background:
@@ -174,22 +151,37 @@
 .contact .pills a {
   color: #fff;
 }
+@media (max-height: 680px) and (max-width: 899px) {
+  .titleblock {
+    gap: 6px;
+    padding-top: 48px;
+  }
+  .titleblock h1 {
+    font-size: min(15.5vw, 9.5vh);
+  }
+  .cards {
+    margin-top: 8px;
+  }
+  .cards li {
+    min-height: 80px;
+    padding: 8px 6px;
+  }
+}
 @media (min-width: 900px) {
   .titleblock h1 {
     font-size: min(9vw, 14vh);
   }
-  .cards ul,
   .introsec,
   .copy {
     max-width: 960px;
     margin-inline: auto;
   }
   .cards {
-    padding-inline: 0;
+    gap: 14px;
   }
   .cards li {
-    min-height: 260px;
-    font-size: 22px;
+    min-height: 150px;
+    font-size: 21px;
   }
   .copy,
   .introsec,

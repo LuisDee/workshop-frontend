@@ -254,3 +254,22 @@ With reduced motion on, none of it runs: no parallax, no pin, the loops pause, a
 The lab index no longer carries the task line. Titles and descriptions say what each mock-up is, and the "Lab note" under E1 to E3 reads "About this page". The `?freeze` note lives in this file only.
 
 Open. The step text is solid white. A chrome gradient on it vanished in WebKit once the split letters were transformed, so E4 leaves chrome to E3.
+
+## E1 and E4, the cards over the video (task 3.1f)
+
+The owner marked up E1 on his phone: remove the separate panel under the hero and put the three glass cards over the video, in one row under the names. E1 and E4 share `src/e1.css`, so one change covers both.
+
+- **Cards.** The three cards are the last item of the hero's title block, directly under "Steph Smith & Deja Douglas". The dark panel and its two blobs are gone, and the lilac band follows the hero. The title block is padded at the bottom by the height of the fixed buy button plus 18 px, so the cards cannot reach the button on any screen height.
+- **Buy button.** On the first screen it sits below the cards with a gap, and it still hides only while the big button is fully on screen.
+- **Stamp.** The "Lab / E..." label and the build stamp are gone from E1 to E4, and the stamp is no longer injected into those pages when the lab is built (`vite.config.js`). E2 and E3 changed in that one line only. "23rd Jan" is no longer covered.
+- **Small phones.** Under 680 px tall the title drops to 9.5% of the screen height, the gaps tighten and the cards go from 96 to 80 px tall. Title, names, cards and buy button all fit on iPhone SE and at 600 px tall. The cards cover the hosts' hips, and the title still covers their faces, as in E1 before.
+- **Card text.** Words no longer hyphenate ("beginners" stays whole).
+
+Measured (2026-12-13, `e-contrast.mjs`, `e-check.mjs`, `e-strip.mjs`, `e-perf.mjs` with `e1,e4`):
+
+- **Contrast on the worst frame.** iPhone 17 profile, 24 screenshots of the playing loop with every glyph hidden. Card text: worst 6.27 (Made for beginners), 6.96, 7.18. Need 4.5. Date 11.89, title 9.49, names 7.81 (E4) and 8.85 (E1), buy button 10.84.
+- **Faces.** Share of the face band hidden by the title, names, cards and buy button: 75% on iPhone 17, 75% on SE, 82% at 600 px, 45% at 1440. It was 57, 56, 61 and 28% before the cards moved in. This is the cost of the owner's layout.
+- **Buy reachable** at every 300 px step on all four profiles. A first run missed the link once, at 900 px on iPhone 17. A direct check at that position found the small button on screen, and a full rerun had no gaps. I treat the first reading as a timing flake from the page reloading while I edited.
+- **No sideways scroll, nothing clipped**, on all four profiles. JavaScript off and reduced motion: every part visible on phone and desktop, parallax stopped.
+- **Frame rate.** Same method as before, three runs per state. E1 glass as shot 60, 59, 60 fps. E4 glass as shot 60, 60, 60.
+- **Filmstrips.** `filmstrip-e1-390.jpg`, `filmstrip-e1-1440.jpg`, `filmstrip-e4-390.jpg`, `filmstrip-e4-1440.jpg` are redone. The cards frame is gone because the cards are in the hero frame.

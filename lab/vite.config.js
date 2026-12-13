@@ -55,7 +55,8 @@ export default defineConfig(({ mode }) => {
     plugins: [
       {
         name: 'lab-stamp',
-        transformIndexHtml(html) {
+        transformIndexHtml(html, ctx) {
+          if (/\/e\d\.html$/.test(ctx.path)) return html;
           const tag = `<span class="stamp">${stamp}</span>`;
           return html.includes('class="rail"')
             ? html.replace(

@@ -72,7 +72,9 @@ for (const pg of pages)
     await page.waitForTimeout(1800);
     const shots = [];
     for (const [i, sel] of PARTS.filter(
-      (p) => p !== '.expect' || pg === 'e4',
+      (p) =>
+        (p !== '.expect' || pg === 'e4') &&
+        (p !== '.cards, .stack' || !['e1', 'e4'].includes(pg)),
     ).entries()) {
       await page.evaluate((sel) => {
         const y = sel

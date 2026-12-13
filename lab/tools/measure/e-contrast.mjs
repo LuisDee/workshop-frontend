@@ -20,7 +20,7 @@ const ITEMS = {
     ['.titleblock .date', 'hero'],
     ['.titleblock h1', 'hero'],
     ['.titleblock .hosts', 'hero'],
-    ['.cards li span', null],
+    ['.cards li span', 'hero'],
     ['.band .bigbuy', null],
     ['.band .facts', null],
     ['.band .price', null],
@@ -48,6 +48,7 @@ const ITEMS = {
     ['.band .price', null],
   ],
 };
+ITEMS.e4 = ITEMS.e1;
 const lin = (c) =>
   (c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 const lum = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
@@ -65,7 +66,7 @@ for (const pg of pages) {
   const ctx = await bw.newContext(devices[DEVICE]);
   const page = await ctx.newPage();
   await page.goto(`${BASE}/${pg}.html`);
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(3000);
   await page.addStyleTag({
     content:
       '*{text-shadow:none!important} .txt-hidden, .txt-hidden *{color:transparent!important;-webkit-text-fill-color:transparent!important;background-clip:border-box!important;-webkit-background-clip:border-box!important;filter:none!important}',

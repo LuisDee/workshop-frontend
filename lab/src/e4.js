@@ -74,6 +74,14 @@ boot(() => {
       stagger: 0.15,
       delay: 0.7,
     });
+    gsap.from('.cards li', {
+      y: 30,
+      opacity: 0,
+      duration: 0.7,
+      stagger: 0.1,
+      delay: 1.0,
+      ease: 'power3.out',
+    });
     // hero video grows a little as it scrolls away (D)
     gsap.to('.hero video', {
       scale: 1.12,
@@ -96,7 +104,6 @@ boot(() => {
         scrollTrigger: { trigger, start: 'top 82%', once: true },
         ...extra,
       });
-    rise('.cards li', '.cards');
     rise('.bandin > *', '.band');
     rise('.intro', '.introsec');
     rise('.lead > *', '.lead');
