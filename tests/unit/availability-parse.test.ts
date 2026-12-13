@@ -47,6 +47,20 @@ describe('what the page accepts from the availability address', () => {
     expect(parsePlaces(body(over))).toEqual({ kind: 'unknown' });
   });
 
+  it('accepts a closed answer with a read time', () => {
+    const closed = { kind: 'closed', readAt: READ_AT };
+    expect(parsePlaces(closed)).toEqual(closed);
+    expect(parsePlaces({ ...closed, extra: 1 })).toEqual(closed);
+  });
+
+  it.each([
+    ['no read time', { kind: 'closed' }],
+    ['a read time that is not a date', { kind: 'closed', readAt: 'later' }],
+    ['a read time that is a number', { kind: 'closed', readAt: 5 }],
+  ])('answers unknown for a closed answer with %s', (_name, input) => {
+    expect(parsePlaces(input)).toEqual({ kind: 'unknown' });
+  });
+
   it('answers unknown for an unknown answer and for junk', () => {
     expect(parsePlaces({ kind: 'unknown' })).toEqual({ kind: 'unknown' });
     expect(parsePlaces(null)).toEqual({ kind: 'unknown' });

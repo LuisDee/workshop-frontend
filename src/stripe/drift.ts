@@ -129,6 +129,18 @@ function linkChangeDrift(
       drift(object, 'automatic_tax', changes.automaticTax, link.automaticTax),
     );
   }
+  if (changes.paymentMethodTypes !== undefined) {
+    lines.push(
+      drift(
+        object,
+        'payment_method_types',
+        changes.paymentMethodTypes.join(','),
+        link.paymentMethodTypes === null
+          ? 'account default'
+          : [...link.paymentMethodTypes].sort().join(','),
+      ),
+    );
+  }
   if (changes.fixLineItem !== undefined) {
     if (link.quantity !== 1) {
       lines.push(drift(object, 'quantity', 1, link.quantity));
@@ -151,6 +163,11 @@ export function driftOf(
     ) ??
     observed.activePrices[0] ??
     observed.priceHoldingKey;
+  const replacingForTerms = actions.some(
+    (a) =>
+      a.kind === 'deactivateLink' &&
+      a.link.termsRequired !== desired.link.termsRequired,
+  );
   const couponRebuilt = actions.some((a) => a.kind === 'deleteCoupon');
   const lines: Drift[] = [];
   for (const action of actions) {
@@ -196,6 +213,7 @@ export function driftOf(
         }
         break;
       case 'createLink':
+        if (replacingForTerms) break;
         lines.push(
           drift(`link ${desired.price.lookupKey}`, 'exists', 'yes', 'missing'),
         );
@@ -209,7 +227,18 @@ export function driftOf(
         );
         break;
       case 'deactivateLink':
-        lines.push(drift(`link ${action.link.id}`, 'active', false, true));
+        if (action.link.termsRequired !== desired.link.termsRequired) {
+          lines.push(
+            drift(
+              `link ${action.link.id}`,
+              'consent_collection.terms_of_service (link will be replaced)',
+              desired.link.termsRequired ? 'required' : 'none',
+              action.link.termsRequired ? 'required' : 'none',
+            ),
+          );
+        } else {
+          lines.push(drift(`link ${action.link.id}`, 'active', false, true));
+        }
         break;
     }
   }

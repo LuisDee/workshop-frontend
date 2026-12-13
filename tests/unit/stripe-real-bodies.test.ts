@@ -53,6 +53,8 @@ describe('the request bodies the real gateway sends', () => {
       inactiveMessage: 'Sold out',
       allowPromotionCodes: true,
       automaticTax: false,
+      termsRequired: true,
+      paymentMethodTypes: ['card', 'cashapp'],
       metadata: { workshop: 'lk' },
     });
     expect(calls).toEqual([
@@ -70,10 +72,30 @@ describe('the request bodies the real gateway sends', () => {
           inactive_message: 'Sold out',
           allow_promotion_codes: true,
           automatic_tax: { enabled: false },
+          consent_collection: { terms_of_service: 'required' },
+          payment_method_types: ['card', 'cashapp'],
           metadata: { workshop: 'lk' },
         },
       ],
     ]);
+  });
+
+  it('sends terms_of_service none when the file does not ask for the waiver', async () => {
+    const { calls, gateway } = setup();
+    await gateway.createLink({
+      priceId: 'price_1',
+      limit: 50,
+      redirectUrl: 'https://site.example/t',
+      inactiveMessage: 'Sold out',
+      allowPromotionCodes: false,
+      automaticTax: false,
+      termsRequired: false,
+      paymentMethodTypes: ['card', 'cashapp'],
+      metadata: {},
+    });
+    expect(calls[0]?.[1]).toMatchObject({
+      consent_collection: { terms_of_service: 'none' },
+    });
   });
 
   it('updates a link with only the fields that changed', async () => {
@@ -87,6 +109,20 @@ describe('the request bodies the real gateway sends', () => {
         { restrictions: { completed_sessions: { limit: 40 } } },
       ],
       ['paymentLinks.update', 'plink_1', { active: false }],
+    ]);
+  });
+
+  it('sends the payment methods on an update, and only when they changed', async () => {
+    const { calls, gateway } = setup();
+    await gateway.updateLink('plink_1', {
+      paymentMethodTypes: ['card', 'cashapp'],
+    });
+    expect(calls).toEqual([
+      [
+        'paymentLinks.update',
+        'plink_1',
+        { payment_method_types: ['card', 'cashapp'] },
+      ],
     ]);
   });
 
@@ -184,6 +220,71 @@ describe('the request bodies the real gateway sends', () => {
       ['promotionCodes.update', 'promo_1', { active: false }],
       ['prices.update', 'price_1', { active: false }],
     ]);
+  });
+
+  it.each([
+    ['required', true],
+    ['none', false],
+    [undefined, false],
+  ])(
+    'reads consent_collection terms_of_service %s as %s',
+    async (terms, expected) => {
+      const link = {
+        id: 'plink_1',
+        active: true,
+        url: 'https://buy.stripe.com/x',
+        line_items: {
+          data: [{ id: 'li_1', price: { id: 'price_1' }, quantity: 1 }],
+        },
+        restrictions: null,
+        after_completion: { type: 'hosted_confirmation' },
+        inactive_message: null,
+        allow_promotion_codes: false,
+        automatic_tax: { enabled: false },
+        consent_collection:
+          terms === undefined ? null : { terms_of_service: terms },
+        metadata: {},
+      };
+      const client = {
+        paymentLinks: {
+          list: () => ({ autoPagingToArray: () => Promise.resolve([link]) }),
+        },
+      } as unknown as StripeClient;
+      const links = await createRealGateway(key, client).listLinks();
+      expect(links.map((l) => l.termsRequired)).toEqual([expected]);
+    },
+  );
+
+  it.each([
+    [
+      ['card', 'cashapp'],
+      ['card', 'cashapp'],
+    ],
+    [null, null],
+  ])('reads payment_method_types %j back as %j', async (sent, expected) => {
+    const link = {
+      id: 'plink_1',
+      active: true,
+      url: 'https://buy.stripe.com/x',
+      line_items: {
+        data: [{ id: 'li_1', price: { id: 'price_1' }, quantity: 1 }],
+      },
+      restrictions: null,
+      after_completion: { type: 'hosted_confirmation' },
+      inactive_message: null,
+      allow_promotion_codes: false,
+      automatic_tax: { enabled: false },
+      consent_collection: null,
+      payment_method_types: sent,
+      metadata: {},
+    };
+    const client = {
+      paymentLinks: {
+        list: () => ({ autoPagingToArray: () => Promise.resolve([link]) }),
+      },
+    } as unknown as StripeClient;
+    const links = await createRealGateway(key, client).listLinks();
+    expect(links.map((l) => l.paymentMethodTypes)).toEqual([expected]);
   });
 
   it('counts every write and no read', async () => {

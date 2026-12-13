@@ -25,6 +25,9 @@ const element = document.querySelector<HTMLElement>(
   '[data-testid="availability"]',
 );
 const url = element?.dataset.availabilityUrl;
+const follow = document.querySelector<HTMLElement>(
+  '[data-testid="sold-out-follow"]',
+);
 
 if (element && url) {
   let read: Read | undefined;
@@ -35,6 +38,7 @@ if (element && url) {
     const line = availabilityLine(read, Date.now());
     element.dataset.state = line.kind;
     element.textContent = availabilityText(line);
+    if (follow) follow.hidden = line.kind !== 'sold-out';
   };
 
   const refresh = async () => {

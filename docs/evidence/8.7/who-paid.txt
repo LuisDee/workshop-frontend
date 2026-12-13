@@ -1,0 +1,38 @@
+Task 8.7 rehearsal 1: who paid. Run 2026-12-13 against the sandbox account acct_1UlmcvDGJ9tJxXeB.
+Key: restricted key from `pass stripe/workshop/sandbox-restricted`, held in one environment variable for one command, never printed.
+No write call was made. Emails are redacted to a***@***. No card data was read.
+
+How it ran: a throwaway node script (not committed) loaded src/stripe/real.ts and src/availability/read.ts through vite, the same way
+scripts/stripe-sync.mjs does, then called gateway.listLinks() and the Stripe SDK's checkout.sessions.list({ payment_link }).
+
+== listLinks, links whose metadata workshop = beginner-heels-2027-01-23 (newest first)
+plink_1Um2VrDGJ9tJxXeBMfvGvPqI active=true  limit=50 count=3
+plink_1Um2VSDGJ9tJxXeBbjUBHWi3 active=false limit=50 count=0
+plink_1Um2V7DGJ9tJxXeBlKlpWgHp active=false limit=50 count=0
+(five older links, all active=false, count=0)
+
+== readPlaces (src/availability/read.ts)
+{"kind":"known","limit":50,"count":3,"left":47,"soldOut":false,"readAt":"2026-12-13T19:18:43.041Z"}
+
+== Checkout sessions of plink_1Um2VrDGJ9tJxXeBMfvGvPqI (7 listed, 3 paid)
+status=complete payment_status=paid created=2026-12-13T18:31:37Z amount_total=6500 usd email=a***@*** name=present customer=null metadata.workshop=beginner-heels-2027-01-23
+status=complete payment_status=paid created=2026-12-13T18:34:25Z amount_total=6500 usd email=a***@*** name=present customer=null metadata.workshop=beginner-heels-2027-01-23
+status=complete payment_status=paid created=2026-12-13T18:38:08Z amount_total=6500 usd email=a***@*** name=present customer=null metadata.workshop=beginner-heels-2027-01-23
+(four more sessions: status=open payment_status=unpaid, no email, no name. They are people who opened the checkout and did not pay.)
+
+== What the paid session carries
+customer_creation=if_required (no Customer object was made, the payer is a guest customer)
+customer_details.name present, customer_details.email present, billing country present, phone absent
+collected_information.individual_name = null (the link does not ask for a name field, the name comes from the card details)
+custom_fields = []
+
+== What the payment itself carries
+GET /v1/payment_intents: pi_3UmHZ3DGJ9tJxXeB0H352sLX, pi_3UmHbWDGJ9tJxXeB01jZLN0B, pi_3UmHf1DGJ9tJxXeB0woAWXBk
+status=succeeded amount=6500 amount_received=6500 usd, metadata={} on all three, receipt_email absent on all three
+So the workshop metadata is on the link and on the Checkout session, and it is NOT on the payment. The Payments list in the
+Dashboard shows payments, so it cannot be filtered by the workshop key.
+
+== What the key could not read (403 more_permissions_required, as designed)
+GET /v1/customers -> Customers Read (customer_read)
+GET /v1/disputes  -> Payment Disputes Read (dispute_read)
+(Dashboard click paths for these are in docs/handover/after-a-sale.md, marked "owner does once".)

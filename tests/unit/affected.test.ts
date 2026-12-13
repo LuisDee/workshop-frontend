@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { GATES } from '../../scripts/gates.mjs';
@@ -138,6 +138,7 @@ test('src/lib reaches mutation-changed and tests reach flake', () => {
 });
 
 const root = path.resolve('.');
+const nodeBin = path.dirname(process.execPath);
 
 function git(cwd: string, ...args: string[]) {
   return execFileSync(
@@ -153,19 +154,19 @@ function gates(
   name: string,
   env: Record<string, string> = {},
 ) {
-  const assignments = Object.entries({ GATES_BASE: 'origin/main', ...env }).map(
-    ([key, value]) => `${key}=${value}`,
-  );
   return execFileSync(
-    'env',
-    [
-      ...assignments,
-      'node',
-      path.join(root, 'scripts', 'gates.mjs'),
-      command,
-      name,
-    ],
-    { cwd, encoding: 'utf8' },
+    process.execPath,
+    [path.join(root, 'scripts', 'gates.mjs'), command, name],
+    {
+      cwd,
+      encoding: 'utf8',
+      env: {
+        PATH: `${nodeBin}:/usr/bin:/bin`,
+        HOME: homedir(),
+        GATES_BASE: 'origin/main',
+        ...env,
+      },
+    },
   ).trim();
 }
 

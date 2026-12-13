@@ -19,6 +19,8 @@ export function desiredFrom(workshop: Workshop, siteUrl: string): Desired {
       inactiveMessage: `Sorry, ${workshop.title} is sold out.`,
       allowPromotionCodes: early !== undefined,
       automaticTax: false,
+      termsRequired: workshop.waiverRequired,
+      paymentMethodTypes: [...new Set(workshop.paymentMethods)].sort(),
       metadata: { [WORKSHOP_METADATA_KEY]: lookupKey },
     },
   };

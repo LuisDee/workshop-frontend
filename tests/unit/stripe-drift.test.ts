@@ -115,6 +115,21 @@ const cases: [string, (fake: FakeStripe) => void, RegExp][] = [
     /link plink_\d+ allow_promotion_codes file=true stripe=false/,
   ],
   [
+    'link waiver switched off',
+    (f) => (theLink(f).termsRequired = false),
+    /link plink_\d+ consent_collection\.terms_of_service \(link will be replaced\) file=required stripe=none/,
+  ],
+  [
+    'link payment methods read back as the account default',
+    (f) => (theLink(f).paymentMethodTypes = null),
+    /link plink_\d+ payment_method_types file=card,cashapp stripe=account default/,
+  ],
+  [
+    'link payment methods with WeChat Pay added',
+    (f) => (theLink(f).paymentMethodTypes = ['card', 'cashapp', 'wechat_pay']),
+    /link plink_\d+ payment_method_types file=card,cashapp stripe=card,cashapp,wechat_pay/,
+  ],
+  [
     'coupon amount',
     (f) => (theCoupon(f).amountOff = 900),
     /coupon \S+ amount_off file=1500 stripe=900/,
