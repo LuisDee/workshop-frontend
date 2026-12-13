@@ -25,6 +25,11 @@ export function fakeCheckout(): AstroIntegration {
           prerender: false,
         });
         injectRoute({
+          pattern: '/offline/availability/[slug]',
+          entrypoint: new URL('./routes/availability.ts', import.meta.url),
+          prerender: false,
+        });
+        injectRoute({
           pattern: '/offline/checkout-control',
           entrypoint: new URL('./routes/control.ts', import.meta.url),
           prerender: false,

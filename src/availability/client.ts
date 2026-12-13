@@ -1,0 +1,56 @@
+import {
+  availabilityLine,
+  availabilityText,
+  staleAt,
+  type Read,
+} from '../lib/availability-line';
+import { UNKNOWN, parsePlaces } from './parse';
+import type { Places } from './types';
+
+const TIMEOUT_MS = 3000;
+
+async function fetchPlaces(url: string): Promise<Places> {
+  try {
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!response.ok) return UNKNOWN;
+    return parsePlaces(await response.json());
+  } catch {
+    return UNKNOWN;
+  }
+}
+
+const element = document.querySelector<HTMLElement>(
+  '[data-testid="availability"]',
+);
+const url = element?.dataset.availabilityUrl;
+
+if (element && url) {
+  let read: Read | undefined;
+  let expiry: ReturnType<typeof setTimeout> | undefined;
+  let latest = 0;
+
+  const render = () => {
+    const line = availabilityLine(read, Date.now());
+    element.dataset.state = line.kind;
+    element.textContent = availabilityText(line);
+  };
+
+  const refresh = async () => {
+    latest += 1;
+    const mine = latest;
+    const requestedAt = Date.now();
+    const places = await fetchPlaces(url);
+    if (mine !== latest) return;
+    read = { places, fetchedAt: requestedAt };
+    render();
+    clearTimeout(expiry);
+    expiry = setTimeout(render, Math.max(0, staleAt(read) - Date.now() + 1));
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') void refresh();
+  });
+  void refresh();
+}

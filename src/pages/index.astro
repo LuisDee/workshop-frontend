@@ -29,6 +29,12 @@ const seo = {
   now: buildClock(SOURCE_DATE_EPOCH, new Date()),
 };
 const head = headTags(seo);
+const buyHref =
+  payments.describe().mode === 'offline'
+    ? await payments.checkoutUrl(workshop.slug)
+    : '#motion-sample';
+const availabilityUrl = payments.availabilityUrl(workshop.slug);
+
 const zone = workshop.start.zone;
 const day = new Intl.DateTimeFormat('en-US', {
   timeZone: zone,
@@ -100,9 +106,16 @@ const early =
   <p>{price(workshop.price)}</p>
   {early && <p>{early}</p>}
   <p>
-    <a data-testid="buy-link" href="#motion-sample">
+    <a data-testid="buy-link" href={buyHref}>
       Buy a ticket
     </a>
+  </p>
+  <p
+    data-testid="availability"
+    data-state="limited"
+    data-availability-url={availabilityUrl}
+  >
+    Limited places
   </p>
   <p>This page is a placeholder while the site is built.</p>
   <Contact />
@@ -122,5 +135,6 @@ const early =
   </section>
   <script>
     import '../motion/index';
+    import '../availability/client';
   </script>
 </Layout>
