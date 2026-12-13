@@ -1,3 +1,7 @@
+---
+summary: Covers the head of `/` (canonical, share tags, Event data), `/og.png`, `/robots.txt` and the sitemap, all derived from the content file.
+---
+
 # Feature: search and sharing
 
 Source: `src/lib/seo.ts`, `src/pages/index.astro`, `src/pages/robots.txt.ts`, `src/seo/integration.ts`. Routes: `/`, `/og.png`, `/robots.txt`, `/sitemap-index.xml`, `/sitemap-0.xml`.
