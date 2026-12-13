@@ -24,12 +24,12 @@ Astro (static output), TypeScript strict, GSAP with Lenis for motion, Stripe Pay
 
 ## Rules for proving work
 
-9. A task is done when `npm run verify` passes on the pull request's head merged with current `origin/main`, the receipt it writes says so, and the evidence the task names exists under `evidence/`. There is no hosted CI: the receipt is the proof, and "it builds" is not.
+9. A task is done when `npm run verify` passes and the evidence the task names exists under `evidence/`. "It builds" is not proof.
 10. Tests assert what a visitor or Stripe can observe. Do not assert internals, and never weaken a test to make it pass. If a test looks wrong, say so and stop.
 11. Drive the real page in a real browser before you claim a visual or motion change works. Use the `verify-workshop` skill once task 2.9 has created it.
 
 12. Phone checks use Playwright's device list on WebKit (`devices['iPhone 17']` and the like), which gives the page the height a phone browser really leaves it. Never type a phone size by hand: `390x844` is the whole screen, and on 2026-12-12 a hero that passed at that size hid the dancers' faces on the owner's phone.
-13. A task that adds or changes something a visitor can see or do adds or updates its file under `.claude/skills/verify-workshop/features/` and runs that journey once. The first three features after the skill was written added none (2026-12-12).
+13. A task that adds or changes something a visitor can see or do adds or updates its file under `.claude/skills/verify-workshop/features/` and runs that journey once. The file starts with a one-line `summary:` in front matter. No shared index is edited. The first three features after the skill was written added none (2026-12-12).
 
 ## What enforces each rule
 
@@ -39,18 +39,18 @@ A rule with nothing in the right-hand column is only text, and text gets skipped
 | --- | --- |
 | 1 Buy control is a plain link | Nothing yet (no page). Planned: JavaScript-off buy test, task 6.7 |
 | 2 Facts live once | Content schema fails the build on a bad file. The `lint` gate fails a price, capacity or ISO date typed in `src/` outside the content files, and the error names the content file. It does not see a price written as plain text in an `.astro` template, arithmetic such as `65 * 100`, or a date built with `new Date(2027, 0, 23)`, and no `.tsx` files exist, so those gaps stay open. Task 5.10 adds a test that finds the same price and date in the structured data as in the content file |
-| 3 Stripe objects only by the sync script | `npm run stripe:verify` (manual, sandbox only, no key in `npm run verify`) |
+| 3 Stripe objects only by the sync script | `npm run stripe:verify` (manual, sandbox only, no key in CI) |
 | 4 No live key on a laptop or preview | Lands with task 2.3 (build fails on a mode mismatch); `npm run doctor` |
-| 5 No secret committed | gitleaks in pre-commit and the `secret-scan` gate of local `npm run verify` |
+| 5 No secret committed | gitleaks in pre-commit and CI |
 | 6 `DESIGN.md` is the contract | Nothing yet (no `DESIGN.md`). Planned: task 3.3 fails the build on a colour or font outside the tokens |
 | 7 Content visible without JavaScript | JavaScript-off test on the sample scene. Every phase 5 section task ends with its own JavaScript-off check (`PLAN.md`), because the sections do not exist yet |
 | 8 Reduced motion and freeze | Tests on the sample scene; scene registry |
-| 9 Done means `npm run verify` passes | `npm run verify` writes a receipt (commit, tree, `origin/main` commit, every gate's exit code) under the git common dir. `board post ... done` is refused without a passing receipt for the head merged with current `origin/main`, and `npm run receipt -- pr <n>` reruns the whole `npm run verify` on the head merged with `origin/main` in a fresh clone and prints that receipt. `tests/unit/receipt.test.ts` |
+| 9 Done means `npm run verify` passes | One gate list drives verify and CI; the fleet board refuses `done` on a pull request with neither green checks nor a passing verify receipt. `npm run verify` writes the receipt (commit, tree, `origin/main` commit, every gate's exit code) under the git common dir, and `npm run receipt -- pr <n>` reruns the whole verify on the head merged with `origin/main` in a fresh clone and prints it. `tests/unit/receipt.test.ts` |
 | 10 Tests assert behaviour | Test lint rules, mutation gate on `src/lib`, `check:checks` seeded faults |
 | 11 Drive the real page | No gate can see a browser session. Rule 13's check forces a feature file that names the journey, and task 7.8 drives every feature once |
 | 12 Phone sizes from the device list | Lint rule on `tests/`, `scripts/`, `lab/`, `.claude/skills/` and `playwright.config.ts`; `check:checks` seeded faults for it, for a removed matrix row, for a project that changes engine and for sideways overflow on Chromium; matrix pin test; `visible-at-load` on every project |
-| 13 Feature file per visible change | `check:features` gate fails a pull request that changes `src/pages` or `src/components` without touching `.claude/skills/verify-workshop/features/`, and the error names that folder |
-| Git: no model or tool credit | `commit-msg` hook locally, and the `check:credit` gate of local `npm run verify` over the pull request's commits, title and body |
+| 13 Feature file per visible change | `check:features` gate fails a pull request that changes `src/pages` or `src/components` without touching `.claude/skills/verify-workshop/features/`, and the error names that folder. The `features-index` gate fails a feature file with no `summary:` line and shows the line to add |
+| Git: no model or tool credit | `commit-msg` hook locally, and the `check:credit` gate in CI over the pull request's commits, title and body |
 
 ## Where to look things up
 

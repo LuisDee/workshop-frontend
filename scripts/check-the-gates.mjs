@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { fanout, limiter } from './lib/fanout.mjs';
+import { fanout, limiter, runSolo } from './lib/fanout.mjs';
 import { loadGateFaults, loadPhoneFaults } from './lib/fault-registry.mjs';
 import { commitAll, git, put, replaceIn } from './lib/gate-seeds.mjs';
 
@@ -120,15 +120,18 @@ const faults = await load();
 const outcome = { failed: false };
 const started = performance.now();
 const limit = limiter(fanout(4));
-await Promise.all(
-  faults.map(async (fault) => {
-    const { status, ok, note } = await limit(() => check(fault));
+await runSolo(
+  faults,
+  (fault) => fault.solo === true,
+  limit,
+  async (fault) => {
+    const { status, ok, note } = await check(fault);
     outcome.failed ||= !ok;
     const suffix = note === '' ? '' : ` (${note})`;
     console.log(
       `${ok ? 'PASS' : 'FAIL'}  ${fault.name}  npm run ${fault.command}  exit ${String(status)}${suffix}`,
     );
-  }),
+  },
 );
 console.log(
   `check-the-gates took ${String(Math.round((performance.now() - started) / 1000))}s`,

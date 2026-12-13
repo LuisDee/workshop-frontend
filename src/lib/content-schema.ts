@@ -136,6 +136,30 @@ export const workshopSchema = z
 
 export type Workshop = z.output<typeof workshopSchema>;
 
+const MAILTO = 'mailto:';
+
+function mailtoProblem(link: string): string | undefined {
+  if (!link.startsWith(MAILTO)) return 'use a mailto: link';
+  if (!z.email().safeParse(link.slice(MAILTO.length)).success) {
+    return 'use a valid email address after mailto:';
+  }
+  return undefined;
+}
+
+const mailto = z.string().check((ctx) => {
+  const message = mailtoProblem(ctx.value);
+  if (message !== undefined) {
+    ctx.issues.push({ code: 'custom', message, input: ctx.value });
+  }
+});
+
+const instagramProfile = z
+  .string()
+  .regex(
+    /^https:\/\/(www\.)?instagram\.com\/[A-Za-z0-9._]+$/,
+    'use an https://www.instagram.com/<profile> link with no query, fragment or trailing slash',
+  );
+
 export const siteSchema = z.strictObject({
   name: text,
   url: z
@@ -146,12 +170,19 @@ export const siteSchema = z.strictObject({
     ),
   themeColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'use a #rrggbb colour'),
   contact: z.strictObject({
-    email: z.string().regex(/^mailto:[^\s@]+@[^\s@]+$/, 'use a mailto: link'),
+    email: mailto,
+    emailIsPlaceholder: z.boolean(),
+    emailLabel: text,
     whatsapp: z.url({ protocol: /^https$/, hostname: /^wa\.me$/ }),
-    instagram: z.url({
-      protocol: /^https$/,
-      hostname: /^(www\.)?instagram\.com$/,
-    }),
+    hosts: z
+      .array(
+        z.strictObject({
+          name: text,
+          label: text,
+          instagram: instagramProfile,
+        }),
+      )
+      .min(1),
   }),
 });
 

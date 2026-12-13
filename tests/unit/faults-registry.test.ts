@@ -61,6 +61,13 @@ test.each(REQUIRED_CHECKS)(
   },
 );
 
+test('the lighthouse gate fault runs alone, so its baseline is not timed beside other runs', async () => {
+  const faults = await loadGateFaults();
+  const lighthouse = faults.filter((fault) => fault.command === 'lighthouse');
+  expect(lighthouse.length).toBeGreaterThan(0);
+  expect(lighthouse.every((fault) => fault.solo === true)).toBe(true);
+});
+
 test.each(REQUIRED_PHONES)(
   'the phone gate fault "%s" stays in the phone faults',
   async (name) => {

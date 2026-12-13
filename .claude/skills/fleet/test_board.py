@@ -13,7 +13,7 @@ class BoardTest(unittest.TestCase):
         env = dict(os.environ, BOARD_DIR=self.dir, BOARD_AS=who)
         return subprocess.run([BOARD, *args], input=stdin, capture_output=True, text=True, env=env)
 
-    def done_with_fake_gh(self, view, receipt="pass", assignment=None, text="https://github.com/o/r/pull/23"):
+    def done_with_fake_gh(self, view, receipt="pass", assignment=None, text="https://github.com/o/r/pull/23", checks=1):
         fake = tempfile.mkdtemp()
         self.gh_log = os.path.join(fake, "gh.log")
         with open(os.path.join(fake, "gh"), "w") as f:
@@ -21,6 +21,7 @@ class BoardTest(unittest.TestCase):
 echo "$@" >> {self.gh_log}
 case "$1 $2" in
   "pr view") echo '{json.dumps(view)}' ;;
+  "pr checks") exit {checks} ;;
   *) exit 99 ;;
 esac
 """)
@@ -65,10 +66,21 @@ if ({json.dumps(receipt)} !== 'pass') {{ console.log({json.dumps(receipt)}); pro
         self.assertEqual(self.done_with_fake_gh(self.OK_VIEW).returncode, 0)
         self.assertEqual(open(self.receipt_args).read(), "check --head abc123def456")
 
-    def test_done_no_longer_asks_the_forge_about_checks_or_how_far_main_moved(self):
+    def test_done_never_asks_the_forge_how_far_main_moved(self):
         self.done_with_fake_gh(self.OK_VIEW)
         for line in open(self.gh_log).read().splitlines():
-            self.assertTrue(line.startswith("pr view"), line)
+            self.assertTrue(line.startswith(("pr view", "pr checks")), line)
+
+    def test_green_checks_are_enough_and_the_receipt_is_not_consulted(self):
+        out = self.done_with_fake_gh(self.OK_VIEW, receipt="REFUSED: no receipt", checks=0)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertFalse(os.path.exists(self.receipt_args))
+
+    def test_red_checks_and_a_refused_receipt_name_both_in_the_refusal(self):
+        out = self.done_with_fake_gh(self.OK_VIEW, receipt="REFUSED: no receipt")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("not green", out.stderr)
+        self.assertIn("no receipt", out.stderr)
 
     def test_done_is_refused_when_the_receipt_check_cannot_run(self):
         out = self.done_with_fake_gh(self.OK_VIEW, receipt=None)

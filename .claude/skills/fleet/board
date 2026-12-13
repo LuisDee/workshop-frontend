@@ -89,15 +89,18 @@ def not_reviewable(url):
         return f"gh gave no head commit for {url}, so the receipt cannot be matched to it.", False
     if waives_verify():
         return None, True
+    if subprocess.run(["gh", "pr", "checks", url], capture_output=True, text=True, timeout=60).returncode == 0:
+        return None, False
+    checks = f"Checks on {url} are not green (`gh pr checks {url} --watch`), and"
     if not os.path.exists(os.path.join("scripts", "receipt.mjs")):
-        return "scripts/receipt.mjs is not in this checkout, so no receipt can be checked. Rebase onto origin/main.", False
+        return f"{checks} scripts/receipt.mjs is not in this checkout, so no receipt can be checked. Rebase onto origin/main.", False
     try:
         check = subprocess.run(["node", "scripts/receipt.mjs", "check", "--head", view["headRefOid"]],
                                capture_output=True, text=True, timeout=300)
     except (OSError, subprocess.TimeoutExpired) as err:
-        return f"The receipt check could not run ({err}).", False
+        return f"{checks} the receipt check could not run ({err}).", False
     if check.returncode:
-        return " ".join((check.stdout + check.stderr).split()) or "The receipt check failed.", False
+        return f"{checks} no passing receipt: " + (" ".join((check.stdout + check.stderr).split()) or "the receipt check failed."), False
     return None, False
 
 

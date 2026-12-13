@@ -30,7 +30,7 @@ export const PHONE_FAULTS_DIR = path.join(faultsDir, 'phones');
  * @typedef {{ kind: 'script'; name: string; script: string; args: string[]; message?: string; env?: Record<string, string>; exit: number; says?: string }} ScriptFault
  * @typedef {{ kind: 'hook'; name: string; message: string; exit: number }} HookFault
  * @typedef {MutationFault | CommandFault | SyncFault | TypeFault | FormatFault | LintFault | RuleFault | ScriptFault | HookFault} CheckFault
- * @typedef {{ name: string; command: string; env?: Record<string, string>; git?: boolean; clean?: (dir: string) => Promise<void> } & (
+ * @typedef {{ name: string; command: string; env?: Record<string, string>; git?: boolean; solo?: true; clean?: (dir: string) => Promise<void> } & (
  *   | { file: string; content: string; edit?: undefined; seed?: undefined }
  *   | { file: string; content?: undefined; edit: Edit; seed?: undefined }
  *   | { file?: undefined; content?: undefined; edit?: undefined; seed: (dir: string) => Promise<void> }
@@ -158,6 +158,9 @@ export function checkGateFault(entry) {
   const fault = /** @type {Record<string, unknown>} */ (entry);
   for (const field of ['name', 'command']) {
     if (!hasType(fault[field], 'string')) throw new Error(`it has no ${field}`);
+  }
+  if (fault.solo !== undefined && fault.solo !== true) {
+    throw new Error('solo is true or absent');
   }
   if (fault.seed !== undefined) {
     if (typeof fault.seed !== 'function') {

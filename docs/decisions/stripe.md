@@ -87,9 +87,8 @@ Every URL below was fetched today. The signed-in Stripe server was used read-onl
   https://docs.stripe.com/testing
 - **Confirmed.** Use a different card per independent end-to-end scenario, because card state carries across tests.
   https://docs.stripe.com/testing
-- **Unconfirmed.** Whether a Playwright run is actually blocked, and by what. Stripe says automation is blocked but
-  gives no mechanism. Task 6.8 must try it once, by hand-reviewed run, and record the result before the plan
-  depends on it. Our fake checkout (6.2) stays the only automated path until then.
+- **Observed (tasks 6.9 and 6.8, sandbox).** Playwright was not blocked. 6.8 paid with all three test cards in
+  80 of 80 runs. See `docs/decisions/sandbox-buy.md`. Live mode is not tried.
 
 ## 6. Tax and receipts for a USD seller
 

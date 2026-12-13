@@ -1,5 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
+import Contact from '../components/Contact.astro';
 import Layout from '../layouts/Layout.astro';
 import { assertUniqueSlugs } from '../lib/content-schema';
 import { formatPrice } from '../lib/price';
@@ -81,6 +82,7 @@ const early = earlyBird
     </a>
   </p>
   <p>This page is a placeholder while the site is built.</p>
+  <Contact />
   <section
     id="motion-sample"
     class="sample"

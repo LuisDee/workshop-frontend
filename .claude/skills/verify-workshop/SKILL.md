@@ -99,4 +99,4 @@ if curl -sf "http://127.0.0.1:$PORT/" > /dev/null; then echo "port $PORT STILL B
 
 ## Feature map
 
-`.claude/skills/verify-workshop/features/README.md` indexes one file per feature. Each has the four sections `Sub-features`, `How to get to it (user POV)`, `Driving it with <harness>`, `Gotchas`. Open the file for what you changed, run its journey, and name its evidence in your report. A change a visitor can see or do adds or updates its feature file (AGENTS.md rule 13).
+There is one file per feature under `.claude/skills/verify-workshop/features/`. Run `npm run features:index` to list them with their summaries. Each has the four sections `Sub-features`, `How to get to it (user POV)`, `Driving it with <harness>`, `Gotchas`. Open the file for what you changed, run its journey, and name its evidence in your report. A change a visitor can see or do adds or updates its own feature file, which starts with a `summary:` line, and edits no shared index. The `features-index` gate fails a file without one (AGENTS.md rule 13).

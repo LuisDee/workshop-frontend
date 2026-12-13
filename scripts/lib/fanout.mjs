@@ -39,3 +39,25 @@ export function limiter(limit) {
     }
   };
 }
+
+/**
+ * @template T, R
+ * @param {T[]} items
+ * @param {(item: T) => boolean} isSolo
+ * @param {ReturnType<typeof limiter>} limit
+ * @param {(item: T) => Promise<R>} task
+ * @returns {Promise<R[]>}
+ */
+export async function runSolo(items, isSolo, limit, task) {
+  /** @type {Map<T, R>} */
+  const done = new Map();
+  await Promise.all(
+    items
+      .filter((item) => !isSolo(item))
+      .map(async (item) => {
+        done.set(item, await limit(() => task(item)));
+      }),
+  );
+  for (const item of items.filter(isSolo)) done.set(item, await task(item));
+  return items.map((item) => /** @type {R} */ (done.get(item)));
+}
