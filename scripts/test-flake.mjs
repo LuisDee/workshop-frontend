@@ -31,7 +31,12 @@ function changedTestFiles() {
     ...git(['ls-files', '--others', '--exclude-standard']),
   ]);
   return [...names]
-    .filter((name) => TEST_FILE.test(name) && existsSync(name))
+    .filter(
+      (name) =>
+        TEST_FILE.test(name) &&
+        !name.startsWith('tests/contract/') &&
+        existsSync(name),
+    )
     .sort();
 }
 
