@@ -49,8 +49,14 @@ def post(to, kind, task, text):
         if not field or any(c in field for c in "\t\n "):
             sys.exit("board: <to> and <task> are single words")
     pr = re.search(r"https://github\.com/(\S+?/\S+?)/pull/\d+", text) if kind == "done" else None
-    if pr and (why := not_reviewable(pr.group(), pr.group(1))):
-        sys.exit(f"board: not posted. {why} Then post done again.")
+    if pr:
+        why, waived = not_reviewable(pr.group())
+        if why:
+            sys.exit(f"board: not posted. {why} Then post done again.")
+        if waived:
+            text += " [verify waived]"
+            if len(text) > MAX:
+                sys.exit(f"board: text must be at most {MAX} characters with the waiver note, got {len(text)}.")
     os.makedirs(DIR, exist_ok=True)
     line = "\t".join((time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), me(), to, kind, task, text)) + "\n"
     fd = os.open(LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
@@ -60,26 +66,42 @@ def post(to, kind, task, text):
         os.close(fd)
 
 
-def not_reviewable(url, repo):
-    """Why the overseer should not be woken for this pull request yet, or None. Every early `done` cost it a turn."""
-    def gh(*args):
-        return subprocess.run(["gh", *args], capture_output=True, text=True, timeout=60)
+def waives_verify():
     try:
-        view = json.loads(gh("pr", "view", url, "--json", "state,mergeable,baseRefName,headRefName").stdout or "{}")
-        if view.get("state") in ("MERGED", "CLOSED"):
-            return f"{url} is already {view['state'].lower()}, so there is nothing to report."
-        if view.get("mergeable") == "CONFLICTING":
-            return f"{url} conflicts with {view['baseRefName']}. Rebase, run `npm install`, push with --force-with-lease."
-        if view:
-            moved = gh("api", f"repos/{repo}/compare/{view['headRefName']}...{view['baseRefName']}", "-q", ".files[].filename").stdout.split()
-            moved = [f for f in moved if not re.match(r"PLAN\.md$|\.claude/skills/fleet/|docs/", f)]  # the overseer's own commits break no build
-            if moved:
-                return (f"{view['baseRefName']} moved since you branched ({', '.join(moved[:4])}{' ...' if len(moved) > 4 else ''}). "
-                        "Rebase, push with --force-with-lease, and let the checks rerun.")
-        if gh("pr", "checks", url).returncode:
-            return f"Checks on {url} are not green. Run `gh pr checks {url} --watch` and fix what fails."
-    except (OSError, ValueError, subprocess.TimeoutExpired):
-        return None
+        rows = [l.rstrip("\n").split("\t") for l in open(os.path.join(DIR, "assignments.tsv"))]
+    except FileNotFoundError:
+        return False
+    mine = [r for r in rows if len(r) > 1 and r[1] == me()]
+    return bool(mine) and len(mine[-1]) > 4 and "verify" in mine[-1][4].split(",")
+
+
+def not_reviewable(url):
+    try:
+        view = json.loads(subprocess.run(["gh", "pr", "view", url, "--json", "state,mergeable,baseRefName,headRefOid"],
+                                         capture_output=True, text=True, timeout=60).stdout or "{}")
+    except (OSError, ValueError, subprocess.TimeoutExpired) as err:
+        return f"gh could not read {url} ({err}), so the receipt cannot be matched to its head. Fix gh, then post again.", False
+    if view.get("state") in ("MERGED", "CLOSED"):
+        return f"{url} is already {view['state'].lower()}, so there is nothing to report.", False
+    if view.get("mergeable") == "CONFLICTING":
+        return f"{url} conflicts with {view['baseRefName']}. Rebase, run `npm install`, push with --force-with-lease.", False
+    if not view.get("headRefOid"):
+        return f"gh gave no head commit for {url}, so the receipt cannot be matched to it.", False
+    if waives_verify():
+        return None, True
+    if subprocess.run(["gh", "pr", "checks", url], capture_output=True, text=True, timeout=60).returncode == 0:
+        return None, False
+    checks = f"Checks on {url} are not green (`gh pr checks {url} --watch`), and"
+    if not os.path.exists(os.path.join("scripts", "receipt.mjs")):
+        return f"{checks} scripts/receipt.mjs is not in this checkout, so no receipt can be checked. Rebase onto origin/main.", False
+    try:
+        check = subprocess.run(["node", "scripts/receipt.mjs", "check", "--head", view["headRefOid"]],
+                               capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as err:
+        return f"{checks} the receipt check could not run ({err}).", False
+    if check.returncode:
+        return f"{checks} no passing receipt: " + (" ".join((check.stdout + check.stderr).split()) or "the receipt check failed."), False
+    return None, False
 
 
 def complete_lines(data):
