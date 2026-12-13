@@ -1,6 +1,9 @@
 name: Flake audit
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [task/7.5-flake-audit]
 
 permissions:
   contents: read
