@@ -27,6 +27,6 @@ Evidence: `evidence/6.7/drive.json` and four small screenshots.
 
 ## Gotchas
 
-- `evidence/6.7/drive.json` has `ok:false` for its console check only. The 404 on desktop is a resource of the thanks page, and WebKit refuses the inline style of the checkout page under its CSP. Both come from earlier tasks. Every other step passed.
+- `evidence/6.7/drive.json` has `ok:false` for one check only: the iPhone 17 console check. WebKit logs a `style-src` refusal on every page, `/` included (see `status-pages.md`), and again on the checkout page under its own policy. Desktop has no console error. Every other step passed on both engines, including `Sold out` after the last place.
 - After the last place sells the endpoint answers known with `soldOut` true (it also finds a full inactive link), and the page says `Sold out`. The endpoint caches for 30 seconds, so a reload within that window can still show the older count.
 - Never Read a full-size screenshot. Ask a subagent to describe a copy scaled to 1000 px.

@@ -2,9 +2,9 @@
   "ok": false,
   "results": [
     {
-      "name": "desktop limited at load",
+      "name": "desktop limited or count at load",
       "ok": true,
-      "text": "Limited places"
+      "text": "50 places left"
     },
     {
       "name": "desktop one place left",
@@ -14,25 +14,23 @@
     {
       "name": "desktop paid",
       "ok": true,
-      "landed": "http://localhost:4377/thanks/?session_id=cs_test_1",
+      "landed": "http://localhost:4398/thanks/?session_id=cs_test_1",
       "charges": 1
     },
     {
       "name": "desktop after the last place",
       "ok": true,
-      "line": "Limited places",
+      "line": "Sold out",
       "screen": "sold-out"
     },
     {
       "name": "desktop no errors",
-      "ok": false,
-      "errors": [
-        "Failed to load resource: the server responded with a status of 404 (Not Found)"
-      ],
+      "ok": true,
+      "errors": [],
       "external": []
     },
     {
-      "name": "iphone-17 limited at load",
+      "name": "iphone-17 limited or count at load",
       "ok": true,
       "text": "50 places left"
     },
@@ -44,13 +42,13 @@
     {
       "name": "iphone-17 paid",
       "ok": true,
-      "landed": "http://localhost:4377/thanks/?session_id=cs_test_1",
+      "landed": "http://localhost:4398/thanks/?session_id=cs_test_1",
       "charges": 1
     },
     {
       "name": "iphone-17 after the last place",
       "ok": true,
-      "line": "Limited places",
+      "line": "Sold out",
       "screen": "sold-out"
     },
     {
@@ -58,7 +56,6 @@
       "ok": false,
       "errors": [
         "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
-        "Failed to load resource: the server responded with a status of 404 (Not Found)",
         "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' appears in neither the style-src directive nor the default-src directive of the Content Security Policy."
       ],
       "external": []
