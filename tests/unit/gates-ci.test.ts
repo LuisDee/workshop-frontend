@@ -12,7 +12,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { GATES, GATES_DIR, hasWork } from '../../scripts/gates.mjs';
+import { GATES, GATES_DIR, PR_GATES, hasWork } from '../../scripts/gates.mjs';
 import { loadRegistry } from '../../scripts/lib/registry.mjs';
 
 const MATRIX_RUN = 'npm run ${{ matrix.script }}';
@@ -48,7 +48,10 @@ function drift(workflow: string, gateScripts: readonly string[]) {
   };
 }
 
-const MATRIX_COMMAND = 'node scripts/gates.mjs sized-matrix';
+const MATRIX_COMMANDS = {
+  matrix: 'node scripts/gates.mjs matrix',
+  nightly: 'node scripts/gates.mjs nightly-matrix',
+};
 
 function buildsMatrixFromManifest(workflow: string) {
   const { jobs } = parse(workflow) as {
@@ -61,10 +64,13 @@ function buildsMatrixFromManifest(workflow: string) {
     >;
   };
   const gates = jobs.gates;
-  const step = gates?.steps?.find((candidate) => candidate.id === 'matrix');
+  const runOf = (id: string) =>
+    gates?.steps?.find((candidate) => candidate.id === id)?.run ?? '';
   return (
-    gates?.outputs?.matrix === '${{ steps.matrix.outputs.matrix }}' &&
-    (step?.run ?? '').includes(`$(${MATRIX_COMMAND})`)
+    gates?.outputs?.matrix ===
+      '${{ steps.nightly.outputs.matrix || steps.matrix.outputs.matrix }}' &&
+    runOf('matrix').includes(`$(${MATRIX_COMMANDS.matrix})`) &&
+    runOf('nightly').includes(`$(${MATRIX_COMMANDS.nightly})`)
   );
 }
 
@@ -94,7 +100,7 @@ test('CI builds the matrix by running the manifest', () => {
     ['scripts/gates.mjs', 'matrix'],
     { encoding: 'utf8', env: gatesEnv() },
   );
-  expect(JSON.parse(printed)).toEqual({ include: GATES });
+  expect(JSON.parse(printed)).toEqual({ include: PR_GATES });
 });
 
 test('the gates job builds the site before it sizes the flake gate', () => {
@@ -150,7 +156,7 @@ test('fails when the matrix is typed into the workflow', () => {
 jobs:
   gates:
     outputs:
-      matrix: \${{ steps.matrix.outputs.matrix }}
+      matrix: \${{ steps.nightly.outputs.matrix || steps.matrix.outputs.matrix }}
     steps:
       - id: matrix
         run: echo 'matrix={"include":[{"name":"lint","script":"lint"}]}' >> "$GITHUB_OUTPUT"
