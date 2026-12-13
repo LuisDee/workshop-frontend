@@ -223,7 +223,11 @@ export default defineConfig(
     },
   },
   {
-    files: ['scripts/**/*.{js,mjs,ts}', 'lab/**/*.{js,mjs,ts}'],
+    files: [
+      'scripts/**/*.{js,mjs,ts}',
+      'lab/**/*.{js,mjs,ts}',
+      'playwright.config.ts',
+    ],
     rules: {
       'no-restricted-syntax': ['error', ...phoneSizeRestrictedSyntax],
     },

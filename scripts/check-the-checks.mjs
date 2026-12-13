@@ -65,6 +65,15 @@ const MUTATION_FAULTS = [
     command: 'test:e2e',
   },
   {
+    name: 'phone size: typed viewport in playwright.config.ts',
+    file: 'playwright.config.ts',
+    edit: {
+      from: "{ name: 'sandbox', testDir: 'tests/sandbox' },",
+      to: "{ name: 'sandbox', testDir: 'tests/sandbox' },\n    { name: 'typed', testDir: 'tests/e2e', use: { viewport: { width: 375, height: 667 } } },",
+    },
+    command: 'lint',
+  },
+  {
     name: 'schema tests lose their assertions',
     file: 'tests/unit/content-schema.test.ts',
     content:
@@ -193,7 +202,14 @@ const propTest = (body) =>
     "import { fc, test } from '@fast-check/vitest';\nimport { expect } from 'vitest';",
   );
 
-/** @type {{ name: string; file: string; content: string; rules: string[] }[]} */
+/**
+ * @typedef {{ name: string; file: string; rules: string[] } & (
+ *   | { content: string; edit?: undefined }
+ *   | { content?: undefined; edit: { from: string; to: string } }
+ * )} RuleFault
+ */
+
+/** @type {RuleFault[]} */
 const RULE_FAULTS = [
   {
     name: 'vitest: env read in a unit test',
@@ -330,6 +346,15 @@ const RULE_FAULTS = [
     content: pw(
       "test.use({ viewport: { width: 390, height: 844 } });\n\ntest('seeded', async ({ page }) => {\n  await page.goto('/');\n  await expect(page).toHaveTitle('Workshop');\n});",
     ),
+    rules: ['no-restricted-syntax'],
+  },
+  {
+    name: 'phone size: typed viewport in playwright.config.ts',
+    file: 'playwright.config.ts',
+    edit: {
+      from: "{ name: 'sandbox', testDir: 'tests/sandbox' },",
+      to: "{ name: 'sandbox', testDir: 'tests/sandbox' },\n    { name: 'typed', testDir: 'tests/e2e', use: { viewport: { width: 375, height: 667 } } },",
+    },
     rules: ['no-restricted-syntax'],
   },
   {
@@ -582,6 +607,19 @@ async function seed(dir, file, content, append = false) {
   await writeFile(target, before + content);
 }
 
+/** @param {string} dir @param {RuleFault | (typeof LINT_FAULTS)[number]} fault */
+async function seedLint(dir, fault) {
+  if (fault.edit === undefined) {
+    return seed(dir, fault.file, fault.content, 'append' in fault);
+  }
+  const target = path.join(dir, fault.file);
+  const original = await readFile(target, 'utf8');
+  if (!original.includes(fault.edit.from)) {
+    throw new Error(`edit target not found in ${fault.file}`);
+  }
+  await writeFile(target, original.replace(fault.edit.from, fault.edit.to));
+}
+
 const LINT_COMMAND = 'eslint --max-warnings 0 .';
 
 /** @type {(text: string) => { scripts: Record<string, string | undefined> }} */
@@ -649,9 +687,7 @@ async function lintRows(dir, faults) {
 async function sharedRows() {
   const { dir } = await makeCopy();
   const lintFaults = [...LINT_FAULTS, ...RULE_FAULTS];
-  for (const fault of lintFaults) {
-    await seed(dir, fault.file, fault.content, 'append' in fault);
-  }
+  for (const fault of lintFaults) await seedLint(dir, fault);
   await seed(dir, FORMAT_FAULT.file, FORMAT_FAULT.content);
   await seed(dir, TYPE_FAULT.file, TYPE_FAULT.content);
 
@@ -742,20 +778,28 @@ process.on('SIGTERM', () => {
   die(143);
 });
 
+// `node scripts/check-the-checks.mjs <text>` runs only the faults whose name contains <text>.
+const only = process.argv[2] ?? '';
+/** @param {{ name: string }} fault */
+const wanted = ({ name }) => name.includes(only);
+const sharedNames = [...LINT_FAULTS, TYPE_FAULT, FORMAT_FAULT, ...RULE_FAULTS];
+
 let failed = false;
 try {
   await sweepStale();
   const [shared, ...mutation] = await Promise.all([
-    sharedRows(),
-    ...MUTATION_FAULTS.map(mutationRow),
+    sharedNames.some(wanted) ? sharedRows() : [],
+    ...MUTATION_FAULTS.map((fault) =>
+      wanted(fault) ? mutationRow(fault) : [],
+    ),
   ]);
   const lintCount = LINT_FAULTS.length;
   const order = [
     ...shared.slice(0, lintCount + 2),
-    ...mutation,
+    ...mutation.flat(),
     ...shared.slice(lintCount + 2),
   ];
-  for (const { name, ok, text } of order) {
+  for (const { name, ok, text } of order.filter(wanted)) {
     failed ||= !ok;
     console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  ${text}`);
   }
