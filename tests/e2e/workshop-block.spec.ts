@@ -1,6 +1,19 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
+import { IPHONES, slugOf } from '../../scripts/phones.mjs';
 import { test, expect } from './fixtures';
+
+const RUNS_ON = ['offline-desktop', `phone-${slugOf('iPhone 17')}`];
+if (!IPHONES.includes('iPhone 17')) {
+  throw new Error('the phone matrix has no iPhone 17');
+}
+
+test.beforeEach(({}, info) => {
+  test.skip(
+    !RUNS_ON.includes(info.project.name),
+    'the workshop block journeys run on the desktop and one WebKit phone only',
+  );
+});
 
 interface WorkshopFile {
   title: string;
