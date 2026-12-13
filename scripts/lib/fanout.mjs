@@ -41,8 +41,6 @@ export function limiter(limit) {
 }
 
 /**
- * Run every task through the limiter, then run the solo ones one at a time
- * once nothing else is running. Results come back in the order of the items.
  * @template T, R
  * @param {T[]} items
  * @param {(item: T) => boolean} isSolo

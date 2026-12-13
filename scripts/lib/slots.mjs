@@ -114,8 +114,6 @@ function peek(port) {
  */
 
 /**
- * The folder that holds the waiting tickets. It is keyed by the slot ports, so
- * runs that share a slot share a queue and nothing else does.
  * @param {number[]} ports
  * @returns {string}
  */
@@ -125,10 +123,8 @@ export function queueDir(ports) {
 }
 
 /**
- * Join the queue. The ticket names a loopback port that this process listens
- * on, so the kernel closes it when the process dies and the ticket goes stale.
  * @param {string} dir
- * @returns {Promise<Place | null>} null when the folder cannot be written
+ * @returns {Promise<Place | null>}
  */
 async function takePlace(dir) {
   const id = randomBytes(6).toString('hex');
@@ -166,7 +162,7 @@ async function takePlace(dir) {
 
 /**
  * @param {Ticket} ticket
- * @returns {Promise<boolean>} false when nothing answers with the ticket's id
+ * @returns {Promise<boolean>}
  */
 function isLive(ticket) {
   return new Promise((resolve) => {
@@ -189,7 +185,6 @@ function isLive(ticket) {
 }
 
 /**
- * Count the live tickets older than this one and delete the dead ones.
  * @param {Place} place
  * @returns {Promise<number>}
  */
@@ -231,7 +226,6 @@ async function readTicket(file, name) {
 /**
  * Take one of the machine-wide slots. Each slot is a loopback port: the kernel
  * frees it when its holder dies, so a killed run never leaves a stale slot.
- * Waiters line up by ticket, and only the oldest ones try the port.
  * @param {AcquireOptions} [options]
  * @returns {Promise<Slot>}
  */
