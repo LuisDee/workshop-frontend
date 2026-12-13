@@ -27,6 +27,10 @@ export interface SiteCopy {
   read: (name: string) => string;
 }
 
+export function linkNodeModules(dir: string) {
+  symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'));
+}
+
 export function buildCopy(options: {
   env?: Record<string, string>;
   edit?: (dir: string) => void;
@@ -35,7 +39,7 @@ export function buildCopy(options: {
   for (const name of COPIED) {
     cpSync(path.join(root, name), path.join(dir, name), { recursive: true });
   }
-  symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'));
+  linkNodeModules(dir);
   options.edit?.(dir);
   const result = spawnSync('npm', ['run', 'build'], {
     cwd: dir,
