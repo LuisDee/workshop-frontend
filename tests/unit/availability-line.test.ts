@@ -1,0 +1,122 @@
+import { fc, test } from '@fast-check/vitest';
+import { describe, expect, it } from 'vitest';
+import {
+  FRESH_MS,
+  availabilityLine,
+  availabilityText,
+} from '../../src/lib/availability-line';
+
+const NOW = 1_000_000;
+
+const known = (limit: number, count: number, fetchedAt = NOW) => ({
+  places: { kind: 'known' as const, limit, count },
+  fetchedAt,
+});
+
+describe('what the page may promise (docs/decisions/capacity.md)', () => {
+  it('says limited places when there is no read', () => {
+    expect(availabilityLine(undefined, NOW)).toEqual({ kind: 'limited' });
+  });
+
+  it('says limited places when the read was unknown', () => {
+    expect(
+      availabilityLine({ places: { kind: 'unknown' }, fetchedAt: NOW }, NOW),
+    ).toEqual({ kind: 'limited' });
+  });
+
+  it('shows the places left from a fresh known read', () => {
+    expect(availabilityLine(known(20, 14), NOW)).toEqual({
+      kind: 'left',
+      left: 6,
+    });
+  });
+
+  it('says sold out only when a fresh known read has count at the limit', () => {
+    expect(availabilityLine(known(20, 20), NOW)).toEqual({ kind: 'sold-out' });
+    expect(availabilityLine(known(20, 25), NOW)).toEqual({ kind: 'sold-out' });
+    expect(availabilityLine(known(20, 19), NOW)).toEqual({
+      kind: 'left',
+      left: 1,
+    });
+  });
+
+  it('a read exactly 30 seconds old is still fresh and one millisecond more is not', () => {
+    expect(FRESH_MS).toBe(30_000);
+    expect(availabilityLine(known(20, 14, NOW - 30_000), NOW).kind).toBe(
+      'left',
+    );
+    expect(availabilityLine(known(20, 14, NOW - 30_001), NOW)).toEqual({
+      kind: 'limited',
+    });
+  });
+
+  it('a stale read never says sold out', () => {
+    expect(availabilityLine(known(20, 20, NOW - 30_001), NOW)).toEqual({
+      kind: 'limited',
+    });
+  });
+
+  it('a read stamped in the future is not trusted', () => {
+    expect(availabilityLine(known(20, 14, NOW + 1), NOW)).toEqual({
+      kind: 'limited',
+    });
+  });
+});
+
+describe('the words the visitor reads', () => {
+  it('each line has its text', () => {
+    expect(availabilityText({ kind: 'limited' })).toBe('Limited places');
+    expect(availabilityText({ kind: 'left', left: 6 })).toBe('6 places left');
+    expect(availabilityText({ kind: 'left', left: 1 })).toBe('1 place left');
+    expect(availabilityText({ kind: 'sold-out' })).toBe('Sold out');
+  });
+});
+
+const places = fc.integer({ min: 1, max: 5000 });
+const sold = fc.integer({ min: 0, max: 5000 });
+const freshAges = fc.integer({ min: 0, max: FRESH_MS });
+const staleAges = fc.oneof(
+  fc.integer({ min: FRESH_MS + 1, max: 10 ** 9 }),
+  fc.integer({ min: -(10 ** 9), max: -1 }),
+);
+
+describe('properties', () => {
+  test.prop([places, sold, freshAges])(
+    'a fresh known read with places left shows limit minus count',
+    (left, count, age) => {
+      expect(
+        availabilityLine(known(count + left, count, NOW - age), NOW),
+      ).toEqual({ kind: 'left', left });
+    },
+  );
+
+  test.prop([places, sold, freshAges])(
+    'a fresh known read at or over the limit says sold out',
+    (limit, extra, age) => {
+      expect(
+        availabilityLine(known(limit, limit + extra, NOW - age), NOW),
+      ).toEqual({ kind: 'sold-out' });
+    },
+  );
+
+  test.prop([places, sold, staleAges])(
+    'a stale or future read is limited places whatever the count',
+    (limit, count, age) => {
+      expect(availabilityLine(known(limit, count, NOW - age), NOW)).toEqual({
+        kind: 'limited',
+      });
+    },
+  );
+
+  test.prop([fc.integer({ min: -(10 ** 9), max: 10 ** 9 })])(
+    'an unknown read is limited places at any age',
+    (age) => {
+      expect(
+        availabilityLine(
+          { places: { kind: 'unknown' }, fetchedAt: NOW - age },
+          NOW,
+        ),
+      ).toEqual({ kind: 'limited' });
+    },
+  );
+});
