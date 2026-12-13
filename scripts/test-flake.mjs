@@ -1,9 +1,12 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import process from 'node:process';
-import { BASE, TEST_FILE } from './gates.mjs';
-
-const RUNS = 20;
+import { BASE } from './gates.mjs';
+import {
+  changedTestFiles,
+  RUNS,
+  shardFromEnv,
+  shardOfFiles,
+} from './lib/flake.mjs';
 
 /** @param {string[]} args */
 function run(args) {
@@ -14,31 +17,20 @@ function run(args) {
   });
 }
 
-/** @param {string[]} args */
-function git(args) {
-  const result = run(['git', ...args]);
-  if (result.status !== 0) {
-    console.error(`git ${args.join(' ')} failed\n${result.stderr}`);
-    process.exit(2);
-  }
-  return result.stdout.split('\n').filter((line) => line !== '');
-}
+const { GATE_SHARD } = process.env;
 
-function changedTestFiles() {
-  const names = new Set([
-    ...git(['diff', '--name-only', `${BASE}...HEAD`]),
-    ...git(['diff', '--name-only', 'HEAD']),
-    ...git(['ls-files', '--others', '--exclude-standard']),
-  ]);
-  return [...names]
-    .filter(
-      (name) =>
-        TEST_FILE.test(name) &&
-        !name.startsWith('tests/contract/') &&
-        existsSync(name),
-    )
-    .sort();
+/** @type {import('./lib/flake.mjs').Shard | null} */
+let shard;
+try {
+  shard = shardFromEnv(GATE_SHARD);
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(2);
 }
+const tag =
+  shard === null
+    ? ''
+    : ` [shard ${String(shard.index)}/${String(shard.total)}]`;
 
 /** @param {string[]} files */
 function runPlaywright(files) {
@@ -53,12 +45,18 @@ function runPlaywright(files) {
     '0',
     '--max-failures',
     '1',
+    ...(shard === null
+      ? []
+      : [
+          `--shard=${String(shard.index)}/${String(shard.total)}`,
+          '--pass-with-no-tests',
+        ]),
   ]);
   const output = `${result.stdout}${result.stderr}`;
   process.stdout.write(output);
   if (result.status === 0) {
     console.log(
-      `test:flake GREEN: ${files.join(', ')} passed ${String(RUNS)} repeats`,
+      `test:flake GREEN${tag}: ${files.join(', ')} passed ${String(RUNS)} repeats`,
     );
     return true;
   }
@@ -69,7 +67,7 @@ function runPlaywright(files) {
     repeat === undefined
       ? ''
       : ` on run ${String(Number(repeat) + 1)} of ${String(RUNS)}`;
-  console.error(`test:flake RED: ${where} failed${which}`);
+  console.error(`test:flake RED${tag}: ${where} failed${which}`);
   return false;
 }
 
@@ -80,24 +78,33 @@ function runVitest(file) {
     if (result.status !== 0) {
       console.error(`${result.stdout}${result.stderr}`);
       console.error(
-        `test:flake RED: ${file} failed on run ${String(attempt)} of ${String(RUNS)}`,
+        `test:flake RED${tag}: ${file} failed on run ${String(attempt)} of ${String(RUNS)}`,
       );
       return false;
     }
   }
-  console.log(`test:flake GREEN: ${file} passed ${String(RUNS)} runs`);
+  console.log(`test:flake GREEN${tag}: ${file} passed ${String(RUNS)} runs`);
   return true;
 }
 
-const files = changedTestFiles();
+/** @type {string[]} */
+let files;
+try {
+  files = changedTestFiles(BASE);
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(2);
+}
 if (files.length === 0) {
   console.log(`test:flake: no test files changed against ${BASE}`);
   process.exit(0);
 }
 
 const playwrightFiles = files.filter((file) => file.endsWith('.spec.ts'));
-const vitestFiles = files.filter((file) => file.endsWith('.test.ts'));
-console.log(`test:flake: ${files.join(', ')}`);
+const allVitestFiles = files.filter((file) => file.endsWith('.test.ts'));
+const vitestFiles =
+  shard === null ? allVitestFiles : shardOfFiles(allVitestFiles, shard);
+console.log(`test:flake${tag}: ${files.join(', ')}`);
 
 let ok = true;
 if (playwrightFiles.length > 0) ok = runPlaywright(playwrightFiles);

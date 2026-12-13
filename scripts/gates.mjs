@@ -5,6 +5,12 @@ import { fileURLToPath } from 'node:url';
 import { loadRegistry } from './lib/registry.mjs';
 import { selectGates } from './lib/affected.mjs';
 import { FLAKE_PATHSPEC, MUTATION_PATHSPEC } from './lib/pathspecs.mjs';
+import {
+  changedTestFiles,
+  flakeRuns,
+  shardCount,
+  TEST_FILE,
+} from './lib/flake.mjs';
 
 export { FLAKE_PATHSPEC, MUTATION_PATHSPEC };
 
@@ -13,7 +19,7 @@ export { FLAKE_PATHSPEC, MUTATION_PATHSPEC };
  */
 
 export const BASE = process.env.GATES_BASE ?? 'origin/main';
-export const TEST_FILE = /^tests\/.+\.(spec|test)\.ts$/;
+export { TEST_FILE };
 
 export const GATES_DIR =
   process.env.GATES_DIR ??
@@ -63,10 +69,30 @@ export const GATES = await loadRegistry(GATES_DIR, {
 
 /**
  * @param {readonly Gate[]} gates
+ * @param {Readonly<Record<string, number>>} [shards]
  * @returns {string}
  */
-export function matrixJson(gates) {
-  return JSON.stringify({ include: gates });
+export function matrixJson(gates, shards = {}) {
+  const include = gates.flatMap((gate) => {
+    const total = shards[gate.name] ?? 1;
+    if (total <= 1) return [gate];
+    return Array.from({ length: total }, (_, at) => ({
+      ...gate,
+      shard: `${String(at + 1)}/${String(total)}`,
+    }));
+  });
+  return JSON.stringify({ include });
+}
+
+/** @returns {Record<string, number>} */
+function flakeShards() {
+  const gate = GATES.find((candidate) => candidate.name === 'flake');
+  if (gate === undefined || !hasWork(gate)) return {};
+  try {
+    return { flake: shardCount(flakeRuns(changedTestFiles(BASE))) };
+  } catch {
+    return {};
+  }
 }
 
 /**
@@ -149,6 +175,8 @@ if (
   const [command, name] = process.argv.slice(2);
   if (command === 'matrix') {
     console.log(matrixJson(GATES));
+  } else if (command === 'sized-matrix') {
+    console.log(matrixJson(GATES, flakeShards()));
   } else if (command === 'has-work') {
     const gate = GATES.find((candidate) => candidate.name === name);
     if (gate === undefined) {

@@ -176,6 +176,7 @@ export const appVariableFiles = [
   'scripts/lib/scratch-copy.mjs',
   'scripts/media.mjs',
   'scripts/scratch-tmp.mjs',
+  'scripts/test-flake.mjs',
 ];
 export const phoneSizeFiles = [
   'scripts/**/*.{js,mjs,ts}',
