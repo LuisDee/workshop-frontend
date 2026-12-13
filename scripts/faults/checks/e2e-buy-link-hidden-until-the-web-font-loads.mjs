@@ -7,7 +7,7 @@ const fault = {
       file: 'src/pages/index.astro',
       edit: {
         from: '  <Contact />',
-        to: "  <Contact />\n  <style is:global>\n    @font-face {\n      font-family: Face;\n      src: url('../../node_modules/js-md4/doc/fonts/OpenSans-Regular-webfont.woff')\n        format('woff');\n    }\n    body {\n      font-family: Face, sans-serif;\n    }\n    .js:not(.face-ready) [data-testid='buy-link'] {\n      visibility: hidden;\n    }\n  </style>\n  <script>\n    document.documentElement.classList.add('js');\n    document.fonts.load('1em Face').then(() => {\n      document.documentElement.classList.add('face-ready');\n    });\n  </script>",
+        to: "  <Contact />\n  <style is:global>\n    @font-face {\n      font-family: Face;\n      src: url('../../node_modules/js-md4/doc/fonts/OpenSans-Regular-webfont.woff')\n        format('woff');\n    }\n    body {\n      font-family: Face, sans-serif;\n    }\n    .js:not(.face-ready) [data-testid='buy-link'] {\n      display: none;\n    }\n  </style>\n  <script>\n    document.documentElement.classList.add('js');\n    document.fonts.load('1em Face').then(() => {\n      document.documentElement.classList.add('face-ready');\n    });\n  </script>",
       },
     },
   ],

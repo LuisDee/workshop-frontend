@@ -14,7 +14,7 @@ const fault = {
       file: 'src/pages/index.astro',
       edit: {
         from: '  <Contact />',
-        to: "  <Contact />\n  <style is:global>\n    .js:not(.video-ready) [data-testid='buy-link'] { visibility: hidden; }\n  </style>\n  <video id=\"hero-video\" src={clip} muted playsinline preload=\"auto\"></video>\n  <script>\n    document.documentElement.classList.add('js');\n    const video = document.getElementById('hero-video');\n    video.addEventListener('loadeddata', () => {\n      document.documentElement.classList.add('video-ready');\n    });\n    if (video.readyState >= 2) document.documentElement.classList.add('video-ready');\n  </script>",
+        to: "  <Contact />\n  <style is:global>\n    .js:not(.video-ready) [data-testid='buy-link'] { display: none; }\n  </style>\n  <video id=\"hero-video\" src={clip} muted playsinline preload=\"auto\"></video>\n  <script>\n    document.documentElement.classList.add('js');\n    const video = document.getElementById('hero-video');\n    video.addEventListener('loadeddata', () => {\n      document.documentElement.classList.add('video-ready');\n    });\n    if (video.readyState >= 2) document.documentElement.classList.add('video-ready');\n  </script>",
       },
     },
   ],

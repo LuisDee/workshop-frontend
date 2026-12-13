@@ -6,15 +6,8 @@ const fault = {
     {
       file: 'src/pages/index.astro',
       edit: {
-        from: '<p>This page is a placeholder while the site is built.</p>',
-        to: '<p class="faint">This page is a placeholder while the site is built.</p>',
-      },
-    },
-    {
-      file: 'src/pages/index.astro',
-      edit: {
-        from: '    .sample__bar {',
-        to: '    .faint {\n      color: #bbb;\n    }\n    .sample__bar {',
+        from: '  <Contact />',
+        to: '  <p class="faint">Pale text on white.</p>\n  <style is:global>\n    .faint {\n      position: relative;\n      z-index: 99;\n      padding: 8px;\n      color: #bbb;\n      background: #fff;\n    }\n  </style>\n  <Contact />',
       },
     },
   ],
