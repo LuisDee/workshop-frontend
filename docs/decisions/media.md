@@ -106,3 +106,9 @@ Flags after `-i`: `-an -map_metadata -1 -map_chapters -1 -fflags +bitexact -flag
 - The source sha256 is checked against the manifest before any encode. A mismatch stops with one line and writes nothing.
 - Each file is written to `<file>.tmp` and renamed. A `*.tmp` left by a crash is deleted at the next start.
 - Two runs converge to the same bytes. Outputs of loops removed from the manifest are kept and printed as `stale: <path>`.
+
+## The E4 front page reel (task 3.1g, 2026-12-13)
+
+`public/media/reel/` holds the muted web renditions the E4 front page plays: `hero` and `floor` (AV1 and H.264) and `intro` (H.264 only), each with a poster. `ffprobe` shows no audio stream in any of them. The original reel and its audio are not in git.
+
+Sizes: hero 560,657 B AV1 and 699,800 B H.264, floor 1,004,042 B AV1 and 1,097,766 B H.264, posters 36 to 59 kB. `intro.h264.mp4` is 7,630,446 B, over the 1 MB budget. It stays because the owner wants the full intro on the page, and it costs nothing until a visitor presses play: `preload="none"` with a poster, and it is not in the first paint. The hero loop is the only clip a visitor downloads without asking, and only after script runs. These files are not made by `npm run media`, so the budgets above do not apply to them. Replace them with proper loops when the final design lands.
