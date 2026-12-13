@@ -156,10 +156,11 @@ try {
   }
 
   const code = await harness(undefined);
+  const codePasses = code.status === 0 && code.failed.length === 0;
   check(
     'real code, real order',
-    code.status === 0,
-    code.status === 0 ? 'passes' : `fails ${code.failed.join(',')}`,
+    codePasses,
+    codePasses ? 'passes' : `fails ${code.failed.join(',') || 'to run'}`,
   );
   if (!quick) {
     const patched = VARIANTS.map((variant) => ({
