@@ -3,7 +3,8 @@ export default {
   script: 'check:checks:mutants:1',
   setup: 'playwright',
   reads: [
-    'src/**',
+    'src/**/*.{ts,tsx,js,mjs,cjs,astro}',
+    'src/content/workshops/*',
     'tests/**',
     'lab/**',
     'formal/**',

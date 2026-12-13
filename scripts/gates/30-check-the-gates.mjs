@@ -3,7 +3,7 @@ export default {
   script: 'check:gates',
   setup: 'playwright',
   reads: [
-    'src/**',
+    'src/**/*.{ts,tsx,js,mjs,cjs,astro}',
     'tests/**',
     'lab/**',
     'formal/**',
