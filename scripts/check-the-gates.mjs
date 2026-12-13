@@ -190,6 +190,10 @@ const GATE_FAULTS = [
       );
     },
   },
+];
+
+/** @type {Fault[]} */
+const PHONE_FAULTS = [
   {
     name: 'fixed bar covers the title and buy link',
     file: 'src/pages/index.astro',
@@ -313,9 +317,20 @@ async function pool(items, limit, task, done) {
   await Promise.all(Array.from({ length: limit }, worker));
 }
 
+/** @type {Record<string, Fault[] | undefined>} */
+const GROUPS = { gates: GATE_FAULTS, phones: PHONE_FAULTS };
+const group = process.argv[2] ?? '';
+const faults = Object.hasOwn(GROUPS, group) ? GROUPS[group] : undefined;
+if (faults === undefined) {
+  console.error(
+    `usage: check-the-gates.mjs <${Object.keys(GROUPS).join('|')}>`,
+  );
+  process.exit(2);
+}
+
 const outcome = { failed: false };
 const started = performance.now();
-await pool(GATE_FAULTS, CONCURRENCY, check, (fault, { status, ok, note }) => {
+await pool(faults, CONCURRENCY, check, (fault, { status, ok, note }) => {
   outcome.failed ||= !ok;
   const suffix = note === '' ? '' : ` (${note})`;
   console.log(

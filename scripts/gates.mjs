@@ -19,6 +19,7 @@ export const GATES = [
   { name: 'typecheck', script: 'typecheck' },
   { name: 'check-the-checks', script: 'check:checks', setup: 'playwright' },
   { name: 'check-the-gates', script: 'check:gates', setup: 'playwright' },
+  { name: 'check-the-phones', script: 'check:phones', setup: 'playwright' },
   { name: 'build', script: 'build' },
   { name: 'media', script: 'media:check', setup: 'ffmpeg' },
   { name: 'test', script: 'test', setup: 'playwright ffmpeg' },
