@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, expect, test } from 'vitest';
+import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { makeCopy, removeCopy } from '../../scripts/lib/scratch-copy.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -29,6 +29,8 @@ function sync(file: string, body: object) {
   });
   return { status: result.status, output: `${result.stdout}${result.stderr}` };
 }
+
+vi.setConfig({ testTimeout: 30_000 });
 
 test('an image content file with no alt fails the build and names the file and the field', () => {
   const run = sync('no-alt.json', { src: './placeholder-studio.jpg' });

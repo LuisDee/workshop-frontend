@@ -119,7 +119,8 @@ Each wake is one overseer turn at full context, which costs far more than the bo
 the first hour). Three rules keep wakes for work only the overseer can do:
 
 - `board post ... done` with a pull request link is refused unless that pull request is open, has no
-  conflicts, is not behind its base, and has green checks. The pane gets the fix in the refusal and does it
+  conflicts, and has green checks or a passing `npm run verify` receipt for its head merged with current `origin/main`
+  (`scripts/receipt.mjs check`; a `verify` waiver in the assignment skips both and the post says `[verify waived]`). The pane gets the fix in the refusal and does it
   without the overseer. Before this, in one hour three `done` posts were for a pull request that was red (23),
   conflicting (24) or already merged (11), and each cost the overseer a turn to find out.
 - `board wait` gathers: after the first post it keeps listening for `BOARD_QUIET` seconds (150) and returns
@@ -128,7 +129,11 @@ the first hour). Three rules keep wakes for work only the overseer can do:
   again: write its next brief before you merge. Never hide the output of `fleet say`: a note over 240
   characters is refused, and a silenced refusal left a pane idle for ten minutes (2026-12-12).
 - Read the board before each wait, and review from CI plus one break attempt of your own. Do not rerun gates
-  CI already ran on an up-to-date branch.
+  CI already ran on an up-to-date branch. When you need proof beyond CI, run `npm run receipt -- pr <n>`: it
+  clones origin afresh, merges the pull request head with current `main` (exit 3 and the conflicting files when
+  that fails), runs `npm ci` and the whole `npm run verify` there (no subset mode), and prints PASS or REFUSED
+  with the reason, the gates that ran, whether the pane's own receipt matched, and the pull request body's
+  cross-review line (or that it has none).
 
 Panes rarely need each other: briefs carry the interfaces, and the `done` rule makes a pane find a moved
 `main` by itself. Post to a pane directly only for a shared-file question the brief could not settle.

@@ -4,7 +4,7 @@ import path from 'node:path';
 
 /**
  * @typedef {import('./gates.mjs').Gate} Gate
- * @typedef {{ name: string; status: 'PASS' | 'FAIL'; seconds: number }} GateRow
+ * @typedef {{ name: string; status: 'PASS' | 'FAIL'; exit: number; seconds: number; startedAt: string; endedAt: string }} GateRow
  * @typedef {(gate: Gate, cwd: string) => number} Runner
  */
 
@@ -26,10 +26,18 @@ export function runGates(gates, { cwd, runner = npmRunner }) {
   /** @type {GateRow[]} */
   const rows = [];
   for (const gate of gates) {
+    const startedAt = new Date().toISOString();
     const start = performance.now();
-    const status = runner(gate, cwd) === 0 ? 'PASS' : 'FAIL';
+    const exit = runner(gate, cwd);
     const seconds = Math.round(((performance.now() - start) / 1000) * 10) / 10;
-    rows.push({ name: gate.name, status, seconds });
+    rows.push({
+      name: gate.name,
+      status: exit === 0 ? 'PASS' : 'FAIL',
+      exit,
+      seconds,
+      startedAt,
+      endedAt: new Date().toISOString(),
+    });
   }
   return { ok: rows.every((row) => row.status === 'PASS'), rows };
 }
