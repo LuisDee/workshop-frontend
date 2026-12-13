@@ -1513,9 +1513,14 @@ try {
     }
     if (stripeClient !== undefined) {
       const stripe = stripeClient;
+      const sweep = { failed: false };
       const open = await stripe.paymentLinks
         .list({ active: true, limit: 100 })
-        .catch(() => ({ data: [] }));
+        .catch((/** @type {unknown} */ e) => {
+          sweep.failed = true;
+          say(`could not list the active links: ${message(e)}`);
+          return { data: [] };
+        });
       for (const link of open.data) {
         if (link.metadata.workshop?.startsWith('matrix-614-') === true) {
           scratch.links.add(link.id);
@@ -1545,8 +1550,12 @@ try {
         const link = await stripe.paymentLinks.retrieve(id);
         if (link.active) left += 1;
       }
-      say(`scratch links left active: ${String(left)}`);
-      if (left > 0 && exitCode === 0) exitCode = 1;
+      say(
+        sweep.failed
+          ? `scratch links left active: unknown, the sweep could not list them (${String(left)} known ones still active)`
+          : `scratch links left active: ${String(left)}`,
+      );
+      if ((left > 0 || sweep.failed) && exitCode === 0) exitCode = 1;
     } else {
       say('scratch links left active: 0');
     }

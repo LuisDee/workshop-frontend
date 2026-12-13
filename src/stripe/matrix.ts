@@ -67,6 +67,9 @@ export function judge(c: Case, seen: Observed): Judgement {
         : `count rose by ${String(delta)}, expected ${String(c.expect.countDelta)}`,
     );
   }
+  if (isPaid && c.expect.payment === 'unpaid') {
+    money.push('Stripe reports a paid session on a case that must not be paid');
+  }
   if (isPaid && !seen.finalUrl.includes(THANKS)) {
     money.push(
       `paid session did not end on ${THANKS}, ended on ${seen.finalUrl}`,

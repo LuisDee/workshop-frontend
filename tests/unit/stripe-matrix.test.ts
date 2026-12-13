@@ -55,6 +55,17 @@ describe('judge', () => {
     expect(judge(unpaidCase, declinedSeen).verdict).toBe('PASS');
   });
 
+  test('a paid session on a case that must not be paid is a money fault even when the count has not moved yet', () => {
+    const result = judge(unpaidCase, {
+      ...declinedSeen,
+      sessionStatus: 'complete',
+      paymentStatus: 'paid',
+    });
+    expect(result.verdict).toBe('FAIL');
+    expect(result.moneyFault).toBe(true);
+    expect(result.reasons.join(' ')).toMatch(/must not be paid/);
+  });
+
   test('a count that rises on an unpaid case is a money fault', () => {
     const result = judge(unpaidCase, { ...declinedSeen, countAfter: 4 });
     expect(result.verdict).toBe('FAIL');
