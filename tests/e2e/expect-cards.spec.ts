@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
+import { expectStepMiddle } from '../../src/lib/expect-timing';
 import { test, expect } from './fixtures';
 
 interface WorkshopFile {
@@ -8,10 +9,6 @@ interface WorkshopFile {
 const { whatToExpect: steps } = JSON.parse(
   readFileSync('src/content/workshops/beginner-heels-workshop.json', 'utf8'),
 ) as WorkshopFile;
-
-function middleOf(index: number) {
-  return Math.round(((index * 3 + 1.5) / 17.8) * 1000) / 1000;
-}
 
 async function boxOf(locator: Locator) {
   const box = await locator.boundingBox();
@@ -44,7 +41,9 @@ for (const [index, step] of steps.entries()) {
   test(`what to expect, card ${String(index + 1).padStart(2, '0')} "${step}", keeps its words inside the card and clear of the dots rail`, async ({
     page,
   }) => {
-    await page.goto(`/?freeze=expect:${String(middleOf(index))}`);
+    await page.goto(
+      `/?freeze=expect:${String(expectStepMiddle(index, steps.length))}`,
+    );
     await page.waitForFunction(() => window.__motion?.frozen === 'expect');
     const item = page
       .getByTestId('steps')

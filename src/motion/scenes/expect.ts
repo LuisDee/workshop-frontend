@@ -1,4 +1,9 @@
 import { SplitText } from 'gsap/SplitText';
+import {
+  GLOW_SECONDS,
+  STEP_SECONDS,
+  TAIL_SECONDS,
+} from '../../lib/expect-timing';
 import type { Scene } from '../registry';
 
 const SPOTS: [number, number][] = [
@@ -42,7 +47,7 @@ export const whatToExpect: Scene = {
         wordsClass: 'split-word',
       }).chars;
       tl.set(item, { autoAlpha: i === 0 ? 1 : 0 }, 0);
-      const at = i * 3;
+      const at = i * STEP_SECONDS;
       const [x, y] = SPOTS[i % SPOTS.length] ?? [0, 0];
       if (i > 0) {
         tl.set(
@@ -63,7 +68,7 @@ export const whatToExpect: Scene = {
           xPercent: x,
           yPercent: y,
           scale: 0.9 + (i % 3) * 0.2,
-          duration: 1.2,
+          duration: GLOW_SECONDS,
         },
         at,
       );
@@ -89,6 +94,6 @@ export const whatToExpect: Scene = {
         );
       }
     });
-    tl.to({}, { duration: 1.6 });
+    tl.to({}, { duration: TAIL_SECONDS });
   },
 };
