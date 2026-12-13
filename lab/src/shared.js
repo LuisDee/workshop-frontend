@@ -11,8 +11,15 @@ export const freeze = params.has('freeze')
   ? Number(params.get('freeze'))
   : null;
 
+if (params.has('safe'))
+  document.documentElement.style.setProperty(
+    '--sab',
+    `${params.get('safe')}px`,
+  );
+
 export function boot(motion) {
   document.documentElement.classList.add('js');
+  window.__lab = { gsap, ScrollTrigger };
   const mm = gsap.matchMedia();
   mm.add('(prefers-reduced-motion: no-preference)', () => {
     const lenis = new Lenis({ lerp: 0.12 });
@@ -26,7 +33,6 @@ export function boot(motion) {
       lenis.destroy();
     };
   });
-  window.__lab = { gsap, ScrollTrigger };
 }
 
 export function pinScene(scene, build) {
@@ -34,6 +40,7 @@ export function pinScene(scene, build) {
   scene.classList.add('is-pinned');
   const tl = gsap.timeline({ defaults: { ease: 'none' } });
   build(tl, items);
+  window.__lab.tl = tl;
   if (freeze !== null) {
     tl.progress(freeze).pause();
     return tl;

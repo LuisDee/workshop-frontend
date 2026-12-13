@@ -1,9 +1,15 @@
 import { defineConfig, loadEnv } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
+import { execSync } from 'node:child_process';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const stillPath = path.resolve(here, '../media/stills/mixkit-42444.jpg');
+
+const git = (c) => execSync(`git ${c}`, { cwd: here }).toString().trim();
+const dirty = git('status --porcelain -- .') ? '+' : '';
+const d = new Date();
+const stamp = `${git('rev-parse --short HEAD')}${dirty} ${d.toISOString().slice(5, 10)} ${d.toTimeString().slice(0, 5)}`;
 
 function serveFile(res, file, type, req) {
   const size = fs.statSync(file).size;
@@ -39,7 +45,7 @@ export default defineConfig(({ mode }) => {
     build: {
       rollupOptions: {
         input: Object.fromEntries(
-          ['index', 'a', 'b', 'c', 'd'].map((n) => [
+          ['index', 'a', 'b', 'd'].map((n) => [
             n,
             path.resolve(here, `${n}.html`),
           ]),
@@ -47,6 +53,21 @@ export default defineConfig(({ mode }) => {
       },
     },
     plugins: [
+      {
+        name: 'lab-stamp',
+        transformIndexHtml(html) {
+          const tag = `<span class="stamp">${stamp}</span>`;
+          return html.includes('class="rail"')
+            ? html.replace(
+                /(<a class="rail"[^>]*>)([^<]*)(<\/a>)/,
+                `$1$2 ${tag}$3`,
+              )
+            : html.replace(
+                '</body>',
+                `<p class="stamp" style="position:fixed;left:6vw;bottom:14px;margin:0;font:600 12px system-ui;color:#f2efe6;opacity:.7">build ${stamp}</p></body>`,
+              );
+        },
+      },
       {
         name: 'lab-media-static',
         apply: 'build',

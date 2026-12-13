@@ -20,6 +20,8 @@ body {
   outline-color: var(--wall);
 }
 .rail {
+  font-size: 11px;
+  top: 12px;
   mix-blend-mode: normal;
   background: var(--night);
   color: var(--bulb);
@@ -183,7 +185,11 @@ body {
   background: var(--night);
 }
 .dscene.is-pinned {
+  --avail: calc(100svh - var(--buy));
+  --avail: calc(100dvh - var(--buy));
+  --vidh: calc(var(--avail) * 0.5);
   height: 100svh;
+  height: 100dvh;
 }
 .dscene.is-pinned .t {
   font-size: 15vw;
@@ -192,29 +198,32 @@ body {
   display: block;
   position: absolute;
   inset: 0 0 auto 0;
-  height: 42svh;
+  height: var(--vidh);
   z-index: 0;
   background: var(--night);
 }
+/* Phone window. The frame is as wide as the screen. Its face band (30% to 58% of the height)
+   starts 40px under the window's top edge, so the rail never covers a face. */
 .dscene.is-pinned .vid video {
   position: absolute;
-  inset: 0;
+  left: 0;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 100%;
+  height: 177.78vw;
+  top: calc(40px - 0.3 * 177.78vw);
+  object-fit: fill;
 }
 .dscene.is-pinned .label {
-  padding: 0;
-  top: 12px;
+  top: calc(var(--vidh) + 12px);
+  left: var(--pad);
+  right: auto;
   z-index: 3;
   background: var(--night);
   color: var(--bulb);
   padding: 4px 8px;
 }
 .dscene.is-pinned .item {
-  inset: auto 0 0 0;
-  height: 58svh;
+  inset: auto 0 var(--buy) 0;
+  height: var(--vidh);
   padding: 0 var(--pad);
   z-index: 1;
 }
@@ -262,11 +271,12 @@ body {
     width: var(--pw);
     flex: none;
     min-height: 100svh;
+    overflow: hidden;
   }
   .panel::before {
     content: '';
     position: absolute;
-    left: -8px;
+    left: 0;
     top: 0;
     bottom: 0;
     width: 16px;
@@ -279,7 +289,7 @@ body {
     min-width: 0;
   }
   .stack {
-    --u: min(15vw, calc((100vw - var(--pw)) / 4.4));
+    --u: min(15vw, calc((100vw - var(--pw)) / 4.8));
     gap: 0.6vw;
   }
   .w1,
@@ -304,25 +314,26 @@ body {
   .dscene.is-pinned .vid {
     inset: 0 0 0 auto;
     height: auto;
-    width: min(38vw, 720px);
+    width: min(42vw, 720px);
   }
   .dscene.is-pinned .label {
     left: var(--pad);
     right: auto;
     top: 60px;
   }
+  /* cover on a window at most 720 wide scales the 720x1280 frame down, never up, up to 1280 tall */
   .dscene.is-pinned .vid video {
-    inset: auto 0;
-    top: 50%;
-    height: min(62svh, 640px);
-    transform: translateY(-50%);
-    object-fit: none;
-    object-position: 50% 100%;
+    inset: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 20%;
   }
   .dscene.is-pinned .item {
     inset: 0 auto 0 0;
     height: auto;
-    width: calc(100% - min(38vw, 720px));
+    width: calc(100% - min(42vw, 720px));
   }
   .dscene.is-pinned .item::before {
     left: auto;
@@ -337,7 +348,7 @@ body {
     padding: 4vw var(--pad);
   }
   .dscene.is-pinned .t {
-    font-size: 9.5vw;
+    font-size: 9vw;
   }
   .close .big {
     font-size: 12vw;
@@ -349,53 +360,163 @@ body {
 }
 
 @media (max-width: 899.98px) {
-  .hero {
-    --u: min(21vw, 9.5svh);
-    display: grid;
-    grid-template-rows: auto minmax(30svh, 1fr) auto;
-  }
-  .field {
-    display: contents;
-  }
-  .stack {
-    grid-row: 1;
-    padding-top: 52px;
+  /* Layouts that do not pin (JavaScript off, reduced motion): number above the title, as when pinned. */
+  .scene .item {
+    flex-direction: column;
+    align-items: flex-start;
     gap: 1vw;
   }
-  .w1 {
-    font-size: var(--u);
+  .scene .t {
+    font-size: 15vw;
   }
-  .w2 {
-    font-size: calc(var(--u) * 1.7);
+  /* Phone hero. The loop is a 9:16 frame, as wide as the screen. The hosts' faces sit between
+     29% and 55% of the frame height in every frame of the loop (measured, see the README).
+     --fy is where the top of that band lands on screen. Words go above or below the band. */
+  .hero {
+    --vh: 177.78vw;
+    --band: 0.29;
+    --meta: 100px;
+    --fy0: 56px;
+    --fy: var(--fy0);
+    /* height left for words below the face band when the band starts at --fy0 */
+    --z: calc(
+      100svh - var(--buy) - var(--strip) - var(--meta) - var(--fy0) - 0.26 *
+        var(--vh)
+    );
+    display: grid;
+    grid-template-columns: 100%;
+    grid-template-rows: minmax(56px, 1fr) auto auto auto auto;
+    row-gap: 0;
+    min-height: calc(100svh - var(--buy) - var(--strip));
+    overflow: hidden;
   }
-  .w3 {
-    font-size: calc(var(--u) * 0.95);
-  }
-  .w i {
-    padding: 0.8vw 2vw 0;
+  .field,
+  .stack {
+    display: contents;
   }
   .panel {
     position: relative;
     inset: auto;
     z-index: 0;
-    grid-row: 2;
+    grid-area: 1 / 1 / 5 / 2;
     min-height: 0;
-  }
-  .panel {
     overflow: hidden;
   }
   .panel video {
     position: absolute;
-    inset: 0;
-    object-position: 50% 36%;
+    left: 0;
+    width: 100%;
+    height: var(--vh);
+    top: min(
+      0px,
+      max(calc(var(--fy) - var(--band) * var(--vh)), calc(100% - var(--vh)))
+    );
+  }
+  .w {
+    grid-column: 1;
+    position: relative;
+    z-index: 2;
+    justify-self: start;
+    margin-left: var(--pad);
+  }
+  .w1,
+  .w2 {
+    margin-bottom: 1vw;
+  }
+  .w i {
+    padding: 0.8vw 2vw 0;
   }
   .meta {
-    grid-row: 3;
-    gap: 4px;
-    padding: 14px var(--pad);
+    grid-area: 5 / 1;
+    gap: 2px;
+    height: var(--meta);
+    padding: 8px var(--pad) 0;
     font-size: 14px;
   }
   .meta br {
     display: none;
+  }
+
+  /* 1. Lower third. The whole title sits on the floor under the faces. */
+  .hero[data-arr='1'] {
+    --u: min(15vw, calc((var(--z) - 4.4vw - 4px) / 2.91));
+    --fy: var(--fy0);
+  }
+  .hero[data-arr='1'] .w1 {
+    grid-row: 2;
+    font-size: var(--u);
+  }
+  .hero[data-arr='1'] .w2 {
+    grid-row: 3;
+    font-size: calc(var(--u) * 2);
+  }
+  .hero[data-arr='1'] .w3 {
+    grid-row: 4;
+    font-size: calc(var(--u) * 0.93);
+  }
+
+  /* 2. Short block above. The whole title sits on the ceiling, the faces start under it. */
+  .hero[data-arr='2'] {
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    --u: min(
+      12vw,
+      calc((var(--z) - 4.4vw - 4px) / 2.91),
+      calc((var(--band) * var(--vh) - 56px - 4.4vw) / 2.91)
+    );
+    --fy: calc(var(--band) * var(--vh));
+  }
+  .hero[data-arr='2'] .w1 {
+    grid-row: 1;
+    margin-top: 52px;
+    font-size: var(--u);
+  }
+  .hero[data-arr='2'] .w2 {
+    grid-row: 2;
+    font-size: calc(var(--u) * 2);
+  }
+  .hero[data-arr='2'] .w3 {
+    grid-row: 3;
+    font-size: calc(var(--u) * 0.93);
+  }
+
+  /* 3. HEELS alone overlaps the footage. BEGINNER is a small chip on the ceiling. HEELS is
+     huge and sits over the dancers' hips and legs, WORKSHOP is a small chip under it. */
+  .hero[data-arr='3'] {
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+    --u: min(13vw, calc((var(--z) - 5.2vw - 4px) / 3.7));
+    --fy: calc(52px + var(--u) * 0.74 + 2.6vw + 4px);
+  }
+  .hero[data-arr='3'] .w1 {
+    grid-row: 1;
+    margin-top: 52px;
+    font-size: var(--u);
+  }
+  .hero[data-arr='3'] .w2 {
+    grid-row: 3;
+    font-size: calc(var(--u) * 3);
+  }
+  .hero[data-arr='3'] .w3 {
+    grid-row: 4;
+    font-size: var(--u);
+  }
+
+  /* 4. Split around the faces. BEGINNER and HEELS above, WORKSHOP below. */
+  .hero[data-arr='4'] {
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    --u: min(14vw, calc((var(--z) - 3.4vw - 4px) / 3.18));
+    --fy: calc(52px + var(--u) * 2.22 + 2.6vw + 4px);
+  }
+  .hero[data-arr='4'] .w1 {
+    grid-row: 1;
+    margin-top: 52px;
+    font-size: var(--u);
+  }
+  .hero[data-arr='4'] .w2 {
+    grid-row: 2;
+    font-size: calc(var(--u) * 2);
+  }
+  .hero[data-arr='4'] .w3 {
+    grid-row: 4;
+    font-size: calc(var(--u) * 1.3);
   }
 }

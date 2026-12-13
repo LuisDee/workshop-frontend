@@ -1,11 +1,14 @@
 /* eslint-disable -- throwaway measurement script, see README.md */
-import { chromium } from 'playwright-core';
-const b = await chromium.launch();
+import { chromium, webkit, devices } from 'playwright-core';
+const bc = await chromium.launch();
+const bw = await webkit.launch();
 for (const mode of ['js-off', 'reduced-motion'])
   for (const v of ['b', 'd'])
     for (const w of [390, 1440]) {
-      const ctx = await b.newContext({
-        viewport: { width: w, height: w === 390 ? 844 : 900 },
+      const ctx = await (w === 390 ? bw : bc).newContext({
+        ...(w === 390
+          ? devices['iPhone 13']
+          : { viewport: { width: 1440, height: 900 } }),
         javaScriptEnabled: mode !== 'js-off',
         reducedMotion: mode === 'reduced-motion' ? 'reduce' : 'no-preference',
       });
@@ -62,4 +65,5 @@ for (const mode of ['js-off', 'reduced-motion'])
       if (w === 390) await p.screenshot({ path: `nojs-${mode}-${v}.png` });
       await ctx.close();
     }
-await b.close();
+await bc.close();
+await bw.close();

@@ -7,7 +7,7 @@ How it was found, with `lab/tools/` and ffmpeg only.
 - Cuts: `ffmpeg -vf "select='gt(scene,0.25)'"` found 19 cuts. A lower threshold (0.03 to 0.15) found one more, at 15.22 s, where the empty wall cuts to the sign close-up, and showed that nothing inside shots 9 and 21 is a cut (the small scores are dancers entering and the camera push). The end fade at 74.9 s is not counted.
 - Motion: mean absolute luma difference between frames sampled at 4 fps, per shot. High is 20 or more, medium 12 to 20, low under 12. Shots under 0.5 s have fewer than two samples.
 - Type zone: each frame cut into thirds from top to bottom. The third with the lowest horizontal edge density is the quietest, and it is where type sits with the least fight. The "sign readable" column was judged by eye on the contact sheet.
-- The studio's marquee sign shows in 12 of 21 shots, fully or in part. The owner asked that its words are never used as text, and that the hero avoid shots where it reads. No long enough window avoids it. The hero loop (inside shot 9, 10.65 to 15.15 s) is the closest: the two hosts stand in front of it, and part of it still reads. Both scroll loops show it plainly.
+- The studio's marquee sign shows in 12 of 21 shots, fully or in part. The owner asked that its words are never used as text, and that the hero avoid shots where it reads. No long enough window avoids it. The hero loop (inside shot 9, 10.65 to 15.15 s) is the closest: the two hosts stand in front of it, and part of it still reads. Both scroll loops show it plainly. Task 3.1c kept this rule: the sign stays in the background and the people are never cropped out to hide it. Readable in the hero loop (partly, behind the hosts), the floor loop (all of it, behind the dancers) and the low loop (all of it). It cannot be read in any other cut.
 
 | Shot | Start (s) | Length (s) | Movement | Quiet third | What is in it | Sign readable |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -42,5 +42,7 @@ Each loop has a 0.5 s dissolve at the seam, so there is no hard cut. Silent. 720
 | Loop | Source window | Length | Use | Why |
 | --- | --- | --- | --- | --- |
 | hero | 10.65 to 15.15 s, inside shot 9 | 4.0 s | Hero | The hosts walk up to the camera. The two hosts the page names, face to camera, standing in front of the sign. Smallest file. |
-| floor | 50.2 to 55.7 s, inside shot 21 | 5.5 s | Scroll scene, items 1 to 3 in D | The whole class dancing in heels, arms up at 51 s. Shows the group and the feet. The sign is readable. |
-| low | 36.0 to 41.5 s, inside shot 21 | 5.5 s | Scroll scene, items 4 to 6 in D | Low, wide floor work. A different move from `floor`, so the scene changes when the items do. The sign is readable. |
+| floor | 53.0 to 58.5 s, inside shot 21 | 5.5 s | Scroll scene, items 1 to 3 in D, and the scene in B | The whole class dancing in heels, facing the camera for the whole loop. Replaces 50.2 to 55.7 s (task 3.1b), which opened with 1.5 s of the dancers' backs and arms up. The sign is readable. |
+| low | 36.0 to 41.5 s, inside shot 21 | 5.5 s | Scroll scene, items 4 to 6 in D | The group in a line, faces to camera. A different move from `floor`, so the scene changes when the items do. The sign is readable. |
+
+Face band. Measured by eye on frames every 0.5 s of each loop, as a fraction of the frame height, hair top to chin: hero 29% to 55%, floor 30% to 58%, low 30% to 58%. The layouts keep that band clear of type. `lab/tools/measure/faces.mjs` maps it to screen pixels and fails when anything covers it.

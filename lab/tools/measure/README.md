@@ -3,4 +3,5 @@ Throwaway measurement scripts for task 3.1b. Run from a scratch directory with `
 - `cap.mjs` then `python3 -I con.py`: contrast at ten frames (dev server on 5199, needs a `meas/` folder).
 - `perf.mjs`: fps and layout shift under 4x throttle (dev server on 5199). `limiter.mjs` switches B's filter, blend and scale off one at a time.
 - `bytes.mjs`, `strip.mjs`, `nojs.mjs`: bytes at 390, filmstrips, JavaScript off and reduced motion (built pages from `vite preview` on 4173).
-- `devices.mjs`: first screen on WebKit iPhone profiles (built pages on 4173). Phone runs use `devices['iPhone 17']`.
+- `faces.mjs`, `faces-all.sh`, `clip.mjs` (task 3.1c): face band, clipping and buy bar checks on WebKit device profiles at three safe areas, and with JavaScript off and reduced motion. Dev server on 5199. These replace `devices.mjs`.
+- `strip.mjs`: filmstrips. B and D filmstrips in 3.1c were joined from `faces.mjs` screenshots, see the README open items.

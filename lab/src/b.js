@@ -49,8 +49,8 @@ boot(() => {
         {
           yPercent: 0,
           color: '#f2efe6',
-          duration: 1,
-          stagger: 0.03,
+          duration: 0.6,
+          stagger: 0.02,
           ease: 'power3.out',
         },
         at,
@@ -58,8 +58,8 @@ boot(() => {
       if (i < items.length - 1)
         tl.to(
           chars,
-          { yPercent: -110, duration: 0.8, stagger: 0.02, ease: 'power3.in' },
-          at + 2.1,
+          { yPercent: -110, duration: 0.5, stagger: 0.015, ease: 'power3.in' },
+          at + 2.0,
         );
     });
     tl.to({}, { duration: 1.6 });
