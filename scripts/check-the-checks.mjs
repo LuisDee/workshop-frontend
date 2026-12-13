@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { killGroup } from './scratch-tmp.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const skipped = new Set([
@@ -435,7 +436,6 @@ function exec(command, args, cwd) {
     const child = spawn(command, args, {
       cwd,
       env: { ...process.env, CI: '1' },
-      // Own process group, so a kill reaches npm's grandchildren too.
       detached: true,
     });
     children.add(child);
@@ -454,7 +454,6 @@ function exec(command, args, cwd) {
   });
 }
 
-/** Remove folders left by a run that was killed before it could clean up. */
 async function sweepStale() {
   const now = Date.now();
   for (const name of await readdir(tmpdir())) {
@@ -465,12 +464,11 @@ async function sweepStale() {
         await rm(folder, { recursive: true, force: true });
       }
     } catch {
-      // Another run removed it first.
+      continue;
     }
   }
 }
 
-/** Copy of the repo, node_modules linked. `.noindex` keeps Spotlight out. */
 async function makeCopy() {
   const parent = await mkdtemp(path.join(tmpdir(), PREFIX));
   folders.add(parent);
@@ -507,8 +505,6 @@ function ruleOf({ ruleId, message }) {
 }
 
 /**
- * One ESLint run over every seeded file, split per file.
- *
  * @param {string} dir
  * @param {{ name: string; file: string; rules: string[] }[]} faults
  */
@@ -550,10 +546,6 @@ async function lintRows(dir, faults) {
   });
 }
 
-/**
- * Seeded files share one copy. Each row's seeded file is the file the failure
- * must name, so no baseline run is needed.
- */
 async function sharedRows() {
   const { dir } = await makeCopy();
   const lintFaults = [...LINT_FAULTS, ...RULE_FAULTS];
@@ -590,9 +582,6 @@ async function sharedRows() {
 }
 
 /**
- * Each mutation fault needs its own copy: it changes tests that Stryker runs.
- * Only the seeded run happens; the gate must print FAIL for the one file.
- *
  * @param {MutationFault} fault
  */
 async function mutationRow(fault) {
@@ -630,8 +619,8 @@ function cleanupSync() {
         maxRetries: 5,
         retryDelay: 200,
       });
-    } catch {
-      // The next run sweeps what is left, once it is an hour old.
+    } catch (error) {
+      console.error(`could not remove ${folder}: ${String(error)}`);
     }
   }
 }
@@ -639,11 +628,7 @@ function cleanupSync() {
 /** @param {number} code */
 function die(code) {
   for (const child of children) {
-    try {
-      if (child.pid !== undefined) process.kill(-child.pid, 'SIGKILL');
-    } catch {
-      // Already gone.
-    }
+    if (child.pid !== undefined) killGroup(child.pid, 'SIGKILL');
   }
   cleanupSync();
   process.exit(code);
@@ -662,7 +647,6 @@ try {
     sharedRows(),
     ...MUTATION_FAULTS.map(mutationRow),
   ]);
-  // Same order as before: lint, typecheck, format, mutation, then the rules.
   const lintCount = LINT_FAULTS.length;
   const order = [
     ...shared.slice(0, lintCount + 2),

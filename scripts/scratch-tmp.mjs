@@ -19,18 +19,27 @@ export function scratchPath(root, tmp = os.tmpdir()) {
   return path.join(tmp, `workshop-verify-${hash}.noindex`);
 }
 
+/**
+ * Signal a whole process group. False when the group is already gone.
+ *
+ * @param {number} pid
+ * @param {NodeJS.Signals} signal
+ */
+export function killGroup(pid, signal) {
+  try {
+    process.kill(-pid, signal);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** @param {string} dir */
 const remove = (dir) => {
   rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 };
 
 /**
- * Run a command whose temp files all land in one folder, then delete the
- * folder. The folder is emptied first, so a crashed earlier run is
- * reconciled; it is removed on exit and when this process is interrupted.
- * The command runs async in its own process group, so a signal here can
- * reach it while it is busy in a blocking call.
- *
  * @param {string} command
  * @param {string[]} args
  * @param {{ root: string; tmp?: string; cwd?: string; env?: NodeJS.ProcessEnv; stdio?: 'inherit' | 'pipe' | 'ignore' }} options
@@ -50,18 +59,10 @@ export async function runInScratchTmp(command, args, options) {
 
   /** @param {NodeJS.Signals} signal */
   const stop = (signal) => {
-    if (child.pid === undefined) return;
-    try {
-      process.kill(-child.pid, 'SIGTERM');
-    } catch {
-      return;
-    }
+    const { pid } = child;
+    if (pid === undefined || !killGroup(pid, 'SIGTERM')) return;
     setTimeout(() => {
-      try {
-        process.kill(-(child.pid ?? 0), 'SIGKILL');
-      } catch {
-        // Already gone.
-      }
+      killGroup(pid, 'SIGKILL');
     }, GRACE_MS).unref();
     interrupted = signal;
   };

@@ -21,8 +21,6 @@ afterEach(() => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-// The stub gate writes a temp file where os.tmpdir() points, then reports
-// what it saw to a file outside the scratch folder.
 const stub = (exitCode: number) => `
 const fs = require('node:fs');
 const os = require('node:os');

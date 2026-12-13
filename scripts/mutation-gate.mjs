@@ -15,8 +15,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /**
  * Stryker's `thresholds.break` judges only the project total, so one small
  * file with weak tests hides behind big, well-tested ones. Score every file.
- * A file with no valid mutants scores NaN: nothing to test, so it passes.
- * A file whose mutants are all NoCoverage scores 0 and fails.
  *
  * @param {Report} report
  * @param {number} threshold
@@ -71,7 +69,6 @@ function readBreak() {
 
 function main() {
   const reportFile = path.join(root, 'evidence/mutation/mutation.json');
-  // A stale report from an earlier run must never be scored as this run's.
   rmSync(reportFile, { force: true });
   const run = spawnSync('npx', ['stryker', 'run', ...process.argv.slice(2)], {
     cwd: root,
