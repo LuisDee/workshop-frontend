@@ -1,15 +1,13 @@
-import path from 'node:path';
-import type { APIResponse, BrowserContext, Page } from '@playwright/test';
 import { formatPrice } from '../../src/lib/price';
-import { IPHONES, slugOf } from '../../scripts/phones.mjs';
-import { desiredFrom } from '../../src/stripe/desired';
-import { loadWorkshops } from '../../src/stripe/cli';
 import { test, expect } from './fixtures';
-
-const RUNS_ON = ['offline-desktop', `phone-${slugOf('iPhone 17')}`];
-if (!IPHONES.includes('iPhone 17')) {
-  throw new Error('the phone matrix has no iPhone 17');
-}
+import {
+  RUNS_ON,
+  choosePath,
+  control,
+  redirectPrefix,
+  site,
+  workshop,
+} from './checkout-helpers';
 
 test.beforeEach(({}, info) => {
   test.skip(
@@ -18,55 +16,13 @@ test.beforeEach(({}, info) => {
   );
 });
 
-const [workshop] = loadWorkshops(
-  path.resolve(import.meta.dirname, '../../src/content/workshops'),
-);
-if (workshop?.earlyBird === undefined) {
-  throw new Error('the workshop file needs an early bird for these journeys');
-}
 const { slug, price, currency, capacity } = workshop;
 const early = workshop.earlyBird;
+if (early === undefined) throw new Error('the workshop needs an early bird');
 const deadline = early.deadline.epoch;
 const checkoutPath = `/offline/checkout/${slug}`;
 const standard = formatPrice(price, currency);
 const earlyText = formatPrice(early.price, currency);
-
-function site(baseURL: string | undefined): string {
-  if (baseURL === undefined) throw new Error('the fixture gives no baseURL');
-  return baseURL;
-}
-
-interface Control {
-  places: { limit: number; count: number; active: boolean };
-  sessions: { id: string; state: string }[];
-  charges: { sessionId: string; amount: number; tier: string }[];
-  now: number;
-}
-
-async function control(page: Page, action?: object): Promise<Control> {
-  const response: APIResponse =
-    action === undefined
-      ? await page.request.get('/offline/checkout-control')
-      : await page.request.post('/offline/checkout-control', { data: action });
-  expect(response.ok()).toBe(true);
-  return (await response.json()) as Control;
-}
-
-async function choosePath(
-  context: BrowserContext,
-  baseURL: string | undefined,
-  value: string,
-) {
-  await context.addCookies([
-    { name: 'offline_checkout_path', value, url: site(baseURL) },
-  ]);
-}
-
-const redirectPrefix = (baseURL: string | undefined) =>
-  desiredFrom(workshop, site(baseURL)).link.redirectUrl.replace(
-    '{CHECKOUT_SESSION_ID}',
-    '',
-  );
 
 test('a browser navigation to the checkout shows the checkout, not the 404 page', async ({
   page,
