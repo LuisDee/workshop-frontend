@@ -1,0 +1,23 @@
+---
+import { Picture } from 'astro:assets';
+import type { ImageRef } from '../lib/content-schema';
+
+interface Props {
+  image: ImageRef;
+  sizes: string;
+  priority?: boolean;
+  class?: string;
+}
+
+const { image, sizes, priority = false, class: className } = Astro.props;
+---
+
+<Picture
+  src={image.src}
+  alt={image.alt}
+  formats={['avif', 'webp']}
+  layout="constrained"
+  sizes={sizes}
+  priority={priority}
+  class={className}
+/>

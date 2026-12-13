@@ -1,3 +1,5 @@
+import path from 'node:path';
+import type { ImageFunction } from 'astro/content/config';
 import { z } from 'astro/zod';
 import { Temporal } from 'temporal-polyfill';
 
@@ -173,3 +175,60 @@ export function assertUniqueSlugs(
     keys.add(stripeLookupKey);
   }
 }
+
+const ALT_HINT = 'alt: write a description, or set decorative: true';
+
+function baseNames(file: string): string[] {
+  const base = path.basename(file).toLowerCase();
+  return [base, path.parse(base).name];
+}
+
+function sourceFile(src: unknown): string | undefined {
+  if (typeof src === 'string') return src;
+  const file: unknown =
+    typeof src === 'object' && src !== null
+      ? Reflect.get(src, 'fsPath')
+      : undefined;
+  return typeof file === 'string' ? file : undefined;
+}
+
+export function imageRef(image: ImageFunction) {
+  return z
+    .strictObject({
+      src: image(),
+      alt: z.string().optional(),
+      decorative: z
+        .literal(true, 'decorative: only true is allowed')
+        .optional(),
+    })
+    .transform((value, ctx) => {
+      const fail = (message: string) => {
+        ctx.issues.push({
+          code: 'custom',
+          message,
+          input: value.alt,
+          path: ['alt'],
+        });
+      };
+      if (value.decorative) {
+        if (value.alt !== undefined) {
+          fail('alt: remove it when decorative: true');
+          return z.NEVER;
+        }
+        return { src: value.src, alt: '' };
+      }
+      const alt = value.alt?.trim() ?? '';
+      if (alt === '') {
+        fail(ALT_HINT);
+        return z.NEVER;
+      }
+      const file = sourceFile(value.src);
+      if (file !== undefined && baseNames(file).includes(alt.toLowerCase())) {
+        fail('alt: describe what the image shows, not its file name');
+        return z.NEVER;
+      }
+      return { src: value.src, alt };
+    });
+}
+
+export type ImageRef = z.output<ReturnType<typeof imageRef>>;
