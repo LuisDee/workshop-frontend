@@ -48,7 +48,7 @@ export function collectOverrides() {
     flags,
     `--url=http://localhost:${String(port)}/`,
     `--startServerCommand=npm run build && npm run preview -- --port ${String(port)} --ignore-lock`,
-    `--startServerReadyPattern=Local\\s+http://localhost:${String(port)}`,
+    `--startServerReadyPattern=localhost:${String(port)}`,
   ];
 }
 
