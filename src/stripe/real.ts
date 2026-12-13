@@ -165,7 +165,10 @@ export function createRealGateway(
             adjustableQuantityEnabled:
               item?.adjustable_quantity?.enabled ?? false,
             limit: l.restrictions?.completed_sessions.limit ?? null,
-            count: l.restrictions?.completed_sessions.count ?? 0,
+            count:
+              l.restrictions === null
+                ? 0
+                : l.restrictions.completed_sessions.count,
             redirectUrl:
               l.after_completion.type === 'redirect'
                 ? (l.after_completion.redirect?.url ?? null)

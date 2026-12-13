@@ -9,6 +9,7 @@ import { apply } from '../../src/stripe/apply';
 import { WORKSHOP_METADATA_KEY } from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
 import { StripePermissionDenied } from '../../src/stripe/gateway';
+import { createRealGateway, type StripeClient } from '../../src/stripe/real';
 import type { ObservedLink } from '../../src/stripe/model';
 import { fakeKey } from './fake-keys';
 import { desired, planFor, workshopWith } from './stripe-support';
@@ -299,5 +300,48 @@ describe('the real reader', () => {
       workshop: workshopWith({}),
     });
     expect(typeof reader?.listLinks).toBe('function');
+  });
+});
+
+describe('a Payment Link as Stripe returns it', () => {
+  const rawLink = (completedSessions: Record<string, unknown>) => ({
+    id: 'plink_1',
+    active: true,
+    url: 'https://buy.stripe.com/test',
+    metadata: { [WORKSHOP_METADATA_KEY]: KEY },
+    after_completion: { type: 'hosted_confirmation' },
+    automatic_tax: { enabled: false },
+    restrictions: { completed_sessions: completedSessions },
+  });
+
+  const gatewayReturning = (link: unknown) =>
+    createRealGateway(fakeKey('rk_test_', 'ReturnedLink123456'), {
+      paymentLinks: {
+        list: () => ({ autoPagingToArray: () => Promise.resolve([link]) }),
+      },
+    } as unknown as StripeClient);
+
+  it('gives known places when limit and count are both there', async () => {
+    const { lines, options } = harness();
+    const places = await readPlaces(
+      gatewayReturning(rawLink({ limit: 50, count: 7 })),
+      KEY,
+      options,
+    );
+    expect(places).toEqual({ kind: 'known', limit: 50, count: 7 });
+    expect(lines).toEqual([{ event: 'availability', outcome: 'known' }]);
+  });
+
+  it('gives unknown, not all places free, when the count is missing', async () => {
+    const { lines, options } = harness();
+    const places = await readPlaces(
+      gatewayReturning(rawLink({ limit: 50 })),
+      KEY,
+      options,
+    );
+    expect(places).toEqual({ kind: 'unknown' });
+    expect(lines).toEqual([
+      { event: 'availability', outcome: 'unknown', reason: 'malformed' },
+    ]);
   });
 });
