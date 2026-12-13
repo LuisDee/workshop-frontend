@@ -6,21 +6,20 @@ import { venuePlace } from './workshop-when';
 
 type Kind = Availability['kind'];
 
-const STATE_TEXT: {
-  [K in Kind]: (state: Extract<Availability, { kind: K }>) => string;
-} = {
-  'on-sale': () => 'Limited places',
-  'few-left': ({ left }) =>
-    `${String(left)} ${left === 1 ? 'place' : 'places'} left`,
-  'sold-out': () => 'Sold out',
-  draft: () => 'Tickets are not on sale yet',
-  cancelled: () => 'This workshop is cancelled',
-  closed: () => 'Ticket sales have closed',
+const STATE_TEXT: Record<Exclude<Kind, 'few-left'>, string> = {
+  'on-sale': 'Limited places',
+  'sold-out': 'Sold out',
+  draft: 'Tickets are not on sale yet',
+  cancelled: 'This workshop is cancelled',
+  closed: 'Ticket sales have closed',
 };
 
 export function availabilityText(state: Availability): string {
-  const text = STATE_TEXT[state.kind] as (state: Availability) => string;
-  return text(state);
+  if (state.kind === 'few-left') {
+    const { left } = state;
+    return `${String(left)} ${left === 1 ? 'place' : 'places'} left`;
+  }
+  return STATE_TEXT[state.kind];
 }
 
 export interface WorkshopBlockState {
