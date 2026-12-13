@@ -54,7 +54,6 @@ export const FACTS_FILE = readdirSync(path.join(root, FACTS_DIR)).find((name) =>
 /** @type {(text: string) => { price: number }} */
 const parseFacts = JSON.parse;
 
-/** The price in the workshop content file, so a seeded copy of it is never typed here. */
 export const FACTS_PRICE = parseFacts(
   readFileSync(path.join(root, FACTS_DIR, FACTS_FILE ?? ''), 'utf8'),
 ).price;
@@ -62,5 +61,4 @@ export const FACTS_PRICE = parseFacts(
 export const CREDIT = 'Co-Authored-By: Claude <noreply@anthropic.com>';
 export const FEATURES_DIR = '.claude/skills/verify-workshop/features/';
 
-/** CI set, no commit range and no body: only the title is read. */
 export const NO_PR = { PR_BASE_SHA: '', PR_HEAD_SHA: '', PR_BODY: '' };

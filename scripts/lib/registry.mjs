@@ -11,8 +11,6 @@ function reason(error) {
 }
 
 /**
- * Any problem throws and names the file.
- *
  * @template T
  * @param {string} dir
  * @param {{ label: string; check?: (entry: T) => void }} options

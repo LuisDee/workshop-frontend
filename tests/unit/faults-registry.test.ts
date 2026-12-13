@@ -21,7 +21,6 @@ const REQUIRED_CHECKS = [
 
 const REQUIRED_PHONES = ['fixed bar covers the title and buy link'];
 
-/** A throwaway tree shaped like the repo, so the fault files' own imports resolve. */
 function copyOfChecks() {
   const repo = mkdtempSync(path.join(tmpdir(), 'faults-registry-'));
   const here = (...parts: string[]) =>

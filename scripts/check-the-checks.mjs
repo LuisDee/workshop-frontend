@@ -28,8 +28,7 @@ const PREFIX = 'check-the-checks-';
  * @param {string} dir
  * @param {string} file
  * @param {string} content
- * @param {boolean} [append] add to the file's existing text, so what it
- *   exports keeps working for the other seeded files
+ * @param {boolean} [append]
  */
 async function seed(dir, file, content, append = false) {
   const target = path.join(dir, file);
@@ -141,7 +140,6 @@ async function scriptRow(fault) {
   };
 }
 
-/** Gates that must stay in scripts/gates/, so CI and `npm run verify` keep running them. */
 const REQUIRED_GATE_SCRIPTS = [
   'check:credit',
   'check:features',
@@ -174,8 +172,7 @@ async function gateRows() {
 }
 
 /**
- * Runs the real commit-msg hook through lefthook, which passes the message
- * file as {1}: a credit must fail it and a clean message must pass it.
+ * lefthook passes the message file as {1}.
  *
  * @param {{ name: string; message: string; exit: number }} fault
  */
@@ -197,10 +194,6 @@ async function hookRow(fault) {
 }
 
 /**
- * One copy of the repo holds every lint, type, format and rule seed. Rows come
- * back in the order lint, type, format, rule; each kind keeps the file name
- * order of its folder.
- *
  * @param {{
  *   lint: LintFault[];
  *   type: TypeFault[];
@@ -393,7 +386,6 @@ const ofKind = (kind) =>
     faults.filter((fault) => fault.kind === kind)
   );
 
-// `node scripts/check-the-checks.mjs [--group=core|commands|mutants] [--shard=k/n] [<text>]` runs the faults of one group, or all, and only those whose name contains <text>. A shard takes every nth mutation fault.
 const GROUPS = ['core', 'commands', 'mutants'];
 const args = process.argv.slice(2);
 const groupArg = args.find((arg) => arg.startsWith('--group='));

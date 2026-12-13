@@ -69,7 +69,6 @@ test('two branches that each add a gate, a fault and a lint block merge with no 
     recursive: true,
   });
   cpSync(BLOCKS_DIR, path.join(dir, BLOCKS_PATH), { recursive: true });
-  // What the real files import, so the merged folders load on their own.
   for (const shared of [
     'scripts/lib',
     'eslint/shared.mjs',
