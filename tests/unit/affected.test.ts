@@ -147,15 +147,25 @@ function git(cwd: string, ...args: string[]) {
   ).trim();
 }
 
-function gates(cwd: string, command: string, name: string, env = {}) {
+function gates(
+  cwd: string,
+  command: string,
+  name: string,
+  env: Record<string, string> = {},
+) {
+  const assignments = Object.entries({ GATES_BASE: 'origin/main', ...env }).map(
+    ([key, value]) => `${key}=${value}`,
+  );
   return execFileSync(
-    'node',
-    [path.join(root, 'scripts', 'gates.mjs'), command, name],
-    {
-      cwd,
-      encoding: 'utf8',
-      env: { ...process.env, GATES_BASE: 'origin/main', ...env },
-    },
+    'env',
+    [
+      ...assignments,
+      'node',
+      path.join(root, 'scripts', 'gates.mjs'),
+      command,
+      name,
+    ],
+    { cwd, encoding: 'utf8' },
   ).trim();
 }
 
