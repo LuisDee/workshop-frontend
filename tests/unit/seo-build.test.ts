@@ -193,7 +193,7 @@ describe('sitemap and robots', () => {
     ].map((m) => m[1]);
     expect(urls).toContain(`${site.url}/`);
     for (const url of urls) {
-      expect(url.startsWith(`${site.url}/`)).toBe(true);
+      expect(String(url).startsWith(`${site.url}/`)).toBe(true);
     }
   });
 

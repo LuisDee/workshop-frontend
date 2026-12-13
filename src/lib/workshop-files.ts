@@ -13,7 +13,7 @@ export function loadWorkshops(dir: string): Workshop[] {
     .sort()
     .map((name) => {
       const parsed = workshopSchema.safeParse(
-        JSON.parse(readFileSync(path.join(dir, name), 'utf8')),
+        JSON.parse(readFileSync(path.join(dir, name)).toString()),
       );
       if (!parsed.success) {
         throw new Error(`${name}: ${z.prettifyError(parsed.error)}`);

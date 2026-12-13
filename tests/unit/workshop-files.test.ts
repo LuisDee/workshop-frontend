@@ -1,7 +1,19 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+
+const listing = vi.hoisted(() => ({ reversed: false }));
+vi.mock('node:fs', async (importOriginal) => {
+  const real = await importOriginal<typeof import('node:fs')>();
+  return {
+    ...real,
+    readdirSync: (dir: string) => {
+      const names = real.readdirSync(dir);
+      return listing.reversed ? names.reverse() : names;
+    },
+  };
+});
 import { loadWorkshops } from '../../src/lib/workshop-files';
 
 const source = path.resolve(
@@ -25,6 +37,7 @@ const file = (overrides: Record<string, unknown>) =>
   JSON.stringify({ ...base, ...overrides });
 
 afterEach(() => {
+  listing.reversed = false;
   for (const dir of folders.splice(0)) rmSync(dir, { recursive: true });
 });
 
@@ -35,6 +48,15 @@ describe('loading the workshop files', () => {
       'a.json': file({ slug: 'first', stripeLookupKey: 'first-key' }),
       'notes.txt': 'not json at all',
     });
+    expect(loadWorkshops(dir).map((w) => w.slug)).toEqual(['first', 'second']);
+  });
+
+  test('sorts by file name even when the folder lists them the other way', () => {
+    const dir = folder({
+      'a.json': file({ slug: 'first', stripeLookupKey: 'first-key' }),
+      'b.json': file({ slug: 'second', stripeLookupKey: 'second-key' }),
+    });
+    listing.reversed = true;
     expect(loadWorkshops(dir).map((w) => w.slug)).toEqual(['first', 'second']);
   });
 
