@@ -158,6 +158,59 @@ describe('heavy slots', () => {
     expect(lines()).toContain('end next');
   }, 15_000);
 
+  test('the run that waited longest gets the slot, whatever its poll interval', async () => {
+    const ports = await freePorts(1);
+    const worker = writeWorker();
+    const holder = heavy([NODE, worker, log, 'holder', '2500'], ports);
+    await vi.waitFor(() => {
+      expect(started()).toHaveLength(1);
+    });
+    const older = heavy([NODE, worker, log, 'older', '300'], ports, {
+      HEAVY_SLOT_POLL_MS: '1000',
+    });
+    await vi.waitFor(() => {
+      expect(older.stderr()).toMatch(WAITING);
+    });
+    const newer = heavy([NODE, worker, log, 'newer', '300'], ports, {
+      HEAVY_SLOT_POLL_MS: '50',
+    });
+    await vi.waitFor(() => {
+      expect(newer.stderr()).toMatch(WAITING);
+    });
+    expect(await Promise.all([holder.done, older.done, newer.done])).toEqual([
+      0, 0, 0,
+    ]);
+    expect(started().map((line) => line.split(' ')[1])).toEqual([
+      'holder',
+      'older',
+      'newer',
+    ]);
+  }, 30_000);
+
+  test('a waiter killed in the queue does not block the one behind it', async () => {
+    const ports = await freePorts(1);
+    const worker = writeWorker();
+    const holder = heavy([NODE, worker, log, 'holder', '2500'], ports);
+    await vi.waitFor(() => {
+      expect(started()).toHaveLength(1);
+    });
+    const older = heavy([NODE, worker, log, 'older', '300'], ports);
+    await vi.waitFor(() => {
+      expect(older.stderr()).toMatch(WAITING);
+    });
+    const newer = heavy([NODE, worker, log, 'newer', '300'], ports);
+    await vi.waitFor(() => {
+      expect(newer.stderr()).toMatch(WAITING);
+    });
+    older.child.kill('SIGKILL');
+    await older.done;
+    expect(await Promise.all([holder.done, newer.done])).toEqual([0, 0]);
+    expect(started().map((line) => line.split(' ')[1])).toEqual([
+      'holder',
+      'newer',
+    ]);
+  }, 30_000);
+
   test('CI runs are not limited', async () => {
     const ports = await freePorts(1);
     const worker = writeWorker();
