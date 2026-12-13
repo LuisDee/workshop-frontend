@@ -99,7 +99,7 @@ const { hosts } = siteEntry.data.contact;
         Limited places
       </p>
       <p data-testid="sold-out-follow" hidden>
-        Follow
+        Follow{' '}
         {hosts.map((host, index) => (
           <Fragment>
             {index > 0 && (index === hosts.length - 1 ? ' and ' : ', ')}
@@ -112,7 +112,7 @@ const { hosts } = siteEntry.data.contact;
               {host.name}
             </a>
           </Fragment>
-        ))}
+        ))}{' '}
         on Instagram for the next workshop.
       </p>
     </Fragment>
