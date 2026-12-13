@@ -29,13 +29,13 @@ function build(variables: Record<string, string>) {
 }
 
 describe('npm run build with owner text still to confirm', () => {
-  test('a production build stops and names the guard before any other', () => {
+  test('a production build stops and names this guard next to the environment guard', () => {
     const { status, output } = build({ APP_ENV: 'production' });
     expect(status).not.toBe(0);
     expect(output).toContain('owner text guard');
     expect(output).toMatch(/placeholder\(s\) remain \(OWNER TO CONFIRM\) in /);
     expect(output).toContain('refund.json');
-    expect(output).not.toContain('rule "account-pinned" broken');
+    expect(output).toContain('rule "account-pinned" broken');
   }, 120_000);
 
   test('a development build passes', () => {
