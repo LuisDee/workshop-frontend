@@ -50,6 +50,6 @@ A check that never failed proves nothing, so the five failures are part of a pas
 
 If you change the planner on purpose (a new action, a new order), change the model, the table in `README.md`, the harness and the variants together, then run all twelve lines.
 
-## Known gap
+## Closed links
 
-A link that is closed on the file's price, with no open link, is left alone. That is how a sold-out link looks, and it is also how a link closed by hand in the Dashboard looks. P1 accepts it. `FORMAL_CLOSED_LINKS=1 npm run formal:sync -- --quick` shows the failing case. Decide this with the owner before tightening P1.
+The planner reopens a closed link on the file's price when it has places left (`switchedOff` in `plan.ts`). A link that sold out stays closed. `FORMAL_CLOSED_LINKS=1 npm run formal:sync -- --quick` adds the closed-link start states to the real-code run.

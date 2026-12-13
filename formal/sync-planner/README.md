@@ -27,24 +27,24 @@ Leg A is the TLA+ model in this folder. Leg B (`harness.test.ts`, `variants.mjs`
 
 | Id | File | Breaks | Toggle | Code change it stands for |
 | --- | --- | --- | --- | --- |
-| V1 | `v1-open-before-close.cfg` | P2a | `LinkOrder = "openFirst"` | `plan.ts:116-118` moved after the `createLink` branch |
-| V2 | `v2-archive-price-first.cfg` | P2b | `PriceOrder = "first"` | `plan.ts:150-152` moved to the top of the actions |
-| V3 | `v3-no-key-transfer.cfg` | P1 | `TransferKey = FALSE` | `plan.ts:68` set to `false` |
-| V4 | `v4-duplicates-kept.cfg` | P1 | `CloseExtras = FALSE` | `plan.ts:146-148` removed |
-| V5 | `v5-no-pin-check.cfg` | P3 | `PinCheck = FALSE` | `cli.ts:108-112` removed |
+| V1 | `v1-open-before-close.cfg` | P2a | `LinkOrder = "openFirst"` | `plan.ts:141-143` moved after the link branch (`plan.ts:144-176`) |
+| V2 | `v2-archive-price-first.cfg` | P2b | `PriceOrder = "first"` | `plan.ts:181-183` moved to the top of the actions |
+| V3 | `v3-no-key-transfer.cfg` | P1 | `TransferKey = FALSE` | `plan.ts:73` set to `false` |
+| V4 | `v4-duplicates-kept.cfg` | P1 | `CloseExtras = FALSE` | `plan.ts:177-179` removed |
+| V5 | `v5-no-pin-check.cfg` | P3 | `PinCheck = FALSE` | `cli.ts:117-121` removed |
 
 ## Action to code mapping
 
 | Action in `SyncPlanner.tla` | Code it mirrors |
 | --- | --- |
-| `Observe` (pin check, then read and plan) | pin: `cli.ts:107-112`. read: `apply.ts:6-29` (`priceHoldingKey` at `apply.ts:16` lists archived prices too). plan: `cli.ts:120`, `plan.ts:40` |
-| `PlanFor` (the plan, in order) | `kept` `plan.ts:55-60`. `createPrice` `plan.ts:61-70`. `ours`/`current`/`superseded`/`primary`/`extras` `plan.ts:107-114`. close superseded `plan.ts:116-118`. open link `plan.ts:124-141`. close extras `plan.ts:146-148`. archive stale `plan.ts:150-152` |
-| `CreatePrice` (moves the key; fails if the key is held and not transferred) | `apply.ts:56-66`, `fake.ts:122-137` |
-| `DeactivateLink` | `apply.ts:107-109` |
-| `CreateLink` (on the kept price, or the price this run just created) | `apply.ts:91-103` (`priceId ?? createdPriceId`) |
-| `DeactivatePrice` | `apply.ts:67-69` |
+| `Observe` (pin check, then read and plan) | pin: `cli.ts:116-121`. read: `apply.ts:6-28` (`priceHoldingKey` at `apply.ts:16` lists archived prices too). plan: `cli.ts:158`, `plan.ts:41` |
+| `PlanFor` (the plan, in order) | `kept` `plan.ts:60-65`. `createPrice` `plan.ts:66-76`. `ours`/`current`/`superseded`/`primary`/`extras` `plan.ts:127-134`. close superseded `plan.ts:141-143`. open or reopen a link `plan.ts:144-176`. close extras `plan.ts:177-179`. archive stale `plan.ts:181-183` |
+| `CreatePrice` (moves the key; fails if the key is held and not transferred) | `apply.ts:59-69`, `fake.ts:122-137` |
+| `DeactivateLink` | `apply.ts:113-115` |
+| `CreateLink` (on the kept price, or the price this run just created) | `apply.ts:97-111` (`priceId ?? createdPriceId`) |
+| `DeactivatePrice` | `apply.ts:70-72` |
 | `Crash` (the run stops after any write, plan dropped) | `fake.ts:34-36`, `fake.ts:54`; real-code crash tests `tests/unit/stripe-sync.test.ts:172-205, 249-268` |
-| `Finish` | `apply.ts:42-45`, `cli.ts:123` |
+| `Finish` | `apply.ts:42-45`, `cli.ts:161` |
 | `Rest` | none; the end state, so TLC does not report a deadlock |
 
 ## Scope
@@ -57,18 +57,18 @@ Not modelled:
 
 - Coupon, promo code and the early bird.
 - Product creation and rename.
-- Link limit, sales and carried sales. `createLink` is planned only when `want.limit - carried >= 1` (`plan.ts:123`); the model always plans it. Leg B checks the limit.
-- Drift fields (redirect URL, inactive message, promotion codes, automatic tax, quantity). `updateLink` (`plan.ts:119-123`) changes none of price, active or key, so it is left out.
+- Link limit, sales and carried sales. `createLink` is planned only when `want.limit - carried >= 1` (`plan.ts:158`); the model always plans it. Leg B checks the limit.
+- Drift fields (redirect URL, inactive message, promotion codes, automatic tax, quantity). `updateLink` on an open link (`plan.ts:144-148`) changes none of price, active or key, so it is left out. The reopen of a closed link with places left (`plan.ts:149-154`) is in the model as a plain link open.
 - Stripe-side races, retries, and anything another writer does between observe and apply.
 - More than 3 prices or more than 2 links at the start.
 
-Convergence allows one case that sync leaves alone by design: a link on the file's price that is closed and no open link. See "Findings".
+Convergence allows one case that sync leaves alone by design: a link on the file's price that is closed because it sold out. A closed link with places left is reopened by the planner, and the harness checks that.
 
 ## Findings about the real code
 
-1. **A closed link on the current price is never reopened.** `plan.ts:124` creates a link only when `current.length === 0`. With a closed link on the kept price and nothing else, sync plans zero steps and no link is open. TLC finds this with the strict form of P1 in one step from that state. It is how a sold-out link looks (`fake.ts:42-43` closes a link at its limit), so `P1_Converges` accepts it. A link closed by hand in the Dashboard is treated the same. No crash makes this state, only an outside write or a sale.
+None. The earlier gap, a closed link on the current price that was never reopened, is closed by the `switchedOff` branch (`plan.ts:137-153`). A link that sold out stays closed on purpose.
 
-No other bug in the real planner: `real.cfg` passes.
+`real.cfg` passes.
 
 ## Run it
 

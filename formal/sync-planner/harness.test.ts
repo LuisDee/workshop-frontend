@@ -209,7 +209,10 @@ function makeWatched(): Watched {
       return result;
     }
 
-    override async updateProduct(id: string, input: { name: string }) {
+    override async updateProduct(
+      id: string,
+      input: { name: string; active: boolean },
+    ) {
       const before = this.active();
       await super.updateProduct(id, input);
       this.afterWrite('updateProduct', before);
@@ -259,7 +262,11 @@ function makeWatched(): Watched {
 
 function build(start: Start): Watched {
   const fake = makeWatched();
-  fake.state.products.set(PRODUCT, { id: PRODUCT, name: want.product.name });
+  fake.state.products.set(PRODUCT, {
+    id: PRODUCT,
+    name: want.product.name,
+    active: true,
+  });
   start.prices.forEach((slot, i) => {
     if (slot === null) return;
     fake.state.prices.set(priceId(i), {
