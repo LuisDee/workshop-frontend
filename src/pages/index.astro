@@ -247,7 +247,7 @@ const cards = [
         </video>
       </div>
       <i class="glow" data-glow aria-hidden="true"></i>
-      <div class="plate glass">
+      <div class="plate glass" data-testid="expect-plate">
         <h2 id="exp-h" class="label">
           What to expect
         </h2>
@@ -263,7 +263,7 @@ const cards = [
             </li>
           ))}
         </ol>
-        <p class="dots" aria-hidden="true">
+        <p class="dots" data-testid="expect-rail" aria-hidden="true">
           {steps.map((): astroHTML.JSX.Element => (
             <i data-dot />
           ))}
