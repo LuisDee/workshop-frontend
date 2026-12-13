@@ -135,6 +135,7 @@ class World {
 
   readonly comments: [number, string][] = [];
   readonly merges: number[] = [];
+  commentFails = false;
   squashHook: ((dir: string) => void) | null = null;
 
   forge(): Forge {
@@ -170,6 +171,7 @@ class World {
         this.merges.push(n);
       },
       comment: (n, text) => {
+        if (this.commentFails) throw new Error('comment failed');
         this.comments.push([n, text]);
       },
     };
@@ -448,6 +450,21 @@ describe('train landing safety', () => {
       (e: unknown) => (e instanceof Error ? e : new Error(String(e))),
     );
     expect(error.message).toContain(tested);
+    expect(error.message).toContain(world.mainTree());
+  });
+
+  test('a failing comment after the merges does not hide a main tree that differs from the tested tree', async () => {
+    const world = new World(BASE);
+    world.addPr(1, { 'one.txt': '1' });
+    world.commentFails = true;
+    world.squashHook = (dir) => {
+      write(dir, 'sneaky.txt', 'extra');
+      git(dir, 'add', '-A');
+    };
+    const error = await train(world, { land: true }).then(
+      () => new Error('did not throw'),
+      (e: unknown) => (e instanceof Error ? e : new Error(String(e))),
+    );
     expect(error.message).toContain(world.mainTree());
   });
 });

@@ -272,23 +272,30 @@ export async function runTrain(ports) {
     const outcome = outcomes.get(candidate.number);
     return outcome ? [outcome] : [];
   });
-  for (const outcome of results) {
-    await report(
-      ports,
-      outcome,
-      verdictExtra.get(outcome.number),
-      tree,
-      receipt,
-    );
-  }
+  /** @type {Error | null} */
+  let mismatch = null;
   if (results.some((o) => o.kind === 'landed')) {
     const main = await currentMainTree(ports, dir);
     if (main !== tree) {
-      throw new Error(
+      mismatch = new Error(
         `origin/main tree ${main} differs from tested tree ${String(tree)}`,
       );
     }
   }
+  try {
+    for (const outcome of results) {
+      await report(
+        ports,
+        outcome,
+        verdictExtra.get(outcome.number),
+        tree,
+        receipt,
+      );
+    }
+  } catch (error) {
+    if (mismatch === null) throw error;
+  }
+  if (mismatch !== null) throw mismatch;
   return { tree, outcomes: results };
 }
 
