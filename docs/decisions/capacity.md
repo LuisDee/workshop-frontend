@@ -87,12 +87,18 @@ the count had already risen.
   too old, fall back to "limited places". Never show a count it does not know.
 - Do not say "exactly N places". The limit held in 3 of 3 concurrent runs, but nobody tested it within a few
   milliseconds or in live mode.
+- Say "Sold out" for a fresh read that is full, and for a fresh read where the link was closed by hand (owner decision,
+  sheet Q37, 2026-12-13). Under either, follow with the hosts' Instagram links for the next workshop.
 - Never say sold out from a stale page. The buy control stays a plain link (rule 1). A visitor on a stale page who
   presses it reaches Stripe's own sold-out text or the refusal banner, and is not charged.
 
 **The availability endpoint (6.6, Cumbia)**
 - Compute `soldOut` as `count >= limit` and `left` as `max(0, limit - count)`. Do not use `active` alone. It lagged
   `count` by up to five seconds and is also false when a link is closed by hand.
+- When no link of ours is active, Stripe did not close one at its limit, and at least one inactive link of ours exists,
+  answer `{kind: 'closed', readAt}`. The page reads it as sold out. This is safe because the buy control stays a plain
+  link and Stripe's own page refuses a closed link, so a wrong "Sold out" never takes a payment or blocks a buyer. No
+  link of ours at all stays `unknown`, and several active links stay `unknown`.
 - Return the time of the Stripe read with the answer, and an unknown state, never zero, when the read fails.
 - Stripe's count was not stale, so staleness is whatever the endpoint's own cache adds. Keep that cache at 30 seconds
   or less. This is a recommendation, not a measured limit.

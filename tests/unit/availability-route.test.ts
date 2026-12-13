@@ -102,15 +102,18 @@ describe('a known answer', () => {
     });
   });
 
-  it('says unknown for a link closed by hand with places left', async () => {
+  it('says closed, and caches it, for a link closed by hand with places left', async () => {
     const { ask, cache } = setup({
       makeReader: () =>
         Promise.resolve(readerOf(link({ active: false, count: 10 }))),
     });
     const response = await ask();
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual(UNKNOWN);
-    expect(cache).toEqual([false]);
+    expect(await response.json()).toEqual({
+      kind: 'closed',
+      readAt: '2027-01-02T03:04:05.000Z',
+    });
+    expect(cache).toEqual([{ maxAge: 30 }]);
   });
 
   it('answers from the offline workshop with no key', async () => {

@@ -1,5 +1,5 @@
 ---
-summary: Covers `GET /api/availability/<slug>`, with places left, sold out, unknown on any failure, the 30 second cache and no key in the answer.
+summary: Covers `GET /api/availability/<slug>`, with places left, sold out, closed by hand, unknown on any failure, the 30 second cache and no key in the answer.
 ---
 
 # Availability endpoint
@@ -9,7 +9,8 @@ summary: Covers `GET /api/availability/<slug>`, with places left, sold out, unkn
 ## Sub-features
 
 - `availability-known` a workshop with a Payment Link answers 200 `{kind:'known', limit, count, left, soldOut, readAt}`, with `left = max(0, limit - count)` and `soldOut = count >= limit`. The response header `cloudflare-cdn-cache-control` is `public, max-age=30`.
-- `availability-sold-out` a link that Stripe closed at its limit (`active=false`, `count >= limit`) answers known with `soldOut: true` and `left: 0`. A link closed by hand with places left answers unknown.
+- `availability-sold-out` a link that Stripe closed at its limit (`active=false`, `count >= limit`) answers known with `soldOut: true` and `left: 0`.
+- `availability-closed` a link closed by hand (`active=false`, count below the limit) answers 200 `{kind:'closed', readAt}` with the same 30 second cache. The page reads it as sold out (owner decision, sheet Q37, 2026-12-13). No link of ours at all, or several open links, still answer unknown.
 - `availability-unknown` an unknown slug, a missing key, Stripe down, a timeout and malformed data each answer 200 `{kind:'unknown'}` with `cloudflare-cdn-cache-control: no-store`, and one log line `{"event":"availability","outcome":"unknown","reason":...}`.
 - `availability-no-secrets` neither the body nor the log holds the Stripe key.
 - `availability-offline` with `OFFLINE=true` it answers from the fake, seeded from the workshop file: `count` 0 and `limit` equal to the file's capacity.
