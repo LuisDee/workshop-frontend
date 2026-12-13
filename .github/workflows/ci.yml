@@ -49,7 +49,7 @@ jobs:
     name: ${{ matrix.name }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }}
     needs: gates
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: ${{ github.event_name == 'schedule' && 60 || github.event_name == 'workflow_dispatch' && 60 || 45 }}
     env:
       GATES_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before || 'origin/main' }}
       GATES_FULL: ${{ github.event_name != 'pull_request' && '1' || '0' }}

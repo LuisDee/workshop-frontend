@@ -86,3 +86,8 @@ test('the report job can write issues, uses no secret and no action beyond check
   ]);
   expect(ci).not.toContain('secrets.');
 });
+
+test('the flake gate installs ffmpeg, because the full suite includes the media tests', () => {
+  const flake = GATES.find((gate) => gate.name === 'flake');
+  expect(flake?.setup).toContain('ffmpeg');
+});
