@@ -8,7 +8,7 @@ const TOOLS = 'claude|anthropic|gpt|openai|copilot|gemini|codex|cursor';
 const CREDITS = [
   new RegExp(`^\\s*co-authored-by:.*(${TOOLS})`, 'i'),
   /generated with\s+(\[?claude)/i,
-  /\u{1F916}/u,
+  /^\s*\u{1F916}/u,
 ];
 
 /**

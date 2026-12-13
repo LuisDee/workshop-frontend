@@ -22,6 +22,12 @@ test('lets an ordinary message through', () => {
   ).toBeUndefined();
 });
 
+test('lets a robot emoji inside a sentence through', () => {
+  expect(
+    findCredit('fix(page): swap the \u{1F916} icon for a plain one'),
+  ).toBeUndefined();
+});
+
 test('lets a message that only mentions a tool in its subject through', () => {
   expect(
     findCredit('docs(agents): say how claude reads the plan'),

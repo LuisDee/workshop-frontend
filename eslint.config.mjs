@@ -318,7 +318,7 @@ export default defineConfig(
     },
   },
   {
-    files: ['src/**/*.{ts,astro}'],
+    files: ['src/**/*.{ts,js,mjs,astro}'],
     ignores: ['src/content/**', 'src/lib/content-schema.ts'],
     rules: {
       'no-restricted-syntax': [
