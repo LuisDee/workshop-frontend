@@ -28,7 +28,7 @@ No Stripe page states this outright. The closest are https://docs.stripe.com/pay
 
 ## Standard headers
 
-All set in `public/_headers` under the rule `/*`. That file is the single source for header values. The Cloudflare adapter merges its own `/_astro/*` Cache-Control rule into it at build.
+All set in `public/_headers` under the rule `/*`. That file is the source for static assets, and `src/headers.ts` repeats the same values for Worker responses (see below). The Cloudflare adapter merges its own `/_astro/*` Cache-Control rule into it at build.
 
 | Header | Value | Reason |
 | --- | --- | --- |
@@ -37,6 +37,12 @@ All set in `public/_headers` under the rule `/*`. That file is the single source
 | `X-Content-Type-Options` | `nosniff` | The browser trusts the declared content type, so an uploaded or mistyped file is not run as a script. |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | Other sites see only our origin, never the path or query. |
 | `Permissions-Policy` | `camera=(), microphone=(), geolocation=(), payment=(), usb=()` | The page uses none of these. Stripe's page handles payment in its own context. |
+
+## Worker responses
+
+An on-demand route exists now (`/api/availability/*`), so the Worker answers some requests. `public/_headers` applies only to static assets, so it never reaches those responses, including the Worker's own 404 for a missing asset such as `/_astro/anything.js`.
+
+Astro middleware (`src/middleware.ts`) sets the same five headers on every response the Worker produces: endpoints and Worker served 404s. The values live once in `src/headers.ts`. A header the response already carries is left alone, so none is sent twice. `public/_headers` keeps covering static assets, and a unit test fails if its `/*` block and `src/headers.ts` ever differ.
 
 ## The idiom
 
