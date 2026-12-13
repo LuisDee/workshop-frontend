@@ -35,7 +35,7 @@ if (command === 'check') {
   const verdict = checkReceipt({ head, base, cwd, gateNames });
   if (!verdict.ok) {
     console.log(
-      `REFUSED: ${verdict.reason}.${verdict.command === undefined ? '' : ` Run \`${verdict.command}\` and post again.`}`,
+      `REFUSED: ${verdict.reason}.${verdict.command === undefined ? '' : ` Run \`${verdict.command}\`.`}`,
     );
     process.exit(1);
   }
