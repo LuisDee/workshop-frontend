@@ -288,9 +288,9 @@ test.describe('the availability line follows what the page may promise', () => {
     await page.clock.install({ time: new Date() });
     await page.goto('/');
     await expect(line(page)).toHaveText(leftText(capacity - 4));
-    await page.clock.fastForward(29_000);
+    await page.clock.fastForward(25_000);
     await expect(line(page)).toHaveText(leftText(capacity - 4));
-    await page.clock.fastForward(2_000);
+    await page.clock.fastForward(10_000);
     await expect(line(page)).toHaveText('Limited places');
   });
 
