@@ -12,7 +12,7 @@ import {
 } from '../../scripts/lib/fault-registry.mjs';
 
 const REQUIRED_CHECKS = [
-  ['mutation', 'price test loses its assertion'],
+  ['mutation', 'price tests lose their assertions'],
   ['mutation', 'schema tests lose their assertions'],
   ['script', 'credit: a commit message crediting a model is refused'],
   ['script', 'features: a page change with no feature file is refused'],
@@ -80,6 +80,7 @@ test('every kind of check fault has at least one fault', async () => {
     'mutation',
     'rule',
     'script',
+    'sync',
     'type',
   ]);
 });
@@ -107,6 +108,27 @@ test('a fault file missing a field its kind needs rejects and names the file', a
   );
   await expect(loadCheckFaults(dir)).rejects.toThrow(/zz-thin\.mjs.*content/);
 });
+
+test.each([
+  ['an empty change list', '[]'],
+  ['a change with neither content nor edit', "[{ file: 'a.ts' }]"],
+  [
+    'a change with both content and edit',
+    "[{ file: 'a.ts', content: 'x', edit: { from: 'a', to: 'b' } }]",
+  ],
+])(
+  'a mutation fault with %s rejects and names the file',
+  async (_, changes) => {
+    const dir = copyOfChecks();
+    writeFileSync(
+      path.join(dir, 'zz-changes.mjs'),
+      `export default { kind: 'mutation', name: 'bad changes', changes: ${changes}, expect: 'src/x.ts' };\n`,
+    );
+    await expect(loadCheckFaults(dir)).rejects.toThrow(
+      /zz-changes\.mjs.*changes/,
+    );
+  },
+);
 
 test('a second fault with the same name rejects and names both files', async () => {
   const dir = copyOfChecks();
