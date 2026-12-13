@@ -59,6 +59,7 @@ const link = (over: Partial<ObservedLink> = {}): ObservedLink => ({
   inactiveMessage: desired.link.inactiveMessage,
   allowPromotionCodes: true,
   automaticTax: false,
+  termsRequired: true,
   metadata: { workshop: KEY },
   ...over,
 });
@@ -177,6 +178,7 @@ describe('renderAction', () => {
       inactiveMessage: 'm',
       allowPromotionCodes: true,
       automaticTax: false as const,
+      termsRequired: true,
       metadata: {},
     };
     expect(
@@ -187,7 +189,7 @@ describe('renderAction', () => {
         carried: 0,
         settings,
       }),
-    ).toBe('+ link  limit=50  redirect=https://r.example/t');
+    ).toBe('+ link  limit=50  waiver=required  redirect=https://r.example/t');
     expect(
       renderAction({
         kind: 'createLink',
@@ -197,7 +199,7 @@ describe('renderAction', () => {
         settings,
       }),
     ).toBe(
-      '+ link  limit=47  (3 already sold on the old link)  redirect=https://r.example/t',
+      '+ link  limit=47  (3 already sold on the old link)  waiver=required  redirect=https://r.example/t',
     );
   });
 
@@ -261,6 +263,7 @@ describe('desiredFrom', () => {
         inactiveMessage: 'Sorry, Beginner Heels Workshop is sold out.',
         allowPromotionCodes: true,
         automaticTax: false,
+        termsRequired: true,
         metadata: { workshop: KEY },
       },
       earlyBird: {
@@ -332,6 +335,7 @@ describe('plan on an empty account', () => {
           inactiveMessage: desired.link.inactiveMessage,
           allowPromotionCodes: true,
           automaticTax: false,
+          termsRequired: true,
           metadata: { workshop: KEY },
         },
       },
@@ -660,10 +664,51 @@ describe('plan on links', () => {
           inactiveMessage: desired.link.inactiveMessage,
           allowPromotionCodes: true,
           automaticTax: false,
+          termsRequired: true,
           metadata: { workshop: KEY, carried_sales: '3' },
         },
       },
     ]);
+  });
+
+  it('replaces an active link whose waiver setting differs, keeping the sold count', () => {
+    const noWaiver = link({ termsRequired: false, count: 4 });
+    expect(plan(desired, settledWith({ links: [noWaiver] }))).toEqual([
+      { kind: 'deactivateLink', link: noWaiver },
+      {
+        kind: 'createLink',
+        priceId: 'price_a',
+        limit: 46,
+        carried: 4,
+        settings: {
+          redirectUrl: desired.link.redirectUrl,
+          inactiveMessage: desired.link.inactiveMessage,
+          allowPromotionCodes: true,
+          automaticTax: false,
+          termsRequired: true,
+          metadata: { workshop: KEY, carried_sales: '4' },
+        },
+      },
+    ]);
+  });
+
+  it('never reopens a closed link that has the wrong waiver setting', () => {
+    const closed = link({ termsRequired: false, active: false, count: 2 });
+    const actions = plan(desired, settledWith({ links: [closed] }));
+    expect(actions.map((a) => a.kind)).toEqual(['createLink']);
+  });
+
+  it('asks for the waiver on the new link only when the file does', () => {
+    const optional = desiredFrom(workshopWith({ waiverRequired: false }), SITE);
+    expect(optional.link.termsRequired).toBe(false);
+    expect(desired.link.termsRequired).toBe(true);
+    const actions = plan(optional, settledWith({ links: [link()] }));
+    expect(actions[0]).toEqual({ kind: 'deactivateLink', link: link() });
+    expect(actions[1]).toMatchObject({
+      kind: 'createLink',
+      settings: { termsRequired: false },
+    });
+    expect(actions).toHaveLength(2);
   });
 
   it('adds up sales across every superseded link and deactivates the active ones', () => {
@@ -751,6 +796,7 @@ describe('apply', () => {
       inactiveMessage: 'm',
       allowPromotionCodes: true,
       automaticTax: false,
+      termsRequired: true,
       metadata: { workshop: KEY },
     });
     const made = link({ id: madeId });

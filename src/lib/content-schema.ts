@@ -99,6 +99,7 @@ export const workshopSchema = z
     whatToExpect: z.array(text).min(1),
     tone: text,
     capacity: z.number().int().positive(),
+    waiverRequired: z.boolean().default(true),
     stripeLookupKey: z
       .string()
       .regex(/^[A-Za-z0-9_-]+$/, 'letters, digits, underscore and hyphen only'),

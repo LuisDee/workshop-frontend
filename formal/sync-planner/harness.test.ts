@@ -296,6 +296,7 @@ function build(start: Start): Watched {
       inactiveMessage: want.link.inactiveMessage,
       allowPromotionCodes: want.link.allowPromotionCodes,
       automaticTax: false,
+      termsRequired: want.link.termsRequired,
       metadata: { ...want.link.metadata },
     };
     fake.state.links.set(link.id, link);

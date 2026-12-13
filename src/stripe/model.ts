@@ -3,6 +3,7 @@ export interface LinkSettings {
   readonly inactiveMessage: string;
   readonly allowPromotionCodes: boolean;
   readonly automaticTax: false;
+  readonly termsRequired: boolean;
   readonly metadata: Readonly<Record<string, string>>;
 }
 
@@ -56,6 +57,7 @@ export interface ObservedLink {
   inactiveMessage: string | null;
   allowPromotionCodes: boolean;
   automaticTax: boolean;
+  termsRequired: boolean;
   metadata: Record<string, string>;
 }
 

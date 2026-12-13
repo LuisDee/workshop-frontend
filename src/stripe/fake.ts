@@ -179,6 +179,7 @@ export class FakeStripe implements StripeGateway {
       inactiveMessage: input.inactiveMessage,
       allowPromotionCodes: input.allowPromotionCodes,
       automaticTax: input.automaticTax,
+      termsRequired: input.termsRequired,
       metadata: { ...input.metadata },
     });
     return Promise.resolve({ id });

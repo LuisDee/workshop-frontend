@@ -108,3 +108,27 @@ describe('the fake refuses what Stripe refuses', () => {
     ).rejects.toThrow(/no coupon c1/);
   });
 });
+
+describe('links in the fake', () => {
+  it.each([true, false])(
+    'keep termsRequired=%s as created',
+    async (termsRequired) => {
+      const fake = new FakeStripe();
+      const price = await withPrice(fake);
+      const { id } = await fake.createLink({
+        priceId: price.id,
+        limit: 5,
+        redirectUrl: 'https://r.example/t',
+        inactiveMessage: 'm',
+        allowPromotionCodes: false,
+        automaticTax: false,
+        termsRequired,
+        metadata: {},
+      });
+      const listed = await fake.listLinks();
+      expect(listed.find((l) => l.id === id)?.termsRequired).toBe(
+        termsRequired,
+      );
+    },
+  );
+});

@@ -127,8 +127,15 @@ export function plan(desired: Desired, observed: Observed): Action[] {
   const ours = observed.links.filter(
     (l) => l.metadata[WORKSHOP_METADATA_KEY] === price.lookupKey,
   );
+  // Stripe cannot change consent_collection on a link, so a link with the
+  // wrong waiver setting is replaced the way a link on an old price is.
   const current =
-    kept === undefined ? [] : ours.filter((l) => l.priceId === kept.id);
+    kept === undefined
+      ? []
+      : ours.filter(
+          (l) =>
+            l.priceId === kept.id && l.termsRequired === want.termsRequired,
+        );
   const superseded = ours.filter((l) => !current.includes(l));
   const activeCurrent = current.filter((l) => l.active).sort(oldestFirst);
   const [primary, ...extras] = activeCurrent;
@@ -166,6 +173,7 @@ export function plan(desired: Desired, observed: Observed): Action[] {
           inactiveMessage: want.inactiveMessage,
           allowPromotionCodes: want.allowPromotionCodes,
           automaticTax: want.automaticTax,
+          termsRequired: want.termsRequired,
           metadata:
             carried > 0
               ? { ...want.metadata, [CARRIED_SALES_KEY]: String(carried) }

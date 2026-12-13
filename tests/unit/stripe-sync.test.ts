@@ -52,6 +52,7 @@ describe('a fresh account', () => {
       inactiveMessage: 'Sorry, Beginner Heels Workshop is sold out.',
       allowPromotionCodes: true,
       automaticTax: false,
+      termsRequired: true,
       metadata: { workshop: 'beginner-heels-2027-01-23' },
     });
     expect(fake.state.coupons.get(promo.couponId)).toMatchObject({
@@ -80,6 +81,7 @@ async function addSecondLink(f: FakeStripe) {
     inactiveMessage: '',
     allowPromotionCodes: true,
     automaticTax: false,
+    termsRequired: true,
     metadata: first.metadata,
   });
 }
@@ -105,6 +107,10 @@ describe('a single field drifted by hand', () => {
     [
       'automatic tax switched on',
       (f) => void (only(activeLinks(f)).automaticTax = true),
+    ],
+    [
+      'waiver switched off',
+      (f) => void (only(activeLinks(f)).termsRequired = false),
     ],
     ['quantity', (f) => void (only(activeLinks(f)).quantity = 2)],
     [
@@ -182,6 +188,17 @@ describe('an earlier run that stopped half way', () => {
       },
       repriced,
     ],
+    [
+      'waiver switched off by hand after sales',
+      async () => {
+        const fake = await synced();
+        const link = only(activeLinks(fake));
+        fake.sell(link.id, 3);
+        link.termsRequired = false;
+        return fake;
+      },
+      desired,
+    ],
   ];
 
   it.each(scenarios)(
@@ -203,6 +220,24 @@ describe('an earlier run that stopped half way', () => {
       expect(total).toBeGreaterThan(0);
     },
   );
+});
+
+describe('a link whose waiver setting differs from the file', () => {
+  it('is replaced by one with the waiver, keeping the sold count, and then plans nothing', async () => {
+    const fake = await synced();
+    const old = only(activeLinks(fake));
+    fake.sell(old.id, 3);
+    old.termsRequired = false;
+    await sync(fake);
+    expect(fake.state.links.get(old.id)?.active).toBe(false);
+    expect(only(activeLinks(fake))).toMatchObject({
+      termsRequired: true,
+      limit: 47,
+      metadata: { carried_sales: '3' },
+    });
+    expect(await planFor(fake, desired)).toEqual([]);
+    expect(await writesDuring(fake, () => sync(fake))).toBe(0);
+  });
 });
 
 describe('a price change in the file', () => {

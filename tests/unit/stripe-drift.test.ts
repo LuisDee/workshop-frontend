@@ -115,6 +115,11 @@ const cases: [string, (fake: FakeStripe) => void, RegExp][] = [
     /link plink_\d+ allow_promotion_codes file=true stripe=false/,
   ],
   [
+    'link waiver switched off',
+    (f) => (theLink(f).termsRequired = false),
+    /link plink_\d+ consent_collection\.terms_of_service \(link will be replaced\) file=required stripe=none/,
+  ],
+  [
     'coupon amount',
     (f) => (theCoupon(f).amountOff = 900),
     /coupon \S+ amount_off file=1500 stripe=900/,

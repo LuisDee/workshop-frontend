@@ -176,6 +176,8 @@ export function createRealGateway(
             inactiveMessage: l.inactive_message,
             allowPromotionCodes: l.allow_promotion_codes,
             automaticTax: l.automatic_tax.enabled,
+            termsRequired:
+              l.consent_collection?.terms_of_service === 'required',
             metadata: { ...l.metadata },
           };
         });
@@ -194,6 +196,9 @@ export function createRealGateway(
             inactive_message: input.inactiveMessage,
             allow_promotion_codes: input.allowPromotionCodes,
             automatic_tax: { enabled: input.automaticTax },
+            consent_collection: {
+              terms_of_service: input.termsRequired ? 'required' : 'none',
+            },
             metadata: { ...input.metadata },
           })
         ).id,
