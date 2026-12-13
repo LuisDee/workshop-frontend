@@ -1,0 +1,140 @@
+{
+  "ok": true,
+  "results": [
+    {
+      "name": "desktop pay screen",
+      "ok": true,
+      "screen": "pay",
+      "h1": "Beginner Heels Workshop",
+      "amount": "$50.00"
+    },
+    {
+      "name": "desktop success",
+      "ok": true,
+      "landed": "http://127.0.0.1:4321/thanks/?session_id=cs_test_1",
+      "charges": [
+        {
+          "sessionId": "cs_test_1",
+          "amount": 5000,
+          "currency": "usd",
+          "tier": "early"
+        }
+      ]
+    },
+    {
+      "name": "desktop decline",
+      "ok": true,
+      "screen": "declined",
+      "alert": "Your card was declined. Try again with another card.",
+      "charges": []
+    },
+    {
+      "name": "desktop cancel",
+      "ok": true,
+      "afterGoBack": "http://127.0.0.1:4321/",
+      "afterBackLink": "http://127.0.0.1:4321/",
+      "charges": []
+    },
+    {
+      "name": "desktop expired",
+      "ok": true,
+      "screen": "expired",
+      "buttons": 0
+    },
+    {
+      "name": "desktop sold out",
+      "ok": true,
+      "screen": "sold-out",
+      "message": "Sold out\n\nSorry, Beginner Heels Workshop is sold out.\n\nBack",
+      "places": {
+        "limit": 50,
+        "count": 50,
+        "active": false
+      },
+      "charges": 1
+    },
+    {
+      "name": "desktop early then standard",
+      "ok": true,
+      "shown": "$50.00",
+      "charged": [
+        [
+          6500,
+          "standard"
+        ]
+      ],
+      "wanted": {
+        "early": 5000,
+        "standard": 6500
+      }
+    },
+    {
+      "name": "iphone-17 pay screen",
+      "ok": true,
+      "screen": "pay",
+      "h1": "Beginner Heels Workshop",
+      "amount": "$50.00"
+    },
+    {
+      "name": "iphone-17 success",
+      "ok": true,
+      "landed": "http://127.0.0.1:4321/thanks/?session_id=cs_test_1",
+      "charges": [
+        {
+          "sessionId": "cs_test_1",
+          "amount": 5000,
+          "currency": "usd",
+          "tier": "early"
+        }
+      ]
+    },
+    {
+      "name": "iphone-17 decline",
+      "ok": true,
+      "screen": "declined",
+      "alert": "Your card was declined. Try again with another card.",
+      "charges": []
+    },
+    {
+      "name": "iphone-17 cancel",
+      "ok": true,
+      "afterGoBack": "http://127.0.0.1:4321/",
+      "afterBackLink": "http://127.0.0.1:4321/",
+      "charges": []
+    },
+    {
+      "name": "iphone-17 expired",
+      "ok": true,
+      "screen": "expired",
+      "buttons": 0
+    },
+    {
+      "name": "iphone-17 sold out",
+      "ok": true,
+      "screen": "sold-out",
+      "message": "Sold out\n\nSorry, Beginner Heels Workshop is sold out.\n\nBack",
+      "places": {
+        "limit": 50,
+        "count": 50,
+        "active": false
+      },
+      "charges": 1
+    },
+    {
+      "name": "iphone-17 early then standard",
+      "ok": true,
+      "shown": "$50.00",
+      "charged": [
+        [
+          6500,
+          "standard"
+        ]
+      ],
+      "wanted": {
+        "early": 5000,
+        "standard": 6500
+      }
+    }
+  ],
+  "problems": []
+}
