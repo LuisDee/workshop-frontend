@@ -5,7 +5,11 @@ import { loadWorkshops } from '../../src/lib/workshop-files';
 import { desiredFrom } from '../../src/stripe/desired';
 import { expect } from './fixtures';
 
-export const RUNS_ON = ['offline-desktop', `phone-${slugOf('iPhone 17')}`];
+export const RUNS_ON = [
+  'offline-desktop',
+  'firefox-desktop',
+  `phone-${slugOf('iPhone 17')}`,
+];
 if (!IPHONES.includes('iPhone 17')) {
   throw new Error('the phone matrix has no iPhone 17');
 }
