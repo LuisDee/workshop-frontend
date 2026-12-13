@@ -1,7 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import {
   cpSync,
+  mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -27,8 +29,15 @@ export interface SiteCopy {
   read: (name: string) => string;
 }
 
+const OWN_CACHES = new Set(['.astro', '.vite']);
+
 export function linkNodeModules(dir: string) {
-  symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'));
+  const modules = path.join(root, 'node_modules');
+  mkdirSync(path.join(dir, 'node_modules'));
+  for (const name of readdirSync(modules)) {
+    if (OWN_CACHES.has(name)) continue;
+    symlinkSync(path.join(modules, name), path.join(dir, 'node_modules', name));
+  }
 }
 
 export function buildCopy(options: {
