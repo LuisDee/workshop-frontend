@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "astro dev",
+    "dev:offline": "OFFLINE=true astro dev",
     "build": "astro build",
     "preview": "astro preview",
     "lint": "astro sync && eslint --max-warnings 0 .",
