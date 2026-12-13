@@ -9,7 +9,7 @@ import type { Payments } from './types';
 export interface RealDeps {
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly workshops: readonly Workshop[];
-  readonly createGateway: (secretKey: string) => ReadGateway;
+  readonly createGateway: (secretKey: string, apiHost?: string) => ReadGateway;
 }
 
 /** Only the redirect uses the site address, and a read never looks at it. */
@@ -27,7 +27,7 @@ async function lookUp(deps: RealDeps, slug: string): Promise<string> {
   if (stripeSecretKey === undefined) {
     throw new Error('payments: STRIPE_SECRET_KEY is missing');
   }
-  const gateway = deps.createGateway(stripeSecretKey);
+  const gateway = deps.createGateway(stripeSecretKey, config.stripeApiHost);
   const account = await gateway.account();
   const pinned = PINNED_ACCOUNTS[environment];
   if (account.id !== pinned) {
