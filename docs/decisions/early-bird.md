@@ -1,5 +1,61 @@
 # Early-bird price design
 
+## Decision 2026-12-13 (task 6.15): a second Payment Link, no code box
+
+The owner chose a second link at the early price. This replaces the promo-code design below, which stays as the record
+of what sections 1 to 6 measured. Sources read on 2026-12-13: Stripe `payment-link/update`, `/object`, `/customize`;
+GitHub `events-that-trigger-workflows`; Cloudflare Cron Triggers.
+
+**Shape.** Two links on two prices. The early link sells at `earlyBird.price` and the standard link at `price`.
+`allow_promotion_codes` is false on both. Prices and the cut-off come only from the workshop file. Only the sync script
+creates or changes either link (rule 3). The coupon and promotion code are no longer created, and a sync deactivates
+any that exist.
+
+**No expiry on a link (confirmed).** The update page lists `active`, `inactive_message`, `restrictions` and
+`after_completion`. It has no expiry or schedule field. So Stripe cannot end the early link by itself. A job must.
+
+**What ends the early link.** The sync takes `now`. After `earlyBird.deadline` the desired state has no early link, so
+the plan deactivates the early link and its price. The `inactive_message` of the early link reads "The early-bird price
+has ended. See the workshop page for the current price." Whether a hand-deactivated link shows that message is
+unconfirmed and is checked in the sandbox (evidence `docs/evidence/6.15/`).
+
+**What runs it.** `.github/workflows/cutoff-sync.yml`, a GitHub Actions `schedule` every 10 minutes (not on minute 0),
+plus `workflow_dispatch`. It runs `npm run stripe:sync -- --apply`, then `npm run stripe:verify`, then rebuilds and
+deploys the page. The key is the restricted sync key in the Actions secret `STRIPE_SECRET_KEY`. No key is on a laptop.
+Until a live account is pinned in `src/env/guard.ts` the job runs against the sandbox only.
+
+**Worst case, stated.** GitHub documents that scheduled runs can be delayed under load and dropped, and publishes no
+punctuality figure. So after the cut-off a buyer holding the early address can still pay the early price until the
+first run that succeeds. In the normal case that is under 10 minutes. If runs are dropped or the job is red, it is
+until someone fixes the job. A failed sync or a failed verify turns the job red and GitHub emails the repository
+owner. Task 8.5's canary also fails when an early link is active after the deadline. Money at risk per early sale after
+the cut-off is the price difference, 15.00 USD. Nothing is oversold, because the capacity rule below holds with no
+clock.
+
+**The page.** The page is static. The server HTML states both prices and the deadline in a sentence that stays true
+after it. Before the deadline the buy control is the early link, after it the standard link, both plain `<a href>`
+(rule 1, no script). A build before the cut-off holds the early link. If the page is stale after the cut-off the
+buyer reaches the dead early link and its message, never a lower price than the page promised. The job rebuilds and
+deploys after each sync, so the HTML switches at the first successful run. Correctness lives in Stripe, not in the
+rebuild.
+
+**One pool of 50.** A link's limit counts only its own sessions. Let `sold` be the sum of `count` over every link of
+the workshop, active or not, and `R = capacity - sold`. Each active link gets `limit = its own count + share`, and the
+shares sum to `R`. Before the cut-off the standard link gets a share of 1 (0 if `R` is 0) and the early link gets the
+rest. After the cut-off the standard link gets `R`. So the limits never sum above `capacity` whatever the clock or the
+order of events, and the sync never lowers a limit below `count`. This replaces `carried_sales`. When the sync changes
+two limits it lowers first and raises second, so a crash leaves the sum at or below `capacity`. The cost is that the
+early link can read full while the last place sits on the standard link, until the next run moves it. The availability
+endpoint sums both links and says sold out only when `sold >= capacity`.
+
+**Cut-off instant.** One content value, `earlyBird.deadline`, default 2026-12-31 23:59:59 Los Angeles time. The owner
+answers sheet Q36 (start or end of 1 January, Pacific) and the value changes in the file only.
+
+**Open.** The Dashboard labels for the restricted key do not change: Payment Links write was already needed.
+
+## Superseded: promo-code design (task 6.2 to 6.11)
+
+
 **Recommendation.** Use candidate A: one Payment Link at 65.00 USD, one coupon of 15.00 USD off, one promotion code,
 and a buy link that carries `prefilled_promo_code`. One link keeps one payment limit, which both prices share, with no
 server of ours in the money path. That limit is "at most N" until task 6.9 settles the race. Stripe enforces the deadline. The page only chooses which price to show.
