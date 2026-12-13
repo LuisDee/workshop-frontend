@@ -1,0 +1,638 @@
+/* Temporary E4 front page. The contract is DESIGN.md, section "Temporary: E4 front page". */
+:root {
+  --ink: #0b0912;
+  --night: #16102a;
+  --lilac: #cdbcf5;
+  --lilac-deep: #8f72dd;
+  --white: #fff;
+  --pad: 18px;
+  --sab: env(safe-area-inset-bottom, 0px);
+  --pill-h: calc(64px + var(--sab));
+  --display: 'Anton', Impact, 'Arial Narrow', sans-serif;
+  --text: 'Inter Variable', system-ui, sans-serif;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+html {
+  background: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+html body {
+  font-family: var(--text);
+  color: var(--white);
+  background: var(--ink);
+  overflow-x: clip;
+  padding-bottom: var(--pill-h);
+}
+a {
+  color: inherit;
+}
+.disp {
+  font-family: var(--display);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.005em;
+}
+
+/* the layout's own header and footer, dressed for the dark page */
+html body > header {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  left: 0;
+  padding: 14px var(--pad);
+  font: 800 12px/1 var(--text);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--white);
+}
+html body > header a {
+  text-decoration: none;
+}
+html body > footer {
+  background: #000;
+  color: rgba(255, 255, 255, 0.82);
+  padding: 18px var(--pad) 26px;
+  font: 500 13px/1.5 var(--text);
+}
+html body > footer p {
+  margin-top: 8px;
+}
+.skip-link {
+  z-index: 70;
+}
+
+/* Glass as iOS Safari draws it: a plain blur with fill, rim light and a darkening veil on top. */
+.glass {
+  position: relative;
+  background:
+    linear-gradient(
+      150deg,
+      rgba(255, 255, 255, 0.26) 0%,
+      rgba(255, 255, 255, 0.07) 46%,
+      rgba(255, 255, 255, 0.16) 100%
+    ),
+    rgba(16, 11, 32, 0.46);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  backdrop-filter: blur(20px) saturate(1.5);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -1.5px 0 rgba(255, 255, 255, 0.12),
+    inset 0 0 22px rgba(255, 255, 255, 0.06),
+    0 14px 34px rgba(5, 3, 14, 0.35);
+}
+.glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    120% 60% at 20% -10%,
+    rgba(255, 255, 255, 0.34),
+    rgba(255, 255, 255, 0) 55%
+  );
+}
+.glass.light {
+  background:
+    linear-gradient(
+      150deg,
+      rgba(255, 255, 255, 0.82) 0%,
+      rgba(255, 255, 255, 0.5) 50%,
+      rgba(255, 255, 255, 0.7) 100%
+    ),
+    rgba(205, 188, 245, 0.4);
+  color: var(--ink);
+  border-color: rgba(255, 255, 255, 0.9);
+}
+
+/* the sticky buy control, a plain link. The link is a plain rectangle, the glass pill is drawn inside it. */
+.pill {
+  position: fixed;
+  z-index: 55;
+  left: 50%;
+  bottom: calc(10px + var(--sab));
+  transform: translateX(-50%);
+  display: block;
+  height: 50px;
+  text-decoration: none;
+  white-space: nowrap;
+  font: 800 15px/1 var(--text);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fff;
+}
+.pill__face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 100%;
+  padding: 0 22px;
+  border-radius: 999px;
+}
+.pill__face.glass {
+  background:
+    linear-gradient(
+      150deg,
+      rgba(255, 255, 255, 0.2),
+      rgba(255, 255, 255, 0.05)
+    ),
+    rgba(12, 8, 26, 0.78);
+}
+.pill small {
+  font: 600 12px/1 var(--text);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  opacity: 0.9;
+}
+.pill:focus-visible,
+.bigbuy:focus-visible,
+.contact a:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+.bigbuy:focus-visible {
+  outline-color: var(--ink);
+}
+
+.bigbuy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  padding: 0 44px;
+  border-radius: 22px;
+  text-decoration: none;
+  font: 400 30px/1 var(--display);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 26px;
+  font: 700 16px/1.2 var(--text);
+}
+.facts span {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+.facts svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.price {
+  font: 600 14px/1.4 var(--text);
+  text-align: center;
+}
+.price b {
+  font-weight: 800;
+}
+.fine {
+  font: 500 13px/1.45 var(--text);
+  text-align: center;
+  max-width: 44ch;
+}
+
+/* hero */
+.hero {
+  position: relative;
+  height: 100svh;
+  height: 100dvh;
+  min-height: 520px;
+  overflow: hidden;
+  background: var(--ink);
+}
+.hero .reel,
+.hero [data-reel],
+.hero video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.hero video {
+  object-fit: cover;
+  object-position: 50% 40%;
+}
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    100% 60% at 50% 52%,
+    rgba(8, 5, 18, 0.74),
+    rgba(8, 5, 18, 0.55) 60%,
+    rgba(8, 5, 18, 0) 100%
+  );
+  pointer-events: none;
+}
+.titleblock {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 56px var(--pad) calc(var(--pill-h) + 18px);
+  text-align: center;
+}
+.titleblock .date {
+  font: 700 15px/1 var(--text);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.titleblock h1 {
+  font-size: min(15.5vw, 12vh);
+  line-height: 0.95;
+  text-wrap: balance;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.55);
+}
+.titleblock .hosts {
+  font: 600 17px/1.2 var(--text);
+}
+.cards {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  width: 100%;
+  max-width: 960px;
+  margin-top: 14px;
+  justify-self: stretch;
+}
+.cards li {
+  min-height: 96px;
+  border-radius: 20px;
+  padding: 12px 8px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  font: 700 clamp(11.5px, 3.3vw, 14px) / 1.2 var(--text);
+  overflow-wrap: break-word;
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+  background:
+    linear-gradient(150deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.1)),
+    rgba(30, 20, 60, 0.62);
+}
+.cards li span {
+  position: relative;
+}
+
+/* buy band */
+.band {
+  position: relative;
+  overflow: hidden;
+  background: var(--lilac);
+  color: var(--ink);
+  padding: 90px var(--pad) 90px;
+  min-height: 70svh;
+  display: grid;
+  align-items: center;
+}
+.swash {
+  position: absolute;
+  height: 70px;
+  border-radius: 999px;
+  background: #b79be8;
+  opacity: 0.75;
+}
+.s1 {
+  width: 120%;
+  left: -10%;
+  top: 8%;
+  transform: rotate(-9deg);
+}
+.s2 {
+  width: 90%;
+  right: -20%;
+  bottom: 10%;
+  transform: rotate(7deg);
+  background: #e2d8fa;
+}
+.s3 {
+  width: 60%;
+  left: -12%;
+  bottom: 28%;
+  transform: rotate(-4deg);
+  background: #9b7fe0;
+  opacity: 0.55;
+}
+.bandin {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 24px;
+}
+.band .bigbuy {
+  color: var(--ink);
+}
+
+/* intro video */
+.introsec {
+  background: var(--ink);
+  padding: 44px var(--pad) 12px;
+}
+.intro {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 9 / 16;
+  width: min(100%, calc(78svh * 9 / 16));
+  margin-inline: auto;
+  background: #000;
+  border-radius: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}
+.intro video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: #000;
+}
+.playbtn {
+  display: none;
+}
+.js .playbtn {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: #fff;
+  font: inherit;
+}
+.playbtn svg {
+  width: 32px;
+  height: 32px;
+  margin-left: 5px;
+}
+.js .intro.playing .playbtn {
+  display: none;
+}
+
+/* copy */
+.copy {
+  background: var(--ink);
+  padding: 30px var(--pad) 8px;
+}
+.copy h2 {
+  font: 400 clamp(34px, 9vw, 48px) / 0.95 var(--display);
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+.copy p {
+  font: 400 17px/1.55 var(--text);
+  margin-bottom: 14px;
+  max-width: 60ch;
+}
+
+/* What to expect: a plain list first, pinned and stepped only while the scene runs */
+.expect {
+  position: relative;
+  background: var(--ink);
+  padding: 28px var(--pad) calc(var(--pill-h) + 12px);
+  overflow: hidden;
+}
+.expect .bg,
+.expect .glow {
+  display: none;
+}
+.plate {
+  position: relative;
+  border-radius: 28px;
+  padding: 22px 20px 26px;
+}
+.plate .label {
+  font: 700 13px/1 var(--text);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-bottom: 18px;
+  color: var(--lilac);
+}
+.plate ol {
+  list-style: none;
+  display: grid;
+  gap: 14px;
+}
+.plate .item {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+.plate .n {
+  font: 800 13px/1 var(--text);
+  letter-spacing: 0.08em;
+  color: var(--lilac);
+  min-width: 2em;
+}
+.plate .t {
+  font: 400 clamp(26px, 8vw, 34px) / 1 var(--display);
+  text-transform: uppercase;
+}
+.plate .dots {
+  display: none;
+}
+.split-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+.expect-track.is-pinned {
+  height: calc(var(--steps) * 70svh + 100svh);
+  height: calc(var(--steps) * 70dvh + 100dvh);
+}
+.is-pinned .expect {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  height: 100dvh;
+  padding: 0 var(--pad) var(--pill-h);
+  display: grid;
+  align-items: center;
+}
+.is-pinned .expect .bg,
+.is-pinned .expect .glow {
+  display: block;
+  position: absolute;
+  inset: 0;
+}
+.is-pinned .expect .bg video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.85;
+}
+.is-pinned .expect .bg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(11, 9, 18, 0.55);
+}
+.is-pinned .expect .glow {
+  inset: auto;
+  --glow: min(90vw, 720px);
+  left: calc(50% - var(--glow) / 2);
+  top: calc(46% - var(--glow) / 2);
+  width: var(--glow);
+  height: var(--glow);
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgba(143, 114, 221, 0.9),
+    rgba(143, 114, 221, 0) 100%
+  );
+  opacity: 0.5;
+  will-change: transform;
+}
+.is-pinned .expect .plate {
+  background:
+    linear-gradient(
+      150deg,
+      rgba(255, 255, 255, 0.14),
+      rgba(255, 255, 255, 0.03)
+    ),
+    rgba(11, 8, 24, 0.84);
+  height: min(62svh, 520px);
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding-right: 40px;
+}
+.is-pinned .expect ol {
+  display: block;
+  position: relative;
+}
+.is-pinned .expect .item {
+  position: absolute;
+  inset: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+.is-pinned .expect .t {
+  font-size: min(14.5vw, 8svh);
+  line-height: 0.95;
+  white-space: normal;
+  color: #fff;
+}
+.is-pinned .expect .dots {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.dots i {
+  width: 4px;
+  height: 22px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* contact */
+.contact {
+  background: var(--ink);
+  padding: 36px var(--pad) 48px;
+  text-align: center;
+}
+.contact h2 {
+  font: 400 clamp(30px, 8vw, 42px) / 1 var(--display);
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+.contact .mail {
+  display: inline-block;
+  font: 600 17px/1.2 var(--text);
+  margin-bottom: 20px;
+}
+.contact ul {
+  list-style: none;
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+.contact ul a {
+  display: block;
+  min-width: 112px;
+  padding: 14px 22px;
+  border-radius: 999px;
+  text-align: center;
+  text-decoration: none;
+  color: #fff;
+  font: 800 15px/1 var(--text);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+@media (max-height: 680px) and (max-width: 899px) {
+  .titleblock {
+    gap: 6px;
+    padding-top: 48px;
+  }
+  .titleblock h1 {
+    font-size: min(15.5vw, 9.5vh);
+  }
+  .cards {
+    margin-top: 8px;
+  }
+  .cards li {
+    min-height: 80px;
+    padding: 8px 6px;
+  }
+}
+@media (min-width: 900px) {
+  :root {
+    --pad: 48px;
+  }
+  .pill {
+    left: auto;
+    right: 28px;
+    bottom: auto;
+    top: 18px;
+    transform: none;
+  }
+  .titleblock h1 {
+    font-size: min(9vw, 14vh);
+  }
+  .introsec,
+  .copy {
+    max-width: 960px;
+    margin-inline: auto;
+  }
+  .cards {
+    gap: 14px;
+  }
+  .cards li {
+    min-height: 150px;
+    font-size: 21px;
+  }
+  .plate {
+    max-width: 960px;
+    margin-inline: auto;
+    padding: 34px 40px;
+  }
+  .plate .t {
+    font-size: 34px;
+  }
+  .is-pinned .expect .plate {
+    width: min(960px, 100%);
+    height: min(70svh, 560px);
+  }
+  .is-pinned .expect .t {
+    font-size: min(7vw, 11svh);
+  }
+}

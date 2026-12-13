@@ -1,0 +1,95 @@
+import { SplitText } from 'gsap/SplitText';
+import type { Scene } from '../registry';
+
+const SPOTS: [number, number][] = [
+  [-12, 8],
+  [14, -6],
+  [-8, -10],
+  [12, 10],
+  [-14, 4],
+  [10, -8],
+];
+const DIM = 'rgba(255,255,255,.28)';
+
+function need(root: Element, selector: string): Element {
+  const found = root.querySelector(selector);
+  if (found === null) throw new Error(`expect scene is missing ${selector}`);
+  return found;
+}
+
+/** The page holds still while the steps change. With reduced motion the steps stay a plain list. */
+export const whatToExpect: Scene = {
+  name: 'expect',
+  track: '[data-scene="expect"]',
+  prepare(root) {
+    root.style.setProperty(
+      '--steps',
+      String(root.querySelectorAll('[data-step]').length),
+    );
+    root.classList.add('is-pinned');
+  },
+  build(tl, root) {
+    const items = [...root.querySelectorAll<HTMLElement>('[data-step]')];
+    const dots = [...root.querySelectorAll('[data-dot]')];
+    const glow = need(root, '[data-glow]');
+    if (dots.length !== items.length) {
+      throw new Error('expect scene needs one rail dot for each step');
+    }
+    items.forEach((item, i) => {
+      const chars = SplitText.create(need(item, '[data-title]'), {
+        type: 'words,chars',
+        mask: 'chars',
+        aria: 'none',
+        wordsClass: 'split-word',
+      }).chars;
+      tl.set(item, { autoAlpha: i === 0 ? 1 : 0 }, 0);
+      const at = i * 3;
+      const [x, y] = SPOTS[i % SPOTS.length] ?? [0, 0];
+      if (i > 0) {
+        tl.set(
+          items[i - 1] ?? item,
+          { autoAlpha: 0, immediateRender: false },
+          at,
+        );
+        tl.set(item, { autoAlpha: 1, immediateRender: false }, at);
+      }
+      tl.set(dots, { backgroundColor: DIM, immediateRender: false }, at);
+      const dot = dots[i];
+      if (dot) {
+        tl.set(dot, { backgroundColor: '#fff', immediateRender: false }, at);
+      }
+      tl.to(
+        glow,
+        {
+          xPercent: x,
+          yPercent: y,
+          scale: 0.9 + (i % 3) * 0.2,
+          duration: 1.2,
+        },
+        at,
+      );
+      if (i > 0) {
+        tl.fromTo(
+          need(item, '[data-n]'),
+          { opacity: 0, x: -16 },
+          { opacity: 1, x: 0, duration: 0.5 },
+          at,
+        );
+        tl.fromTo(
+          chars,
+          { yPercent: 110 },
+          { yPercent: 0, duration: 0.6, stagger: 0.02, ease: 'power3.out' },
+          at,
+        );
+      }
+      if (i < items.length - 1) {
+        tl.to(
+          chars,
+          { yPercent: -110, duration: 0.5, stagger: 0.015, ease: 'power3.in' },
+          at + 2,
+        );
+      }
+    });
+    tl.to({}, { duration: 1.6 });
+  },
+};
