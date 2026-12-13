@@ -4,9 +4,9 @@ export default {
   why: 'The page must stay offline in tests. A script from another origin must turn a test red.',
   edits: [
     {
-      file: 'src/pages/index.astro',
-      from: '    <title>{workshop.title}</title>\n',
-      to: '    <title>{workshop.title}</title>\n    <script src="https://cdn.example.net/seeded.js"></script>\n',
+      file: 'src/layouts/Layout.astro',
+      from: '    <title>{title}</title>\n',
+      to: '    <title>{title}</title>\n    <script src="https://cdn.example.net/seeded.js"></script>\n',
     },
   ],
 };
