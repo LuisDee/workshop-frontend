@@ -48,7 +48,7 @@ function drift(workflow: string, gateScripts: readonly string[]) {
   };
 }
 
-const MATRIX_COMMAND = 'node scripts/gates.mjs matrix';
+const MATRIX_COMMAND = 'node scripts/gates.mjs sized-matrix';
 
 function buildsMatrixFromManifest(workflow: string) {
   const { jobs } = parse(workflow) as {
@@ -404,4 +404,40 @@ test('the matrix fails when a gate file has an unknown key', () => {
   const odd = matrixWith(copy);
   expect(odd.status).not.toBe(0);
   expect(odd.stderr).toContain('15-odd.mjs');
+});
+
+test('the gate job stops at 25 minutes and names its shard', () => {
+  const { jobs } = parse(ci) as {
+    jobs: Record<string, { name?: string; 'timeout-minutes'?: number }>;
+  };
+  expect(jobs.gate?.['timeout-minutes']).toBe(25);
+  expect(jobs.gate?.name).toContain('matrix.shard');
+});
+
+test('the gate step hands the matrix shard to the gate', () => {
+  const { jobs } = parse(ci) as {
+    jobs: Record<
+      string,
+      { steps?: { name?: string; env?: Record<string, string> }[] }
+    >;
+  };
+  const step = jobs.gate?.steps?.find((s) => s.name === 'Run the gate');
+  expect(step?.env?.GATE_SHARD).toBe('${{ matrix.shard }}');
+});
+
+test('the browser install drops the microsoft apt sources first', () => {
+  const { jobs } = parse(ci) as {
+    jobs: Record<string, { steps?: { name?: string; run?: string }[] }>;
+  };
+  const names = (jobs.gate?.steps ?? []).map((step) => step.name ?? '');
+  const drop = names.indexOf('Drop the Microsoft apt sources');
+  expect(drop).toBeGreaterThan(-1);
+  for (const install of [
+    'Install Playwright browsers',
+    'Install Chromium',
+    'Install ffmpeg',
+  ]) {
+    expect(names.indexOf(install)).toBeGreaterThan(drop);
+  }
+  expect(jobs.gate?.steps?.[drop]?.run).toContain('microsoft-prod.list');
 });
