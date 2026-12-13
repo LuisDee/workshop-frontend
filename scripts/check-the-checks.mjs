@@ -16,10 +16,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PREFIX = 'check-the-checks-';
 
 /**
- * @typedef {{ name: string; file: string; expect: string } & (
+ * @typedef {{ file: string } & (
  *   | { content: string; edit?: undefined }
  *   | { content?: undefined; edit: { from: string; to: string } }
- * )} MutationFault
+ * )} Change
+ * @typedef {{ name: string; changes: Change[]; expect: string }} MutationFault
  */
 
 const SEED_PHONE = { across: 390, down: 844 };
@@ -27,22 +28,35 @@ const SEED_PHONE = { across: 390, down: 844 };
 /** @type {MutationFault[]} */
 const MUTATION_FAULTS = [
   {
-    name: 'price test loses its assertion',
-    file: 'tests/unit/price.test.ts',
-    edit: {
-      from: `    expect(formatPrice(minorUnits, code)).toBe(
+    name: 'price tests lose their assertions',
+    changes: [
+      {
+        file: 'tests/unit/price.test.ts',
+        edit: {
+          from: `    expect(formatPrice(minorUnits, code)).toBe(
       expectedPrice(minorUnits, symbol, decimals),
     );
 `,
-      to: '    void [minorUnits, code, symbol, decimals];\n',
-    },
+          to: '    void [minorUnits, code, symbol, decimals];\n',
+        },
+      },
+      {
+        file: 'tests/unit/price-at.test.ts',
+        content:
+          "import { test } from 'vitest';\n\ntest('asserts nothing', () => {});\n",
+      },
+    ],
     expect: 'src/lib/price.ts',
   },
   {
     name: 'schema tests lose their assertions',
-    file: 'tests/unit/content-schema.test.ts',
-    content:
-      "import { test } from 'vitest';\n\ntest('asserts nothing', () => {});\n",
+    changes: [
+      {
+        file: 'tests/unit/content-schema.test.ts',
+        content:
+          "import { test } from 'vitest';\n\ntest('asserts nothing', () => {});\n",
+      },
+    ],
     expect: 'src/lib/content-schema.ts',
   },
 ];
@@ -756,7 +770,14 @@ async function scriptRow(fault) {
 }
 
 /** Gates that must stay in scripts/gates.mjs, so CI and `npm run verify` keep running them. */
-const REQUIRED_GATE_SCRIPTS = ['check:credit', 'check:features'];
+const REQUIRED_GATE_SCRIPTS = [
+  'check:credit',
+  'check:features',
+  'check:checks:core',
+  'check:checks:commands',
+  'check:checks:mutants:1',
+  'check:checks:mutants:2',
+];
 
 /** @type {(text: string) => { include: { script: string }[] }} */
 const parseMatrix = JSON.parse;
@@ -856,15 +877,17 @@ async function sharedRows() {
  */
 async function mutationRow(fault) {
   const { dir } = await makeCopy(root, PREFIX);
-  const target = path.join(dir, fault.file);
-  if (fault.edit === undefined) {
-    await seed(dir, fault.file, fault.content);
-  } else {
+  for (const change of fault.changes) {
+    if (change.edit === undefined) {
+      await seed(dir, change.file, change.content);
+      continue;
+    }
+    const target = path.join(dir, change.file);
     const original = await readFile(target, 'utf8');
-    if (!original.includes(fault.edit.from)) {
+    if (!original.includes(change.edit.from)) {
       return { name: fault.name, ok: false, text: 'edit target not found' };
     }
-    await writeFile(target, original.replace(fault.edit.from, fault.edit.to));
+    await writeFile(target, original.replace(change.edit.from, change.edit.to));
   }
   const seeded = await exec('npm', ['run', 'test:mutation'], dir);
   const failing = [
@@ -953,8 +976,33 @@ async function offlineRow() {
   };
 }
 
-// `node scripts/check-the-checks.mjs <text>` runs only the faults whose name contains <text>.
-const only = process.argv[2] ?? '';
+// `node scripts/check-the-checks.mjs [--group=core|commands|mutants] [--shard=k/n] [<text>]` runs the faults of one group, or all, and only those whose name contains <text>. A shard takes every nth mutation fault.
+const GROUPS = ['core', 'commands', 'mutants'];
+const args = process.argv.slice(2);
+const groupArg = args.find((arg) => arg.startsWith('--group='));
+const group = groupArg?.slice('--group='.length) ?? '';
+if (group !== '' && !GROUPS.includes(group)) {
+  throw new Error(`--group must be one of ${GROUPS.join(', ')}`);
+}
+const shardArg = args.find((arg) => arg.startsWith('--shard='));
+const [shardIndex = 1, shardCount = 1] = (
+  shardArg?.slice('--shard='.length) ?? '1/1'
+)
+  .split('/')
+  .map(Number);
+if (
+  !Number.isInteger(shardIndex) ||
+  !Number.isInteger(shardCount) ||
+  shardIndex < 1 ||
+  shardIndex > shardCount
+) {
+  throw new Error('--shard must be k/n with 1 <= k <= n');
+}
+/** @param {number} position */
+const inShard = (position) => position % shardCount === shardIndex - 1;
+const only = args.find((arg) => !arg.startsWith('--')) ?? '';
+/** @param {string} name */
+const inGroup = (name) => group === '' || group === name;
 /** @param {{ name: string }} fault */
 const wanted = ({ name }) => name.includes(only);
 const sharedNames = [...LINT_FAULTS, TYPE_FAULT, FORMAT_FAULT, ...RULE_FAULTS];
@@ -963,16 +1011,20 @@ let failed = false;
 try {
   await sweepStale(PREFIX);
   const [shared, scripts, commands, offline, ...mutation] = await Promise.all([
-    sharedNames.some(wanted) ? sharedRows() : [],
-    Promise.all([
-      ...SCRIPT_CASES.filter(wanted).map(scriptRow),
-      gateRows(),
-      ...HOOK_CASES.filter(wanted).map(hookRow),
-    ]).then((rows) => rows.flat()),
-    commandRows(COMMAND_FAULTS.filter(wanted)),
-    wanted({ name: OFFLINE_NAME }) ? offlineRow() : [],
-    ...MUTATION_FAULTS.map((fault) =>
-      wanted(fault) ? mutationRow(fault) : [],
+    inGroup('core') && sharedNames.some(wanted) ? sharedRows() : [],
+    inGroup('core')
+      ? Promise.all([
+          ...SCRIPT_CASES.filter(wanted).map(scriptRow),
+          gateRows(),
+          ...HOOK_CASES.filter(wanted).map(hookRow),
+        ]).then((rows) => rows.flat())
+      : [],
+    commandRows(inGroup('commands') ? COMMAND_FAULTS.filter(wanted) : []),
+    inGroup('commands') && wanted({ name: OFFLINE_NAME }) ? offlineRow() : [],
+    ...MUTATION_FAULTS.map((fault, position) =>
+      inGroup('mutants') && inShard(position) && wanted(fault)
+        ? mutationRow(fault)
+        : [],
     ),
   ]);
   const lintCount = LINT_FAULTS.length;

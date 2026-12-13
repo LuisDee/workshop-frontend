@@ -17,7 +17,26 @@ export const GATES = [
   { name: 'lint', script: 'lint' },
   { name: 'format', script: 'format:check' },
   { name: 'typecheck', script: 'typecheck' },
-  { name: 'check-the-checks', script: 'check:checks', setup: 'playwright' },
+  {
+    name: 'check-the-checks',
+    script: 'check:checks:core',
+    setup: 'playwright',
+  },
+  {
+    name: 'check-the-checks-commands',
+    script: 'check:checks:commands',
+    setup: 'playwright',
+  },
+  {
+    name: 'check-the-checks-mutants-1',
+    script: 'check:checks:mutants:1',
+    setup: 'playwright',
+  },
+  {
+    name: 'check-the-checks-mutants-2',
+    script: 'check:checks:mutants:2',
+    setup: 'playwright',
+  },
   { name: 'check-the-gates', script: 'check:gates', setup: 'playwright' },
   { name: 'check-the-phones', script: 'check:phones', setup: 'playwright' },
   { name: 'commit-credit', script: 'check:credit' },
