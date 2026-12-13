@@ -8,6 +8,7 @@ import Layout from '../layouts/Layout.astro';
 import { assertUniqueSlugs } from '../lib/content-schema';
 import { formatPrice, priceAt } from '../lib/price';
 import { workshopWhen } from '../lib/workshop-when';
+import { APP_ENV } from 'astro:env/server';
 import { booking, payments } from '../ports';
 
 const entries = await getCollection('workshops');
@@ -82,6 +83,7 @@ const cards = [
 <Layout
   title={workshop.title}
   description={description}
+  robots={APP_ENV === 'production' ? undefined : 'noindex'}
   htmlAttrs={{
     'data-payments': payments.describe().mode,
     'data-booking': booking.describe().mode,
