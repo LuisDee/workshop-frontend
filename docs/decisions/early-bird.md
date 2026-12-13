@@ -88,8 +88,8 @@ Objects came from `npm run stripe:sync -- --apply` on two throwaway workshop fil
 | 1 | Prefilled valid code, load | Line item 65.00, Subtotal, the code row `TIMED611`, `-$15.00 off`, Total due 50.00 USD. The code is entered in the field. Screenshot `exp4-load.png` |
 | 2a | Prefilled expired code, fresh load | Subtotal 65.00, a code field with **Apply** and the message "This code has expired.", Total due 65.00. One press of pay completed, `amount_total` 6500, `amount_discount` 0. `exp2-expired-*` |
 | 2b | Prefilled deactivated code, fresh load | Same page with "This code is invalid." One press of pay completed, `amount_total` 6500. `exp2-deactivated-*` |
-| 3 | Is `redeem_by` checked at load or at pay? | At pay. Run A: coupon `redeem_by` and code `expires_at` both 1797122973 (00:49:33Z). Page loaded 00:46:31Z with 50.00. Pay pressed 00:50:06Z. The discount vanished, the page showed 65.00, session `cs_test_b025uK...` stayed `open`, `unpaid`, `amount_total` 6500, `amount_discount` 0. Nothing was charged. `exp3-*` |
-| 4 | Is the code's `expires_at` checked at load or at pay? | At pay. Run B: coupon `redeem_by` 1798790399, code `TIMED611` `expires_at` 1797124330 (01:12:10Z). Loaded with 50.00. Pay pressed 01:12:43Z: the page changed to 65.00 and did not pay. A second press at 01:12:53Z paid: session `cs_test_b0XPbt...` `complete`, `paid`, `amount_total` 6500, `amount_discount` 0, `pi_3Um1LODGJ9tJxXeB0kpfR9IF`. After the second press Stripe redirected to the link's `after_completion` URL, `localhost:4321/thanks/`. `exp4-*` |
+| 3 | Is `redeem_by` checked at load or at pay? | At pay. Run A: coupon `redeem_by` and code `expires_at` both 1797122973 (00:49:33Z). Page loaded 00:46:31Z with 50.00. Pay pressed 00:50:06Z. The discount vanished, the page showed 65.00, session `cs_test_b025uK...` stayed `open`, `unpaid`, `amount_total` 6500, `amount_discount` 0. Nothing was charged. `exp3-*`, `logs/exp3-out.txt`, `logs/sessions-exp3-exp4.txt` |
+| 4 | Is the code's `expires_at` checked at load or at pay? | At pay. Run B: coupon `redeem_by` 1798790399, code `TIMED611` `expires_at` 1797124330 (01:12:10Z). Loaded with 50.00. Pay pressed 01:12:43Z: the page changed to 65.00 and did not pay. A second press at 01:12:53Z paid: session `cs_test_b0XPbt...` `complete`, `paid`, `amount_total` 6500, `amount_discount` 0, `pi_3Um1LODGJ9tJxXeB0kpfR9IF`. After the second press Stripe redirected to the link's `after_completion` URL, `localhost:4321/thanks/`. `exp4-*`, `logs/exp4-out.txt`, `logs/sessions-exp3-exp4.txt` |
 
 - **Not isolated.** In run A the coupon and the code expired at the same second, so run A alone does not say which
   one Stripe checks. Run B shows the code's own `expires_at` is checked at pay. A code cannot outlive its coupon, so
@@ -126,7 +126,7 @@ Objects came from `npm run stripe:sync -- --apply` on two throwaway workshop fil
 - Archive at the end, each `POST` with `active=false`: link `plink_1Um0v3DGJ9tJxXeBndpzKOLo`, code `promo_1Um0v2DGJ9tJxXeBJW3k1Uxq`,
   price `price_1Um0v2DGJ9tJxXeB7aWgbKwl`, product `workshop-exp-611-redeem-timing` (run A); link `plink_1Um1GfDGJ9tJxXeBr2n9xMOY`,
   code `promo_1Um1GoDGJ9tJxXeBlUGuUmPl`, price `price_1Um1GeDGJ9tJxXeBZEWPLCL3`, product `workshop-exp-611-b` (run B)
-  (`logs/archive-calls.txt`). The two coupons stay. They are inert without an active code, and the drift check (6.4) must not count them.
+  (`logs/archive-calls.txt` holds the run B call output. The run A call output was not saved, so `logs/archive-state-after.txt` reads every object back and shows `active False`). The two coupons stay. They are inert without an active code, and the drift check (6.4) must not count them.
 - Final state: `npm run stripe:sync` plans "no changes" and 0 write calls.
 
 ## Changes to PLAN.md

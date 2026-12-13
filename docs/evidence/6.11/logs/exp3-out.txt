@@ -1,0 +1,9 @@
+00:46:31
+URL https://buy.stripe.com/test_aFadR9dXH1jlatHfSi6c005?prefilled_promo_code=EARLY20
+TEXT Steph Smith Workshop Page sandbox | Sandbox | Pay Steph Smith Workshop Page sandbox | Choose currency | £40.24 | $50.00 | 1 USD = 0.8048 GBP | Experiment 6.11 redeem timing | £52.31 | Subtotal | £52.31 | EARLY20270123 | -£12.07 | $15.00 off | Total due | £40.24 | OR | Contact information | Email | Payment method | Card | Card information | Accepted card types: Visa, Mastercard, American Express, UnionPay, JCB, Discover, and Diners Club | 3-digit code on back of card | Cardholder name | Country or region | Afghanistan | Åland Islands | Albania | Algeria | Andorra | Angola | Anguilla | Antarctica | Antigua & Barbuda | Argentina | Armenia | Aruba | Ascension Island | Australia | Austria | Azerbaijan | Bahamas | Bahrain | Bangladesh | Barbados | Belarus | Belgium | Belize | Benin | Bermuda | Bhutan | Bolivia | Bosnia & Herzegovina | Botswana | Bouvet Island | Brazil | British Indian Ocean Te
+PAYTIME 2026-12-13T00:50:06.530Z
+AFTER_URL https://buy.stripe.com/c/pay/cs_test_b025uKBC9LSJ9P7gMORFaPYQaaNOKhIDTzxGaErkgyhtybGXyZdUHUZw6I#fidpamZkaWAnPydkcHFqJykn
+AFTER_TEXT Steph Smith Workshop Page sandbox | Sandbox | Pay Steph Smith Workshop Page sandbox | Choose currency | £52.31 | $65.00 | 1 USD = 0.8048 GBP | Experiment 6.11 redeem timing | £52.31 | Subtotal | £52.31 | Apply | Total due | £52.31 | OR | Contact information | Email | Payment method | Card | Card information | Current card brand is Visa. | 3-digit code on back of card | Cardholder name | Country or region | Afghanistan | Åland Islands | Albania | Algeria | Andorra | Angola | Anguilla | Antarctica | Antigua & Barbuda | Argentina | Armenia | Aruba | Ascension Island | Australia | Austria | Azerbaijan | Bahamas | Bahrain | Bangladesh | Barbados | Belarus | Belgium | Belize | Benin | Bermuda | Bh
+00:50:34
+
+[exited with code 0]
