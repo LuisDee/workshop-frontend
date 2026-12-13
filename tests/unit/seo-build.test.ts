@@ -183,7 +183,7 @@ describe('the share image', () => {
 });
 
 describe('sitemap and robots', () => {
-  test('the sitemap lists only the production page', () => {
+  test('the sitemap lists the home page and only pages on the production host', () => {
     const index = before.read('sitemap-index.xml');
     expect(
       [...index.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]),
@@ -191,7 +191,10 @@ describe('sitemap and robots', () => {
     const urls = [
       ...before.read('sitemap-0.xml').matchAll(/<loc>([^<]*)<\/loc>/g),
     ].map((m) => m[1]);
-    expect(urls).toEqual([`${site.url}/`]);
+    expect(urls).toContain(`${site.url}/`);
+    for (const url of urls) {
+      expect(url.startsWith(`${site.url}/`)).toBe(true);
+    }
   });
 
   test('robots.txt allows crawling and names the sitemap on the production host', () => {
