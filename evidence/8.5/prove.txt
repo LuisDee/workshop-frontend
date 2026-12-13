@@ -1,0 +1,9 @@
+== green, real active link: exit 0 (expected 0) PASS in 10.0s
+canary ok http://127.0.0.1:58204
+== deactivated link: exit 1 (expected 1) PASS in 10.2s
+canary red: checkout: expected an active link, got the inactive message "Sorry, Beginner Heels Workshop is sold out."
+== wrong amount (content copy with price +1000): exit 1 (expected 1) PASS in 9.7s
+canary red: checkout: expected the price $60.00 or $75.00, got "Steph Smith Workshop Page sandbox Sandbox Pay Steph Smith Workshop Page sandbox Choose currency £52.31 $65.00 1 USD = 0."
+== page answers 500: exit 1 (expected 1) PASS in 1.6s
+canary red: page: expected 200 from http://127.0.0.1:58204/, got 500
+all cases behaved as expected
