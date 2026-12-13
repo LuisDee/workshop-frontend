@@ -1,0 +1,21 @@
+WebSocket server error: Port 24678 is already in use
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+stripe:sync apply  env=development  account=acct_1UlmcvDGJ9tJxXeB
+
+workshop eb615-b-mxmcmkyq
+  + product  workshop-eb615-b-mxmcmkyq  "Beginner Heels Workshop"
+  + price  USD 50.00  lookup_key=eb615-b-mxmcmkyq-early
+  + price  USD 65.00  lookup_key=eb615-b-mxmcmkyq
+  + link early  limit=2  waiver=none  payment_methods=card  redirect=http://localhost:47388/thanks/?session_id={CHECKOUT_SESSION_ID}
+  + link standard  limit=1  waiver=none  payment_methods=card  redirect=http://localhost:47388/thanks/?session_id={CHECKOUT_SESSION_ID}
+  applied createProduct workshop-eb615-b-mxmcmkyq
+  applied createPrice price_1UmKDVDGJ9tJxXeBpoRp8ziP
+  applied createPrice price_1UmKDVDGJ9tJxXeBHQmqCCeA
+  applied createLink plink_1UmKDVDGJ9tJxXeB0J7Fzdwn
+  applied createLink plink_1UmKDWDGJ9tJxXeBqvC43Na2
+  buy link early: https://buy.stripe.com/test_00waEX2eZgefbxL49A6c01k
+  buy link standard: https://buy.stripe.com/test_bJe4gz06RfabeJXeOe6c01l
+
+write calls: 5
+
+exit 0
