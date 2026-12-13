@@ -10,22 +10,20 @@ import type { Places } from './types';
 
 const TIMEOUT_MS = 3000;
 
+function failed(reason: string): Places {
+  reportError('availability', `availability ${reason}`);
+  return UNKNOWN;
+}
+
 async function fetchPlaces(url: string): Promise<Places> {
   try {
     const response = await fetch(url, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!response.ok) {
-      reportError(
-        'availability',
-        `availability answered ${String(response.status)}`,
-      );
-      return UNKNOWN;
-    }
+    if (!response.ok) return failed(`answered ${String(response.status)}`);
     return parsePlaces(await response.json());
   } catch {
-    reportError('availability', 'availability fetch failed');
-    return UNKNOWN;
+    return failed('fetch failed');
   }
 }
 
