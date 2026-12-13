@@ -2,9 +2,11 @@ import { test, expect } from './fixtures';
 
 const APPLE = 'Apple Computer, Inc.';
 const GOOGLE = 'Google Inc.';
+const NONE = '';
 
 const VENDOR_BY_PROJECT: Record<string, string> = {
   'offline-desktop': GOOGLE,
+  'firefox-desktop': NONE,
   'phone-iphone-17e': APPLE,
   'phone-iphone-17e-in-app': APPLE,
   'phone-iphone-17': APPLE,

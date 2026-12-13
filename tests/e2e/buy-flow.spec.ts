@@ -14,7 +14,7 @@ import {
 test.beforeEach(({}, info) => {
   test.skip(
     !RUNS_ON.includes(info.project.name),
-    'the buy journeys run on the desktop and one WebKit phone only',
+    'the buy journeys run on the two desktops and one WebKit phone only',
   );
 });
 

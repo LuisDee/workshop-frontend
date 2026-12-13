@@ -78,6 +78,14 @@ export default defineConfig({
         viewport: { width: 1440, height: 900 },
       },
     },
+    {
+      name: 'firefox-desktop',
+      testDir: 'tests/e2e',
+      use: {
+        ...devices['Desktop Firefox'],
+        viewport: { width: 1440, height: 900 },
+      },
+    },
     ...iphoneProjects(),
     ...androidProjects,
     {
