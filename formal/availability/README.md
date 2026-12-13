@@ -45,7 +45,7 @@ Search for the name.
 
 | Action in `Availability.tla` | Code it mirrors |
 | --- | --- |
-| `Line` | `availabilityLine` in `src/lib/availability-line.ts`, line by line |
+| `Line` | `availabilityLine` in `src/lib/availability-line.ts`, every check except the two clock-skew guards (`age < 0`, `readAge < -SKEW_MS`), which exact ticks never reach |
 | `SyncStep`, `StdShare`, `EarlyShare` | `sync` in `apply.ts`, `shares` in `plan.ts`, `desiredFrom` in `desired.ts` |
 | `Quote` | `priceAt` in `price.ts` |
 | `Pay`, `OpenSession` | `FakeStripe.sell`; docs/decisions/capacity.md cases A, B and C |
@@ -71,7 +71,8 @@ Harness: the same action alphabet, every reachable state breadth first up to 5 t
 - Private lessons.
 - The order of writes inside one sync run (`formal/sync-planner`).
 - Stripe internals: the `active` flag lagging `count` by up to 5 s (capacity.md case B), the race inside a few milliseconds, live mode.
-- `SKEW_MS` (5 s), the 3 s fetch timeout, a response that arrives after a newer request.
+- `SKEW_MS` (5 s) and the two guards that use it (a future `fetchedAt`, a `readAt` more than `SKEW_MS` ahead). A regression that removes either is not caught.
+- The 3 s fetch timeout, a response that arrives after a newer request.
 - Payment methods, locale and currency formatting. The harness reads amounts from the text with a regular expression.
 - Capacity edits in `real.cfg`. They are findings F2a and F2b.
 - A deploy that clears the cache. The model keeps a cached answer for 30 s after a deploy.
