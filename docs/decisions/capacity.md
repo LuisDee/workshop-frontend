@@ -20,7 +20,7 @@ Every test link came from `npm run stripe:sync -- --apply`, from a temporary wor
 10 (timing) and its own `stripeLookupKey`. The files were deleted afterwards and are not in the pull request. Each
 product, price and link was created by the sync calls recorded in its `applied` lines. No object was made by hand.
 
-## Case A: two buyers, both sessions open before either pays (measured, 3 runs)
+## Case A: two buyers, both sessions open before either pays (measured, 3 runs; raw output kept for 2)
 
 Setup: link with `limit=1`, `count=0`, `active=true`. Two separate browser contexts open the link and fill a different
 test card each (`4242 4242 4242 4242`, `5555 5555 5555 4444`). The state was read after both forms were filled and
