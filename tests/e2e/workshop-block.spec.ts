@@ -72,12 +72,12 @@ for (const javaScriptEnabled of [true, false]) {
 }
 
 for (const { path } of states.filter((state) => state.path !== 'closed')) {
-  test(`the ${path} state shows the early-bird price and the standard price after it`, async ({
+  test(`the ${path} state shows the standard price and the early-bird price with its deadline`, async ({
     page,
   }) => {
     await page.goto(`/offline/workshop-block/${path}/`);
     await expect(page.getByTestId('workshop-price')).toHaveText(
-      money(file.earlyBird.price),
+      money(file.price),
     );
     const sentence = page.getByTestId('workshop-early-bird');
     await expect(sentence).toContainText(
