@@ -80,6 +80,21 @@ Run `fleet` from the overseer's own pane; new panes split inside that window. Gl
   pull-request check, panes read their principles last, after the design was fixed (seen 2026-12-12, three of
   four panes 60 calls into a task with none read).
 
+## Where the tokens go
+
+Measured on 2026-12-13 from the transcripts (seven panes, their helpers and the overseer, about three hours):
+429M cached-input tokens read, 11.6M written, 2.4M output. Every call re-reads the whole context, so the
+spend is context size times number of calls.
+
+- The overseer was the largest single reader (102M over 448 calls, about 230k of context per call) and runs
+  the dearest model. Batch commands into one call, hand clean-clone checks of a pull request to a `sonnet`
+  subagent that returns raw results, and ask the owner to compact at a quiet moment.
+- Screenshots were the largest tool results by far (16 MB in one pane). An image stays in context and is
+  re-read on every later call. `fleet assign` now tells each pane to look through a subagent or one small
+  sheet.
+- The playbook's helpers (scout, worker, comment pass, cross-review) cost about as much as the pane itself
+  on a small task. Size tasks so that fixed cost is worth it: fewer, larger tasks beat many tiny ones.
+
 ## Keeping the overseer asleep
 
 Each wake is one overseer turn at full context, which costs far more than the board's text (45 posts, 7 KB, in

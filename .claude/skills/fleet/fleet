@@ -57,7 +57,7 @@ assign)
   type_into "$pane" "/color $(field "$name" 2)"; sleep 1   # /clear starts a new session, which forgets its colour
   printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$name" "$task" "$playbook" "$waive" >> "$STATE/assignments.tsv"
   must=$(printf '%s' "$waive" | tr ',' '\n' | sed -n 's/^+//p' | paste -sd' ' -)
-  type_into "$pane" "/start-task Task $task. Playbook: $playbook. Your brief is $brief - read it first, it is the whole bar.${must:+ Before you change any file, read in full the SKILL.md of each of: $must. Name in your reply the choice each one changed.}"
+  type_into "$pane" "/start-task Task $task. Playbook: $playbook. Your brief is $brief - read it first, it is the whole bar. Never Read a full-size screenshot into this session: have a subagent look and answer in words, or view one sheet scaled to 1000 px at most.${must:+ Before you change any file, read in full the SKILL.md of each of: $must. Name in your reply the choice each one changed.}"
   ;;
 say)
   name="$2"; shift 2
