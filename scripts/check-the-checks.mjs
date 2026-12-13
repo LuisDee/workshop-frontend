@@ -185,6 +185,12 @@ const LINT_FAULTS = [
     })),
   ),
   {
+    name: 'payments module imports a booking implementation',
+    file: 'src/payments/seeded-cross-import.ts',
+    content: "export { offlineBooking } from '../booking/offline';\n",
+    rules: ['no-restricted-imports'],
+  },
+  {
     name: 'stripe variable read in the playwright config',
     file: 'playwright.config.ts',
     append: true,

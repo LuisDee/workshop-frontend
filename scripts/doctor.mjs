@@ -139,7 +139,7 @@ async function port() {
 /** @returns {CheckResult} */
 function offline() {
   return {
-    ok: process.env[OFFLINE_ENV] !== 'false',
+    ok: [undefined, '', 'true'].includes(process.env[OFFLINE_ENV]),
     detail: `${OFFLINE_ENV}=${process.env[OFFLINE_ENV] ?? '(unset, so true)'}`,
     fix: `export ${OFFLINE_ENV}=true`,
   };
