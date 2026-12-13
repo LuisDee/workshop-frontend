@@ -4,6 +4,7 @@ import {
   FRESH_MS,
   availabilityLine,
   availabilityText,
+  staleAt,
 } from '../../src/lib/availability-line';
 
 const NOW = 1_000_000;
@@ -172,4 +173,13 @@ describe('properties', () => {
       ).toEqual({ kind: 'limited' });
     },
   );
+});
+
+describe('when a shown read stops being fresh', () => {
+  it('goes limited exactly when the read turns 30 s old, even if it arrived late', () => {
+    const read = known(50, 50, NOW, NOW - 29_000);
+    const at = staleAt(read);
+    expect(availabilityLine(read, at - 1).kind).toBe('sold-out');
+    expect(availabilityLine(read, at + 1).kind).toBe('limited');
+  });
 });

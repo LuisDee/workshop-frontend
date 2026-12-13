@@ -1,7 +1,7 @@
 import {
-  FRESH_MS,
   availabilityLine,
   availabilityText,
+  staleAt,
   type Read,
 } from '../lib/availability-line';
 import { UNKNOWN, parsePlaces } from './parse';
@@ -46,7 +46,7 @@ if (element && url) {
     read = { places, fetchedAt: requestedAt };
     render();
     clearTimeout(expiry);
-    expiry = setTimeout(render, FRESH_MS + 1);
+    expiry = setTimeout(render, Math.max(0, staleAt(read) - Date.now() + 1));
   };
 
   document.addEventListener('visibilitychange', () => {

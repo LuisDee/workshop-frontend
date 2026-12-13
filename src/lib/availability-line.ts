@@ -30,6 +30,12 @@ export function availabilityLine(
   return soldOut ? { kind: 'sold-out' } : { kind: 'left', left };
 }
 
+export function staleAt(read: Read): number {
+  const requested = read.fetchedAt + FRESH_MS;
+  if (read.places.kind !== 'known') return requested;
+  return Math.min(requested, Date.parse(read.places.readAt) + FRESH_MS);
+}
+
 export function availabilityText(line: AvailabilityLine): string {
   switch (line.kind) {
     case 'limited':
