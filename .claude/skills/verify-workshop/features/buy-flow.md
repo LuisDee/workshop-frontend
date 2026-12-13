@@ -29,7 +29,7 @@ Preconditions:
 - **Spec.** Run `npx playwright test tests/e2e/buy-flow.spec.ts --workers=2`. It runs on `offline-desktop` and `phone-iphone-17` only. Exit 0.
 - **Journey.** From `/` press the buy link and pay, decline, back out and expire. Sell `capacity - 1`: the line reads `1 place left`. Pay the last place and reload `/`: the line reads `Sold out`, and the link still reaches the sold out screen. Two buyers at the last place: one reaches thanks, the other sees the sold out screen. With JavaScript off, or the availability address answering 500, aborting, answering garbage or never answering, the link reaches checkout and the line reads `Limited places`. With a fake clock, a count shows, and 31 seconds later the line reads `Limited places`. A fresh `{kind:'closed',readAt:now}` answer reads `Sold out` and shows the two Instagram links; a stale one reads `Limited places` with the links hidden; a fresh at-the-limit known read shows them too. An answer stamped more than 30 seconds ago, or more than 5 seconds ahead, reads `Limited places`.
 
-Evidence: `evidence/6.7/drive.json` and four small screenshots. The sold out follow line ran once on 2026-12-13 in desktop Chromium and iPhone 17 WebKit against a preview with a fresh `closed` answer: line `Sold out`, two host links, no overflow, no `Limited places` in `main`. See `evidence/8.7-code/drive.json`.
+Evidence: `evidence/6.7/drive.json` and four small screenshots. The sold out follow line ran once on 2026-12-13 in desktop Chromium and iPhone 17 WebKit against a preview with a fresh `closed` answer: line `Sold out`, two host links, no overflow, no `Limited places` in `main`. The script output is in `evidence/8.7-code/drive.json`, which git ignores.
 
 ## Gotchas
 
