@@ -1,0 +1,34 @@
+import * as L from './lib.mjs';
+const N = Number(process.argv[3] ?? 6);
+const site = await L.stubSite();
+const link = await L.linkByLookup(process.argv[2]);
+const cards = ['4242424242424242','5555555555554444','4012888888881881','6011111111111117','4000056655665556','5200828282828210','3056930009020004'];
+const b = await L.chromium.launch();
+const rows = [];
+for (let i = 0; i < N; i++) {
+  const start = await L.state(link.id);
+  const p = await (await b.newContext()).newPage();
+  await p.goto(link.url); await L.fillCard(p, cards[i % cards.length], `timing${i}@example.com`);
+  const polls = []; let tSuccess = null;
+  const poller = setInterval(async () => { const t = Date.now(); try { const s = await L.state(link.id); polls.push({ t, count: s.count, active: s.active }); } catch {} }, 1000);
+  const tClick = Date.now();
+  p.on('framenavigated', (f) => { if (tSuccess === null && f.url().startsWith('http://localhost:4321')) tSuccess = Date.now(); });
+  await L.pay(p);
+  await p.waitForURL(/localhost:4321/, { timeout: 60000 });
+  tSuccess ??= Date.now();
+  if (i === 0) await L.shot(p, 'timing-buyer-sees-success');
+  const deadline = Date.now() + 60000;
+  while (Date.now() < deadline && !polls.some((x) => x.count > start.count && x.t >= tClick - 1)) await new Promise((r) => setTimeout(r, 250));
+  const rise = polls.find((x) => x.count > start.count);
+  // Polls are 1 s apart, so the true rise is within 1 s before the poll that saw it.
+  const prev = polls[polls.indexOf(rise) - 1];
+  clearInterval(poller);
+  const row = { n: i + 1, countBefore: start.count, success_after_click_ms: tSuccess - tClick,
+    firstPollSeeingRise_vs_success_ms: rise ? rise.t - tSuccess : null,
+    lastPollBeforeRise_vs_success_ms: prev ? prev.t - tSuccess : null,
+    pollsBeforeSuccessAlreadyRisen: polls.filter((x) => x.t < tSuccess && x.count > start.count).length };
+  rows.push(row); L.log(row);
+  await p.context().close();
+}
+L.log({ final: await L.state(link.id) });
+await b.close(); site.close();

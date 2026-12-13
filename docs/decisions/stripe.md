@@ -17,8 +17,10 @@ Every URL below was fetched today. The signed-in Stripe server was used read-onl
 - **Unconfirmed.** Whether two buyers racing for the last place can both pay. The docs only define the count by
   completed sessions. **Inferred risk.** Two sessions opened before the limit is reached may both complete.
   Task 6.9 must settle this by experiment, and the page must not promise "exactly N places".
-- **Unconfirmed.** What happens to a session already open when the link deactivates, and the delay between a
-  payment and `count` rising.
+  **Settled for the sandbox by 6.9 (2026-12-13), see `docs/decisions/capacity.md`:** in 3 of 3 runs only one of two
+  buyers who both had a session open was charged, and the other was stopped at submit.
+- **Measured by 6.9.** A session already open when the link deactivates cannot pay: the buyer gets "This link can no
+  longer accept payments." `count` rose 0.66 to 1.85 s before the buyer reached the success page in 6 of 6 payments.
 
 ## 2. Quantity, success URL, and what the success page can know
 
