@@ -187,6 +187,7 @@ export default defineConfig(
       'scripts/check-the-checks.mjs',
       'scripts/doctor.mjs',
       'scripts/media.mjs',
+      'scripts/scratch-tmp.mjs',
     ],
     rules: { 'no-restricted-syntax': ['error', ...appVariableSelectors] },
   },
