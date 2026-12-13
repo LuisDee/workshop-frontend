@@ -140,7 +140,7 @@ async function photograph(context, origin, name, progress) {
  * @param {{ progress: number, png: Buffer }[]} tiles
  * @returns {Promise<Buffer>}
  */
-async function sheet(browser, tiles) {
+export async function sheet(browser, tiles) {
   const cells = tiles
     .map(
       ({ progress, png }) =>

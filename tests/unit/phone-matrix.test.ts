@@ -3,6 +3,7 @@ import config from '../../playwright.config';
 
 const PINNED_E2E_PROJECTS = [
   'offline-desktop',
+  'firefox-desktop',
   'phone-iphone-17e',
   'phone-iphone-17e-in-app',
   'phone-iphone-17',

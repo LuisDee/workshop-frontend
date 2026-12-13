@@ -6,6 +6,10 @@ export const CARRIED_SALES_KEY = 'carried_sales';
 export const SUCCESS_PATH = '/thanks/';
 export const CANCEL_PATH = '/cancelled/';
 
+export function inactiveMessage(workshop: Pick<Workshop, 'title'>): string {
+  return `Sorry, ${workshop.title} is sold out.`;
+}
+
 export type ReadTarget = Pick<Desired, 'product' | 'price' | 'earlyBird'>;
 
 export function readTargetFrom(workshop: Workshop): ReadTarget {
@@ -39,7 +43,7 @@ export function desiredFrom(workshop: Workshop, siteUrl: string): Desired {
     link: {
       limit: workshop.capacity,
       redirectUrl: `${siteUrl.replace(/\/+$/, '')}${SUCCESS_PATH}?session_id={CHECKOUT_SESSION_ID}`,
-      inactiveMessage: `Sorry, ${workshop.title} is sold out.`,
+      inactiveMessage: inactiveMessage(workshop),
       allowPromotionCodes: workshop.earlyBird !== undefined,
       automaticTax: false,
       termsRequired: workshop.waiverRequired,

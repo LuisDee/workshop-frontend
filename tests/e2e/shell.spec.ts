@@ -6,7 +6,7 @@ import { test, expect } from './fixtures';
 
 const BUILT = '.cloudflare/output/v1/workers/default/assets';
 const MISSING = '/no-such-page';
-const INDEXABLE = new Set(['/']);
+const INDEXABLE = new Set(['/', ...POLICY_LINKS.map((link) => link.href)]);
 
 const site = JSON.parse(readFileSync('src/content/site.json', 'utf8')) as {
   name: string;

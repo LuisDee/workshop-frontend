@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { POLICY_LINKS } from '../../src/lib/policy-links';
 
 describe('policy links', () => {
-  it('offers refund, privacy and terms in that order', () => {
+  it('offers refund, privacy, terms and faq in that order', () => {
     expect(POLICY_LINKS.map((link) => link.id)).toEqual([
       'refund',
       'privacy',
       'terms',
+      'faq',
     ]);
   });
 

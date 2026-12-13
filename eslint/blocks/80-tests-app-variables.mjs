@@ -2,6 +2,7 @@ import { appVariableSelectors, testRestrictedSyntax } from '../shared.mjs';
 
 export default {
   files: [
+    'tests/e2e/drill-helpers.ts',
     'tests/e2e/fixtures.ts',
     'tests/sandbox/sandbox.spec.ts',
     'tests/setup/stryker-seed.ts',

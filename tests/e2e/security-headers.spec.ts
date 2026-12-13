@@ -143,7 +143,12 @@ test.describe('the policy in the browser', () => {
     page,
     context,
     baseURL,
+    browserName,
   }) => {
+    test.skip(
+      browserName === 'firefox',
+      'Firefox gives Playwright no context inside a frame it blocked, so nothing can be read from it. The policy that blocks the frame is pinned by the header tests above.',
+    );
     const ours = new URL(baseURL ?? '');
     const parent = new URL(ours);
     parent.hostname = '127.0.0.1';

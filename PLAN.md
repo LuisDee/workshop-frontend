@@ -125,6 +125,7 @@ Each task is one branch and one pull request. "Done when" is the proof. Tasks in
 - [x] **2.20 Features index without merge conflicts.** The hand-kept list in the verify-workshop features README conflicts on every merge. Brief: fleet `briefs/2.20.md`.
 - [ ] **3.1g E4 as the temporary front page, deployed to the sandbox preview (owner, 2026-12-13).** Brief: fleet `briefs/3.1g.md`.
 - [x] **2.22 Main is red after 2.21, and the flake gate is too slow.** `tests/unit/affected.test.ts` and `gates-ci.test.ts` fail on a push to `main` because `GATES_FULL=1` leaks into the tests. Then split the flake gate across parallel CI jobs. Brief: fleet `briefs/2.22.md`.
+- [ ] **2.23 Flake and mutation checks move off pull requests.** Owner, 2026-12-13: they run nightly on `main` and on demand before launch; every other gate stays on each pull request. A red nightly opens an issue. Done when: a pull request has no flake or mutation job, and one full nightly run is linked.
 - [ ] **2.19 Merge train.** One overseer command tests the ready pull requests together on `origin/main`, smallest first, runs one full verify, lands them, and checks that `main` ends on the tested tree. A branch that conflicts or breaks a gate is left out and named. Done when: the four cases in the brief each have a test that failed first. Needs: 2.18.
 - [ ] **2.16 Overseer skill in Gleipnir.** After a few wakes on the 2026-12-13 workflow (state in `PLAN.md`, the board and `~/dev/workshop-fleet/HANDOVER.md`; Haiku review helpers returning raw output; fleet tooling built by panes), rerun the token report against the baseline in `~/dev/workshop-fleet/baseline-2026-12-13.md` and list what got worse (rework rounds, problems found after merge, verdicts held with less confidence). Then check Gleipnir for an overseer or orchestration skill: update it, or create one that only the overseer loads and `/start-task` never does. It holds only what the comparison supports; a change with too few wakes to judge goes in labelled "unproven" with its numbers. General rules go in the skill (role boundaries, where state lives, model per helper type, raw-output review helpers, tooling routed to panes, the ops pane's limits if the owner approved it); project rules (script names, any project review policy) stay in this repo and are referenced. Short; point at scripts. Show the owner the diff and wait for approval before applying: Gleipnir is the owner's global harness.
 - [x] **2.6c Phone matrix.** Phone projects from Playwright's device list (smallest, standard and largest iPhone on WebKit, one Android), a shorter case for in-app browsers, a check that forbids hand-typed phone sizes, and a shared "fully visible at load" assertion. Done when: a seeded fixed bar over the buy link fails across the matrix.
@@ -184,9 +185,9 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 ### Phase 7: whole-site verification
 
 - [ ] **7.1 Browser matrix.** Chromium, WebKit at phone size, Firefox. Instagram in-app browser on a real phone, by hand, with screenshots.
-- [ ] **7.2 Accessibility.** Zero axe violations in every state, keyboard path to buy, contrast of text over video, reduced motion, one manual screen-reader pass.
+- [x] **7.2 Accessibility.** Zero axe violations in every state, keyboard path to buy, contrast of text over video, reduced motion, one manual screen-reader pass.
 - [x] **7.3 Speed budgets.** Lighthouse CI on a phone profile: largest paint, layout shift, blocking time, script bytes, video bytes.
-- [ ] **7.4 Failure drills.** Block GSAP, video, the endpoint and Cal.com in turn, and go offline after load. Done when: the buy control reaches checkout in every drill.
+- [x] **7.4 Failure drills.** Block GSAP, video, the endpoint and Cal.com in turn, and go offline after load. Done when: the buy control reaches checkout in every drill.
 - [ ] **7.5 Flake audit.** Offline end-to-end suite 20 times. Done when: zero failures.
 - [ ] **7.6 Raise the bar.** Full mutation and sabotage runs; set thresholds two points under the measured score.
 - [ ] **7.7 Independent review.** Impeccable finish and motion reviewers on the filmstrips; another vendor's model reviews the test suite.
@@ -198,7 +199,7 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 - [ ] **8.2 Stripe live.** Teacher's account activated, restricted keys, sync with the live flag, drift check on live, branding, "Successful payments" receipts and business support details on, owner notifications on.
 - [ ] **8.3 Deploy.** Production on Cloudflare, domain, redirects, headers checked on production.
 - [ ] **8.4 Live money test.** One real purchase and refund. Done when: the charge is on the pinned account and payouts are enabled.
-- [ ] **8.5 Production canary.** Scheduled check: page loads, buy link opens an active checkout with the expected name, amount and currency, endpoint healthy, drift check clean. Email on failure.
+- [x] **8.5 Production canary.** Scheduled check: page loads, buy link opens an active checkout with the expected name, amount and currency, endpoint healthy, drift check clean. Email on failure.
 - [ ] **8.6 Analytics and error reporting,** with a consent notice if the Q1 answer requires one.
 - [x] **8.7 Handover page.** How to add a workshop, refund someone, see attendees and mark a workshop sold out.
 - [x] **8.8a Owner editing design.** Recorded in `docs/decisions/owner-editing.md`: GitHub's remote MCP server as a custom connector in Claude, one fine-grained token on a separate editor account, branch protection and CODEOWNERS on `main`, a preview URL per pull request, Stripe sync and drift check in the merge job.

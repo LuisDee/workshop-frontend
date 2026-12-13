@@ -1,0 +1,87 @@
+---
+/* eslint-disable @typescript-eslint/no-unsafe-return -- typed lint cannot resolve the type of an Astro JSX element returned from map */
+import { getCollection, getEntry } from 'astro:content';
+import Layout from '../layouts/Layout.astro';
+import { OWNER_MARKER, type Page } from '../lib/pages-schema';
+
+export async function getStaticPaths() {
+  const pages = await getCollection('pages');
+  return pages.map((entry) => ({
+    params: { slug: entry.data.slug },
+  }));
+}
+
+const entry = await getEntry('pages', Astro.params.slug);
+if (!entry) {
+  throw new Error(`no page file for ${String(Astro.params.slug)}`);
+}
+const page: Page = entry.data;
+const site = (await getEntry('site', 'site'))?.data;
+if (!site) {
+  throw new Error('src/content/site.json is missing');
+}
+const contact = [
+  { label: site.contact.emailLabel, href: site.contact.email },
+  { label: 'WhatsApp', href: site.contact.whatsapp },
+  ...site.contact.hosts.map((host) => ({
+    label: host.label,
+    href: host.instagram,
+  })),
+];
+---
+
+<Layout title={page.title} description={page.description}>
+  <h1>{page.title}</h1>
+  {page.sections.map((section) => (
+    <section>
+      <h2>{section.heading}</h2>
+      {section.blocks.map((block) => {
+        if (block.kind === 'text') return <p>{block.text}</p>;
+        if (block.kind === 'placeholder') {
+          return (
+            <p>
+              <mark data-owner-text>{OWNER_MARKER}</mark> {block.text}
+            </p>
+          );
+        }
+        if (block.kind === 'link') {
+          return (
+            <p>
+              <a href={block.href}>{block.text}</a>
+            </p>
+          );
+        }
+        return (
+          <ul>
+            {contact.map((item) => (
+              <li>
+                <a href={item.href}>{item.label}</a>
+              </li>
+            ))}
+          </ul>
+        );
+      })}
+    </section>
+  ))}
+</Layout>
+
+<style>
+  section {
+    padding: 0 1rem;
+    max-width: 40rem;
+  }
+  h2,
+  p,
+  ul {
+    margin: 0 0 1rem;
+  }
+  ul {
+    padding-left: 1.25rem;
+  }
+  mark {
+    font-weight: 700;
+    background: #ffe14d;
+    color: #111;
+    padding: 0 0.25rem;
+  }
+</style>

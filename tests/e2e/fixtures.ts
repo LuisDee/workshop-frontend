@@ -4,7 +4,7 @@ import {
   type Locator,
 } from '@playwright/test';
 
-function coverOf(element: Element): string | undefined {
+export function coverOf(element: Element): string | undefined {
   const box = element.getBoundingClientRect();
   const inset = 1;
   const points = [0, 0.5, 1].flatMap((across) =>
@@ -31,6 +31,7 @@ function coverOf(element: Element): string | undefined {
 
 const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
 
+/** WebKit draws video controls from blob: images of the page's own origin. A blob URL is local when the origin inside it is. */
 function isLocal(url: URL): boolean {
   if (url.protocol === 'blob:') {
     return URL.canParse(url.pathname) && isLocal(new URL(url.pathname));
