@@ -1,0 +1,84 @@
+import { workshopSchema, type Workshop } from '../../src/lib/content-schema';
+import { apply, observe } from '../../src/stripe/apply';
+import { desiredFrom } from '../../src/stripe/desired';
+import type { FakeStripe } from '../../src/stripe/fake';
+import type { Desired } from '../../src/stripe/model';
+import { plan } from '../../src/stripe/plan';
+
+const zone = 'America/Los_Angeles';
+
+export const workshopInput = {
+  slug: 'beginner-heels-workshop',
+  title: 'Beginner Heels Workshop',
+  hosts: ['Deja', 'Steph'],
+  start: { at: '2027-01-23T12:00:00', zone },
+  end: { at: '2027-01-23T16:00:00', zone },
+  venue: { name: 'Playground LA', address: '1 Example Street' },
+  price: 6500,
+  currency: 'USD',
+  earlyBird: { price: 5000, deadline: { at: '2026-12-31T23:59:59', zone } },
+  whatToExpect: ['Warm up'],
+  tone: 'A community-building environment',
+  capacity: 50,
+  stripeLookupKey: 'beginner-heels-2027-01-23',
+  status: 'on-sale',
+};
+
+export const SITE = 'https://workshop.example';
+
+export function workshopWith(changes: Record<string, unknown>): Workshop {
+  return workshopSchema.parse({ ...workshopInput, ...changes });
+}
+
+export const desired: Desired = desiredFrom(workshopWith({}), SITE);
+
+export const repriced: Desired = desiredFrom(
+  workshopWith({
+    price: 7000,
+    earlyBird: { price: 5500, deadline: workshopInput.earlyBird.deadline },
+  }),
+  SITE,
+);
+
+export const withoutEarlyBird: Desired = desiredFrom(
+  workshopWith({ earlyBird: undefined }),
+  SITE,
+);
+
+export async function planFor(fake: FakeStripe, want: Desired) {
+  return plan(want, await observe(fake, want));
+}
+
+export async function sync(fake: FakeStripe, want: Desired = desired) {
+  const actions = await planFor(fake, want);
+  await apply(fake, actions);
+  return actions;
+}
+
+export async function writesDuring(
+  fake: FakeStripe,
+  job: () => Promise<unknown>,
+) {
+  const before = fake.writeCalls;
+  await job();
+  return fake.writeCalls - before;
+}
+
+export function stateOf(fake: FakeStripe) {
+  return {
+    products: [...fake.state.products.values()],
+    prices: [...fake.state.prices.values()],
+    links: [...fake.state.links.values()],
+    coupons: [...fake.state.coupons.values()],
+    promos: [...fake.state.promos.values()],
+  };
+}
+
+export const activePrices = (fake: FakeStripe) =>
+  [...fake.state.prices.values()].filter((p) => p.active);
+
+export const activeLinks = (fake: FakeStripe) =>
+  [...fake.state.links.values()].filter((l) => l.active);
+
+export const activePromos = (fake: FakeStripe) =>
+  [...fake.state.promos.values()].filter((p) => p.active);

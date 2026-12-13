@@ -1,0 +1,9 @@
+$ npm run stripe:sync -- --apply   (final code, after the price change and its reversal)
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+stripe:sync apply  env=development  account=acct_1UlmcvDGJ9tJxXeB
+
+workshop beginner-heels-workshop
+  no changes
+  buy link: https://buy.stripe.com/test_fZu8wP9Hre67cBPdKa6c004?prefilled_promo_code=EARLY20270123
+
+write calls: 0

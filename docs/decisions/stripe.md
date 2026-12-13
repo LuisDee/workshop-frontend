@@ -134,3 +134,31 @@ write; Checkout Sessions read):
   section 4 exactly: Checkout Sessions read only.
 - Write calls were not tried. Task 6.3 records them.
 
+
+## Observed by the sync script (2026-12-13, task 6.3)
+
+Run with the sandbox key `workshop-dev` against `acct_1UlmcvDGJ9tJxXeB`. Output is in `docs/evidence/6.3/`.
+
+- **Permission errors met: none.** Every call below returned 2xx with Accounts Read (`connected_account_read`) plus
+  Products, Prices, Payment Links, Coupons and Promotion Codes write. If a later key drops one, the adapter fails with
+  the call name and Stripe's own message, which names the permission.
+- Calls made, reads then writes: `GET /v1/account`; `GET /v1/products/{id}`; `GET /v1/prices` (by product and by
+  `lookup_keys[]`); `GET /v1/payment_links` with `expand[]=data.line_items`; `GET /v1/coupons/{id}`;
+  `GET /v1/promotion_codes?active=true`; `POST /v1/products` (caller-chosen `id`); `POST /v1/prices` with
+  `transfer_lookup_key=true`; `POST /v1/coupons` (caller-chosen `id`, `amount_off`, `currency`, `redeem_by`,
+  `duration=once`); `POST /v1/promotion_codes` (`promotion[type]=coupon`, `expires_at`); `POST /v1/payment_links`;
+  `POST /v1/payment_links/{id}` (`active=false`); `POST /v1/prices/{id}` (`active=false`);
+  `POST /v1/promotion_codes/{id}` (`active=false`).
+- **Confirmed by running.** Archiving a price after its link is deactivated works. A new price takes the lookup key
+  from the old one in one call. A promotion code with the same text can be created once the old one is inactive.
+  The expanded link list returns the line item price id, quantity and `adjustable_quantity`.
+- **Price changes.** Stripe's docs (https://docs.stripe.com/products-prices/manage-prices, "Edit a price") say to create a
+  new price, switch to it, then set the old one inactive. A link line item cannot change price
+  (https://docs.stripe.com/api/payment-link/update). The sync therefore creates the new price with
+  `transfer_lookup_key`, creates a new Payment Link, then deactivates the old link and old price. The new link's limit
+  is `capacity - sold on the replaced link`, kept in the link's `carried_sales` metadata so the next run expects that
+  limit. A changed price also changes the coupon terms, which are immutable, so the coupon id carries its terms and a
+  new coupon and promotion code replace the old ones. The buy link URL changes whenever the link is replaced.
+- The sync sets `automatic_tax` to off. The seller's tax registrations are still open (Q1), so tax cannot be on.
+- `redactKey` in `src/env/guard.ts` prints the last four characters of a key in a guard error. The evidence files hold
+  none of the real key.

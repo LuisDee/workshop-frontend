@@ -7,5 +7,10 @@ targetRules = ["generic-api-key"]
 paths = [
   '''^src/content/workshops/[a-z0-9-]+\.json$''',
   '''^tests/unit/content-schema\.test\.ts$''',
+  '''^tests/unit/stripe-[a-z-]+(\.test)?\.ts$''',
 ]
-regexes = ['''["']?stripeLookupKey["']?:\s*["'][A-Za-z0-9_-]+["']''']
+regexTarget = "match"
+regexes = [
+  '''["']?stripeLookupKey["']?:\s*["'][A-Za-z0-9_-]+["']''',
+  '''lookup_key=[a-z0-9]+(?:-[a-z0-9]+)+''',
+]
