@@ -1,0 +1,288 @@
+import type { Page } from '@playwright/test';
+import { test, expect } from './fixtures';
+import {
+  RUNS_ON,
+  choosePath,
+  control,
+  redirectPrefix,
+  site,
+  workshop,
+} from './checkout-helpers';
+
+test.beforeEach(({}, info) => {
+  test.skip(
+    !RUNS_ON.includes(info.project.name),
+    'the buy journeys run on the desktop and one WebKit phone only',
+  );
+});
+
+const { slug, capacity, title } = workshop;
+const checkoutPath = `/offline/checkout/${slug}`;
+const availabilityPath = `**/offline/availability/${slug}`;
+const pay = (page: Page) => page.getByRole('button', { name: /^Pay / });
+const screen = (page: Page) => page.getByRole('main');
+const line = (page: Page) => page.getByTestId('availability');
+
+async function buy(page: Page) {
+  await page.goto('/');
+  await page.getByTestId('buy-link').click();
+  await expect(page).toHaveURL(new RegExp(`${checkoutPath}$`));
+}
+
+const leftText = (places: number) =>
+  places === 1 ? '1 place left' : `${String(places)} places left`;
+
+test.describe('journeys that start at the page and press the buy link', () => {
+  test('paid: the buyer lands on the thanks address and is charged once', async ({
+    page,
+    baseURL,
+  }) => {
+    await buy(page);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+    await pay(page).click();
+    await page.waitForURL((url) =>
+      url.href.startsWith(redirectPrefix(baseURL)),
+    );
+    const state = await control(page);
+    expect(state.charges).toHaveLength(1);
+    expect(state.places.count).toBe(1);
+  });
+
+  test('declined: the buyer sees the message, can try again and is not charged', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await choosePath(context, baseURL, 'decline');
+    await buy(page);
+    await pay(page).click();
+    await expect(screen(page)).toHaveAttribute('data-screen', 'declined');
+    await expect(page.getByRole('alert')).toContainText('declined');
+    await expect(pay(page)).toBeVisible();
+    const state = await control(page);
+    expect(state.charges).toEqual([]);
+    expect(state.places.count).toBe(0);
+  });
+
+  test('cancelled: the Back link returns to the page and nothing is charged', async ({
+    page,
+    baseURL,
+  }) => {
+    await buy(page);
+    await page.getByTestId('back').click();
+    await expect(page).toHaveURL(`${site(baseURL)}/`);
+    await expect(page.getByTestId('buy-link')).toBeVisible();
+    expect((await control(page)).charges).toEqual([]);
+  });
+
+  test('expired session: the buyer sees the message and cannot pay', async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await choosePath(context, baseURL, 'expired');
+    await buy(page);
+    await expect(screen(page)).toHaveAttribute('data-screen', 'expired');
+    await expect(page.getByRole('button')).toHaveCount(0);
+    expect((await control(page)).charges).toEqual([]);
+  });
+
+  test('sold out: the page counts the places down and the buyer after the last one is refused', async ({
+    page,
+  }) => {
+    await control(page, { action: 'sell', places: capacity - 1 });
+    await page.goto('/');
+    await expect(line(page)).toHaveText(leftText(1));
+    await page.getByTestId('buy-link').click();
+    await pay(page).click();
+    await expect(page).toHaveURL(/\/thanks\//);
+    expect((await control(page)).places).toEqual({
+      limit: capacity,
+      count: capacity,
+      active: false,
+    });
+    await page.goto('/');
+    await expect(line(page)).not.toHaveText(/places left/);
+    await page.getByTestId('buy-link').click();
+    await expect(screen(page)).toHaveAttribute('data-screen', 'sold-out');
+    await expect(page.getByText(`${title} is sold out.`)).toBeVisible();
+    await expect(page.getByRole('button')).toHaveCount(0);
+    expect((await control(page)).charges).toHaveLength(1);
+  });
+
+  test('two buyers at the last place: exactly one pays and the other is refused', async ({
+    page,
+    context,
+  }) => {
+    await control(page, { action: 'sell', places: capacity - 1 });
+    const other = await context.newPage();
+    await buy(page);
+    await buy(other);
+    await Promise.all([pay(page).click(), pay(other).click()]);
+    const pages = [page, other];
+    await expect
+      .poll(async () => ({
+        paid: pages.filter((p) => p.url().includes('/thanks/')).length,
+        refused: await Promise.all(
+          pages.map((p) => screen(p).getAttribute('data-screen')),
+        ).then((all) => all.filter((name) => name === 'sold-out').length),
+      }))
+      .toEqual({ paid: 1, refused: 1 });
+    const state = await control(page);
+    expect(state.charges).toHaveLength(1);
+    expect(state.places.count).toBe(capacity);
+  });
+});
+
+test.describe('the buy control needs no script', () => {
+  test.describe('with JavaScript off', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('pressing the link reaches checkout and the page still says limited places', async ({
+      page,
+    }) => {
+      await page.goto('/');
+      await expect(line(page)).toHaveText('Limited places');
+      await page.getByTestId('buy-link').click();
+      await expect(page).toHaveURL(new RegExp(`${checkoutPath}$`));
+      await expect(screen(page)).toHaveAttribute('data-screen', 'pay');
+    });
+  });
+
+  test('the server sends the link with its address already in it', async ({
+    page,
+  }) => {
+    const html = await (await page.request.get('/')).text();
+    expect(html).toMatch(
+      new RegExp(`<a[^>]*data-testid="buy-link"[^>]*href="${checkoutPath}"`),
+    );
+  });
+
+  const broken = [
+    {
+      name: 'answers 500',
+      handle: (route: import('@playwright/test').Route) =>
+        route.fulfill({ status: 500, body: 'boom' }),
+    },
+    {
+      name: 'aborts the request',
+      handle: (route: import('@playwright/test').Route) =>
+        route.abort('timedout'),
+    },
+    {
+      name: 'answers text that is not JSON',
+      handle: (route: import('@playwright/test').Route) =>
+        route.fulfill({ status: 200, body: '<html>not json</html>' }),
+    },
+    {
+      name: 'answers a negative limit',
+      handle: (route: import('@playwright/test').Route) =>
+        route.fulfill({
+          json: { kind: 'known', limit: -1, count: 0 },
+        }),
+    },
+    {
+      name: 'answers a count that is not a number',
+      handle: (route: import('@playwright/test').Route) =>
+        route.fulfill({
+          json: { kind: 'known', limit: 10, count: 'x' },
+        }),
+    },
+    {
+      name: 'never answers',
+      handle: () => new Promise<void>(() => undefined),
+    },
+  ];
+
+  for (const { name, handle } of broken) {
+    test(`when the availability address ${name}, the link still reaches checkout and the page says limited places`, async ({
+      page,
+    }) => {
+      await page.route(availabilityPath, handle);
+      await page.goto('/');
+      await expect(line(page)).toHaveText('Limited places');
+      await buy(page);
+      await expect(screen(page)).toHaveAttribute('data-screen', 'pay');
+    });
+  }
+
+  test('on a slow network the link works before the availability answer arrives', async ({
+    page,
+  }) => {
+    let asked = false;
+    await page.route(availabilityPath, () => {
+      asked = true;
+      return new Promise<void>(() => undefined);
+    });
+    await page.goto('/');
+    await expect.poll(() => asked).toBe(true);
+    await expect(line(page)).toHaveText('Limited places');
+    await page.getByTestId('buy-link').click();
+    await expect(page).toHaveURL(new RegExp(`${checkoutPath}$`));
+    await expect(screen(page)).toHaveAttribute('data-screen', 'pay');
+  });
+});
+
+test.describe('the availability line follows what the page may promise', () => {
+  test('a fresh known read shows the places left', async ({ page }) => {
+    await control(page, { action: 'sell', places: 4 });
+    await page.clock.install();
+    await page.goto('/');
+    await expect(line(page)).toHaveText(leftText(capacity - 4));
+  });
+
+  test('a failed read keeps limited places and never says sold out', async ({
+    page,
+  }) => {
+    await control(page, { action: 'sell', places: capacity - 1 });
+    await page.route(availabilityPath, (route) =>
+      route.fulfill({ status: 500, body: 'boom' }),
+    );
+    await page.clock.install();
+    await page.goto('/');
+    await expect(line(page)).toHaveText('Limited places');
+    await page.clock.fastForward(31_000);
+    await expect(line(page)).toHaveText('Limited places');
+    await expect(line(page)).not.toHaveText(/sold out/i);
+  });
+
+  test('a known read older than 30 seconds goes back to limited places', async ({
+    page,
+  }) => {
+    await control(page, { action: 'sell', places: 4 });
+    await page.clock.install();
+    await page.goto('/');
+    await expect(line(page)).toHaveText(leftText(capacity - 4));
+    await page.clock.fastForward(29_000);
+    await expect(line(page)).toHaveText(leftText(capacity - 4));
+    await page.clock.fastForward(2_000);
+    await expect(line(page)).toHaveText('Limited places');
+  });
+
+  test('a fresh known read at the limit says sold out', async ({ page }) => {
+    await page.route(availabilityPath, (route) =>
+      route.fulfill({
+        json: { kind: 'known', limit: capacity, count: capacity },
+      }),
+    );
+    await page.goto('/');
+    await expect(line(page)).toHaveText('Sold out');
+    await expect(page.getByTestId('buy-link')).toHaveAttribute(
+      'href',
+      checkoutPath,
+    );
+  });
+
+  test('coming back to the tab asks again', async ({ page }) => {
+    await page.clock.install();
+    await page.goto('/');
+    await expect(line(page)).toHaveText(leftText(capacity));
+    await control(page, { action: 'sell', places: 2 });
+    await page.clock.fastForward(31_000);
+    await expect(line(page)).toHaveText('Limited places');
+    await page.evaluate(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await expect(line(page)).toHaveText(leftText(capacity - 2));
+  });
+});
