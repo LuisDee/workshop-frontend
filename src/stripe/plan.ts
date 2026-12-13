@@ -79,7 +79,8 @@ function lowerFirst(
           (action.changes.active ?? link.active)
             ? Math.max(
                 0,
-                (action.changes.limit ?? link.limit ?? 0) - link.count,
+                (action.changes.limit ?? link.limit ?? capacity + link.count) -
+                  link.count,
               )
             : 0;
         return after - open(link, capacity);
