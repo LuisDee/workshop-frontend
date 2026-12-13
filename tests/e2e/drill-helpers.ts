@@ -6,16 +6,12 @@ import { sheet } from '../../scripts/filmstrip.mjs';
 
 const POSITIONS = [0, 0.25, 0.5, 0.75, 1];
 
-/** Set to a folder to keep a contact sheet of every drill there. */
 const evidenceDir = process.env.DRILL_EVIDENCE_DIR;
 
 export interface Drill {
   name: string;
-  /** Only this engine runs the drill. */
   only?: 'chromium' | 'webkit';
-  /** Breaks something, then loads the page. */
   arrange(page: Page, context: BrowserContext): Promise<void>;
-  /** Undoes the break before the buy link is pressed. */
   restore?(context: BrowserContext): Promise<void>;
 }
 
@@ -25,7 +21,6 @@ export async function undo(drill: Drill, context: BrowserContext) {
   await drill.restore?.(context);
 }
 
-/** True when the last section on the page is on screen. */
 export function lastSectionShows(page: Page): Promise<boolean> {
   return page.evaluate(() => {
     const last = [...document.querySelectorAll('section')].at(-1);
@@ -35,7 +30,6 @@ export function lastSectionShows(page: Page): Promise<boolean> {
   });
 }
 
-/** Sections on screen whose text is all hidden: the visitor sees a blank band. */
 export async function blankSectionsInView(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const skip = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
@@ -69,7 +63,6 @@ export async function blankSectionsInView(page: Page): Promise<string[]> {
   });
 }
 
-/** Every section and scene that has no height. */
 export async function emptySections(page: Page): Promise<string[]> {
   return page.evaluate(() =>
     [...document.querySelectorAll('section, [data-scene]')]
@@ -85,7 +78,6 @@ export async function scrollTo(page: Page, progress: number) {
   }, progress);
 }
 
-/** Writes a contact sheet of five scroll positions, top to bottom. */
 export async function saveFilmstrip(
   browser: Browser,
   page: Page,
