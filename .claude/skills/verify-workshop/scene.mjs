@@ -23,9 +23,9 @@ function record(name, ok, detail) {
 }
 
 /** @param {import('@playwright/test').Page} page */
-const barTransform = (page) =>
+const heroTransform = (page) =>
   page
-    .getByTestId('sample-bar')
+    .getByTestId('hero-video')
     .evaluate((el) => getComputedStyle(el).transform);
 
 for (const { engine: engineName, slug: label, options } of buildProfiles()) {
@@ -33,7 +33,7 @@ for (const { engine: engineName, slug: label, options } of buildProfiles()) {
   const browser = await engine.launch();
   const context = await browser.newContext(options);
   const page = await context.newPage();
-  await page.goto(`${origin}/?freeze=sample:0.5`);
+  await page.goto(`${origin}/?freeze=hero-parallax:1`);
   await page.waitForFunction(
     () => /** @type {unknown} */ (window.__motion) !== undefined,
   );
@@ -42,11 +42,12 @@ for (const { engine: engineName, slug: label, options } of buildProfiles()) {
   );
   record(
     `${label} __motion`,
-    motion?.frozen === 'sample' && motion.scenes.includes('sample'),
+    motion?.frozen === 'hero-parallax' &&
+      motion.scenes.includes('hero-parallax'),
     JSON.stringify(motion),
   );
-  const held = await barTransform(page);
-  record(`${label} frozen at 0.5`, held.startsWith('matrix(0.5, 0, 0, 1,'), held);
+  const held = await heroTransform(page);
+  record(`${label} frozen at 1`, held.startsWith('matrix(1.12, 0, 0, 1.12,'), held);
   await page.close();
 
   const reduced = await browser.newContext({
@@ -55,18 +56,12 @@ for (const { engine: engineName, slug: label, options } of buildProfiles()) {
   });
   const quiet = await reduced.newPage();
   await quiet.goto(`${origin}/`);
-  await quiet.evaluate(() => {
-    window.scrollBy(0, 600);
-  });
-  const card = quiet.getByTestId('sample-card');
-  const cardCss = await card.evaluate((el) => {
-    const css = getComputedStyle(el);
-    return `opacity=${css.opacity} transform=${css.transform}`;
-  });
+  const first = quiet.getByTestId('steps').getByRole('listitem').first();
+  const position = await first.evaluate((el) => getComputedStyle(el).position);
   record(
     `${label} reduced motion`,
-    (await card.isVisible()) && cardCss === 'opacity=1 transform=none',
-    cardCss,
+    (await first.isVisible()) && position === 'static',
+    `first step position=${position}`,
   );
 
   const bare = await browser.newContext({ ...options, javaScriptEnabled: false });
@@ -74,7 +69,7 @@ for (const { engine: engineName, slug: label, options } of buildProfiles()) {
   await plain.goto(`${origin}/`);
   record(
     `${label} javascript off`,
-    (await plain.getByRole('heading', { name: 'Scroll scene' }).isVisible()) &&
+    (await plain.getByRole('heading', { name: 'The workshop' }).isVisible()) &&
       (await plain.getByTestId('buy-link').isVisible()),
     'heading and buy link visible',
   );

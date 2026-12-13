@@ -1,12 +1,12 @@
 /** @type {import('../sabotage.mjs').Patch} */
 export default {
   name: 'opacity-zero-until-script',
-  why: 'AGENTS rule 7: content that only a script can reveal. The card is in the page but transparent. Expect tests/e2e/motion.spec.ts "javascript off" to fail.',
+  why: 'AGENTS rule 7: content that only a script can reveal. The heading is in the page but transparent. Expect tests/e2e/motion.spec.ts "javascript off" to fail.',
   edits: [
     {
-      file: 'src/pages/index.astro',
-      from: '    .sample__card {\n',
-      to: '    html:not(.ready) .sample__card {\n      opacity: 0;\n    }\n    .sample__card {\n',
+      file: 'src/styles/e4.css',
+      from: '.copy h2 {\n',
+      to: 'html:not(.ready) .copy h2 {\n  opacity: 0;\n}\n.copy h2 {\n',
     },
     {
       file: 'src/motion/index.ts',
