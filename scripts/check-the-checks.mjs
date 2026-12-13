@@ -74,11 +74,53 @@ const MUTATION_FAULTS = [
     command: 'lint',
   },
   {
+    name: 'phone matrix loses the iPhone 17e row',
+    file: 'scripts/phones.mjs',
+    edit: { from: "'iPhone 17e', ", to: '' },
+    command: 'test:unit -- tests/unit/phone-matrix.test.ts',
+  },
+  {
+    name: 'phone-iphone-17 switches from WebKit to Chromium',
+    file: 'playwright.config.ts',
+    edit: {
+      from: "use: { ...device, browserName: 'webkit' as const },",
+      to: "use: { ...device, browserName: 'chromium' as const },",
+    },
+    command: 'test:e2e -- --project=phone-iphone-17',
+  },
+  {
     name: 'schema tests lose their assertions',
     file: 'tests/unit/content-schema.test.ts',
     content:
       "import { test } from 'vitest';\n\ntest('asserts nothing', () => {});\n",
     expect: 'src/lib/content-schema.ts',
+  },
+];
+
+/**
+ * Seeds that must make one npm script fail. The script runs unseeded first and
+ * has to pass, so a red result is the seed's doing. They run one after another:
+ * the e2e ones start a web server on one port.
+ *
+ * @typedef {{ name: string; file: string; edit: { from: string; to: string }; command: string }} CommandFault
+ */
+
+/** @type {CommandFault[]} */
+const COMMAND_FAULTS = [
+  {
+    name: 'phone matrix loses the iPhone 17e row',
+    file: 'scripts/phones.mjs',
+    edit: { from: "'iPhone 17e', ", to: '' },
+    command: 'test:unit -- tests/unit/phone-matrix.test.ts',
+  },
+  {
+    name: 'phone-iphone-17 switches from WebKit to Chromium',
+    file: 'playwright.config.ts',
+    edit: {
+      from: "use: { ...device, browserName: 'webkit' as const },",
+      to: "use: { ...device, browserName: 'chromium' as const },",
+    },
+    command: 'test:e2e -- --project=phone-iphone-17',
   },
 ];
 
@@ -748,6 +790,40 @@ async function mutationRow(fault) {
   };
 }
 
+/** @param {CommandFault} fault */
+async function commandRow(fault) {
+  const { dir } = await makeCopy();
+  const args = ['run', ...fault.command.split(' ')];
+  const baseline = await exec('npm', args, dir);
+  if (baseline.status !== 0) {
+    return {
+      name: fault.name,
+      ok: false,
+      text: `npm run ${fault.command}  exit ${String(baseline.status)}  baseline already fails`,
+    };
+  }
+  const target = path.join(dir, fault.file);
+  const original = await readFile(target, 'utf8');
+  if (!original.includes(fault.edit.from)) {
+    return { name: fault.name, ok: false, text: 'edit target not found' };
+  }
+  await writeFile(target, original.replace(fault.edit.from, fault.edit.to));
+  const seeded = await exec('npm', args, dir);
+  return {
+    name: fault.name,
+    ok: seeded.status !== 0,
+    text: `npm run ${fault.command}  exit ${String(seeded.status)}`,
+  };
+}
+
+/** @param {CommandFault[]} faults */
+async function commandRows(faults) {
+  /** @type {Awaited<ReturnType<typeof commandRow>>[]} */
+  const rows = [];
+  for (const fault of faults) rows.push(await commandRow(fault));
+  return rows;
+}
+
 function cleanupSync() {
   for (const folder of folders) {
     try {
@@ -787,8 +863,9 @@ const sharedNames = [...LINT_FAULTS, TYPE_FAULT, FORMAT_FAULT, ...RULE_FAULTS];
 let failed = false;
 try {
   await sweepStale();
-  const [shared, ...mutation] = await Promise.all([
+  const [shared, commands, ...mutation] = await Promise.all([
     sharedNames.some(wanted) ? sharedRows() : [],
+    commandRows(COMMAND_FAULTS.filter(wanted)),
     ...MUTATION_FAULTS.map((fault) =>
       wanted(fault) ? mutationRow(fault) : [],
     ),
@@ -797,6 +874,7 @@ try {
   const order = [
     ...shared.slice(0, lintCount + 2),
     ...mutation.flat(),
+    ...commands,
     ...shared.slice(lintCount + 2),
   ];
   for (const { name, ok, text } of order.filter(wanted)) {
