@@ -1,7 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
-
-const base = 'origin/main';
+import { BASE as base, MUTATION_PATHSPEC } from './gates.mjs';
 
 /**
  * @param {string[]} args
@@ -25,14 +24,14 @@ const changed = git([
   '--diff-filter=d',
   base,
   '--',
-  'src/lib',
+  MUTATION_PATHSPEC,
 ])
   .split('\n')
   .filter((file) => file.endsWith('.ts'));
 
 if (changed.length === 0) {
   console.log(
-    `No changed files under src/lib against ${base}. Nothing to mutate.`,
+    `No changed files under ${MUTATION_PATHSPEC} against ${base}. Nothing to mutate.`,
   );
   process.exit(0);
 }
