@@ -8,7 +8,7 @@ export const SUCCESS_PATH = '/thanks/';
 export const CANCEL_PATH = '/cancelled/';
 
 export const EARLY_ENDED_MESSAGE =
-  'The early-bird price has ended. See the workshop page for the current price.';
+  'This early-bird link is closed. See the workshop page for the current price and places.';
 
 /** The standard price keeps the workshop's own key, so a page built before tiers still finds it. */
 export function tierLookupKey(workshopKey: string, tier: Tier): string {

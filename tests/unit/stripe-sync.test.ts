@@ -58,7 +58,7 @@ describe('a fresh account', () => {
       redirectUrl:
         'https://workshop.example/thanks/?session_id={CHECKOUT_SESSION_ID}',
       inactiveMessage:
-        'The early-bird price has ended. See the workshop page for the current price.',
+        'This early-bird link is closed. See the workshop page for the current price and places.',
       allowPromotionCodes: false,
       automaticTax: false,
       termsRequired: true,
@@ -309,12 +309,14 @@ describe('the cut-off', () => {
 });
 
 describe('one pool of places across both links', () => {
-  it('moves the last place to the standard link when the early link fills', async () => {
+  it('hands the last place to the early link and closes the standard link', async () => {
     const fake = await synced();
     fake.sell(activeLinkOf(fake, 'early').id, 49);
+    await sync(fake);
     expect(activeLinks(fake)).toHaveLength(1);
+    expect(activeLinkOf(fake, 'early')).toMatchObject({ count: 49, limit: 50 });
     expect(await writesDuring(fake, () => sync(fake))).toBe(0);
-    fake.sell(activeLinkOf(fake, 'standard').id, 1);
+    fake.sell(activeLinkOf(fake, 'early').id, 1);
     expect(activeLinks(fake)).toHaveLength(0);
     expect(await writesDuring(fake, () => sync(fake))).toBe(0);
     expect(committedPlaces(fake)).toBe(CAPACITY);

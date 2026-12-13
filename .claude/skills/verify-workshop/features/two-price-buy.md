@@ -11,7 +11,7 @@ The page states both prices and the deadline, and the buy control is a plain `<a
 - `price-sentence` `[data-testid=workshop-early-bird]` reads `Early-bird price <early> until <deadline>, then <standard>.` with the currency code. It is there before and after the deadline and says the same.
 - `buy-link-tier` `[data-testid=buy-link]` is `/offline/checkout/<slug>?tier=early` when the page was built at or before the deadline second and `?tier=standard` one second later. No script sets it.
 - `checkout-tier` `[data-testid=tier]` reads `(early price)` or `(standard price)` and `[data-testid=amount]` is that link's price. An address with no `tier` is the standard link.
-- `early-ended` after the cut-off job has run, the early link shows `data-screen=sold-out` with `The early-bird price has ended. See the workshop page for the current price.` and no button, also for a buyer who opened it earlier.
+- `early-ended` after the cut-off job has run, the early link shows `data-screen=sold-out` with `This early-bird link is closed. See the workshop page for the current price and places.` and no button, also for a buyer who opened it earlier.
 - `one-pool` the places line and `/offline/availability/<slug>` count sales on both links against the capacity. Two links never sell more than the capacity.
 - `control` `POST /offline/checkout-control` also takes `{action:'sell',places,tier}` (tier `early` by default) and `{action:'sync'}` (the cut-off job at the fake clock). `GET` returns `{places:{capacity,sold,left}, links:{early,standard}, sessions, charges, now}`.
 

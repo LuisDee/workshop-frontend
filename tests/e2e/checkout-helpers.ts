@@ -73,8 +73,8 @@ export const sell = (page: Page, places: number, tier: Tier = 'early') =>
 /** Run the cut-off job once, at the fake clock. */
 export const runJob = (page: Page) => control(page, { action: 'sync' });
 
-/** Leave exactly one place, on the early link: 48 early and 1 standard sold. */
+/** Leave exactly one place, on the early link: every other place sold early. */
 export async function leaveOneEarlyPlace(page: Page) {
-  await sell(page, workshop.capacity - 2, 'early');
-  await sell(page, 1, 'standard');
+  await sell(page, workshop.capacity - 1, 'early');
+  await runJob(page);
 }

@@ -52,12 +52,13 @@ function linkDrift(
 /**
  * Stripe counts sales per link, so one pool of places is shared out as limits.
  * Every active link may sell its own count plus its share, and the shares add
- * up to what is left. Before the cut-off the standard link keeps one place so a
- * buyer who holds it is never turned away while the early link has the rest.
+ * up to what is left. Before the cut-off the standard link keeps one place only
+ * while two or more are left, so the last place is sold at the early price the
+ * page promises.
  */
 function shares(wanted: ReadonlySet<Tier>, left: number): Record<Tier, number> {
   if (!wanted.has('early')) return { early: 0, standard: left };
-  const standard = Math.min(1, left);
+  const standard = left >= 2 ? 1 : 0;
   return { early: left - standard, standard };
 }
 

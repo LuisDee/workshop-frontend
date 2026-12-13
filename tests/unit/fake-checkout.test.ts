@@ -207,7 +207,7 @@ describe('one pool of places across both links', () => {
 
 describe('the link is the only place counter', () => {
   it('tells the second payer the link is inactive', async () => {
-    const w = await world(2);
+    const w = await world(3);
     sell(w, 1, 'early');
     await syncWorld(w, BEFORE);
     const first = sessionOf(open(w, 'success', 'standard'));

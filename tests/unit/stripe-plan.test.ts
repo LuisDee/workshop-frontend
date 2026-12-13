@@ -28,7 +28,7 @@ const EARLY_KEY = `${KEY}-early`;
 const PRODUCT = 'workshop-beginner-heels-workshop';
 const SOLD_OUT = 'Sorry, Beginner Heels Workshop is sold out.';
 const EARLY_ENDED =
-  'The early-bird price has ended. See the workshop page for the current price.';
+  'This early-bird link is closed. See the workshop page for the current price and places.';
 
 const nothing: Observed = {
   product: undefined,
@@ -674,24 +674,29 @@ describe('plan on links', () => {
     ).toEqual([]);
   });
 
-  it('closes an early link whose share is spent, and opens the standard link for the last place, closing first', () => {
-    const open = early({ count: 48, limit: 49 });
-    const spent = standard({ active: false, count: 1 });
-    expect(plan(desired, settledWith({ links: [open, spent] }))).toEqual([
+  it('closes the standard link and gives the last place to the early link, closing first', () => {
+    const open = standard({ count: 0, limit: 1 });
+    const full = early({ count: 49, limit: 49 });
+    expect(plan(desired, settledWith({ links: [full, open] }))).toEqual([
       { kind: 'deactivateLink', link: open },
-      {
-        kind: 'updateLink',
-        id: 'plink_s',
-        changes: { limit: 2, active: true },
-      },
+      { kind: 'updateLink', id: 'plink_e', changes: { limit: 50 } },
     ]);
   });
 
-  it('keeps the last place on the standard link while the early link is closed', () => {
+  it('reopens a full early link when only one place is left and the standard link holds none', () => {
     const observed = settledWith({
-      links: [early({ active: false, count: 49, limit: 49 }), standard()],
+      links: [
+        early({ active: false, count: 49, limit: 49 }),
+        standard({ active: false, count: 0, limit: 1 }),
+      ],
     });
-    expect(plan(desired, observed)).toEqual([]);
+    expect(plan(desired, observed)).toEqual([
+      {
+        kind: 'updateLink',
+        id: 'plink_e',
+        changes: { limit: 50, active: true },
+      },
+    ]);
   });
 
   it('plans no write that sets a limit below a link’s own count', () => {
@@ -896,7 +901,7 @@ describe('plan: the shared pool and the order of limit changes', () => {
           ],
         }),
         'before',
-        { plink_s: 2 },
+        { plink_e: 49 },
       ],
       [
         'R=1 with the early link already closed',
@@ -907,7 +912,7 @@ describe('plan: the shared pool and the order of limit changes', () => {
           ],
         }),
         'before',
-        { plink_s: 1 },
+        { plink_e: 50 },
       ],
       [
         'R=0',
@@ -938,7 +943,8 @@ describe('plan: the shared pool and the order of limit changes', () => {
         name: 'Beginner Heels Workshop',
         active: true,
       });
-      for (const p of observed.activePrices) fake.state.prices.set(p.id, p);
+      for (const p of observed.activePrices)
+        fake.state.prices.set(p.id, structuredClone(p));
       for (const l of observed.links)
         fake.state.links.set(l.id, structuredClone(l));
       await apply(fake, plan(want, await observe(fake, want)));
@@ -991,6 +997,155 @@ describe('plan: the shared pool and the order of limit changes', () => {
       plan(desired, settledWith({ links: [early(), standard(), foreign] })),
     ).toEqual([]);
   });
+});
+
+describe('plan: where the places go before and after the cut-off', () => {
+  const withSold = (earlySold: number, standardSold: number): Observed =>
+    settledWith({
+      links: [
+        early({ count: earlySold, limit: 49, active: true }),
+        standard({ count: standardSold, limit: 1, active: true }),
+      ],
+    });
+
+  const stateFor = (observed: Observed): FakeStripe => {
+    const fake = new FakeStripe();
+    fake.state.products.set(PRODUCT, {
+      id: PRODUCT,
+      name: 'Beginner Heels Workshop',
+      active: true,
+    });
+    for (const p of observed.activePrices)
+      fake.state.prices.set(p.id, structuredClone(p));
+    for (const l of observed.links)
+      fake.state.links.set(l.id, structuredClone(l));
+    return fake;
+  };
+
+  const placesOpen = (fake: FakeStripe, tier: Tier) => {
+    const l = fake.state.links.get(tier === 'early' ? 'plink_e' : 'plink_s');
+    return l?.active ? (l.limit ?? 0) - l.count : 0;
+  };
+
+  const settle = async (observed: Observed, want = desired) => {
+    const fake = stateFor(observed);
+    await apply(fake, plan(want, await observe(fake, want)));
+    return fake;
+  };
+
+  it.each([
+    [0, 0, 0],
+    [1, 1, 0],
+    [2, 1, 1],
+    [3, 2, 1],
+    [50, 49, 1],
+  ])(
+    'with %i places left before the cut-off, the early link gets %i and the standard link %i',
+    async (left, earlyPlaces, standardPlaces) => {
+      const sold = 50 - left;
+      // the whole pool sold on the early link, so only the shares move
+      const fake = await settle(
+        settledWith({
+          links: [
+            early({ count: sold, limit: 49 + sold }),
+            standard({ count: 0, limit: 1 }),
+          ],
+        }),
+      );
+      expect(placesOpen(fake, 'early')).toBe(earlyPlaces);
+      expect(placesOpen(fake, 'standard')).toBe(standardPlaces);
+    },
+  );
+
+  it('gives the last place to the early link at the early price and switches the standard link off', async () => {
+    const fake = await settle(
+      settledWith({
+        links: [
+          early({ count: 48, limit: 49 }),
+          standard({ count: 1, limit: 2 }),
+        ],
+      }),
+    );
+    expect(placesOpen(fake, 'early')).toBe(1);
+    expect(placesOpen(fake, 'standard')).toBe(0);
+    expect(fake.state.links.get('plink_s')?.active).toBe(false);
+  });
+
+  it('with one place left and none sold on the standard link, it ends on the early link only', async () => {
+    const fake = await settle(
+      settledWith({
+        links: [
+          early({ count: 49, limit: 49 }),
+          standard({ count: 0, limit: 1 }),
+        ],
+      }),
+    );
+    // R = 1: the early link is full of its own sales, so it gets one more place
+    expect(fake.state.links.get('plink_e')?.limit).toBe(50);
+    expect(fake.state.links.get('plink_e')?.active).toBe(true);
+    expect(fake.state.links.get('plink_s')?.active).toBe(false);
+  });
+
+  it('reopens a closed early link when the last place falls to it', async () => {
+    const fake = await settle(
+      settledWith({
+        links: [
+          early({ count: 49, limit: 49, active: false }),
+          standard({ count: 0, limit: 1 }),
+        ],
+      }),
+    );
+    expect(placesOpen(fake, 'early')).toBe(1);
+    expect(placesOpen(fake, 'standard')).toBe(0);
+  });
+
+  it('after the cut-off the standard link gets every place left and is switched back on', async () => {
+    const fake = await settle(
+      settledWith({
+        links: [
+          early({ count: 10, limit: 49 }),
+          standard({ count: 1, limit: 1, active: false }),
+        ],
+      }),
+      desiredAfter,
+    );
+    expect(fake.state.links.get('plink_e')?.active).toBe(false);
+    expect(fake.state.links.get('plink_s')?.active).toBe(true);
+    expect(placesOpen(fake, 'standard')).toBe(39);
+  });
+
+  it('with no early bird the standard link gets every place left', async () => {
+    const fake = await settle(
+      settledWith({ links: [standard({ count: 4, limit: 5 })] }),
+      withoutEarlyBird,
+    );
+    expect(placesOpen(fake, 'standard')).toBe(46);
+  });
+
+  const starts: [string, Observed, typeof desired][] = [
+    ['fresh', withSold(0, 0), desired],
+    ['early nearly sold', withSold(48, 0), desired],
+    ['early sold, standard sold', withSold(48, 1), desired],
+    ['one place left', withSold(49, 0), desired],
+    ['cut-off, mixed sales', withSold(10, 1), desiredAfter],
+  ];
+
+  it.each(starts)(
+    'a run that stops after any single write never opens more places than are left (%s)',
+    async (_name, observed, want) => {
+      const actions = plan(want, observed);
+      for (let k = 0; k <= actions.length; k += 1) {
+        const fake = stateFor(observed);
+        await apply(fake, actions.slice(0, k));
+        const links = [...fake.state.links.values()];
+        const sold = links.reduce((s, l) => s + l.count, 0);
+        const open = links
+          .filter((l) => l.active)
+          .reduce((s, l) => s + Math.max(0, (l.limit ?? 0) - l.count), 0);
+        expect(sold + open).toBeLessThanOrEqual(50);
+      }
+    },
+  );
 });
 
 describe('apply', () => {

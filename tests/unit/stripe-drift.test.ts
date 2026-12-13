@@ -123,7 +123,7 @@ const cases: [string, (fake: FakeStripe) => void, RegExp][] = [
   [
     'early link inactive message',
     (f) => (early(f).inactiveMessage = 'Come back later'),
-    /link plink_\d+ inactive_message file=The early-bird price has ended\. See the workshop page for the current price\. stripe=Come back later/,
+    /link plink_\d+ inactive_message file=This early-bird link is closed\. See the workshop page for the current price and places\. stripe=Come back later/,
   ],
   [
     'link automatic tax',

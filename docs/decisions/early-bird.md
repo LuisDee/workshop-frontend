@@ -15,8 +15,9 @@ any that exist.
 `after_completion`. It has no expiry or schedule field. So Stripe cannot end the early link by itself. A job must.
 
 **What ends the early link.** The sync takes `now`. After `earlyBird.deadline` the desired state has no early link, so
-the plan deactivates the early link and its price. The `inactive_message` of the early link reads "The early-bird price
-has ended. See the workshop page for the current price." Whether a hand-deactivated link shows that message is
+the plan deactivates the early link and its price. The `inactive_message` of the early link reads "This early-bird link is
+closed. See the workshop page for the current price and places." (true after the cut-off and when the link is full).
+Whether a hand-deactivated link shows that message is
 unconfirmed and is checked in the sandbox (evidence `docs/evidence/6.15/`).
 
 **What runs it.** `.github/workflows/cutoff-sync.yml`, a GitHub Actions `schedule` every 10 minutes (not on minute 0),
@@ -41,11 +42,11 @@ rebuild.
 
 **One pool of 50.** A link's limit counts only its own sessions. Let `sold` be the sum of `count` over every link of
 the workshop, active or not, and `R = capacity - sold`. Each active link gets `limit = its own count + share`, and the
-shares sum to `R`. Before the cut-off the standard link gets a share of 1 (0 if `R` is 0) and the early link gets the
-rest. After the cut-off the standard link gets `R`. So the limits never sum above `capacity` whatever the clock or the
+shares sum to `R`. Before the cut-off the standard link gets a share of 1 when `R` is 2 or more and 0 when `R` is 1 or 0, and the early
+link gets the rest, so the last place sells at the early price the page promises. After the cut-off the standard link gets `R`. So the limits never sum above `capacity` whatever the clock or the
 order of events, and the sync never lowers a limit below `count`. This replaces `carried_sales`. When the sync changes
 two limits it lowers first and raises second, so a crash leaves the sum at or below `capacity`. The cost is that the
-early link can read full while the last place sits on the standard link, until the next run moves it. The availability
+early link can read full while the last place still sits on the standard link, until the next run gives it the early link. The availability
 endpoint sums both links and says sold out only when `sold >= capacity`.
 
 **Cut-off instant.** One content value, `earlyBird.deadline`, default 2026-12-31 23:59:59 Los Angeles time. The owner

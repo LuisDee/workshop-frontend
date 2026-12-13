@@ -201,7 +201,7 @@ describe('the request bodies the real gateway sends', () => {
       restrictions: { completed_sessions: { limit: 49 } },
       allow_promotion_codes: false,
       inactive_message:
-        'The early-bird price has ended. See the workshop page for the current price.',
+        'This early-bird link is closed. See the workshop page for the current price and places.',
       metadata: {
         workshop: 'beginner-heels-2027-01-23',
         tier: 'early',
@@ -248,7 +248,7 @@ describe('the request bodies the real gateway sends', () => {
       redirectUrl: desiredAfter.tiers[0]?.link.redirectUrl ?? null,
       inactiveMessage:
         tier === 'early'
-          ? 'The early-bird price has ended. See the workshop page for the current price.'
+          ? 'This early-bird link is closed. See the workshop page for the current price and places.'
           : 'Sorry, Beginner Heels Workshop is sold out.',
       allowPromotionCodes: false,
       automaticTax: false,
