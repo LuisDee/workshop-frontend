@@ -2,6 +2,11 @@ import { envField } from 'astro/config';
 import { APP_ENVIRONMENTS } from './guard';
 
 export const schema = {
+  SOURCE_DATE_EPOCH: envField.string({
+    context: 'server',
+    access: 'public',
+    optional: true,
+  }),
   APP_ENV: envField.enum({
     context: 'server',
     access: 'public',

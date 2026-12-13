@@ -13,6 +13,15 @@ describe('payments port', () => {
     );
   });
 
+  test('each mode names its own availability address', () => {
+    expect(createPayments(true).availabilityUrl('heels')).toBe(
+      '/offline/availability/heels',
+    );
+    expect(createPayments(false).availabilityUrl('heels')).toBe(
+      '/api/availability/heels',
+    );
+  });
+
   test('real without a source of keys says so', async () => {
     const payments = createPayments(false);
     expect(payments.describe()).toEqual({ mode: 'real' });

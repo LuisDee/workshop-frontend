@@ -2,13 +2,14 @@
 import '@fontsource/anton/latin-400.css';
 import '@fontsource-variable/inter/wght.css';
 import '../styles/e4.css';
-import { getCollection } from 'astro:content';
+import { APP_ENV, SOURCE_DATE_EPOCH } from 'astro:env/server';
+import { getCollection, getEntry } from 'astro:content';
 import Contact from '../components/Contact.astro';
 import Layout from '../layouts/Layout.astro';
 import { assertUniqueSlugs } from '../lib/content-schema';
+import { buildClock } from '../lib/clock';
 import { formatPrice, priceAt } from '../lib/price';
-import { workshopWhen } from '../lib/workshop-when';
-import { APP_ENV } from 'astro:env/server';
+import { eventJsonLd, headTags, serializeJsonLd } from '../lib/seo';
 import { booking, payments } from '../ports';
 
 const entries = await getCollection('workshops');
@@ -20,9 +21,19 @@ if (!workshop) {
   throw new Error('src/content/workshops has no workshop file');
 }
 
+const siteEntry = await getEntry('site', 'site');
+if (!siteEntry || !Astro.site) {
+  throw new Error('site.json or the site url in astro.config.mjs is missing');
+}
+const seo = {
+  workshop,
+  site: siteEntry.data,
+  siteUrl: Astro.site,
+  now: buildClock(SOURCE_DATE_EPOCH, new Date()),
+};
+const head = headTags(seo);
 const buyHref = await payments.checkoutUrl(workshop.slug);
-const where = workshopWhen(workshop);
-const description = `${workshop.title}: ${where.date}, ${where.place}. Buy your ticket online.`;
+const availabilityUrl = payments.availabilityUrl(workshop.slug);
 const zone = workshop.start.zone;
 const day = new Intl.DateTimeFormat('en-US', {
   timeZone: zone,
@@ -37,9 +48,10 @@ const price = (minorUnits: number) =>
   formatPrice(minorUnits, workshop.currency);
 const when = `${day.format(at(workshop.start.epoch))}, ${clock.format(at(workshop.start.epoch))} to ${clock.format(at(workshop.end.epoch))} (${zone})`;
 const earlyBird = workshop.earlyBird;
-const early = earlyBird
-  ? `Early bird ${price(earlyBird.price)} until ${day.format(at(earlyBird.deadline.epoch))}, ${clock.format(at(earlyBird.deadline.epoch))}`
-  : undefined;
+const early =
+  earlyBird && priceAt(workshop, seo.now).tier === 'early'
+    ? `Early bird ${price(earlyBird.price)} until ${day.format(at(earlyBird.deadline.epoch))}, ${clock.format(at(earlyBird.deadline.epoch))}`
+    : undefined;
 
 const ordinals = { one: 'st', two: 'nd', few: 'rd', other: 'th' } as const;
 const ordinal = new Intl.PluralRules('en-US', { type: 'ordinal' });
@@ -70,8 +82,11 @@ const hosts = new Intl.ListFormat('en-US', { type: 'conjunction' }).format(
   workshop.hosts,
 );
 const hostsAmp = workshop.hosts.join(' & ');
-const now = priceAt(workshop, new Date());
-const deadline = earlyBird ? pieces(earlyBird.deadline.epoch, 'long') : null;
+const now = priceAt(workshop, seo.now);
+const deadline =
+  earlyBird && now.tier === 'early'
+    ? pieces(earlyBird.deadline.epoch, 'long')
+    : null;
 const steps = workshop.whatToExpect;
 const cards = [
   'Foundation + technique',
@@ -81,14 +96,25 @@ const cards = [
 ---
 
 <Layout
-  title={workshop.title}
-  description={description}
+  title={head.title}
+  description={head.description}
   robots={APP_ENV === 'preview' ? 'noindex' : undefined}
   htmlAttrs={{
     'data-payments': payments.describe().mode,
     'data-booking': booking.describe().mode,
   }}
 >
+  <Fragment slot="head">
+    {head.meta
+      .filter((tag) => tag.name !== 'description')
+      .map((tag) => (
+        <meta {...tag} />
+      ))}
+    <script
+      type="application/ld+json"
+      set:html={serializeJsonLd(eventJsonLd(seo))}
+    />
+  </Fragment>
   <a class="pill" data-testid="buy-link" data-pill href={buyHref}>
     <span class="glass pill__face">
       Buy now <small>{price(now.amount)}</small>
@@ -174,6 +200,15 @@ const cards = [
           </svg>
           {dateYear}
         </span>
+      </p>
+      <p
+        class="fine"
+        data-rise
+        data-testid="availability"
+        data-state="limited"
+        data-availability-url={availabilityUrl}
+      >
+        Limited places
       </p>
       <p class="price" data-rise>
         {earlyBird && deadline ? (
@@ -285,5 +320,6 @@ const cards = [
   <Contact />
   <script>
     import '../motion/index';
+    import '../availability/client';
   </script>
 </Layout>

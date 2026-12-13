@@ -1,0 +1,64 @@
+{
+  "ok": false,
+  "results": [
+    {
+      "name": "desktop limited or count at load",
+      "ok": true,
+      "text": "50 places left"
+    },
+    {
+      "name": "desktop one place left",
+      "ok": true,
+      "text": "1 place left"
+    },
+    {
+      "name": "desktop paid",
+      "ok": true,
+      "landed": "http://localhost:4398/thanks/?session_id=cs_test_1",
+      "charges": 1
+    },
+    {
+      "name": "desktop after the last place",
+      "ok": true,
+      "line": "Sold out",
+      "screen": "sold-out"
+    },
+    {
+      "name": "desktop no errors",
+      "ok": true,
+      "errors": [],
+      "external": []
+    },
+    {
+      "name": "iphone-17 limited or count at load",
+      "ok": true,
+      "text": "50 places left"
+    },
+    {
+      "name": "iphone-17 one place left",
+      "ok": true,
+      "text": "1 place left"
+    },
+    {
+      "name": "iphone-17 paid",
+      "ok": true,
+      "landed": "http://localhost:4398/thanks/?session_id=cs_test_1",
+      "charges": 1
+    },
+    {
+      "name": "iphone-17 after the last place",
+      "ok": true,
+      "line": "Sold out",
+      "screen": "sold-out"
+    },
+    {
+      "name": "iphone-17 no errors",
+      "ok": false,
+      "errors": [
+        "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' does not appear in the style-src directive of the Content Security Policy.",
+        "Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline' appears in neither the style-src directive nor the default-src directive of the Content Security Policy."
+      ],
+      "external": []
+    }
+  ]
+}

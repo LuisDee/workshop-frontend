@@ -63,5 +63,6 @@ export function createRealPayments(source: () => Promise<RealDeps>): Payments {
         );
       });
     },
+    availabilityUrl: (workshopSlug) => `/api/availability/${workshopSlug}`,
   };
 }

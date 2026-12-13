@@ -31,6 +31,7 @@ const SKIPPED = new Set([
 const FAKE_CHECKOUT_MARKERS = [
   'checkout/[slug]',
   'offline/checkout-control',
+  'offline/availability',
   'offline_checkout_path',
   'offline_world',
   'data-screen',
