@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-// Drives the built page the way a visitor does, once per profile.
 /* global document */
-// Usage: node .claude/skills/verify-workshop/drive.mjs --origin http://127.0.0.1:PORT [--target desktop|phones|all] [--out evidence]
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
@@ -69,8 +67,6 @@ async function drive(profile, origin, out) {
       serviceWorkers: 'block',
     });
     const page = await context.newPage();
-    // Playwright injects a stylesheet when it takes a screenshot. WebKit refuses it
-    // under the page's CSP and logs an error, so the listener stops before the shot.
     let watching = true;
     page.on('console', (m) => {
       if (watching && m.type() === 'error') errors.push(m.text());

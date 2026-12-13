@@ -1,4 +1,3 @@
-// The table of browser profiles: one desktop and the phone matrix from scripts/phones.mjs.
 import {
   chromium,
   devices,
