@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { rmSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync } from 'node:fs';
 import {
   cp,
   mkdir,
@@ -216,14 +216,38 @@ const propTest = (body) =>
   );
 
 /**
- * @typedef {{ name: string; file: string; rules: string[] } & (
+ * @typedef {{ name: string; file: string; rules: string[]; says?: string } & (
  *   | { content: string; edit?: undefined }
  *   | { content?: undefined; edit: { from: string; to: string } }
  * )} RuleFault
  */
 
+const FACTS_DIR = 'src/content/workshops';
+const FACTS_FILE = readdirSync(path.join(root, FACTS_DIR)).find((name) =>
+  name.endsWith('.json'),
+);
+/** @type {(text: string) => { price: number }} */
+const parseFacts = JSON.parse;
+const FACTS_PRICE = parseFacts(
+  readFileSync(path.join(root, FACTS_DIR, FACTS_FILE ?? ''), 'utf8'),
+).price;
+
 /** @type {RuleFault[]} */
 const RULE_FAULTS = [
+  {
+    name: 'facts: price typed outside the content file',
+    file: 'src/seeded-price.ts',
+    content: `export const price = ${String(FACTS_PRICE)};\n`,
+    rules: ['no-restricted-syntax'],
+    says: `${FACTS_DIR}/${FACTS_FILE ?? ''}`,
+  },
+  {
+    name: 'facts: date typed outside the content file',
+    file: 'src/seeded-date.ts',
+    content: "export const date = '2027-01-23';\n",
+    rules: ['no-restricted-syntax'],
+    says: `${FACTS_DIR}/`,
+  },
   {
     name: 'vitest: env read in a unit test',
     file: 'tests/unit/seeded-env-read.test.ts',
@@ -551,13 +575,14 @@ const folders = new Set();
  * @param {string} command
  * @param {string[]} args
  * @param {string} cwd
+ * @param {Record<string, string>} [env]
  * @returns {Promise<{ status: number; stdout: string; output: string }>}
  */
-function exec(command, args, cwd) {
+function exec(command, args, cwd, env = {}) {
   return new Promise((resolve) => {
     const child = spawn(command, args, {
       cwd,
-      env: { ...process.env, CI: '1' },
+      env: { ...process.env, CI: '1', ...env },
       detached: true,
     });
     children.add(child);
@@ -653,7 +678,7 @@ function ruleOf({ ruleId, message }) {
 
 /**
  * @param {string} dir
- * @param {{ name: string; file: string; rules: string[] }[]} faults
+ * @param {{ name: string; file: string; rules: string[]; says?: string }[]} faults
  */
 async function lintRows(dir, faults) {
   const pkg = parsePackage(
@@ -674,9 +699,13 @@ async function lintRows(dir, faults) {
   );
   /** @type {Map<string, Set<string>>} */
   const fired = new Map();
+  /** @type {Map<string, string>} */
+  const said = new Map();
   try {
     for (const { filePath, messages } of parseReport(result.stdout)) {
-      fired.set(path.relative(dir, filePath), new Set(messages.map(ruleOf)));
+      const file = path.relative(dir, filePath);
+      fired.set(file, new Set(messages.map(ruleOf)));
+      said.set(file, messages.map(({ message }) => message).join('\n'));
     }
   } catch {
     return faults.map(({ name }) => ({
@@ -688,14 +717,182 @@ async function lintRows(dir, faults) {
   return faults.map((fault) => {
     const names = [...(fired.get(fault.file) ?? [])].sort();
     const expected = [...fault.rules].sort();
-    const ok = runsEslint && names.join(',') === expected.join(',');
+    const ok =
+      runsEslint &&
+      names.join(',') === expected.join(',') &&
+      (said.get(fault.file) ?? '').includes(fault.says ?? '');
     return {
       name: fault.name,
       ok,
-      text: `eslint fired ${names.join(', ') || 'nothing'}${ok ? '' : `, expected ${expected.join(', ')}`}${runsEslint ? '' : `, but npm run lint no longer runs ${LINT_COMMAND}`}`,
+      text: `eslint fired ${names.join(', ') || 'nothing'}${ok ? '' : `, expected ${expected.join(', ')}${fault.says === undefined ? '' : ` saying ${fault.says}`}`}${runsEslint ? '' : `, but npm run lint no longer runs ${LINT_COMMAND}`}`,
     };
   });
 }
+
+const CREDIT = 'Co-Authored-By: Claude <noreply@anthropic.com>';
+const FEATURES_DIR = '.claude/skills/verify-workshop/features/';
+
+/** CI set, no commit range and no body: only the title is read. */
+const NO_PR = { PR_BASE_SHA: '', PR_HEAD_SHA: '', PR_BODY: '' };
+
+/**
+ * Cheap seeds for the credit and feature scripts: they run in the repo itself,
+ * with no copy, because they read nothing but their own arguments and variables.
+ *
+ * @typedef {{ name: string; script: string; args: string[]; message?: string; env?: Record<string, string>; exit: number; says?: string }} ScriptCase
+ * @type {ScriptCase[]}
+ */
+const SCRIPT_CASES = [
+  {
+    name: 'credit: a commit message crediting a model is refused',
+    script: 'scripts/check-credit.mjs',
+    args: ['--file'],
+    message: `feat(page): add hero\n\n${CREDIT}\n`,
+    exit: 1,
+    says: CREDIT,
+  },
+  {
+    name: 'credit: the same message without it passes',
+    script: 'scripts/check-credit.mjs',
+    args: ['--file'],
+    message: 'feat(page): add hero\n',
+    exit: 0,
+  },
+  {
+    name: 'credit: a "Assisted-by" line naming a tool is refused',
+    script: 'scripts/check-credit.mjs',
+    args: ['--file'],
+    message: `feat(page): add hero\n\nAssisted-by: Claude\n`,
+    exit: 1,
+    says: 'Assisted-by: Claude',
+  },
+  {
+    name: 'credit: a "Signed-off-by" line naming a tool is refused',
+    script: 'scripts/check-credit.mjs',
+    args: ['--file'],
+    message: `feat(page): add hero\n\nSigned-off-by: Claude Opus <noreply@anthropic.com>\n`,
+    exit: 1,
+    says: 'Signed-off-by: Claude Opus <noreply@anthropic.com>',
+  },
+  {
+    name: 'credit: a "Generated by Codex" line naming a tool is refused',
+    script: 'scripts/check-credit.mjs',
+    args: ['--file'],
+    message: `feat(page): add hero\n\nGenerated by Codex\n`,
+    exit: 1,
+    says: 'Generated by Codex',
+  },
+  {
+    name: 'credit: a credit inside a pull request title is refused',
+    script: 'scripts/check-credit.mjs',
+    args: [],
+    env: { ...NO_PR, PR_TITLE: `feat: x (${CREDIT.split(' <')[0] ?? ''})` },
+    exit: 1,
+    says: 'The pull request title',
+  },
+  {
+    name: 'credit: the same pull request title without it passes',
+    script: 'scripts/check-credit.mjs',
+    args: [],
+    env: { ...NO_PR, PR_TITLE: 'feat: x' },
+    exit: 0,
+  },
+  {
+    name: 'features: a page change with no feature file is refused',
+    script: 'scripts/check-features.mjs',
+    args: ['--changed', 'src/pages/index.astro'],
+    exit: 1,
+    says: FEATURES_DIR,
+  },
+  {
+    name: 'features: the same change with a feature file passes',
+    script: 'scripts/check-features.mjs',
+    args: ['--changed', 'src/pages/index.astro', `${FEATURES_DIR}x.md`],
+    exit: 0,
+  },
+];
+
+/** @param {ScriptCase} fault */
+async function scriptRow(fault) {
+  const args = [fault.script, ...fault.args];
+  if (fault.message !== undefined) {
+    const parent = await mkdtemp(path.join(tmpdir(), PREFIX));
+    folders.add(parent);
+    const file = path.join(parent, 'message.txt');
+    await writeFile(file, fault.message);
+    args.push(file);
+  }
+  const result = await exec('node', args, root, fault.env);
+  const ok =
+    result.status === fault.exit && result.output.includes(fault.says ?? '');
+  return {
+    name: fault.name,
+    ok,
+    text: `${fault.script}  exit ${String(result.status)}, expected ${String(fault.exit)}${fault.says === undefined || ok ? '' : `, output lacks ${fault.says}`}`,
+  };
+}
+
+/** Gates that must stay in scripts/gates.mjs, so CI and `npm run verify` keep running them. */
+const REQUIRED_GATE_SCRIPTS = ['check:credit', 'check:features'];
+
+/** @type {(text: string) => { include: { script: string }[] }} */
+const parseMatrix = JSON.parse;
+
+async function gateRows() {
+  const result = await exec('node', ['scripts/gates.mjs', 'matrix'], root);
+  /** @type {string[]} */
+  let scripts = [];
+  try {
+    scripts = parseMatrix(result.stdout).include.map(({ script }) => script);
+  } catch {
+    scripts = [];
+  }
+  return REQUIRED_GATE_SCRIPTS.map((script) => {
+    const ok = scripts.includes(script);
+    return {
+      name: `gates: ${script} stays in the gate list`,
+      ok,
+      text: `scripts/gates.mjs matrix  ${ok ? `lists ${script}` : `does not list ${script}`}`,
+    };
+  });
+}
+
+/**
+ * Runs the real commit-msg hook through lefthook, which passes the message
+ * file as {1}: a credit must fail it and a clean message must pass it.
+ *
+ * @param {{ name: string; message: string; exit: number }} fault
+ */
+async function hookRow(fault) {
+  const parent = await mkdtemp(path.join(tmpdir(), PREFIX));
+  folders.add(parent);
+  const file = path.join(parent, 'message.txt');
+  await writeFile(file, fault.message);
+  const result = await exec(
+    'npx',
+    ['lefthook', 'run', 'commit-msg', file],
+    root,
+  );
+  const ok = (result.status === 0) === (fault.exit === 0);
+  return {
+    name: fault.name,
+    ok,
+    text: `lefthook run commit-msg  exit ${String(result.status)}, expected ${fault.exit === 0 ? '0' : 'non-zero'}`,
+  };
+}
+
+const HOOK_CASES = [
+  {
+    name: 'hook: commit-msg refuses a commit message crediting a model',
+    message: `feat(page): add hero\n\n${CREDIT}\n`,
+    exit: 1,
+  },
+  {
+    name: 'hook: commit-msg lets a clean commit message through',
+    message: 'feat(page): add hero\n',
+    exit: 0,
+  },
+];
 
 async function sharedRows() {
   const { dir } = await makeCopy();
@@ -873,8 +1070,13 @@ const sharedNames = [...LINT_FAULTS, TYPE_FAULT, FORMAT_FAULT, ...RULE_FAULTS];
 let failed = false;
 try {
   await sweepStale();
-  const [shared, commands, offline, ...mutation] = await Promise.all([
+  const [shared, scripts, commands, offline, ...mutation] = await Promise.all([
     sharedNames.some(wanted) ? sharedRows() : [],
+    Promise.all([
+      ...SCRIPT_CASES.filter(wanted).map(scriptRow),
+      gateRows(),
+      ...HOOK_CASES.filter(wanted).map(hookRow),
+    ]).then((rows) => rows.flat()),
     commandRows(COMMAND_FAULTS.filter(wanted)),
     wanted({ name: OFFLINE_NAME }) ? offlineRow() : [],
     ...MUTATION_FAULTS.map((fault) =>
@@ -887,6 +1089,7 @@ try {
     ...mutation.flat(),
     ...commands,
     ...shared.slice(lintCount + 2),
+    ...scripts,
     ...[offline].flat(),
   ];
   for (const { name, ok, text } of order.filter(wanted)) {
