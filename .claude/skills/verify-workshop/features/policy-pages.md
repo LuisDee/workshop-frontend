@@ -1,3 +1,7 @@
+---
+summary: Covers /refund, /privacy, /terms and /faq, the footer links, the OWNER TO CONFIRM marks, and the production build that stops while any mark remains.
+---
+
 # Policy pages and FAQ
 
 A buyer can find the refund, privacy and terms pages and the FAQ from the footer of the shared layout (`src/layouts/Layout.astro`), which builds it from `POLICY_LINKS` in `src/lib/policy-links.ts`. The pages render inside that layout, so there is no footer or html shell of their own. The words live in `src/content/pages/*.json`, and every legal or commercial promise is a `placeholder` block that the page shows next to a visible `OWNER TO CONFIRM` mark. A production build (`APP_ENV=production`) stops while any such block remains.

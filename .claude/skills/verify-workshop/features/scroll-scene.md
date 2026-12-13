@@ -1,3 +1,7 @@
+---
+summary: Covers the frozen scene, `window.__motion`, reduced motion, JavaScript off and the filmstrips.
+---
+
 # Scroll scene
 
 The page has a scroll scene (`data-scene="sample"`): a sticky stage where a bar grows and a card tilts as the visitor scrolls. The scene must be readable with JavaScript off and with reduced motion, and it can be frozen at a fixed progress for screenshots (AGENTS.md rules 7 and 8).

@@ -1,3 +1,7 @@
+---
+summary: Covers the five headers, the page policy and the `noindex` check on the preview host.
+---
+
 # Security headers
 
 Every page response carries five security headers, and the page's own policy refuses a script, frame or request from another origin. The rules are in `docs/decisions/security-headers.md`. Headers come from `public/_headers`, and the page policy is a meta tag Astro writes at build.
