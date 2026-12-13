@@ -41,7 +41,7 @@ const phoneWidth =
   "Property[key.name='width'][value.value>=280][value.value<=500]";
 const phoneHeight =
   "Property[key.name='height'][value.value>=500][value.value<=1000]";
-const phoneSizeString = String.raw`Literal[value=/(^|[^0-9])(2[89][0-9]|3[0-9]{2}|4[0-9]{2}|500)[x,](5[0-9]{2}|[6-9][0-9]{2}|1000)($|[^0-9])/]`;
+const phoneSizeString = String.raw`Literal[value=/window-size=(2[89][0-9]|3[0-9]{2}|4[0-9]{2}|500)[x,](5[0-9]{2}|[6-9][0-9]{2}|1000)($|[^0-9])/]`;
 
 /** @type {{ selector: string; message: string }[]} */
 const phoneSizeRestrictedSyntax = [

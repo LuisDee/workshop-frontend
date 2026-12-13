@@ -44,7 +44,7 @@ Instagram at 658 is within 1 px of Playwright's `iPhone 15` height of 659. So th
 
 ## What the checks do
 
-- A lint rule fails on a literal phone-sized viewport in `tests/`, `scripts/` and `lab/`. A phone size is an object with a width from 280 to 500 and a height from 500 to 1000, or a string such as `390x844`. Take sizes from `devices[...]` or from `scripts/phones.mjs`. The desktop size 1440x900 is not matched.
+- A lint rule fails on a literal phone-sized viewport in `tests/`, `scripts/` and `lab/`. A phone size is an object with a width from 280 to 500 and a height from 500 to 1000, or a `--window-size=390,844` argument. Take sizes from `devices[...]` or from `scripts/phones.mjs`. The desktop size 1440x900 is not matched.
 - `npm run check:checks` seeds three typed phone sizes, one each in `tests/e2e`, `scripts` and `lab/src`, and requires lint to fail on each.
 - The lint rule reads literal numbers only. It does not follow a size held in a variable, such as `const width = 390`. A reviewer catches that form.
 - `toBeFullyVisible` in `tests/e2e/fixtures.ts` passes when the element is entirely inside the page area and `document.elementFromPoint` at nine points (the corners, the edge midpoints and the centre) finds the element, a child or a parent. It fails with the name of the covering element. `tests/e2e/visible-at-load.spec.ts` applies it to the title and the buy link on every project.
@@ -60,7 +60,9 @@ Measured on the author's laptop, 2026-12-12, and each run includes `npm run buil
 | One phone project, `phone-iphone-17e` | 9.7 s |
 | `npm run test:e2e`, every project, 129 tests | 68 s |
 
-Every project runs on every pull request. The laptop time is far under the 10 minute limit of a gate in `.github/workflows/ci.yml`. The CI time is in the pull request. There is no nightly tier yet. Move the iPhone 17 Pro Max and the `-in-app` projects to a scheduled workflow when `npm run test:e2e` passes 5 minutes in CI. The `@in-app` tag lets a workflow select them with `--grep @in-app`. Before a release, run the whole matrix once and do the real-device checks in the table below.
+Measured in CI, the `test` gate, which includes `npm ci`, the browser install and the unit tests: 2 min 21 s on `main` before this change and 3 min 44 s on the pull request. The matrix adds about 83 s.
+
+Every project runs on every pull request. The gate stays under the 10 minute limit in `.github/workflows/ci.yml`. There is no nightly tier yet. Move the iPhone 17 Pro Max and the `-in-app` projects to a scheduled workflow when `npm run test:e2e` passes 5 minutes in CI. The `@in-app` tag lets a workflow select them with `--grep @in-app`. Before a release, run the whole matrix once and do the real-device checks in the table below.
 
 ## What this does not cover
 
