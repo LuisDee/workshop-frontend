@@ -84,6 +84,7 @@ test('every kind of check fault has at least one fault', async () => {
     'hook',
     'lint',
     'mutation',
+    'playwright',
     'rule',
     'script',
     'sync',
