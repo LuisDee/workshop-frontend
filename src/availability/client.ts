@@ -4,6 +4,7 @@ import {
   staleAt,
   type Read,
 } from '../lib/availability-line';
+import { reportError } from '../errors/client';
 import { UNKNOWN, parsePlaces } from './parse';
 import type { Places } from './types';
 
@@ -14,9 +15,16 @@ async function fetchPlaces(url: string): Promise<Places> {
     const response = await fetch(url, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!response.ok) return UNKNOWN;
+    if (!response.ok) {
+      reportError(
+        'availability',
+        `availability answered ${String(response.status)}`,
+      );
+      return UNKNOWN;
+    }
     return parsePlaces(await response.json());
   } catch {
+    reportError('availability', 'availability fetch failed');
     return UNKNOWN;
   }
 }

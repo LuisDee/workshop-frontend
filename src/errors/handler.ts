@@ -16,7 +16,8 @@ const refuse = (status: number, extra: Record<string, string> = {}): Response =>
 async function readCapped(request: Request): Promise<string | undefined> {
   const reader = request.body?.getReader();
   if (reader === undefined) return '';
-  const chunks: Uint8Array[] = [];
+  const decoder = new TextDecoder();
+  let text = '';
   let total = 0;
   for (;;) {
     const { done, value } = await reader.read();
@@ -26,9 +27,9 @@ async function readCapped(request: Request): Promise<string | undefined> {
       await reader.cancel();
       return undefined;
     }
-    chunks.push(value);
+    text += decoder.decode(value, { stream: true });
   }
-  return new TextDecoder().decode(await new Blob(chunks).arrayBuffer());
+  return text + decoder.decode();
 }
 
 export function createClientErrorHandler(deps: ClientErrorDeps) {
