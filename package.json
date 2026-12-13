@@ -16,6 +16,7 @@
     "typecheck": "astro check && tsc --noEmit",
     "filmstrip": "node scripts/filmstrip.mjs",
     "check:checks": "node scripts/check-the-checks.mjs",
+    "check:gates": "node scripts/check-the-checks.mjs gates",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "test": "npm run test:unit && npm run test:e2e",
