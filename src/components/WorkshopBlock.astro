@@ -3,9 +3,11 @@ import type { WorkshopBlockView } from '../lib/workshop-block';
 
 interface Props {
   view: WorkshopBlockView;
+  live?: boolean;
 }
 
-const { view } = Astro.props;
+const { view, live = false } = Astro.props;
+const liveLineOwnsState = live && view.state.kind === 'on-sale';
 ---
 
 <section
@@ -28,7 +30,7 @@ const { view } = Astro.props;
   <p data-testid="workshop-price">{view.price}</p>
   {view.earlyBird && <p data-testid="workshop-early-bird">{view.earlyBird}</p>}
   <p data-testid="workshop-price-note">{view.priceNote}</p>
-  <p data-testid="workshop-state">{view.state.text}</p>
+  {!liveLineOwnsState && <p data-testid="workshop-state">{view.state.text}</p>}
   <slot name="buy" />
 </section>
 
