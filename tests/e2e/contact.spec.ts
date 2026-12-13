@@ -7,7 +7,7 @@ interface Host {
   instagram: string;
 }
 interface Contact {
-  email: string;
+  email?: string;
   emailLabel: string;
   hosts: Host[];
 }
@@ -24,11 +24,18 @@ function checkContact() {
     const region = page.getByRole('region', { name: contact.emailLabel });
     await expect(region).toBeVisible();
     await expect(
-      region.getByRole('link', { name: contact.emailLabel, exact: true }),
-    ).toHaveAttribute('href', contact.email);
-    await expect(region.getByRole('link')).toHaveCount(
-      contact.hosts.length + 1,
-    );
+      region.getByRole('heading', { name: contact.emailLabel }),
+    ).toBeVisible();
+    await expect(region.getByRole('link')).toHaveCount(contact.hosts.length);
+    const mailtos = await page
+      .getByRole('link')
+      .evaluateAll(
+        (links) =>
+          links.filter((link) =>
+            link.getAttribute('href')?.startsWith('mailto:'),
+          ).length,
+      );
+    expect(mailtos).toBe(0);
     for (const host of contact.hosts) {
       const link = region.getByRole('link', { name: host.label, exact: true });
       await expect(link).toHaveCount(1);

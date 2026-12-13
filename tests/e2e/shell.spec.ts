@@ -12,7 +12,7 @@ const site = JSON.parse(readFileSync('src/content/site.json', 'utf8')) as {
   name: string;
   url: string;
   themeColor: string;
-  contact: { email: string };
+  contact: { email?: string };
 };
 
 interface Built {
@@ -152,7 +152,7 @@ for (const built of pages) {
       }
       await expect(
         footer.getByRole('link', { name: 'Contact us' }),
-      ).toHaveAttribute('href', site.contact.email);
+      ).toHaveAttribute('href', '/#contact');
     });
 
     test('has a skip link that is first in the page and moves focus into main', async ({

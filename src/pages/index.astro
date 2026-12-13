@@ -1,9 +1,12 @@
 ---
+import '@fontsource/anton/latin-400.css';
+import '@fontsource-variable/inter/wght.css';
+import '../styles/e4.css';
 import { getCollection } from 'astro:content';
 import Contact from '../components/Contact.astro';
 import Layout from '../layouts/Layout.astro';
 import { assertUniqueSlugs } from '../lib/content-schema';
-import { formatPrice } from '../lib/price';
+import { formatPrice, priceAt } from '../lib/price';
 import { workshopWhen } from '../lib/workshop-when';
 import { booking, payments } from '../ports';
 
@@ -16,6 +19,7 @@ if (!workshop) {
   throw new Error('src/content/workshops has no workshop file');
 }
 
+const buyHref = await payments.checkoutUrl(workshop.slug);
 const where = workshopWhen(workshop);
 const description = `${workshop.title}: ${where.date}, ${where.place}. Buy your ticket online.`;
 const zone = workshop.start.zone;
@@ -35,6 +39,44 @@ const earlyBird = workshop.earlyBird;
 const early = earlyBird
   ? `Early bird ${price(earlyBird.price)} until ${day.format(at(earlyBird.deadline.epoch))}, ${clock.format(at(earlyBird.deadline.epoch))}`
   : undefined;
+
+const ordinals = { one: 'st', two: 'nd', few: 'rd', other: 'th' } as const;
+const ordinal = new Intl.PluralRules('en-US', { type: 'ordinal' });
+function pieces(epoch: number, month: 'short' | 'long') {
+  const found = new Intl.DateTimeFormat('en-US', {
+    timeZone: zone,
+    day: 'numeric',
+    month,
+    year: 'numeric',
+  }).formatToParts(at(epoch));
+  const get = (type: string) =>
+    found.find((part) => part.type === type)?.value ?? '';
+  const dayNumber = Number(get('day'));
+  return {
+    day: dayNumber,
+    suffix: ordinals[ordinal.select(dayNumber) as keyof typeof ordinals],
+    month: get('month'),
+    year: get('year'),
+  };
+}
+const start = pieces(workshop.start.epoch, 'short');
+const dateShort = `${String(start.day)}${start.suffix} ${start.month}`;
+const dateYear = `${dateShort} ${start.year}`;
+const hoursLong = Math.round(
+  (workshop.end.epoch - workshop.start.epoch) / (60 * 60),
+);
+const hosts = new Intl.ListFormat('en-US', { type: 'conjunction' }).format(
+  workshop.hosts,
+);
+const hostsAmp = workshop.hosts.join(' & ');
+const now = priceAt(workshop, new Date());
+const deadline = earlyBird ? pieces(earlyBird.deadline.epoch, 'long') : null;
+const steps = workshop.whatToExpect;
+const cards = [
+  'Foundation + technique',
+  'Community connections',
+  'Made for beginners, open to everyone',
+];
 ---
 
 <Layout
@@ -45,58 +87,190 @@ const early = earlyBird
     'data-booking': booking.describe().mode,
   }}
 >
-  <style>
-    .sample {
-      height: 300svh;
-    }
-    .sample__stage {
-      position: sticky;
-      top: 0;
-      height: 100svh;
-      display: grid;
-      align-content: center;
-      gap: 1.5rem;
-      padding: 1rem;
-      overflow: hidden;
-    }
-    .sample__bar {
-      height: 0.5rem;
-      background: #111;
-      transform-origin: left center;
-    }
-    .sample__card {
-      max-width: 24rem;
-      padding: 1rem;
-      border: 2px solid #111;
-    }
-  </style>
-  <h1>{workshop.title}</h1>
-  <p>
-    <time datetime={workshop.start.at}>{when}</time>
-  </p>
-  <p>{price(workshop.price)}</p>
-  {early && <p>{early}</p>}
-  <p>
-    <a data-testid="buy-link" href="#motion-sample">
-      Buy a ticket
-    </a>
-  </p>
-  <p>This page is a placeholder while the site is built.</p>
-  <Contact />
-  <section
-    id="motion-sample"
-    class="sample"
-    data-scene="sample"
-    aria-label="Motion sample"
-  >
-    <div class="sample__stage">
-      <div class="sample__bar" data-bar data-testid="sample-bar"></div>
-      <div class="sample__card" data-card data-testid="sample-card">
-        <h2>Scroll scene</h2>
-        <p>This card slides as you scroll. The words stay put without it.</p>
+  <a class="pill" data-testid="buy-link" data-pill href={buyHref}>
+    <span class="glass pill__face">
+      Buy now <small>{price(now.amount)}</small>
+    </span>
+  </a>
+
+  <section class="hero" data-scene="hero-parallax">
+    <div class="reel" aria-hidden="true">
+      <div data-reel>
+        <video
+          muted
+          loop
+          playsinline
+          preload="none"
+          data-loop="eager"
+          data-testid="hero-video"
+          poster="/media/reel/hero.poster.jpg"
+        >
+          <source
+            src="/media/reel/hero.av1.mp4"
+            type='video/mp4; codecs="av01.0.05M.08"'
+          />
+          <source src="/media/reel/hero.h264.mp4" type="video/mp4" />
+        </video>
       </div>
     </div>
+    <div class="scrim"></div>
+    <div class="titleblock">
+      <p class="date">{dateShort}</p>
+      <h1 class="disp">{workshop.title}</h1>
+      <p class="hosts">{hostsAmp}</p>
+      <ul class="cards">
+        {cards.map((card): astroHTML.JSX.Element => (
+          <li class="glass">
+            <span>{card}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   </section>
+
+  <section class="band" data-scene="band-parallax">
+    <i class="swash s1" data-swash aria-hidden="true"></i>
+    <i class="swash s2" data-swash aria-hidden="true"></i>
+    <i class="swash s3" data-swash aria-hidden="true"></i>
+    <div class="bandin" data-scene="rise-band">
+      <div data-rise data-scene="buy-pill">
+        <a
+          class="bigbuy glass light"
+          data-testid="buy-link-band"
+          href={buyHref}
+        >
+          Buy now
+        </a>
+      </div>
+      <p class="facts" data-rise>
+        <span>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 7v5l3 2"></path>
+          </svg>
+          {clock.format(at(workshop.start.epoch))} -{' '}
+          {clock.format(at(workshop.end.epoch))}
+        </span>
+        <span>
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <rect x="3.5" y="5" width="17" height="15.5" rx="3"></rect>
+            <path d="M3.5 10h17M8 3v4M16 3v4"></path>
+          </svg>
+          {dateYear}
+        </span>
+      </p>
+      <p class="price" data-rise>
+        {earlyBird && deadline ? (
+          <>
+            <b>{price(earlyBird.price)}</b> early bird until {deadline.day}{' '}
+            {deadline.month}, then {price(workshop.price)}.
+          </>
+        ) : (
+          <b>{price(workshop.price)}</b>
+        )}{' '}
+        {workshop.venue.name}.
+      </p>
+      <p class="fine" data-rise>
+        <time datetime={workshop.start.at}>{when}</time>
+      </p>
+      {early && (
+        <p class="fine" data-rise>
+          {early}
+        </p>
+      )}
+    </div>
+  </section>
+
+  <section class="introsec" data-scene="rise-intro">
+    <div class="intro" data-rise data-intro>
+      <video
+        controls
+        playsinline
+        preload="none"
+        poster="/media/reel/intro.poster.jpg"
+        aria-label="Intro video, no sound"
+      >
+        <source src="/media/reel/intro.h264.mp4" type="video/mp4" />
+      </video>
+      <button
+        class="playbtn glass"
+        type="button"
+        aria-label="Play the intro video"
+      >
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M6 3.5v17l14-8.5z"></path>
+        </svg>
+      </button>
+    </div>
+  </section>
+
+  <section class="copy lead" data-scene="rise-lead">
+    <h2 data-rise>The workshop</h2>
+    <p data-rise>
+      {hoursLong} hours of heels for people who have never done it. {hosts} walk
+      you through every step, in a room where nobody is watching to judge.
+    </p>
+  </section>
+
+  <div class="expect-track" data-testid="expect-track" data-scene="expect">
+    <section class="expect" aria-labelledby="exp-h">
+      <div class="bg reel" aria-hidden="true">
+        <video
+          muted
+          loop
+          playsinline
+          preload="none"
+          data-loop="lazy"
+          poster="/media/reel/floor.poster.jpg"
+        >
+          <source
+            src="/media/reel/floor.av1.mp4"
+            type='video/mp4; codecs="av01.0.05M.08"'
+          />
+          <source src="/media/reel/floor.h264.mp4" type="video/mp4" />
+        </video>
+      </div>
+      <i class="glow" data-glow aria-hidden="true"></i>
+      <div class="plate glass">
+        <h2 id="exp-h" class="label">
+          What to expect
+        </h2>
+        <ol data-testid="steps">
+          {steps.map((step, index): astroHTML.JSX.Element => (
+            <li class="item" data-step>
+              <span class="n" data-n>
+                {String(index + 1).padStart(2, '0')}
+              </span>
+              <span class="t" data-title>
+                {step}
+              </span>
+            </li>
+          ))}
+        </ol>
+        <p class="dots" aria-hidden="true">
+          {steps.map((): astroHTML.JSX.Element => (
+            <i data-dot />
+          ))}
+        </p>
+      </div>
+    </section>
+  </div>
+
+  <Contact />
   <script>
     import '../motion/index';
   </script>

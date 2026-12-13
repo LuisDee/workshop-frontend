@@ -170,8 +170,8 @@ export const siteSchema = z.strictObject({
     ),
   themeColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'use a #rrggbb colour'),
   contact: z.strictObject({
-    email: mailto,
-    emailIsPlaceholder: z.boolean(),
+    email: mailto.optional(),
+    emailIsPlaceholder: z.boolean().optional(),
     emailLabel: text,
     whatsapp: z.url({ protocol: /^https$/, hostname: /^wa\.me$/ }),
     hosts: z

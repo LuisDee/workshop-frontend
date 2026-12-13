@@ -15,9 +15,6 @@ const raw: unknown = JSON.parse(
   readFileSync('src/content/workshops/beginner-heels-workshop.json', 'utf8'),
 );
 const file = raw as WorkshopFile;
-const site = JSON.parse(readFileSync('src/content/site.json', 'utf8')) as {
-  contact: { email: string };
-};
 
 const EXPECTED_HEADERS = {
   'content-security-policy': "frame-ancestors 'none'",
@@ -110,7 +107,7 @@ for (const { name, path, status } of pages) {
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         const contact = page.getByRole('link', { name: /contact/i });
         await expect(contact).toBeVisible();
-        await expect(contact).toHaveAttribute('href', site.contact.email);
+        await expect(contact).toHaveAttribute('href', '/#contact');
       });
     });
   });

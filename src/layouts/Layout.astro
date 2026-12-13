@@ -87,7 +87,7 @@ const canonical = new URL(Astro.url.pathname, site.data.url).href;
         ))}
       </ul>
       <p>
-        <a href={site.data.contact.email}>Contact us</a>
+        <a href={site.data.contact.email ?? '/#contact'}>Contact us</a>
       </p>
     </footer>
   </body>
