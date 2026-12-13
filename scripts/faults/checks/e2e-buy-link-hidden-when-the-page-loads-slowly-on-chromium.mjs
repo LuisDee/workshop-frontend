@@ -7,7 +7,7 @@ const fault = {
       file: 'src/pages/index.astro',
       edit: {
         from: "  <script>\n    import '../motion/index';",
-        to: "  <script>\n    window.addEventListener('load', () => {\n      if (performance.now() > 1000) {\n        document.querySelector(\"[data-testid='buy-link']\").hidden = true;\n      }\n    });\n  </script>\n  <script>\n    import '../motion/index';",
+        to: "  <script>\n    const slow = () => {\n      if (performance.now() > 1000) {\n        document.querySelector(\"[data-testid='buy-link']\").hidden = true;\n      }\n    };\n    if (document.readyState === 'complete') slow();\n    else window.addEventListener('load', slow);\n  </script>\n  <script>\n    import '../motion/index';",
       },
     },
   ],
