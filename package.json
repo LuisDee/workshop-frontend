@@ -43,6 +43,7 @@
     "receipt": "node scripts/receipt.mjs",
     "doctor": "node scripts/doctor.mjs",
     "canary": "node scripts/canary.mjs",
+    "canary:prove": "node scripts/canary-prove.mjs",
     "stripe:buy": "node scripts/stripe-buy.mjs",
     "stripe:sync": "node scripts/stripe-sync.mjs",
     "audit": "better-npm-audit audit --level high --filter-table --require-notes --require-expiry --max-expiry-days 30",
