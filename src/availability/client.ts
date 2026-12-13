@@ -1,19 +1,13 @@
-import { z } from 'astro/zod';
 import {
   FRESH_MS,
   availabilityLine,
   availabilityText,
   type Read,
 } from '../lib/availability-line';
+import { parsePlaces } from './parse';
 import type { Places } from './types';
 
 const TIMEOUT_MS = 3000;
-
-const placesSchema = z.object({
-  kind: z.literal('known'),
-  limit: z.number().int().positive(),
-  count: z.number().int().nonnegative(),
-});
 
 const UNKNOWN: Places = { kind: 'unknown' };
 
@@ -23,8 +17,7 @@ async function fetchPlaces(url: string): Promise<Places> {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (!response.ok) return UNKNOWN;
-    const parsed = placesSchema.safeParse(await response.json());
-    return parsed.success ? parsed.data : UNKNOWN;
+    return parsePlaces(await response.json());
   } catch {
     return UNKNOWN;
   }
