@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'astro/zod';
-import { PINNED_ACCOUNTS, checkEnvironment } from '../env/guard';
+import { PINNED_ACCOUNTS, checkEnvironment, scrubKeys } from '../env/guard';
 import { parseEnvironment } from '../env/parse';
 import {
   assertUniqueSlugs,
@@ -65,7 +65,23 @@ export function loadWorkshops(dir: string): Workshop[] {
   return workshops;
 }
 
-export async function run(
+/** The only way out of a run: every line and every error passes through scrubKeys. */
+export function run(options: RunOptions): Promise<{ writeCalls: number }> {
+  const secret = options.env.STRIPE_SECRET_KEY;
+  const refuse = (error: unknown): never => {
+    throw new Error(
+      scrubKeys(error instanceof Error ? error.message : String(error), secret),
+    );
+  };
+  return runUnscrubbed({
+    ...options,
+    out: (line) => {
+      options.out(scrubKeys(line, secret));
+    },
+  }).catch(refuse);
+}
+
+async function runUnscrubbed(
   options: RunOptions,
 ): Promise<{ writeCalls: number }> {
   const { out } = options;

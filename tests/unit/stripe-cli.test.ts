@@ -219,3 +219,101 @@ describe('the real gateway', () => {
     expect((thrown as Error).message).toContain(redactKey(key));
   });
 });
+
+describe('the key never leaves a run', () => {
+  const body = 'LEAKLEAKLEAK9876543210';
+  const secret = ['rk', 'test', body].join('_');
+  const liveSecret = ['rk', 'live', body].join('_');
+
+  async function outcome(
+    argv: string[],
+    env: Record<string, string>,
+    fake = new FakeStripe(),
+  ) {
+    const lines: string[] = [];
+    const thrown: unknown = await run({
+      argv,
+      env,
+      workshopsDir,
+      createGateway: () => fake,
+      out: (line) => lines.push(line),
+    }).then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    return { lines, message: thrown instanceof Error ? thrown.message : '' };
+  }
+
+  class LeakyGateway extends FakeStripe {
+    override account(): Promise<{ id: string }> {
+      return Promise.reject(new Error(`Stripe said no to ${secret}`));
+    }
+  }
+
+  const paths: [string, string[], Record<string, string>, FakeStripe][] = [
+    [
+      'an environment guard refusal',
+      [],
+      { STRIPE_SECRET_KEY: liveSecret },
+      new FakeStripe(),
+    ],
+    [
+      'production without --live',
+      [],
+      { APP_ENV: 'production', STRIPE_SECRET_KEY: liveSecret },
+      new FakeStripe(),
+    ],
+    [
+      'an account mismatch',
+      [],
+      { STRIPE_SECRET_KEY: secret },
+      new FakeStripe('acct_someoneelse'),
+    ],
+    [
+      'a gateway that throws the key',
+      ['--apply'],
+      { STRIPE_SECRET_KEY: secret },
+      new LeakyGateway(),
+    ],
+    [
+      'an unknown flag next to a key',
+      ['--force'],
+      { STRIPE_SECRET_KEY: secret },
+      new FakeStripe(),
+    ],
+    [
+      'a run that succeeds',
+      ['--apply'],
+      { STRIPE_SECRET_KEY: secret },
+      new FakeStripe(),
+    ],
+  ];
+
+  it.each(paths)(
+    'keeps the key body out of stdout and the thrown message on %s',
+    async (_name, argv, env, fake) => {
+      const { lines, message } = await outcome(argv, env, fake);
+      expect(lines.join('\n')).not.toContain(body);
+      expect(message).not.toContain(body);
+    },
+  );
+
+  it('shows the redacted key when the gateway throws it, so the reader can tell which key', async () => {
+    const { message } = await outcome(
+      ['--apply'],
+      { STRIPE_SECRET_KEY: secret },
+      new LeakyGateway(),
+    );
+    expect(message).toContain(redactKey(secret));
+  });
+
+  it('redacts a secret that has no key shape when it is the configured key', async () => {
+    const odd = 'weirdsecretvalue123456';
+    const { message } = await outcome(
+      ['--apply'],
+      { STRIPE_SECRET_KEY: odd },
+      new FakeStripe(),
+    );
+    expect(message).not.toContain(odd);
+  });
+});

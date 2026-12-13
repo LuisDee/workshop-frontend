@@ -29,6 +29,12 @@ export type StripeClient = Pick<
 
 const failure = (message: string) => new Error(message);
 
+function errorCode(error: unknown): unknown {
+  return typeof error === 'object' && error !== null && 'code' in error
+    ? error.code
+    : undefined;
+}
+
 export function createRealGateway(
   key: string,
   client: StripeClient = new Stripe(key, { apiVersion: API_VERSION }),
@@ -45,7 +51,7 @@ export function createRealGateway(
       );
       if (
         error instanceof Stripe.errors.StripePermissionError ||
-        (error as { code?: unknown }).code === 'more_permissions_required'
+        errorCode(error) === 'more_permissions_required'
       ) {
         throw new StripePermissionDenied(name, message);
       }
@@ -53,8 +59,7 @@ export function createRealGateway(
     }
   }
 
-  const missing = (error: unknown) =>
-    (error as { code?: unknown }).code === 'resource_missing';
+  const missing = (error: unknown) => errorCode(error) === 'resource_missing';
 
   const gateway = {
     writeCalls: 0,
