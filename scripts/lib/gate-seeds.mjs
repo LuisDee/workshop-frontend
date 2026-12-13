@@ -3,8 +3,6 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pw } from './fault-seeds.mjs';
 
-/** Helpers the seeded gate faults in `scripts/faults/gates/` and `scripts/faults/phones/` share. */
-
 /**
  * @param {string} dir
  * @param {string[]} args

@@ -36,7 +36,6 @@ function write(dir: string, file: string, text: string) {
   writeFileSync(path.join(dir, file), text);
 }
 
-/** The three files one branch adds: a gate, a seeded fault and a lint block. */
 function addThree(dir: string, who: string) {
   const added = [
     `${GATES_PATH}/95-proof-${who}.mjs`,

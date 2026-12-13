@@ -2,10 +2,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadRegistry } from './registry.mjs';
 
-/**
- * Where the seeded faults live: one fault per `.mjs` file. `checks/` feeds
- * check-the-checks, `gates/` and `phones/` feed check-the-gates.
- */
 const faultsDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '..',
@@ -44,8 +40,6 @@ export const PHONE_FAULTS_DIR = path.join(faultsDir, 'phones');
 /** @typedef {'string' | 'number' | 'strings' | 'edit' | 'changes'} FieldType */
 
 /**
- * The fields each kind must carry, and the type of each.
- *
  * @type {Record<CheckFault['kind'], Record<string, FieldType>>}
  */
 const KINDS = {

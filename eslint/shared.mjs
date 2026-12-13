@@ -3,7 +3,6 @@ import path from 'node:path';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
-/** The repository root, for rules that need an absolute path. */
 export const root = path.resolve(import.meta.dirname, '..');
 
 export const typed = [

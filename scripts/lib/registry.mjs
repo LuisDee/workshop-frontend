@@ -11,8 +11,7 @@ function reason(error) {
 }
 
 /**
- * Load one entry per `.mjs` file in `dir`, sorted by file name. Each file
- * default-exports its entry. Any problem throws and names the file.
+ * Any problem throws and names the file.
  *
  * @template T
  * @param {string} dir
