@@ -14,11 +14,12 @@ For local secret scanning in the pre-commit hook, run `brew install gitleaks`. W
 
 - `npm run verify` runs every gate that CI runs, keeps going after a failure, and writes `evidence/verify.json`.
 - `npm run doctor` says whether this machine is ready to drive the page: Node, dependencies, browsers, port, offline mode, no live Stripe key.
+- `npm run sabotage` breaks the page in named ways (`scripts/sabotage/`, one patch per file) in throwaway copies and fails unless the end-to-end suite catches each one. `--only <name>` runs one patch.
 - To add a gate, add one entry to `scripts/gates.mjs` and its npm script. CI picks it up from the same list.
 
 ## Continuous integration
 
-Every pull request and every push to `main` runs each gate in `scripts/gates.mjs` as its own job: lint, format check, typecheck, the check-the-checks and check-the-gates proofs, build, tests, incremental mutation testing, the flake repeat of changed specs, a dependency audit, Lighthouse budgets and a gitleaks secret scan (`.github/workflows/ci.yml`). No job is filtered by path: a gate with a `changes` list in the manifest still reports on every pull request, and passes in seconds saying why when nothing it watches changed (`node scripts/gates.mjs has-work <gate>`). `npm install` also installs the pre-commit hook (`lefthook.yml`) that runs gitleaks, eslint and prettier on staged files.
+Every pull request and every push to `main` runs each gate in `scripts/gates.mjs` as its own job: lint, format check, typecheck, the check-the-checks and check-the-gates proofs, build, tests, incremental mutation testing, the flake repeat of changed specs, a dependency audit, Lighthouse budgets, sabotage and a gitleaks secret scan (`.github/workflows/ci.yml`). No job is filtered by path: a gate with a `changes` list in the manifest still reports on every pull request, and passes in seconds saying why when nothing it watches changed (`node scripts/gates.mjs has-work <gate>`). `npm install` also installs the pre-commit hook (`lefthook.yml`) that runs gitleaks, eslint and prettier on staged files.
 
 - Audit policy: a finding at high or critical fails the `audit` gate whether or not a fix exists, unless `.nsprc` lists its id with a note and an expiry within 30 days. Dev tooling is in scope. Moderate and low findings are reported, not gated.
 - Lighthouse budgets and how they were measured are in `docs/decisions/lighthouse-budgets.md`. `node scripts/lighthouse-variance.mjs` re-measures them (30 separate runs by default); set `LHCI_PORT` to run beside another preview.

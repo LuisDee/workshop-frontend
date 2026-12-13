@@ -170,6 +170,7 @@ const appVariableFiles = [
   'scripts/gates.mjs',
   'scripts/lighthouse-variance.mjs',
   'scripts/lighthouse.mjs',
+  'scripts/lib/scratch-copy.mjs',
   'scripts/media.mjs',
   'scripts/scratch-tmp.mjs',
 ];
