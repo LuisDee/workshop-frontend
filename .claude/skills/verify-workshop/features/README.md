@@ -33,3 +33,4 @@ This directory is the maintained source for verifying what a visitor sees and do
 - [Offline checkout](./offline-checkout.md) covers the fake checkout at `/offline/checkout/<slug>`: pay, declined, expired, sold out, back and the control.
 - [Content images](./images.md) covers `src/content/images/`, the alt rules that fail the build, and `ContentImage` output.
 - [Contact](./contact.md) covers the contact region on `/`: the email link, one Instagram link per host, JavaScript off and the link format rules.
+- [Workshop block](./workshop-block.md) covers the facts block on `/` and the offline `/offline/workshop-block/<state>/` pages: title, time with zone, venue, price with code, early bird, availability wording, JavaScript off.
