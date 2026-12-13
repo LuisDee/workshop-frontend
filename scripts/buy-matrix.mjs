@@ -68,7 +68,7 @@ const reEscape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * @typedef {{
  *   browser: import('playwright').Browser; stripe: Stripe;
  *   reader: import('../src/stripe/gateway').ReadGateway;
- *   cli: typeof import('../src/stripe/cli');
+ *   files: typeof import('../src/lib/workshop-files');
  *   desired: typeof import('../src/stripe/desired');
  *   sessionsFor: (shop: Shop, email: string) => Promise<import('stripe').Stripe.Checkout.Session[]>;
  *   paidIntents: { id: string; thanks: string }[];
@@ -690,7 +690,9 @@ const noTermsBox = async (k, shop, email, context) => {
 
 /** @type {NonNullable<Spec['drive']>} */
 const waiverReal = async (k) => {
-  const [real] = k.cli.loadWorkshops(path.join(root, 'src/content/workshops'));
+  const [real] = k.files.loadWorkshops(
+    path.join(root, 'src/content/workshops'),
+  );
   if (real === undefined) throw new Error('no real workshop file');
   const want = k.desired.desiredFrom(real, APP);
   const prices = await k.reader.listPrices({
@@ -1192,6 +1194,12 @@ function writeOutputs() {
     '',
     '',
   ].join('\n');
+  if (list.length < SPECS.length) {
+    say(
+      `partial run: ${String(list.length)} of ${String(SPECS.length)} rows, matrix.md not written`,
+    );
+    return;
+  }
   writeFileSync(matrixFile, clean(head + matrix.renderMatrix(list)));
 }
 
@@ -1199,12 +1207,12 @@ try {
   /** @type {typeof import('../src/env/guard')} */
   const guard = await server.ssrLoadModule('/src/env/guard.ts');
   say = (line) => {
-    console.log(guard.scrubKeys(line, secret));
+    console.log(clean(guard.scrubKeys(line, secret)));
   };
   /** @type {typeof import('../src/env/parse')} */
   const parse = await server.ssrLoadModule('/src/env/parse.ts');
-  /** @type {typeof import('../src/stripe/cli')} */
-  const cli = await server.ssrLoadModule('/src/stripe/cli.ts');
+  /** @type {typeof import('../src/lib/workshop-files')} */
+  const files = await server.ssrLoadModule('/src/lib/workshop-files.ts');
   /** @type {typeof import('../src/stripe/real')} */
   const real = await server.ssrLoadModule('/src/stripe/real.ts');
   /** @type {typeof import('../src/stripe/desired')} */
@@ -1306,7 +1314,7 @@ try {
     );
     scratch.products.add(`workshop-${file.slug}`);
     const result = await runSync(shopDir);
-    const [workshop] = cli.loadWorkshops(shopDir);
+    const [workshop] = files.loadWorkshops(shopDir);
     const want = desired.desiredFrom(workshop, APP);
     if (want.earlyBird !== undefined) scratch.codes.add(want.earlyBird.code);
     const prices = await reader.listPrices({ lookupKey: want.price.lookupKey });
@@ -1360,7 +1368,7 @@ try {
     browser,
     stripe,
     reader,
-    cli,
+    files,
     desired,
     sessionsFor,
     shopErrors,
@@ -1423,6 +1431,11 @@ try {
         if (session.amount_total !== expected) {
           errors.push(
             `amount_total ${String(session.amount_total)}, expected ${String(expected)}`,
+          );
+        }
+        if (session.currency !== shop.workshop.currency.toLowerCase()) {
+          errors.push(
+            `currency ${String(session.currency)}, expected ${shop.workshop.currency.toLowerCase()}`,
           );
         }
         if (
@@ -1555,6 +1568,14 @@ try {
     writeOutputs();
     if (stripeClient !== undefined) {
       const stripe = stripeClient;
+      const open = await stripe.paymentLinks
+        .list({ active: true, limit: 100 })
+        .catch(() => ({ data: [] }));
+      for (const link of open.data) {
+        if (link.metadata.workshop?.startsWith('matrix-614-') === true) {
+          scratch.links.add(link.id);
+        }
+      }
       for (const id of scratch.links) {
         await stripe.paymentLinks
           .update(id, { active: false })
