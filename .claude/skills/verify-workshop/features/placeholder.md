@@ -1,3 +1,7 @@
+---
+summary: Covers `/`: title, buy link, no overflow, no console error, on desktop and every phone profile.
+---
+
 # Placeholder page
 
 The page at `/` shows the workshop title, date, price, a buy link and a scroll scene sample. A later task replaces the copy. The title and the buy link are what the page must keep.

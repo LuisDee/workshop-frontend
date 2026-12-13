@@ -1,3 +1,7 @@
+---
+summary: Covers `/thanks/`, `/cancelled/` and the 404 page, with the words, no payment claim, `noindex`, headers and JavaScript off.
+---
+
 # Status pages
 
 Three pages answer a buyer who pays, backs out or mistypes an address. None claims anything about the payment, because a static page cannot know. Sources: `src/pages/thanks/index.astro`, `src/pages/cancelled/index.astro`, `src/pages/404.astro` and the shared layout `src/layouts/Layout.astro` (see `page-shell.md`). The two paths come from `SUCCESS_PATH` and `CANCEL_PATH` in `src/stripe/desired.ts`.
