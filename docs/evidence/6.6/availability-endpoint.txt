@@ -1,0 +1,50 @@
+Task 6.6, the availability endpoint, run on 2026-12-13 through `astro build` and `astro preview` (workerd).
+Route: GET /api/availability/beginner-heels-workshop
+
+What was real and what was not:
+- Run 1 is the sandbox (account acct_1UlmcvDGJ9tJxXeB, the one pinned for development in src/env/guard.ts). The secret key was the restricted key
+  in `pass stripe/workshop/sandbox-restricted`, given to the Worker only through a mode 600 `.dev.vars` that was deleted after the run. The key is never printed.
+- The build guard needs STRIPE_PUBLISHABLE_KEY and STRIPE_SECRET_KEY in the process when OFFLINE=false. The endpoint reads neither
+  from there, so those two were placeholders (`pk_test_placeholder...`, `rk_test_placeholder...`). The Worker used the real key from `.dev.vars`.
+- The Worker only sees STRIPE_SECRET_KEY because cloudflare.config.ts declares it with bindings.secret(). Without that line the same run answered
+  {"kind":"unknown"} with reason "no-key", which is how this was found.
+
+=== Run 1: sandbox, restricted key (Payment Links read only), OFFLINE=false
+HTTP/1.1 200 OK
+Vary: Origin
+cache-tag: astro-path:/api/availability/beginner-heels-workshop
+cloudflare-cdn-cache-control: public, max-age=60
+content-length: 37
+content-type: application/json
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"kind":"known","limit":50,"count":0}
+{"event":"availability","outcome":"known"}   <- the Worker log line
+
+=== Run 2: sandbox client with a wrong key, OFFLINE=false (Stripe refuses it; the visitor still gets a 200)
+HTTP/1.1 200 OK
+Vary: Origin
+cloudflare-cdn-cache-control: no-store
+content-length: 18
+content-type: application/json
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"kind":"unknown"}
+{"event":"availability","outcome":"unknown","reason":"stripe"}   <- the Worker log line
+The wrong key appears in neither the response nor the Worker log (grep count 0 for both).
+
+=== Run 3: OFFLINE=true, no key (the fake, seeded from the workshop file by the sync's own plan and apply)
+HTTP/1.1 200 OK
+cloudflare-cdn-cache-control: public, max-age=60
+content-type: application/json
+
+{"kind":"known","limit":50,"count":0}
+
+Unknown workshop slug, same build:
+HTTP/1.1 200 OK
+cloudflare-cdn-cache-control: no-store
+content-type: application/json
+
+{"kind":"unknown"}
