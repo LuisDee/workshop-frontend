@@ -162,7 +162,11 @@ const appVariableFiles = [
   'lab/vite.config.js',
   'playwright.config.ts',
   'scripts/check-the-checks.mjs',
+  'scripts/check-the-gates.mjs',
   'scripts/doctor.mjs',
+  'scripts/gates.mjs',
+  'scripts/lighthouse-variance.mjs',
+  'scripts/lighthouse.mjs',
   'scripts/media.mjs',
   'scripts/scratch-tmp.mjs',
 ];

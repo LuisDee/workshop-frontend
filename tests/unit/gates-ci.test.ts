@@ -172,13 +172,15 @@ function git(cwd: string, ...args: string[]) {
 
 function hasWorkIn(cwd: string, name: string) {
   return execFileSync(
-    'node',
-    [path.join(root, 'scripts', 'gates.mjs'), 'has-work', name],
-    {
-      cwd,
-      encoding: 'utf8',
-      env: { ...process.env, GATES_BASE: 'origin/main' },
-    },
+    'env',
+    [
+      'GATES_BASE=origin/main',
+      'node',
+      path.join(root, 'scripts', 'gates.mjs'),
+      'has-work',
+      name,
+    ],
+    { cwd, encoding: 'utf8' },
   ).trim();
 }
 
