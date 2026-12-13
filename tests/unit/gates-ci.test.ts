@@ -103,7 +103,7 @@ test('CI builds the matrix by running the manifest', () => {
   expect(JSON.parse(printed)).toEqual({ include: PR_GATES });
 });
 
-test('the gates job builds the site before it sizes the flake gate', () => {
+test('the gates job builds the site before it sizes the nightly flake gate', () => {
   const { jobs } = parse(ci) as {
     jobs: Record<
       string,
@@ -112,10 +112,10 @@ test('the gates job builds the site before it sizes the flake gate', () => {
   };
   const steps = jobs.gates?.steps ?? [];
   const build = steps.findIndex((step) => step.run === 'npm run build');
-  const size = steps.findIndex((step) => step.id === 'matrix');
+  const size = steps.findIndex((step) => step.id === 'nightly');
   expect(build).toBeGreaterThan(-1);
   expect(build).toBeLessThan(size);
-  expect(steps[build]?.if).toBe("steps.flake.outputs.has_work == 'true'");
+  expect(steps[build]?.if).toBe("env.GATES_NIGHTLY == '1'");
 });
 
 test('every gate script exists in package.json', () => {
