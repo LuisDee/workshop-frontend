@@ -1,10 +1,5 @@
 /* eslint-disable -- throwaway measurement script, see README.md */
-// Checks for E1 to E3 on WebKit device profiles and Chromium at 1440:
-//  faces: share of the hosts' face band that is on screen and share covered by type, panel or buy pill
-//  buy: at every 300 px of scroll, one buy link is fully on screen, not faded, and is what a tap would hit
-//  overflow: horizontal overflow and text boxes outside the viewport
-//  nojs: every part visible with JavaScript off
-//  still: parallax layers and hero video at rest with reduced motion
+// Checks for E1 to E3 on WebKit device profiles and Chromium at 1440.
 // Usage: node e-check.mjs <outDir> [pages] (default e1,e2,e3). Dev server on 5199 or BASE=...
 import { webkit, chromium, devices } from 'playwright-core';
 import fs from 'node:fs';
@@ -197,7 +192,6 @@ for (const pg of pages)
     await ctx.close();
   }
 
-// JavaScript off and reduced motion
 const PARTS = [
   '.date',
   '.hero h1',

@@ -2,7 +2,7 @@
 // Text contrast on the worst frame. For each text element the script hides every glyph, takes a WebKit
 // screenshot (iPhone 17 profile) while the footage plays, and reads the pixels behind
 // the glyph boxes after the glass blur, tint and veil. The text colour comes from the stylesheet.
-// The footage plays and the script takes 24 screenshots about 0.3 s apart, so the frames span the whole loop. Light text is judged against the 95th percentile luminance behind it, dark text against the 5th.
+// 24 frames are taken while the footage plays, so they span the whole loop.
 // Usage: node e-contrast.mjs <outFile.json> [pages]. Dev server on 5199 or BASE=...
 import { webkit, devices } from 'playwright-core';
 import sharp from 'sharp';
@@ -13,7 +13,7 @@ const outFile = process.argv[2];
 const pages = (process.argv[3] || 'e1,e2,e3').split(',');
 const DEVICE = process.env.DEVICE || 'iPhone 17';
 
-// [selector, footage in view ('hero' | 'floor' | null), colour override (chrome type has a gradient fill)]
+// Colour override for chrome type, which has a gradient fill.
 const ITEMS = {
   e1: [
     ['.pill', 'hero'],

@@ -1,6 +1,5 @@
 /* eslint-disable -- throwaway measurement script, see README.md */
 // Frame rate while scrolling the whole page with footage playing, WebKit, iPhone 17 profile, three runs
-// per state. States: glass on with the footage as shot, glass on tinted lilac, glass off (backdrop-filter removed).
 // This is desktop WebKit on a Mac, not an iPhone GPU, so it ranks the states and does not predict an iPhone's number.
 // Usage: node e-perf.mjs <outFile.json> [pages]. Dev server on 5199 or BASE=...
 import { webkit, devices } from 'playwright-core';

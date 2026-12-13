@@ -126,7 +126,7 @@ body:has(#tint-lilac:checked) {
   padding-left: 6px;
 }
 
-/* glass. Fill, rim light and a darkening veil sit on top of a plain blur, which is what iOS Safari draws. */
+/* Glass as iOS Safari draws it: a plain blur with fill, rim light and a darkening veil on top. */
 .glass {
   position: relative;
   background:
@@ -260,7 +260,6 @@ body:has(#tint-lilac:checked) {
   font-weight: 800;
 }
 
-/* intro video */
 .intro {
   position: relative;
   overflow: hidden;

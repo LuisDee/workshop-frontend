@@ -1,6 +1,6 @@
 /* eslint-disable -- throwaway measurement script, see README.md */
-// Filmstrips for E1 to E3: the hero, then the top of each of the next five parts, joined into one JPEG.
-// Phone = Playwright's iPhone 17 profile on WebKit, shots scaled to 390 px wide, 1440 = Chromium at 1440x900. The hero loop is paused at a fixed time. The lazy floor loop plays, so its frame in a strip varies.
+// Filmstrips for E1 to E3, joined into one JPEG.
+// The lazy floor loop plays, so its frame in a strip varies.
 // Usage: node e-strip.mjs <outDir> [pages]. Dev server on 5199 (cd lab && npm run dev) or BASE=...
 import { webkit, chromium, devices } from 'playwright-core';
 import sharp from 'sharp';
