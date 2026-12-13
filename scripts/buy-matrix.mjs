@@ -415,6 +415,27 @@ const methodsOffered = async (k, shop, email, context) => {
   };
 };
 
+/**
+ * The Link express button sits inside the express checkout frames.
+ * @param {import('playwright').Page} page
+ */
+async function findLinkButton(page) {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    for (const frame of page.frames()) {
+      if (!frame.url().includes('express-checkout')) continue;
+      const label = await frame
+        .locator('[aria-label*="onelink" i], [title*="onelink" i]')
+        .first()
+        .getAttribute('aria-label', { timeout: 500 })
+        .catch(() => null);
+      if (label !== null) return label;
+    }
+    await page.waitForTimeout(500);
+  }
+  return undefined;
+}
+
 const LINK_KEPT =
   'owner keeps Link for now (2026-12-13) and turns it off later in the Dashboard under Settings, Payment methods, Link; the page shows Link as expected';
 
@@ -423,7 +444,9 @@ const linkOffered = async (k, shop, email, context) => {
   const page = await context.newPage();
   await page.goto(need(shop).url, { timeout: WAIT });
   await useUsd(page);
-  const button = await waitForText(page, /pay securely with onelink/i, 5000);
+  await page.fill('input[name=email]', email);
+  const button = await findLinkButton(page);
+  await page.waitForTimeout(2000);
   const items = await accordionItems(page);
   const debit = items.includes('link_instant_debit');
   const shown = [
@@ -469,8 +492,14 @@ const discountCodeBox = async (k, shop, email, context) => {
   const field = await page
     .locator('input[name=promotionCode], input[id*=promotion i]')
     .count();
-  const text = await pageText(page);
-  const total = (/Total due\s*\n?\s*([^\n]*)/i.exec(text)?.[1] ?? '').trim();
+  const total = (
+    await page
+      .locator('[data-testid=line-item-total-amount]')
+      .innerText()
+      .catch(() => '')
+  )
+    .replace(/\s+/g, ' ')
+    .trim();
   const full = new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: s.workshop.currency,
@@ -1121,12 +1150,7 @@ function writeOutputs() {
     '',
     '',
   ].join('\n');
-  if (list.length < SPECS.length) {
-    say(
-      `partial run: ${String(list.length)} of ${String(SPECS.length)} rows, matrix.md not written`,
-    );
-    return;
-  }
+  if (list.length < SPECS.length) return;
   writeFileSync(matrixFile, clean(head + matrix.renderMatrix(list)));
 }
 
@@ -1482,6 +1506,11 @@ try {
 } finally {
   try {
     writeOutputs();
+    if (rows.size < SPECS.length) {
+      say(
+        `partial run: ${String(rows.size)} of ${String(SPECS.length)} rows, matrix.md not written`,
+      );
+    }
     if (stripeClient !== undefined) {
       const stripe = stripeClient;
       const open = await stripe.paymentLinks

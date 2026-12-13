@@ -31,3 +31,9 @@ So the methods that exist for this price are card, Apple Pay, Link, Cash App Pay
 - Apple Pay and Samsung Pay need a real device wallet. Google Pay is off. These are CANNOT, and the owner's phone checklist covers Apple Pay.
 - Klarna, Affirm and Afterpay are CANNOT because the account does not offer them. Turning them on is the owner's decision in the Dashboard. If the owner turns one on, rerun `npm run buy:matrix`.
 - The displayed currency depends on the buyer's network address. A buyer in the United Kingdom sees GBP and Card only. Every session was still USD 65.00 (`amount_total` 6500), as in `sandbox-buy.md`.
+
+## What the owner chose (2026-12-13)
+
+The buy page offers cards (Apple Pay and Google Pay come with cards) and Cash App Pay. No pay-later method and no WeChat Pay. The workshop file holds the list as `paymentMethods`, and `stripe:sync` writes it to `payment_method_types` on the link. Stripe allows that update on an existing link, so no new link is needed.
+
+Link stays for now. `payment_method_types` does not remove it, because it is an account setting. When the owner turns it off in the Dashboard, the express button and the bank option disappear and the matrix row `link-offered` flips to FAIL until its expectation changes.
