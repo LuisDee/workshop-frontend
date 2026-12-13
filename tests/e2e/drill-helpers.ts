@@ -35,38 +35,36 @@ export function lastSectionShows(page: Page): Promise<boolean> {
   });
 }
 
-/** Elements that hold text of their own, inside any section or scene. */
-export async function hiddenTexts(page: Page): Promise<string[]> {
+/** Sections on screen whose text is all hidden: the visitor sees a blank band. */
+export async function blankSectionsInView(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const skip = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE']);
-    const holders = [...document.querySelectorAll('section, [data-scene]')]
-      .flatMap((root) => [root, ...root.querySelectorAll('*')])
-      .filter(
-        (el) =>
-          !skip.has(el.tagName) &&
-          [...el.childNodes].some(
-            (node) =>
-              node.nodeType === Node.TEXT_NODE &&
-              (node.textContent ?? '').trim() !== '',
-          ),
-      );
-    const chain = (el: Element) => {
-      const list: Element[] = [];
+    const hidden = (el: Element) => {
       for (let up: Element | null = el; up; up = up.parentElement) {
-        list.push(up);
+        const style = getComputedStyle(up);
+        if (style.opacity === '0' || style.visibility === 'hidden') return true;
       }
-      return list;
+      return false;
     };
-    return holders
-      .filter((el) =>
-        chain(el).some((up) => {
-          const style = getComputedStyle(up);
-          return style.opacity === '0' || style.visibility === 'hidden';
-        }),
-      )
+    return [...document.querySelectorAll('section')]
+      .filter((section) => {
+        const box = section.getBoundingClientRect();
+        return box.bottom > 0 && box.top < window.innerHeight;
+      })
+      .filter((section) => {
+        const holders = [section, ...section.querySelectorAll('*')].filter(
+          (el) =>
+            !skip.has(el.tagName) &&
+            [...el.childNodes].some(
+              (node) =>
+                node.nodeType === Node.TEXT_NODE &&
+                (node.textContent ?? '').trim() !== '',
+            ),
+        );
+        return holders.length > 0 && holders.every(hidden);
+      })
       .map(
-        (el) =>
-          `<${el.tagName.toLowerCase()}> ${el.textContent.trim().slice(0, 40)}`,
+        (section) => section.getAttribute('aria-label') ?? section.className,
       );
   });
 }

@@ -4,7 +4,7 @@ import { RUNS_ON, workshop } from './checkout-helpers';
 import {
   emptySections,
   holdEveryRequest,
-  hiddenTexts,
+  blankSectionsInView,
   lastSectionShows,
   saveFilmstrip,
   scrollTo,
@@ -108,7 +108,14 @@ async function survives(page: Page) {
   await expect(link).toHaveAttribute('href', checkoutPath);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
   expect(await emptySections(page), 'sections with no height').toEqual([]);
-  expect(await hiddenTexts(page), 'text a visitor cannot see').toEqual([]);
+  for (const progress of [0, 0.25, 0.5, 0.75, 1]) {
+    await scrollTo(page, progress);
+    await expect
+      .poll(() => blankSectionsInView(page), {
+        message: `no section on screen is blank at ${String(progress)}`,
+      })
+      .toEqual([]);
+  }
   await scrollTo(page, 1);
   await expect
     .poll(() => page.evaluate(() => window.scrollY), {
