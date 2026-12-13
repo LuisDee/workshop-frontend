@@ -29,6 +29,16 @@ async function buy(page: Page) {
   await expect(page).toHaveURL(new RegExp(`${checkoutPath}$`));
 }
 
+const answer = (limit: number, count: number, over: object = {}) => ({
+  kind: 'known',
+  limit,
+  count,
+  left: Math.max(0, limit - count),
+  soldOut: count >= limit,
+  readAt: new Date().toISOString(),
+  ...over,
+});
+
 const leftText = (places: number) =>
   places === 1 ? '1 place left' : `${String(places)} places left`;
 
@@ -102,7 +112,7 @@ test.describe('journeys that start at the page and press the buy link', () => {
       active: false,
     });
     await page.goto('/');
-    await expect(line(page)).not.toHaveText(/places left/);
+    await expect(line(page)).toHaveText('Sold out');
     await page.getByTestId('buy-link').click();
     await expect(screen(page)).toHaveAttribute('data-screen', 'sold-out');
     await expect(page.getByText(`${title} is sold out.`)).toBeVisible();
@@ -178,14 +188,31 @@ test.describe('the buy control needs no script', () => {
       name: 'answers a negative limit',
       handle: (route: import('@playwright/test').Route) =>
         route.fulfill({
-          json: { kind: 'known', limit: -1, count: 0 },
+          json: answer(-1, 0),
         }),
     },
     {
       name: 'answers a count that is not a number',
       handle: (route: import('@playwright/test').Route) =>
         route.fulfill({
-          json: { kind: 'known', limit: 10, count: 'x' },
+          json: answer(10, 0, { count: 'x' }),
+        }),
+    },
+    {
+      name: 'answers a left that disagrees with the limit and the count',
+      handle: (route: import('@playwright/test').Route) =>
+        route.fulfill({ json: answer(10, 4, { left: 9 }) }),
+    },
+    {
+      name: 'answers a sold out flag that disagrees with the count',
+      handle: (route: import('@playwright/test').Route) =>
+        route.fulfill({ json: answer(10, 4, { soldOut: true }) }),
+    },
+    {
+      name: 'answers without a read time',
+      handle: (route: import('@playwright/test').Route) =>
+        route.fulfill({
+          json: answer(10, 4, { readAt: undefined }),
         }),
     },
     {
@@ -226,7 +253,7 @@ test.describe('the buy control needs no script', () => {
 test.describe('the availability line follows what the page may promise', () => {
   test('a fresh known read shows the places left', async ({ page }) => {
     await control(page, { action: 'sell', places: 4 });
-    await page.clock.install();
+    await page.clock.install({ time: new Date() });
     await page.goto('/');
     await expect(line(page)).toHaveText(leftText(capacity - 4));
   });
@@ -238,7 +265,7 @@ test.describe('the availability line follows what the page may promise', () => {
     await page.route(availabilityPath, (route) =>
       route.fulfill({ status: 500, body: 'boom' }),
     );
-    await page.clock.install();
+    await page.clock.install({ time: new Date() });
     await page.goto('/');
     await expect(line(page)).toHaveText('Limited places');
     await page.clock.fastForward(31_000);
@@ -250,7 +277,7 @@ test.describe('the availability line follows what the page may promise', () => {
     page,
   }) => {
     await control(page, { action: 'sell', places: 4 });
-    await page.clock.install();
+    await page.clock.install({ time: new Date() });
     await page.goto('/');
     await expect(line(page)).toHaveText(leftText(capacity - 4));
     await page.clock.fastForward(29_000);
@@ -261,10 +288,9 @@ test.describe('the availability line follows what the page may promise', () => {
 
   test('a fresh known read at the limit says sold out', async ({ page }) => {
     await page.route(availabilityPath, (route) =>
-      route.fulfill({
-        json: { kind: 'known', limit: capacity, count: capacity },
-      }),
+      route.fulfill({ json: answer(capacity, capacity) }),
     );
+    await page.clock.install({ time: new Date() });
     await page.goto('/');
     await expect(line(page)).toHaveText('Sold out');
     await expect(page.getByTestId('buy-link')).toHaveAttribute(
@@ -273,8 +299,38 @@ test.describe('the availability line follows what the page may promise', () => {
     );
   });
 
+  test('an answer read more than 30 seconds ago is limited places even when it just arrived', async ({
+    page,
+  }) => {
+    await page.route(availabilityPath, (route) =>
+      route.fulfill({
+        json: answer(capacity, capacity, {
+          readAt: new Date(Date.now() - 31_000).toISOString(),
+        }),
+      }),
+    );
+    await page.clock.install({ time: new Date() });
+    await page.goto('/');
+    await expect(line(page)).toHaveText('Limited places');
+  });
+
+  test('an answer read more than 5 seconds in the future is limited places', async ({
+    page,
+  }) => {
+    await page.route(availabilityPath, (route) =>
+      route.fulfill({
+        json: answer(capacity, capacity, {
+          readAt: new Date(Date.now() + 6_000).toISOString(),
+        }),
+      }),
+    );
+    await page.clock.install({ time: new Date() });
+    await page.goto('/');
+    await expect(line(page)).toHaveText('Limited places');
+  });
+
   test('coming back to the tab asks again', async ({ page }) => {
-    await page.clock.install();
+    await page.clock.install({ time: new Date() });
     await page.goto('/');
     await expect(line(page)).toHaveText(leftText(capacity));
     await control(page, { action: 'sell', places: 2 });
