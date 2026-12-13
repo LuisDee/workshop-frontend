@@ -83,7 +83,6 @@ def not_reviewable(url, repo):
 
 
 def _scan(cur, name):
-    """Unread posts for me from the cursor file, and where they end. Caller holds the lock."""
     cur.seek(0)
     start = int(cur.read() or 0)
     try:
@@ -115,7 +114,6 @@ def _locked_cursor(name):
 
 
 def unread():
-    """Posts for me since my cursor. The cursor moves under a lock, so two readers never get the same post."""
     name = me()
     with _locked_cursor(name) as cur:
         out, end = _scan(cur, name)
@@ -125,14 +123,12 @@ def unread():
 
 
 def peek_unread():
-    """The same posts, with the cursor left where it is, and the position that would mark them read."""
     name = me()
     with _locked_cursor(name) as cur:
         return _scan(cur, name)
 
 
 def commit(position):
-    """Mark posts read up to a position from peek_unread, never backwards."""
     with _locked_cursor(me()) as cur:
         cur.seek(0)
         if position > int(cur.read() or 0):

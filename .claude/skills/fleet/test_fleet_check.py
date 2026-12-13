@@ -1,4 +1,3 @@
-"""Run: python3 -m unittest test_fleet_check -v"""
 import json, os, subprocess, tempfile, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -54,7 +53,6 @@ class FleetCheckTest(unittest.TestCase):
         self.claude_says(None)
 
     def claude_says(self, mode):
-        """A fake `claude` first on PATH: canned sessions, or a way to fail."""
         body = {None: f"cat {self.root}/agents.json", "exit1": "echo boom >&2; exit 1", "junk": "echo 'not json at all'"}[mode]
         with open(os.path.join(self.root, "agents.json"), "w") as f:
             json.dump(self.sessions, f)
@@ -269,7 +267,7 @@ class FleetCheckTest(unittest.TestCase):
         subprocess.run([BOARD, "post", "Overseer", "note", "2.4", "halfway"], env=dict(self.env(), BOARD_AS="Tango"), check=True)
         time.sleep(2)
         self.assertIsNone(waiter.poll(), "a note woke the overseer")
-        out, _ = waiter.communicate(timeout=30)
+        waiter.communicate(timeout=30)
         self.assertEqual(waiter.returncode, 0)
 
     def test_a_finished_task_with_many_gaps_still_fits_the_summary(self):

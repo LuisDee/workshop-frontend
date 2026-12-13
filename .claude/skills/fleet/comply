@@ -38,14 +38,12 @@ def project_dir(worktree):
 
 
 def transcripts(where, recursive):
-    """The .jsonl files of a project folder, or the one file when `where` names a transcript."""
     if os.path.isfile(where):
         return [where]
     return glob.glob(os.path.join(where, "**", "*.jsonl") if recursive else os.path.join(where, "*.jsonl"), recursive=recursive)
 
 
 def calls(project, since):
-    """Every tool call under a project folder (or in one transcript file) since a time, oldest first: (time, is_subagent, name, input)."""
     out, tokens, peak = [], 0, 0
     for path in transcripts(project, True):
         sub = "/subagents/" in path
@@ -283,11 +281,10 @@ def waste(project, since):
     return read, images, flags
 
 
-IMAGES, RESULT, PEAK = 6, 60_000, 250_000  # above these a pane's context is being spent on bulk (seen 2026-12-13: 16 MB of screenshots, peak 335k)
+IMAGES, RESULT, PEAK = 6, 60_000, 250_000  # seen 2026-12-13: 16 MB of screenshots, peak 335k
 
 
 def pane_stats(name, worktree, job):
-    """The numbers `report` prints for one pane with an assignment, as data."""
     project = project_dir(worktree)
     found, tokens, peak = calls(project, job["since"])
     ev = evidence(found, job["playbook"], job["waive"].split(","), has_verify(worktree), tasklist(name, job["since"]))

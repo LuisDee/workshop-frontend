@@ -12,7 +12,7 @@ Panes come from panes.tsv and assignments.tsv in BOARD_DIR, posts from the board
 import dataclasses, importlib.machinery, importlib.util, json, os, subprocess, sys, time
 
 os.environ.setdefault("BOARD_AS", "Overseer")
-HERE = os.path.dirname(os.path.abspath(__file__))  # not realpath: the scripts are symlinked into the fleet home
+HERE = os.path.dirname(os.path.abspath(__file__))  # abspath, not realpath: the scripts are symlinked into the fleet home
 
 
 def load(name):
@@ -24,12 +24,12 @@ def load(name):
 
 comply, board = load("comply"), load("board")
 
-SESSION_STATUSES = {"busy": False, "waiting": True, "idle": True}  # harness status -> is the pane waiting for someone
-POST_ITEMS = ("done", "blocked", "ask")  # board post kinds that need the overseer; every other kind is only counted
-URGENT_POSTS = ("ask", "blocked")  # these end the wait's quiet period at once
+SESSION_STATUSES = {"busy": False, "waiting": True, "idle": True}
+POST_ITEMS = ("done", "blocked", "ask")
+URGENT_POSTS = ("ask", "blocked")
 UNREAD_POST, IDLE, MISSING, WASTE = "unread-post", "idle", "missing", "waste"
 EXIT_NONE, EXIT_ITEMS, EXIT_BROKEN = 0, 10, 20
-POLL, SEEN, MISSING_SHOWN = 2, "fleet-check.seen", 3  # a done task can carry twenty MISSING lines: show a few, point at comply
+POLL, SEEN, MISSING_SHOWN = 2, "fleet-check.seen", 3
 
 
 @dataclasses.dataclass(frozen=True)
@@ -54,7 +54,6 @@ def done_posted(board_rows, pane, job):
 
 
 def session_of(sessions, worktree):
-    """The harness's view of the session in a worktree: (status, waitingFor), or None with no live session."""
     here = [s for s in sessions if isinstance(s, dict) and str(s.get("cwd") or "").rstrip("/") == worktree.rstrip("/")]
     for s in here:
         if s.get("status") not in SESSION_STATUSES:
@@ -67,7 +66,6 @@ def session_of(sessions, worktree):
 
 
 def compute_items(panes, jobs, board_rows, unread, live, stats):
-    """What needs the overseer, from inputs already collected. `live` is None when session status is unknown."""
     items = []
     for line in unread:
         if post_kind(line) in POST_ITEMS:
@@ -137,7 +135,7 @@ def collect(with_overseer=True, with_stats=True):
     def step(component, fn, default):
         try:
             return fn()
-        except Exception as e:  # any failure is reported by name, and never hides the other steps
+        except Exception as e:
             broken.append(f"{component}: {type(e).__name__}: {e}")
             return default
 
@@ -214,8 +212,6 @@ def size_of(path):
 
 
 def wait(seconds):
-    """Poll the board file's size every few seconds and recompute in full on growth or on a timer, since idle,
-    MISSING and WASTE change without a post. Returns when an item that was not shown before appears."""
     end = time.time() + seconds
     every = float(os.environ.get("FLEET_CHECK_EVERY", "60"))
     last_size, last_full = None, 0.0
@@ -230,7 +226,7 @@ def wait(seconds):
             new = [i for i in result.items if i.key not in seen_keys()]
             if new:
                 if not any(urgent(i) for i in new):
-                    time.sleep(board.QUIET)  # panes finish in clusters: one wake for the cluster
+                    time.sleep(board.QUIET)
                     result = collect()
                 return emit(result)
         if time.time() >= end:
