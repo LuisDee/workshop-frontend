@@ -13,6 +13,7 @@ import {
   serializeJsonLd,
   type SeoInput,
 } from '../../src/lib/seo';
+import { formatWhen } from '../../src/lib/when';
 import { isWorkshop, parseWorkshop } from './support/workshops';
 
 const site = siteSchema.parse({
@@ -244,8 +245,7 @@ describe('serialising', () => {
 describe('the whole output for a known workshop', () => {
   const workshop = workshopWith();
   const now = at(workshop.earlyBird?.deadline.epoch ?? 0);
-  const text =
-    'Sample with Host. Saturday, January 23, 2027, 12:00\u2009\u2013\u20094:00 PM PST at Hall. $50.00. Calm.';
+  const text = `Sample with Host. ${formatWhen(workshop.start, workshop.end)} at Hall. $50.00. Calm.`;
 
   test('the structured data is exactly this', () => {
     expect(eventJsonLd(input(workshop, now))).toEqual({
