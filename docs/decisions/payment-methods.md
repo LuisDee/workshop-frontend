@@ -27,7 +27,7 @@ So the methods that exist for this price are card, Apple Pay, Link, Cash App Pay
 
 ## What follows for the matrix
 
-- Cash App Pay, WeChat Pay and bank debit are driven on Stripe's test pages. Each gets one authorise row and one fail row, or a CANNOT row with the reason.
+- Cash App Pay is driven on Stripe's test pages, with one authorise row and one fail row. WeChat Pay has one row that passes when it is not offered. Link bank debit is CANNOT because Link sign-in rejects the sandbox test emails.
 - Apple Pay and Samsung Pay need a real device wallet. Google Pay is off. These are CANNOT, and the owner's phone checklist covers Apple Pay.
 - Klarna, Affirm and Afterpay are CANNOT because the account does not offer them. Turning them on is the owner's decision in the Dashboard. If the owner turns one on, rerun `npm run buy:matrix`.
 - The displayed currency depends on the buyer's network address. A buyer in the United Kingdom sees GBP and Card only. Every session was still USD 65.00 (`amount_total` 6500), as in `sandbox-buy.md`.
