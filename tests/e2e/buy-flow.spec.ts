@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import {
@@ -22,6 +24,19 @@ const availabilityPath = `**/offline/availability/${slug}`;
 const pay = (page: Page) => page.getByRole('button', { name: /^Pay / });
 const screen = (page: Page) => page.getByRole('main');
 const line = (page: Page) => page.getByTestId('availability');
+const follow = (page: Page) => page.getByTestId('sold-out-follow');
+const limitedWords = (page: Page) =>
+  screen(page).getByText('Limited places', { exact: true });
+const { hosts } = (
+  JSON.parse(
+    readFileSync(
+      path.resolve(import.meta.dirname, '../../src/content/site.json'),
+      'utf8',
+    ),
+  ) as {
+    contact: { hosts: { name: string; label: string; instagram: string }[] };
+  }
+).contact;
 
 async function buy(page: Page) {
   await page.goto('/');
@@ -149,6 +164,114 @@ test.describe('journeys that start at the page and press the buy link', () => {
     const state = await control(page);
     expect(state.charges).toHaveLength(1);
     expect(state.places.count).toBe(capacity);
+  });
+});
+
+test.describe('the page says limited places once', () => {
+  test('with JavaScript on, when the availability answer fails', async ({
+    page,
+  }) => {
+    await page.route(availabilityPath, (route) =>
+      route.fulfill({ status: 500, body: 'boom' }),
+    );
+    await page.clock.install({ time: new Date() });
+    await page.goto('/');
+    await expect(line(page)).toHaveText('Limited places');
+    await expect(limitedWords(page)).toHaveCount(1);
+  });
+
+  test('with JavaScript on, while the availability answer is awaited', async ({
+    page,
+  }) => {
+    await page.route(availabilityPath, () => {
+      /* never answers */
+    });
+    await page.goto('/');
+    await expect(limitedWords(page)).toHaveCount(1);
+  });
+
+  test.describe('with JavaScript off', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('the words appear exactly once', async ({ page }) => {
+      await page.goto('/');
+      await expect(limitedWords(page)).toHaveCount(1);
+    });
+  });
+});
+
+test.describe('a sold out line points to the hosts', () => {
+  const closedAnswer = (readAt = new Date().toISOString()) => ({
+    kind: 'closed',
+    readAt,
+  });
+
+  test('a fresh closed answer says sold out and links the hosts', async ({
+    page,
+  }) => {
+    await page.route(availabilityPath, (route) =>
+      route.fulfill({ json: closedAnswer() }),
+    );
+    await page.clock.install({ time: new Date() });
+    await page.goto('/');
+    await expect(line(page)).toHaveText('Sold out');
+    await expect(follow(page)).toBeVisible();
+    for (const host of hosts) {
+      const anchor = follow(page).getByRole('link', { name: host.label });
+      await expect(anchor).toHaveText(host.name);
+      await expect(anchor).toHaveAttribute('href', host.instagram);
+      await expect(anchor).toHaveAttribute('target', '_blank');
+    }
+    await expect(follow(page).getByRole('link')).toHaveCount(hosts.length);
+    await expect(page.getByTestId('buy-link')).toHaveAttribute(
+      'href',
+      checkoutPath,
+    );
+  });
+
+  test('a stale closed answer goes back to limited places and hides the links', async ({
+    page,
+  }) => {
+    await page.route(availabilityPath, (route) =>
+      route.fulfill({
+        json: closedAnswer(new Date(Date.now() - 31_000).toISOString()),
+      }),
+    );
+    await page.clock.install({ time: new Date() });
+    await page.goto('/');
+    await expect(line(page)).toHaveText('Limited places');
+    await expect(follow(page)).toBeHidden();
+  });
+
+  test('the links go away when the line leaves sold out', async ({ page }) => {
+    await page.route(availabilityPath, (route) =>
+      route.fulfill({ json: closedAnswer() }),
+    );
+    await page.clock.install({ time: new Date() });
+    await page.goto('/');
+    await expect(follow(page)).toBeVisible();
+    await page.clock.fastForward(31_000);
+    await expect(line(page)).toHaveText('Limited places');
+    await expect(follow(page)).toBeHidden();
+  });
+
+  test('a fresh read at the limit shows the links too', async ({ page }) => {
+    await page.route(availabilityPath, (route) =>
+      route.fulfill({ json: answer(capacity, capacity) }),
+    );
+    await page.clock.install({ time: new Date() });
+    await page.goto('/');
+    await expect(line(page)).toHaveText('Sold out');
+    await expect(follow(page)).toBeVisible();
+    await expect(follow(page).getByRole('link')).toHaveCount(hosts.length);
+  });
+
+  test('places left show no links', async ({ page }) => {
+    await control(page, { action: 'sell', places: 4 });
+    await page.clock.install({ time: new Date() });
+    await page.goto('/');
+    await expect(line(page)).toHaveText(leftText(capacity - 4));
+    await expect(follow(page)).toBeHidden();
   });
 });
 
