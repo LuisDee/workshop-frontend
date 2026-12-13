@@ -8,6 +8,13 @@ export interface WorkshopWhen {
   place: string;
 }
 
+export function venuePlace(venue: Workshop['venue']): string {
+  const { name, address } = venue;
+  return address.toLowerCase() === ADDRESS_TO_BE_CONFIRMED
+    ? `${name}, address to be confirmed`
+    : `${name}, ${address}`;
+}
+
 export function workshopWhen(workshop: Workshop): WorkshopWhen {
   const zone = workshop.start.zone;
   const day = new Intl.DateTimeFormat('en-US', {
@@ -19,15 +26,11 @@ export function workshopWhen(workshop: Workshop): WorkshopWhen {
     timeStyle: 'short',
   });
   const at = (epoch: number) => new Date(epoch * 1000);
-  const { name, address } = workshop.venue;
-  const unconfirmed = address.toLowerCase() === ADDRESS_TO_BE_CONFIRMED;
   return {
     date: day.format(at(workshop.start.epoch)),
     startTime: clock.format(at(workshop.start.epoch)),
     endTime: clock.format(at(workshop.end.epoch)),
     zone,
-    place: unconfirmed
-      ? `${name}, address to be confirmed`
-      : `${name}, ${address}`,
+    place: venuePlace(workshop.venue),
   };
 }

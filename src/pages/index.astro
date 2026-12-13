@@ -2,11 +2,13 @@
 import { SOURCE_DATE_EPOCH } from 'astro:env/server';
 import { getCollection, getEntry } from 'astro:content';
 import Contact from '../components/Contact.astro';
+import WorkshopBlock from '../components/WorkshopBlock.astro';
 import Layout from '../layouts/Layout.astro';
 import { assertUniqueSlugs } from '../lib/content-schema';
+import { unknownPlaces } from '../lib/availability';
 import { buildClock } from '../lib/clock';
-import { formatPrice, priceAt } from '../lib/price';
 import { eventJsonLd, headTags, serializeJsonLd } from '../lib/seo';
+import { workshopBlockView } from '../lib/workshop-block';
 import { booking, payments } from '../ports';
 
 const entries = await getCollection('workshops');
@@ -29,24 +31,12 @@ const seo = {
   now: buildClock(SOURCE_DATE_EPOCH, new Date()),
 };
 const head = headTags(seo);
-const zone = workshop.start.zone;
-const day = new Intl.DateTimeFormat('en-US', {
-  timeZone: zone,
-  dateStyle: 'full',
-});
-const clock = new Intl.DateTimeFormat('en-US', {
-  timeZone: zone,
-  timeStyle: 'short',
-});
-const at = (epoch: number) => new Date(epoch * 1000);
-const price = (minorUnits: number) =>
-  formatPrice(minorUnits, workshop.currency);
-const when = `${day.format(at(workshop.start.epoch))}, ${clock.format(at(workshop.start.epoch))} to ${clock.format(at(workshop.end.epoch))} (${zone})`;
-const earlyBird = workshop.earlyBird;
-const early =
-  earlyBird && priceAt(workshop, seo.now).tier === 'early'
-    ? `Early bird ${price(earlyBird.price)} until ${day.format(at(earlyBird.deadline.epoch))}, ${clock.format(at(earlyBird.deadline.epoch))}`
-    : undefined;
+const view = workshopBlockView(workshop, unknownPlaces, seo.now);
+const buyHref =
+  payments.describe().mode === 'offline'
+    ? await payments.checkoutUrl(workshop.slug)
+    : '#motion-sample';
+const availabilityUrl = payments.availabilityUrl(workshop.slug);
 ---
 
 <Layout
@@ -93,17 +83,22 @@ const early =
       border: 2px solid #111;
     }
   </style>
-  <h1>{workshop.title}</h1>
-  <p>
-    <time datetime={workshop.start.at}>{when}</time>
-  </p>
-  <p>{price(workshop.price)}</p>
-  {early && <p>{early}</p>}
-  <p>
-    <a data-testid="buy-link" href="#motion-sample">
-      Buy a ticket
-    </a>
-  </p>
+  <WorkshopBlock view={view}>
+    <Fragment slot="buy">
+      <p>
+        <a data-testid="buy-link" href={buyHref}>
+          Buy a ticket
+        </a>
+      </p>
+      <p
+        data-testid="availability"
+        data-state="limited"
+        data-availability-url={availabilityUrl}
+      >
+        Limited places
+      </p>
+    </Fragment>
+  </WorkshopBlock>
   <p>This page is a placeholder while the site is built.</p>
   <Contact />
   <section
@@ -122,5 +117,6 @@ const early =
   </section>
   <script>
     import '../motion/index';
+    import '../availability/client';
   </script>
 </Layout>
