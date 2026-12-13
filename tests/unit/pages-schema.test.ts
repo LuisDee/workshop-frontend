@@ -64,6 +64,44 @@ describe('page schema', () => {
   });
 });
 
+describe('slug and link address', () => {
+  const messageFor = (value: unknown) =>
+    pageSchema
+      .safeParse(value)
+      .error?.issues.map((issue) => issue.message)
+      .join('|');
+  const withSlug = (slug: string) => ({ ...good, slug });
+  const withHref = (href: string) => ({
+    ...good,
+    sections: [{ heading: 'One', blocks: [{ kind: 'link', text: 'x', href }] }],
+  });
+
+  it.each(['a', 'refund', 'a-bc', 'a1-b2-c3'])(
+    'accepts the slug %s',
+    (slug) => {
+      expect(pageSchema.safeParse(withSlug(slug)).success).toBe(true);
+    },
+  );
+
+  it.each(['a-', '-a', 'a--b', 'A', 'a b', 'a_b', 'a/b', ''])(
+    'rejects the slug "%s" and says to use kebab-case',
+    (slug) => {
+      expect(messageFor(withSlug(slug))).toBe('use kebab-case');
+    },
+  );
+
+  it.each(['/', '/refund', '/a-b', '/a1'])('accepts the link %s', (href) => {
+    expect(pageSchema.safeParse(withHref(href)).success).toBe(true);
+  });
+
+  it.each(['refund', 'x/refund', '/a/b', '/a b', '/Refund', '/a?x=1', '//x'])(
+    'rejects the link "%s" and says to use an internal path',
+    (href) => {
+      expect(messageFor(withHref(href))).toBe('use an internal path');
+    },
+  );
+});
+
 describe('findPlaceholders', () => {
   it('finds none in a page with no placeholder block', () => {
     const page = parse({
