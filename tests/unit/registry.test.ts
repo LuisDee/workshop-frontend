@@ -29,15 +29,15 @@ test('returns entries sorted by file name, whatever the creation order', async (
   ]);
 });
 
-test('ignores files that are not .mjs and subfolders', async () => {
-  const dir = folder({
-    '10-a.mjs': entry('a'),
-    'README.md': 'not a widget',
-    'notes.txt': 'nope',
-    'sub/20-b.mjs': entry('b'),
-  });
-  expect(await loadRegistry(dir, options)).toEqual([{ name: 'a' }]);
-});
+test.each(['audit.js', 'README.md', 'sub/20-b.mjs'])(
+  'rejects naming %s, so a renamed or misplaced entry is never skipped',
+  async (stray) => {
+    const dir = folder({ '10-a.mjs': entry('a'), [stray]: 'x' });
+    await expect(loadRegistry(dir, options)).rejects.toThrow(
+      stray.split('/')[0] ?? '',
+    );
+  },
+);
 
 test('rejects naming the file when it has a syntax error', async () => {
   const dir = folder({
@@ -74,7 +74,7 @@ test('rejects naming both files when two entries share a name', async () => {
 });
 
 test('rejects an empty folder', async () => {
-  const dir = folder({ 'README.md': 'nothing here' });
+  const dir = folder({});
   await expect(loadRegistry(dir, options)).rejects.toThrow(/widget/);
 });
 

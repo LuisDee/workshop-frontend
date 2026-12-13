@@ -31,10 +31,15 @@ export async function loadRegistry(dir, { label, check }) {
       },
     );
   }
-  const files = found
-    .filter((item) => item.isFile() && item.name.endsWith('.mjs'))
-    .map((item) => item.name)
-    .sort();
+  const stray = found.find(
+    (item) => !(item.isFile() && item.name.endsWith('.mjs')),
+  );
+  if (stray !== undefined) {
+    throw new Error(
+      `The ${label} folder ${dir} holds ${stray.name}, which is not a .mjs file. Rename it or move it out.`,
+    );
+  }
+  const files = found.map((item) => item.name).sort();
   if (files.length === 0) {
     throw new Error(`The ${label} folder ${dir} has no .mjs files`);
   }
