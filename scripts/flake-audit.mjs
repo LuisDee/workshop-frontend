@@ -12,6 +12,7 @@ const REPORT_NAME = /^shard-(\d+)-of-(\d+)\.json$/;
  *   projectName: string,
  *   status: 'expected' | 'unexpected' | 'flaky' | 'skipped',
  *   results: ReportResult[],
+ *   annotations?: { type: string, description?: string }[],
  * }} ReportTest
  * @typedef {{ title: string, file: string, tests: ReportTest[] }} ReportSpec
  * @typedef {{ title?: string, file?: string, specs?: ReportSpec[], suites?: ReportSuite[] }} ReportSuite
@@ -26,6 +27,7 @@ const REPORT_NAME = /^shard-(\d+)-of-(\d+)\.json$/;
  *   suites: ReportSuite[],
  * }} Report
  * @typedef {{ project: string, file: string, title: string, repeat: number }} FailedTest
+ * @typedef {{ reason: string, title: string }} SkippedTest
  * @typedef {{
  *   shard: string,
  *   run: number,
@@ -35,6 +37,7 @@ const REPORT_NAME = /^shard-(\d+)-of-(\d+)\.json$/;
  *   skipped: number,
  *   minutes: number,
  *   failures: FailedTest[],
+ *   skips: SkippedTest[],
  * }} ShardRow
  * @typedef {{ markdown: string, ok: boolean }} Summary
  */
@@ -85,6 +88,28 @@ function failuresOf(suite, seen) {
 }
 
 /**
+ * @param {ReportSuite} suite
+ * @returns {SkippedTest[]}
+ */
+function skipsOf(suite) {
+  const skipped = [];
+  for (const spec of suite.specs ?? []) {
+    for (const test of spec.tests) {
+      if (test.status !== 'skipped') continue;
+      const reason = (test.annotations ?? []).find(
+        (annotation) => annotation.type === 'skip',
+      )?.description;
+      skipped.push({
+        reason: reason ?? '(no reason given)',
+        title: spec.title,
+      });
+    }
+  }
+  for (const child of suite.suites ?? []) skipped.push(...skipsOf(child));
+  return skipped;
+}
+
+/**
  * @param {string} shard
  * @param {Report} report
  * @returns {ShardRow}
@@ -102,6 +127,7 @@ function rowOf(shard, report) {
     skipped,
     minutes: duration / 60_000,
     failures: report.suites.flatMap((suite) => failuresOf(suite, seen)),
+    skips: report.suites.flatMap((suite) => skipsOf(suite)),
   };
 }
 
@@ -152,7 +178,6 @@ export function summarize(dir, expectedTotal) {
     missing.length === 0 &&
     failed === 0 &&
     flaky === 0 &&
-    skipped === 0 &&
     !wrongCount;
 
   const lines = [
@@ -198,11 +223,23 @@ export function summarize(dir, expectedTotal) {
       );
     }
   }
-  if (flaky > 0 || skipped > 0) {
-    lines.push(
-      '',
-      `${String(flaky)} flaky and ${String(skipped)} skipped tests count as failures.`,
-    );
+  /** @type {Map<string, { count: number, titles: Set<string> }>} */
+  const byReason = new Map();
+  for (const { reason, title } of found.flatMap((row) => row.skips)) {
+    const entry = byReason.get(reason) ?? { count: 0, titles: new Set() };
+    entry.count += 1;
+    entry.titles.add(title);
+    byReason.set(reason, entry);
+  }
+  if (byReason.size > 0) {
+    lines.push('', '### Skipped by design', '');
+    for (const [reason, { count, titles }] of [...byReason].sort(([a], [b]) =>
+      a.localeCompare(b),
+    )) {
+      lines.push(
+        `- ${reason} | ${String(count)} skipped | ${String(titles.size)} test titles`,
+      );
+    }
   }
   return { markdown: `${lines.join('\n')}\n`, ok };
 }

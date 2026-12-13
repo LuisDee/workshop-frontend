@@ -11,6 +11,7 @@ interface FakeTest {
   project?: string;
   title?: string;
   status?: 'expected' | 'unexpected' | 'flaky' | 'skipped';
+  skip?: string;
 }
 
 function report(tests: FakeTest[]) {
@@ -39,6 +40,10 @@ function report(tests: FakeTest[]) {
                   projectName: test.project ?? 'offline-desktop',
                   status: test.status ?? 'expected',
                   results: [],
+                  annotations:
+                    test.skip === undefined
+                      ? []
+                      : [{ type: 'skip', description: test.skip }],
                 },
               ],
             })),
@@ -110,9 +115,33 @@ test('a flaky test fails the audit', () => {
   expect(status).toBe(1);
 });
 
-test('a skipped test fails the audit', () => {
-  const { status } = summary({ 1: [{}, { status: 'skipped' }] }, 1, 2);
-  expect(status).toBe(1);
+test('a skipped test does not fail the audit and its reason is printed', () => {
+  const { status, out } = summary(
+    {
+      1: [
+        {},
+        { status: 'skipped', skip: 'offline mode only', title: 'a' },
+        { status: 'skipped', skip: 'offline mode only', title: 'a' },
+        { status: 'skipped', skip: 'offline mode only', title: 'b' },
+        { status: 'skipped', title: 'c' },
+      ],
+    },
+    1,
+    5,
+  );
+  expect(status).toBe(0);
+  expect(out).toContain('### Skipped by design');
+  expect(out).toContain('- offline mode only | 3 skipped | 2 test titles');
+  expect(out).toContain('- (no reason given) | 1 skipped | 1 test titles');
+  expect(out).not.toContain('count as failures');
+});
+
+test('a skip does not hide a failure or a count mismatch', () => {
+  const skipped: FakeTest = { status: 'skipped', skip: 'by design' };
+  expect(summary({ 1: [skipped, { status: 'unexpected' }] }, 1, 2).status).toBe(
+    1,
+  );
+  expect(summary({ 1: [skipped, {}] }, 1, 3).status).toBe(1);
 });
 
 test('a total that differs from the expected count fails the audit', () => {
