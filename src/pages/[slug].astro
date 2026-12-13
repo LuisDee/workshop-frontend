@@ -21,9 +21,12 @@ if (!site) {
   throw new Error('src/content/site.json is missing');
 }
 const contact = [
-  { label: 'Email', href: site.contact.email },
+  { label: site.contact.emailLabel, href: site.contact.email },
   { label: 'WhatsApp', href: site.contact.whatsapp },
-  { label: 'Instagram', href: site.contact.instagram },
+  ...site.contact.hosts.map((host) => ({
+    label: host.label,
+    href: host.instagram,
+  })),
 ];
 ---
 

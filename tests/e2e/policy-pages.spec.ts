@@ -209,7 +209,11 @@ test('the refund page and the FAQ carry the contact links from the site file', a
   page,
 }) => {
   const site = JSON.parse(readFileSync('src/content/site.json', 'utf8')) as {
-    contact: Record<string, string>;
+    contact: {
+      email: string;
+      whatsapp: string;
+      hosts: { instagram: string }[];
+    };
   };
   for (const slug of ['refund', 'faq']) {
     await page.goto(`/${slug}`);
@@ -217,6 +221,12 @@ test('the refund page and the FAQ carry the contact links from the site file', a
       .getByRole('main')
       .getByRole('link')
       .evaluateAll((links) => links.map((a) => a.getAttribute('href')));
-    expect(hrefs).toEqual(expect.arrayContaining(Object.values(site.contact)));
+    expect(hrefs).toEqual(
+      expect.arrayContaining([
+        site.contact.email,
+        site.contact.whatsapp,
+        ...site.contact.hosts.map((host) => host.instagram),
+      ]),
+    );
   }
 });
