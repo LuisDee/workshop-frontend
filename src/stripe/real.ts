@@ -27,21 +27,6 @@ export type StripeClient = Pick<
   | 'promotionCodes'
 >;
 
-/** Stripe list endpoints can lag a write. Re-read until `ready` holds, within a bound. */
-export async function settle<T>(
-  read: () => Promise<T>,
-  ready: (value: T) => boolean,
-  tries = 8,
-  waitMs = 750,
-): Promise<T> {
-  let value = await read();
-  for (let i = 1; i < tries && !ready(value); i += 1) {
-    await new Promise((resolve) => setTimeout(resolve, waitMs));
-    value = await read();
-  }
-  return value;
-}
-
 const failure = (message: string) => new Error(message);
 
 function errorCode(error: unknown): unknown {

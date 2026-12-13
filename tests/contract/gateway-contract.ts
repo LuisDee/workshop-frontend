@@ -3,7 +3,6 @@ import type { StripeGateway } from '../../src/stripe/gateway';
 
 export interface ContractRun {
   readonly gateway: StripeGateway;
-  /** Names unique to this run. Each case adds its own suffix. */
   readonly ids: {
     readonly product: string;
     readonly lookupKey: string;
@@ -11,8 +10,6 @@ export interface ContractRun {
     readonly code: string;
   };
   cleanup(): Promise<void>;
-  /** Real Stripe lists can lag a write. Re-read until `ready` holds, within a bound. */
-  settle?<T>(read: () => Promise<T>, ready: (value: T) => boolean): Promise<T>;
 }
 
 const NOW = Math.floor(Date.now() / 1000);
@@ -22,10 +19,6 @@ const EXPIRES_AT = NOW + 30 * DAY;
 
 const refused = async (attempt: () => Promise<unknown>) => attempt();
 
-/**
- * The gateway as Stripe documents it. The same cases run on the fake and on the
- * real gateway in the sandbox, so the fake cannot drift without a case failing.
- */
 export function gatewayContract(label: string, make: () => ContractRun) {
   describe(`gateway contract: ${label}`, () => {
     let run: ContractRun;
@@ -51,14 +44,8 @@ export function gatewayContract(label: string, make: () => ContractRun) {
         code: `${run.ids.code}${tag}X`,
       };
     };
-    const settle = <T>(read: () => Promise<T>, ready: (v: T) => boolean) =>
-      run.settle === undefined ? read() : run.settle(read, ready);
-
     const prices = (filter: Parameters<StripeGateway['listPrices']>[0]) =>
-      settle(
-        () => g().listPrices(filter),
-        () => true,
-      );
+      g().listPrices(filter);
 
     async function product() {
       const names = fresh();
@@ -96,11 +83,8 @@ export function gatewayContract(label: string, make: () => ContractRun) {
       return { ...made, linkId: created.id };
     }
 
-    const linkById = async (id: string, ready: (l: unknown) => boolean) => {
-      const links = await settle(
-        () => g().listLinks(),
-        (all) => ready(all.find((l) => l.id === id)),
-      );
+    const linkById = async (id: string) => {
+      const links = await g().listLinks();
       return links.find((l) => l.id === id);
     };
 
@@ -123,10 +107,9 @@ export function gatewayContract(label: string, make: () => ContractRun) {
     });
 
     const activePromo = (id: string) =>
-      settle(
-        () => g().listActivePromoCodes(),
-        (all) => all.some((p) => p.id === id),
-      ).then((all) => all.find((p) => p.id === id));
+      g()
+        .listActivePromoCodes()
+        .then((all) => all.find((p) => p.id === id));
 
     describe('account', () => {
       it('names an account id', async () => {
@@ -270,7 +253,7 @@ export function gatewayContract(label: string, make: () => ContractRun) {
     describe('payment links', () => {
       it('reads a created link back as it was written', async () => {
         const made = await link(5);
-        const found = await linkById(made.linkId, (l) => l !== undefined);
+        const found = await linkById(made.linkId);
         expect(found).toMatchObject({
           id: made.linkId,
           active: true,
@@ -297,7 +280,7 @@ export function gatewayContract(label: string, make: () => ContractRun) {
           allowPromotionCodes: false,
           metadata: { extra: 'two' },
         });
-        const found = await linkById(made.linkId, (l) => l !== undefined);
+        const found = await linkById(made.linkId);
         expect(found).toMatchObject({
           id: made.linkId,
           active: true,
@@ -313,10 +296,7 @@ export function gatewayContract(label: string, make: () => ContractRun) {
       it('reads a link as inactive after it is switched off', async () => {
         const made = await link(5);
         await g().updateLink(made.linkId, { active: false });
-        const found = await linkById(
-          made.linkId,
-          (l) => (l as { active?: boolean } | undefined)?.active === false,
-        );
+        const found = await linkById(made.linkId);
         expect(found?.active).toBe(false);
         expect(found?.limit).toBe(5);
       });
@@ -387,10 +367,7 @@ export function gatewayContract(label: string, make: () => ContractRun) {
             }),
           ),
         ).rejects.toThrow();
-        const active = await settle(
-          () => g().listActivePromoCodes(),
-          (all) => all.some((p) => p.id === first.id),
-        );
+        const active = await g().listActivePromoCodes();
         expect(
           active
             .filter((p) => p.code.toLowerCase() === names.code.toLowerCase())
@@ -404,12 +381,7 @@ export function gatewayContract(label: string, make: () => ContractRun) {
         await g().deactivatePromoCode(first.id);
         const second = await g().createPromoCode(promoInput(names));
         expect(second.id).not.toBe(first.id);
-        const active = await settle(
-          () => g().listActivePromoCodes(),
-          (all) =>
-            all.some((p) => p.id === second.id) &&
-            all.every((p) => p.id !== first.id),
-        );
+        const active = await g().listActivePromoCodes();
         expect(
           active.filter((p) => p.code === names.code).map((p) => p.id),
         ).toEqual([second.id]);
@@ -426,10 +398,7 @@ export function gatewayContract(label: string, make: () => ContractRun) {
           ),
         ).rejects.toThrow();
         const ok = await g().createPromoCode(promoInput(names));
-        const active = await settle(
-          () => g().listActivePromoCodes(),
-          (all) => all.some((p) => p.id === ok.id),
-        );
+        const active = await g().listActivePromoCodes();
         expect(
           active.filter((p) => p.couponId === names.couponId).map((p) => p.id),
         ).toEqual([ok.id]);

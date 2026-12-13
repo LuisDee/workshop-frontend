@@ -5,7 +5,7 @@ import {
   PINNED_ACCOUNTS,
   scrubKeys,
 } from '../../src/env/guard';
-import { API_VERSION, createRealGateway, settle } from '../../src/stripe/real';
+import { API_VERSION, createRealGateway } from '../../src/stripe/real';
 import { gatewayContract, type ContractRun } from './gateway-contract';
 
 declare module 'vitest' {
@@ -80,7 +80,6 @@ function sandboxRun(): ContractRun {
       couponId: `contract-test-${run}`,
       code: `CONTRACT${run.replaceAll('-', '').toUpperCase()}`,
     },
-    settle,
     async cleanup() {
       const ids = {
         links: [...made.links],
