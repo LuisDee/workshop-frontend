@@ -8,8 +8,20 @@ import {
 
 const NOW = 1_000_000;
 
-const known = (limit: number, count: number, fetchedAt = NOW) => ({
-  places: { kind: 'known' as const, limit, count },
+const known = (
+  limit: number,
+  count: number,
+  fetchedAt = NOW,
+  readAtMs = fetchedAt,
+) => ({
+  places: {
+    kind: 'known' as const,
+    limit,
+    count,
+    left: Math.max(0, limit - count),
+    soldOut: count >= limit,
+    readAt: new Date(readAtMs).toISOString(),
+  },
   fetchedAt,
 });
 
@@ -56,10 +68,51 @@ describe('what the page may promise (docs/decisions/capacity.md)', () => {
     });
   });
 
-  it('a read stamped in the future is not trusted', () => {
+  it('a read fetched in the future is not trusted', () => {
     expect(availabilityLine(known(20, 14, NOW + 1), NOW)).toEqual({
       kind: 'limited',
     });
+  });
+
+  it('a server read older than 30 seconds is limited even when the fetch is fresh', () => {
+    expect(availabilityLine(known(20, 14, NOW, NOW - 30_000), NOW).kind).toBe(
+      'left',
+    );
+    expect(availabilityLine(known(20, 14, NOW, NOW - 30_001), NOW)).toEqual({
+      kind: 'limited',
+    });
+    expect(availabilityLine(known(20, 20, NOW, NOW - 30_001), NOW)).toEqual({
+      kind: 'limited',
+    });
+  });
+
+  it('a server read stamped up to 5 seconds ahead is clock skew, more is not trusted', () => {
+    expect(availabilityLine(known(20, 14, NOW, NOW + 5_000), NOW).kind).toBe(
+      'left',
+    );
+    expect(availabilityLine(known(20, 14, NOW, NOW + 5_001), NOW)).toEqual({
+      kind: 'limited',
+    });
+    expect(availabilityLine(known(20, 20, NOW, NOW + 5_001), NOW)).toEqual({
+      kind: 'limited',
+    });
+  });
+
+  it('a read time that is not a date is limited', () => {
+    const read = known(20, 14);
+    expect(
+      availabilityLine(
+        { ...read, places: { ...read.places, readAt: 'yesterday' } },
+        NOW,
+      ),
+    ).toEqual({ kind: 'limited' });
+  });
+
+  it('says what the payload says: the left count and the sold out flag', () => {
+    const read = known(20, 14);
+    expect(
+      availabilityLine({ ...read, places: { ...read.places, left: 3 } }, NOW),
+    ).toEqual({ kind: 'left', left: 3 });
   });
 });
 
