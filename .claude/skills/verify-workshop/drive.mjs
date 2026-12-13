@@ -43,7 +43,8 @@ function parseArgs(argv) {
  * @param {string} out
  */
 async function drive(profile, origin, out) {
-  const browser = await ENGINES[profile.engine].launch();
+  /** @type {import('@playwright/test').Browser | undefined} */
+  let browser;
   /** @type {string[]} */
   const errors = [];
   /** @type {string[]} */
@@ -62,6 +63,7 @@ async function drive(profile, origin, out) {
     screenshot: `drive-${profile.slug}.png`,
   };
   try {
+    browser = await ENGINES[profile.engine].launch();
     const context = await browser.newContext({
       ...profile.options,
       serviceWorkers: 'block',
@@ -109,9 +111,14 @@ async function drive(profile, origin, out) {
     if (external.length)
       row.problems.push(`${String(external.length)} requests outside the origin`);
   } catch (error) {
-    row.problems.push(error instanceof Error ? error.message : String(error));
+    const message = error instanceof Error ? error.message : String(error);
+    row.problems.push(
+      message.includes("Executable doesn't exist")
+        ? `browser missing, run npm run doctor and its fix line`
+        : message,
+    );
   } finally {
-    await browser.close();
+    await browser?.close();
   }
   return { ...row, pass: row.problems.length === 0 };
 }
