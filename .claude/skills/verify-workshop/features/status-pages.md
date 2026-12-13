@@ -27,5 +27,5 @@ Drive each page in desktop Chromium and in WebKit with `devices['iPhone 17']`.
 - `/cancelled/` text has none of `no charge`, `not charged`, `nothing was charged`.
 - The `mailto:` link is visible.
 - Page has no horizontal overflow (`scrollWidth <= clientWidth`).
-- No console errors, no page errors, no request to another origin.
+- No console errors, no page errors, no request to another origin. Read the console before the screenshot: WebKit's full-page screenshot logs a style-src refusal on every page, `/` included. The missing path also logs the browser's own `404` resource line, which is expected.
 - Screenshots saved as `evidence/status-pages-<page>-<desktop|iphone-17>.png` (do not open full-size).
