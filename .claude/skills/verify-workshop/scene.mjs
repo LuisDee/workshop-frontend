@@ -1,8 +1,5 @@
 #!/usr/bin/env node
 /* global window, getComputedStyle */
-// Checks the frozen scroll scene on one phone and on desktop.
-// Usage: node .claude/skills/verify-workshop/scene.mjs --origin http://127.0.0.1:PORT
-// Prints one PASS/FAIL line per check. Exit 0 only if all pass.
 import process from 'node:process';
 import { chromium, devices, webkit } from '@playwright/test';
 

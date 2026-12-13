@@ -1,8 +1,5 @@
 #!/usr/bin/env node
 /* global document */
-// Opens each hero lab variant on every profile and reports what a visitor sees.
-// Usage: node .claude/skills/verify-workshop/lab.mjs --origin http://127.0.0.1:5199 [--target desktop|phones|all] [--out evidence]
-// The origin is the URL `npm run dev` prints in lab/. Vite moves to the next port when 5199 is taken.
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
