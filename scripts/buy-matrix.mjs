@@ -1187,10 +1187,12 @@ const rowsFile = path.join(options.out, 'rows.jsonl');
 const matrixFile = path.join(options.out, 'matrix.md');
 
 /** @param {string} text */
-const clean = (text) =>
-  secret === undefined || secret === ''
-    ? text
-    : text.replaceAll(secret, '[key]');
+const clean = (text) => {
+  const masked = text.replace(/\b[rs]k_(?:test|live)_[\w.*]*/g, '[key]');
+  return secret === undefined || secret === ''
+    ? masked
+    : masked.replaceAll(secret, '[key]');
+};
 
 function writeOutputs() {
   if (matrix === undefined) return;
