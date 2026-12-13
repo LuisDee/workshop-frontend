@@ -28,7 +28,7 @@ describe('fanout', () => {
     expect(fanout(4)).toBe(1);
   });
 
-  test.each(['0', '-1', 'abc', '1.5'])(
+  test.each(['0', '-1', 'abc', '1.5', '1e3', '0x10', ' 3 '])(
     'a bad value %s falls back to two',
     (bad) => {
       vi.stubEnv('CI', '');
