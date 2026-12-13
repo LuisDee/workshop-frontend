@@ -4,7 +4,8 @@ import path from 'node:path';
 
 /**
  * @typedef {import('./gates.mjs').Gate} Gate
- * @typedef {{ name: string; status: 'PASS' | 'FAIL'; seconds: number }} GateRow
+ * @typedef {import('./lib/affected.mjs').Selection} Selection
+ * @typedef {{ name: string; status: 'PASS' | 'FAIL' | 'SKIP'; seconds: number; reason?: string }} GateRow
  * @typedef {(gate: Gate, cwd: string) => number} Runner
  */
 
@@ -19,23 +20,34 @@ export function npmRunner(gate, cwd) {
 
 /**
  * @param {readonly Gate[]} gates
- * @param {{ cwd: string; runner?: Runner }} options
+ * @param {{ cwd: string; runner?: Runner; selection?: readonly Selection[] }} options
  * @returns {{ ok: boolean; rows: GateRow[] }}
  */
-export function runGates(gates, { cwd, runner = npmRunner }) {
+export function runGates(gates, { cwd, runner = npmRunner, selection }) {
   /** @type {GateRow[]} */
   const rows = [];
   for (const gate of gates) {
+    const chosen = selection?.find((entry) => entry.gate === gate);
+    if (chosen !== undefined && !chosen.run) {
+      rows.push({
+        name: gate.name,
+        status: 'SKIP',
+        seconds: 0,
+        reason: chosen.reason,
+      });
+      continue;
+    }
     const start = performance.now();
     const status = runner(gate, cwd) === 0 ? 'PASS' : 'FAIL';
     const seconds = Math.round(((performance.now() - start) / 1000) * 10) / 10;
     rows.push({ name: gate.name, status, seconds });
   }
-  return { ok: rows.every((row) => row.status === 'PASS'), rows };
+  return { ok: rows.every((row) => row.status !== 'FAIL'), rows };
 }
 
 /** @param {GateRow} row */
 export function formatRow(row) {
+  if (row.status === 'SKIP') return `SKIP  ${row.name}  ${row.reason ?? ''}`;
   return `${row.status}  ${row.name}  ${row.seconds.toFixed(1)}s`;
 }
 

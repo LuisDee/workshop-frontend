@@ -32,6 +32,7 @@ jobs:
     timeout-minutes: 10
     env:
       GATES_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
+      GATES_FULL: ${{ github.event_name == 'push' && '1' || '0' }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.gates.outputs.matrix) }}
@@ -48,8 +49,7 @@ jobs:
         if: steps.work.outputs.has_work != 'true'
         env:
           GATE_NAME: ${{ matrix.name }}
-          GATE_CHANGES: ${{ join(matrix.changes, ' ') }}
-        run: echo "$GATE_NAME skipped, nothing changed against $GATES_BASE under $GATE_CHANGES"
+        run: echo "$GATE_NAME skipped, $(node scripts/gates.mjs why "$GATE_NAME")"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.work.outputs.has_work == 'true'
         with:
