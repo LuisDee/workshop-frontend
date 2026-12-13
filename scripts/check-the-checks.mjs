@@ -1,36 +1,19 @@
-import { spawn } from 'node:child_process';
-import { readdirSync, readFileSync, rmSync } from 'node:fs';
-import {
-  cp,
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  realpath,
-  rm,
-  stat,
-  symlink,
-  writeFile,
-} from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readdirSync, readFileSync } from 'node:fs';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { killGroup } from './scratch-tmp.mjs';
+import {
+  cleanupSync,
+  exec,
+  makeCopy,
+  makeTemp,
+  sweepStale,
+} from './lib/scratch-copy.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const skipped = new Set([
-  'node_modules',
-  'dist',
-  '.git',
-  '.astro',
-  'evidence',
-  '.stryker-tmp',
-  '.playwright-mcp',
-]);
 
 const PREFIX = 'check-the-checks-';
-const STALE_MS = 60 * 60 * 1000;
 
 /**
  * @typedef {{ name: string; file: string; expect: string } & (
@@ -566,71 +549,6 @@ const RULE_FAULTS = [
   },
 ];
 
-/** @type {Set<import('node:child_process').ChildProcess>} */
-const children = new Set();
-/** @type {Set<string>} */
-const folders = new Set();
-
-/**
- * @param {string} command
- * @param {string[]} args
- * @param {string} cwd
- * @param {Record<string, string>} [env]
- * @returns {Promise<{ status: number; stdout: string; output: string }>}
- */
-function exec(command, args, cwd, env = {}) {
-  return new Promise((resolve) => {
-    const child = spawn(command, args, {
-      cwd,
-      env: { ...process.env, CI: '1', ...env },
-      detached: true,
-    });
-    children.add(child);
-    let stdout = '';
-    let stderr = '';
-    child.stdout.on('data', (/** @type {Buffer} */ chunk) => {
-      stdout += chunk.toString();
-    });
-    child.stderr.on('data', (/** @type {Buffer} */ chunk) => {
-      stderr += chunk.toString();
-    });
-    child.on('close', (status) => {
-      children.delete(child);
-      resolve({ status: status ?? 1, stdout, output: `${stdout}${stderr}` });
-    });
-  });
-}
-
-async function sweepStale() {
-  const now = Date.now();
-  for (const name of await readdir(tmpdir())) {
-    if (!name.startsWith(PREFIX)) continue;
-    const folder = path.join(tmpdir(), name);
-    try {
-      if (now - (await stat(folder)).mtimeMs > STALE_MS) {
-        await rm(folder, { recursive: true, force: true });
-      }
-    } catch {
-      continue;
-    }
-  }
-}
-
-async function makeCopy() {
-  const parent = await mkdtemp(path.join(tmpdir(), PREFIX));
-  folders.add(parent);
-  const dir = path.join(parent, 'repo.noindex');
-  await cp(root, dir, {
-    recursive: true,
-    filter: (source) => !skipped.has(path.basename(source)),
-  });
-  await symlink(
-    path.join(root, 'node_modules'),
-    path.join(dir, 'node_modules'),
-  );
-  return { parent, dir: await realpath(dir) };
-}
-
 /**
  * @param {string} dir
  * @param {string} file
@@ -816,8 +734,7 @@ const SCRIPT_CASES = [
 async function scriptRow(fault) {
   const args = [fault.script, ...fault.args];
   if (fault.message !== undefined) {
-    const parent = await mkdtemp(path.join(tmpdir(), PREFIX));
-    folders.add(parent);
+    const parent = await makeTemp(PREFIX);
     const file = path.join(parent, 'message.txt');
     await writeFile(file, fault.message);
     args.push(file);
@@ -864,8 +781,7 @@ async function gateRows() {
  * @param {{ name: string; message: string; exit: number }} fault
  */
 async function hookRow(fault) {
-  const parent = await mkdtemp(path.join(tmpdir(), PREFIX));
-  folders.add(parent);
+  const parent = await makeTemp(PREFIX);
   const file = path.join(parent, 'message.txt');
   await writeFile(file, fault.message);
   const result = await exec(
@@ -895,7 +811,7 @@ const HOOK_CASES = [
 ];
 
 async function sharedRows() {
-  const { dir } = await makeCopy();
+  const { dir } = await makeCopy(root, PREFIX);
   const lintFaults = [...LINT_FAULTS, ...RULE_FAULTS];
   for (const fault of lintFaults) await seedLint(dir, fault);
   await seed(dir, FORMAT_FAULT.file, FORMAT_FAULT.content);
@@ -933,7 +849,7 @@ async function sharedRows() {
  * @param {MutationFault} fault
  */
 async function mutationRow(fault) {
-  const { dir } = await makeCopy();
+  const { dir } = await makeCopy(root, PREFIX);
   const target = path.join(dir, fault.file);
   if (fault.edit === undefined) {
     await seed(dir, fault.file, fault.content);
@@ -960,7 +876,7 @@ async function mutationRow(fault) {
 
 /** @param {CommandFault} fault */
 async function commandRow(fault) {
-  const { dir } = await makeCopy();
+  const { dir } = await makeCopy(root, PREFIX);
   const args = ['run', ...fault.command.split(' ')];
   const baseline = await exec('npm', args, dir);
   if (baseline.status !== 0) {
@@ -996,7 +912,7 @@ const OFFLINE_NAME = 'e2e: outside request in offline mode';
 const OUTSIDE_URL = 'https://outside.invalid/seeded.png';
 
 async function offlineRow() {
-  const { dir } = await makeCopy();
+  const { dir } = await makeCopy(root, PREFIX);
   const config = path.join(dir, 'astro.config.mjs');
   const csp = '"img-src \'self\' data:"';
   const original = await readFile(config, 'utf8');
@@ -1031,36 +947,6 @@ async function offlineRow() {
   };
 }
 
-function cleanupSync() {
-  for (const folder of folders) {
-    try {
-      rmSync(folder, {
-        recursive: true,
-        force: true,
-        maxRetries: 5,
-        retryDelay: 200,
-      });
-    } catch (error) {
-      console.error(`could not remove ${folder}: ${String(error)}`);
-    }
-  }
-}
-
-/** @param {number} code */
-function die(code) {
-  for (const child of children) {
-    if (child.pid !== undefined) killGroup(child.pid, 'SIGKILL');
-  }
-  cleanupSync();
-  process.exit(code);
-}
-process.on('SIGINT', () => {
-  die(130);
-});
-process.on('SIGTERM', () => {
-  die(143);
-});
-
 // `node scripts/check-the-checks.mjs <text>` runs only the faults whose name contains <text>.
 const only = process.argv[2] ?? '';
 /** @param {{ name: string }} fault */
@@ -1069,7 +955,7 @@ const sharedNames = [...LINT_FAULTS, TYPE_FAULT, FORMAT_FAULT, ...RULE_FAULTS];
 
 let failed = false;
 try {
-  await sweepStale();
+  await sweepStale(PREFIX);
   const [shared, scripts, commands, offline, ...mutation] = await Promise.all([
     sharedNames.some(wanted) ? sharedRows() : [],
     Promise.all([
