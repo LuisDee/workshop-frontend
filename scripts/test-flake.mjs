@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 import { BASE } from './gates.mjs';
 import {
+  allTestFiles,
   changedTestFiles,
   RUNS,
   shardFromEnv,
@@ -90,7 +91,8 @@ function runVitest(file) {
 /** @type {string[]} */
 let files;
 try {
-  files = changedTestFiles(BASE);
+  files =
+    process.env.GATES_NIGHTLY === '1' ? allTestFiles() : changedTestFiles(BASE);
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(2);
