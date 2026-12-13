@@ -12,9 +12,9 @@ const FETCH_MS = 10_000;
 
 /** @param {string[]} argv */
 function parseArgs(argv) {
-  /** @type {{ url: string | undefined; workshopsDir: string }} */
+  /** @type {{ url: string; workshopsDir: string }} */
   const options = {
-    url: env.CANARY_URL,
+    url: env.CANARY_URL ?? '',
     workshopsDir: path.join(root, 'src/content/workshops'),
   };
   for (let i = 0; i < argv.length; i += 2) {
@@ -26,10 +26,10 @@ function parseArgs(argv) {
       options.workshopsDir = path.resolve(value);
     else throw new Error(`unknown flag ${String(flag)}`);
   }
-  if (options.url === undefined || options.url === '') {
+  if (options.url === '') {
     throw new Error('no site address: set CANARY_URL or pass --url');
   }
-  return { ...options, url: options.url };
+  return options;
 }
 
 const server = await createServer({
