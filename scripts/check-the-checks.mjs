@@ -377,9 +377,6 @@ async function offlineRow() {
 }
 
 /**
- * A change in a file the gate reads must start that gate, and the gate must
- * then fail. The copy gets a base commit on origin/main like a real branch.
- *
  * @param {import('./lib/fault-registry.mjs').AffectedFault} fault
  */
 async function affectedRow(fault) {

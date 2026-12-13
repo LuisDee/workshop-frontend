@@ -18,9 +18,6 @@ const matches = (file, globs) =>
   globs.some((glob) => path.matchesGlob(file, glob));
 
 /**
- * Anything that can change how every gate behaves: manifests, config at the
- * root, the scripts that implement gates, the lint rules and the CI file.
- *
  * @param {string} file
  * @returns {boolean}
  */
@@ -30,10 +27,6 @@ export function isGlobal(file) {
 }
 
 /**
- * Prose no gate reads. Markdown under src/ is content and markdown under the
- * skills folder is read by the feature check, so neither counts as docs.
- * evidence/ is where verify writes its own report.
- *
  * @param {string} file
  * @returns {boolean}
  */

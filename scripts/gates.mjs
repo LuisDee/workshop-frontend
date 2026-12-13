@@ -91,10 +91,6 @@ export function shortBase() {
 }
 
 /**
- * Files the working tree differs in from the merge base with BASE: tracked
- * changes, committed or not, plus files git does not track yet. Null when git
- * cannot say, such as a missing base or an all-zero push base.
- *
  * @returns {string[] | null}
  */
 export function changedFiles() {
@@ -134,9 +130,6 @@ export function hasWork(gate, diff = changedFiles) {
 }
 
 /**
- * A change that no gate reads runs every gate, so a gate is judged against the
- * whole list.
- *
  * @param {Gate} gate
  * @param {() => string[] | null} [diff]
  * @returns {import('./lib/affected.mjs').Selection}
