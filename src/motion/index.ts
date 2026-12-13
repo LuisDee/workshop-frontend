@@ -25,7 +25,10 @@ if (freeze !== null && !scenes.some((scene) => scene.name === freeze.name)) {
 }
 
 document.documentElement.classList.add('js');
-wireIntro(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+wireIntro(
+  freeze !== null ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+);
 
 function trackOf(scene: Scene): HTMLElement | null {
   return document.querySelector<HTMLElement>(scene.track);
@@ -51,6 +54,14 @@ function runFrozen(held: { name: string; progress: number }) {
     video.pause();
     video.currentTime = 0;
   });
+  document
+    .querySelectorAll<HTMLVideoElement>('video[preload="none"][poster]')
+    .forEach((video) => {
+      const frame = video.parentElement;
+      if (frame === null) return;
+      frame.style.background = `#000 url("${video.poster}") center / contain no-repeat`;
+      video.style.visibility = 'hidden';
+    });
   const found = present();
   for (const { scene, root } of found) scene.prepare?.(root);
   for (const { scene, root } of found) {
