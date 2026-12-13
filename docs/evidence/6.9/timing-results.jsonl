@@ -1,0 +1,7 @@
+{"n":1,"countBefore":0,"success_after_click_ms":2675,"firstPollSeeingRise_vs_success_ms":-662,"lastPollBeforeRise_vs_success_ms":-1667,"pollsBeforeSuccessAlreadyRisen":1}
+{"n":2,"countBefore":1,"success_after_click_ms":2661,"firstPollSeeingRise_vs_success_ms":-659,"lastPollBeforeRise_vs_success_ms":-1660,"pollsBeforeSuccessAlreadyRisen":1}
+{"n":3,"countBefore":2,"success_after_click_ms":2816,"firstPollSeeingRise_vs_success_ms":-816,"lastPollBeforeRise_vs_success_ms":-1816,"pollsBeforeSuccessAlreadyRisen":1}
+{"n":4,"countBefore":3,"success_after_click_ms":2854,"firstPollSeeingRise_vs_success_ms":-851,"lastPollBeforeRise_vs_success_ms":-1853,"pollsBeforeSuccessAlreadyRisen":1}
+{"n":5,"countBefore":4,"success_after_click_ms":2838,"firstPollSeeingRise_vs_success_ms":-817,"lastPollBeforeRise_vs_success_ms":-1817,"pollsBeforeSuccessAlreadyRisen":1}
+{"n":6,"countBefore":5,"success_after_click_ms":2795,"firstPollSeeingRise_vs_success_ms":-791,"lastPollBeforeRise_vs_success_ms":-1793,"pollsBeforeSuccessAlreadyRisen":1}
+{"final":{"active":true,"count":6,"limit":10}}

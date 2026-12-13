@@ -1,0 +1,54 @@
+import { createRequire } from 'node:module';
+import http from 'node:http';
+import fs from 'node:fs';
+const require = createRequire('/Users/luisdeburnay/dev/workshop-wt/Salsa/package.json');
+export const { chromium } = require('playwright');
+const KEY = process.env.STRIPE_SECRET_KEY;
+if (!KEY) throw new Error('STRIPE_SECRET_KEY missing');
+export const SHOTS = process.env.SHOTS_DIR;
+export async function api(path) {
+  const r = await fetch('https://api.stripe.com' + path, { headers: { Authorization: 'Bearer ' + KEY } });
+  const j = await r.json();
+  if (!r.ok) throw new Error(`GET ${path.split('?')[0]} ${r.status} ${j.error?.message ?? ''}`.slice(0, 300));
+  return j;
+}
+export async function linkByLookup(key) {
+  const prices = await api(`/v1/prices?lookup_keys[]=${key}&limit=1`);
+  const priceId = prices.data[0].id;
+  const links = await api('/v1/payment_links?limit=100&active=true');
+  for (const l of links.data) {
+    const full = await api(`/v1/payment_links/${l.id}/line_items`);
+    if (full.data.some((li) => li.price.id === priceId)) return l;
+  }
+  throw new Error('no active link for ' + key);
+}
+export const state = async (id) => {
+  const l = await api('/v1/payment_links/' + id);
+  return { active: l.active, count: l.restrictions?.completed_sessions?.count, limit: l.restrictions?.completed_sessions?.limit };
+};
+export async function sessions(id) {
+  const s = await api(`/v1/checkout/sessions?payment_link=${id}&limit=20`);
+  return s.data.map((x) => ({ id: x.id, status: x.status, payment_status: x.payment_status, amount_total: x.amount_total, currency: x.currency, presented: x.currency_conversion ?? null, created: x.created }));
+}
+export function stubSite() {
+  const s = http.createServer((q, r) => { r.setHeader('content-type', 'text/html'); r.end('<h1>Thanks (stub success page)</h1>'); });
+  return new Promise((ok) => s.listen(4321, () => ok(s)));
+}
+export async function fillCard(page, card, email) {
+  await page.waitForSelector('input[name=cardNumber]', { timeout: 30000 });
+  await page.fill('input[name=email]', email);
+  await page.fill('input[name=cardNumber]', card);
+  await page.fill('input[name=cardExpiry]', '12 / 34');
+  await page.fill('input[name=cardCvc]', '123');
+  await page.fill('input[name=billingName]', 'Test Buyer');
+  const zip = page.locator('input[name=billingPostalCode]');
+  if (await zip.count()) await zip.fill('90210');
+}
+export const pay = (page) => page.locator('[data-testid="hosted-payment-submit-button"]').click();
+export const shot = (page, name) => page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+export const text = async (page) => {
+  const t = (await page.locator('body').innerText()).replace(/\s+/g, ' ').trim();
+  const m = t.match(/(This link can no longer[^.]*\.[^.]*\.|[^.]*declined[^.]*\.)/i);
+  return m ? 'BANNER: ' + m[0].trim() : t.slice(0, 200);
+};
+export const log = (o) => console.log(JSON.stringify(o));
