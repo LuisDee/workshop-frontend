@@ -13,8 +13,6 @@ export const repoRoot = path.resolve(here, '../..');
 export const tmpRoot = path.join(repoRoot, '.formal-tmp');
 
 /**
- * `model` is the one invariant TLC must report for the variant's cfg. `breaks`
- * lists the properties the patched real code must fail in the harness.
  * @typedef {{ id: string, file: string, find: string, replace: string, model: string, breaks: string[] }} Variant
  */
 

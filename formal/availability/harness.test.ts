@@ -269,7 +269,6 @@ const cents = (text: string): number[] =>
     Math.round(Number((m[1] ?? '0').replace(/,/g, '')) * 100),
   );
 
-/** What each text says a visitor pays at most when acting at `nowMs`. */
 function claims(
   builtAt: number,
   nowMs: number,

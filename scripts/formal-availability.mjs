@@ -26,10 +26,6 @@ const INVARIANT = {
   S3: 'S3_PriceNotLower',
 };
 
-/**
- * One cfg per open finding: the rule it breaks in the model and the harness
- * test that must still pass because the real code still has the fault.
- */
 const FINDINGS = [
   { id: 'F1', cfg: 'f1-description', model: 'S3', test: 'F1 reproduces' },
   { id: 'F2a', cfg: 'f2a-capacity-raise', model: 'S1', test: 'F2a reproduces' },
