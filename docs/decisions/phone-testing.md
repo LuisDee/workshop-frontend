@@ -48,7 +48,7 @@ Instagram at 658 is within 1 px of Playwright's `iPhone 15` height of 659. So th
 - `npm run check:checks` seeds four typed phone sizes, one each in `tests/e2e`, `scripts`, `lab/src` and a new project in `playwright.config.ts`, and requires lint to fail on each.
 - The lint rule reads literal numbers only. It does not follow a size held in a variable, such as `const width = 390`. A reviewer catches that form.
 - `toBeFullyVisible` in `tests/e2e/fixtures.ts` passes when the element is entirely inside the page area and `document.elementFromPoint` at nine points (the corners, the edge midpoints and the centre) finds the element, a child or a parent. It fails with the name of the covering element. `tests/e2e/visible-at-load.spec.ts` applies it to the title and the buy link on every project.
-- `npm run check:checks` also seeds a fixed bar over the link and requires `test:e2e` to fail. Run by hand, the seeded bar failed all 16 `visible-at-load` tests, which is both tests on each of the 8 projects.
+- `npm run check:checks` also seeds a fixed bar over the link and requires `test:e2e` to fail. Run by hand, the seeded bar failed the 16 title and buy link tests, which is both on each of the 8 projects.
 - `tests/unit/phone-matrix.test.ts` loads `playwright.config.ts` and requires the e2e projects to be exactly the eight pinned names. `check:checks` removes `iPhone 17e` from `scripts/phones.mjs` and requires that test to fail.
 - `tests/e2e/engine.spec.ts` reads `navigator.vendor` from the running page in every project: Apple for the iPhones, Google for Galaxy and `offline-desktop`. It does not use the user agent, because the device descriptor sets the iPhone user agent even when the project runs Chromium. `check:checks` switches the iPhone projects to Chromium and requires the `phone-iphone-17` run to fail.
 - Sideways overflow: with `isMobile`, Chromium grows the layout viewport to fit wide content, so `window.innerWidth` becomes the content width (measured 632 on `phone-galaxy-s24` with a 600 px title, against 360 configured) and `toBeFullyVisible` passes. WebKit keeps the viewport, so it failed on the iPhones. `visible-at-load` now compares `scrollWidth` and the right edge of the title and the buy link with the width the project configures, in every engine. `check:checks` applies the rule `@media (max-width: 500px) { main > h1 { min-width: 600px } }` and requires the `phone-galaxy-s24` run to fail.
@@ -62,7 +62,7 @@ Measured on the author's laptop, 2026-12-12, and each run includes `npm run buil
 | Run | Wall time |
 |---|---|
 | One phone project, `phone-iphone-17e` | 9.7 s |
-| `npm run test:e2e`, every project, 129 tests | 68 s |
+| `npm run test:e2e`, every project, 145 tests | 36 s (an earlier run on the same laptop took 68 s) |
 
 Measured in CI, the `test` gate, which includes `npm ci`, the browser install and the unit tests: 2 min 21 s on `main` before this change and 3 min 44 s on the pull request. The matrix adds about 83 s.
 
