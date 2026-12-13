@@ -1,0 +1,23 @@
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+stripe:sync apply  env=development  account=acct_1UlmcvDGJ9tJxXeB
+
+workshop beginner-heels-workshop
+  no changes
+  buy link: https://buy.stripe.com/test_fZu8wP9Hre67cBPdKa6c004?prefilled_promo_code=EARLY20270123
+
+workshop exp-611-redeem-timing
+  + product  workshop-exp-611-redeem-timing  "Experiment 6.11 redeem timing"
+  + price  USD 65.00  lookup_key=exp-611-redeem-timing
+  + coupon  exp-611-redeem-timing-early-1500-1797122973  USD 15.00 off  redeem_by=1797122973
+  - promo code  EARLY20270123  promo_1Um0WxDGJ9tJxXeBDNWF7ynQ  deactivate
+  + promo code  EARLY20270123  coupon=exp-611-redeem-timing-early-1500-1797122973  expires_at=1797122973
+  + link  limit=50  redirect=http://localhost:4321/thanks/?session_id={CHECKOUT_SESSION_ID}
+  applied createProduct workshop-exp-611-redeem-timing
+  applied createPrice price_1Um0v2DGJ9tJxXeB7aWgbKwl
+  applied createCoupon exp-611-redeem-timing-early-1500-1797122973
+  applied deactivatePromo promo_1Um0WxDGJ9tJxXeBDNWF7ynQ
+  applied createPromo promo_1Um0v2DGJ9tJxXeBJW3k1Uxq
+  applied createLink plink_1Um0v3DGJ9tJxXeBndpzKOLo
+  buy link: https://buy.stripe.com/test_aFadR9dXH1jlatHfSi6c005?prefilled_promo_code=EARLY20270123
+
+write calls: 6

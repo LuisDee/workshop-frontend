@@ -1,0 +1,11 @@
+# run A objects, GET after the archive calls (active state)
+plink_1Um0v3DGJ9tJxXeBndpzKOLo active False
+promo_1Um0v2DGJ9tJxXeBJW3k1Uxq active False
+price_1Um0v2DGJ9tJxXeB7aWgbKwl active False
+workshop-exp-611-redeem-timing active False
+# run B objects
+plink_1Um1GfDGJ9tJxXeBr2n9xMOY active False
+promo_1Um1GoDGJ9tJxXeBlUGuUmPl active False
+promo_1Um1GeDGJ9tJxXeBmZ7rtWAQ active False
+price_1Um1GeDGJ9tJxXeBZEWPLCL3 active False
+workshop-exp-611-b active False

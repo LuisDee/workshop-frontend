@@ -1,0 +1,3 @@
+# GET /v1/checkout/sessions/{id}, read after the runs. run A = exp3, run B = exp4 and exp2
+{'id': 'cs_test_b025uKBC9LSJ9P7gMORFaPYQaaNOKhIDTzxGaErkgyhtybGXyZdUHUZw6I', 'status': 'open', 'payment_status': 'unpaid', 'amount_subtotal': 6500, 'amount_total': 6500, 'total_details': {'amount_discount': 0, 'amount_shipping': 0, 'amount_tax': 0}, 'payment_intent': None, 'payment_link': 'plink_1Um0v3DGJ9tJxXeBndpzKOLo'}
+{'id': 'cs_test_b0XPbtclzOpfehvLnD9uEt383gOQGtKn1d0qW5GTu6Uy0NMdiNdHuFbsRd', 'status': 'complete', 'payment_status': 'paid', 'amount_subtotal': 6500, 'amount_total': 6500, 'total_details': {'amount_discount': 0, 'amount_shipping': 0, 'amount_tax': 0}, 'payment_intent': 'pi_3Um1LODGJ9tJxXeB0kpfR9IF', 'payment_link': 'plink_1Um1GfDGJ9tJxXeBr2n9xMOY'}

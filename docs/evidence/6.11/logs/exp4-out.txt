@@ -1,0 +1,8 @@
+LOAD_TEXT Steph Smith Workshop Page sandbox | Sandbox | Pay Steph Smith Workshop Page sandbox | Choose currency | £40.25 | $50.00 | 1 USD = 0.8050 GBP | Experiment 6.11 b | £52.33 | Subtotal | £52.33 | TIMED611 | -£12.08 | $15.00 off | Total due | £40.25 | OR 
+CLICK1 2026-12-13T01:12:43.264Z
+AFTER1_URL https://buy.stripe.com/c/pay/cs_test_b0XPbtclzOpfehvLnD9uEt383gOQGtKn1d0qW5GTu6Uy0NMdiNdHu
+AFTER1_TEXT Steph Smith Workshop Page sandbox | Sandbox | Pay Steph Smith Workshop Page sandbox | Choose currency | £52.32 | $65.00 | 1 USD = 0.8049 GBP | Experiment 6.11 b | £52.32 | Subtotal | £52.32 | Apply | Total due | £52.32 | OR 
+CLICK2 2026-12-13T01:12:53.425Z
+AFTER2_URL http://localhost:4321/thanks/?session_id=cs_test_b0XPbtclzOpfehvLnD9uEt383gOQGtKn1d0qW5GTu
+AFTER2_TEXT 
+SESSION cs_test_b0XPbtclzOpfehvLnD9uEt383gOQGtKn1d0qW5GTu6Uy0NMdiNdHuFbsRd

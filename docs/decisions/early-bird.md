@@ -24,12 +24,11 @@ The buy link stays a plain `<a href>`. Docs read on 2026-12-12. Nothing was crea
   An expired code stays inactive. https://docs.stripe.com/payments/checkout/discounts
 - **Confirmed.** Payment Links make guest customers, so leave `first_time_transaction` off.
   https://docs.stripe.com/payment-links/promotions
-- **Unconfirmed.** What the buyer sees: whether the prefilled field shows the code, the 15.00 line and a 50.00 total
-  before payment. Experiment: sandbox link plus code, open the URL, screenshot, repeat with `redeem_by` in the past.
-- **Unconfirmed.** What an expired prefilled code shows, and whether the buyer can still pay 65.00. Same experiment.
-- **Unconfirmed.** Whether `redeem_by` is checked when the buyer pays or only when the page loads. The docs say
-  "applied", not when. Experiment: coupon with `redeem_by` 3 minutes ahead, load the page, wait, pay, read the
-  session's `amount_total`. Also settles the open-session case and whether the boundary second is inclusive.
+- **Confirmed by experiment (task 6.11, section 6).** The prefilled code shows as a line with `$15.00 off` and the
+  total is 50.00. After the code is expired or deactivated, the checkout still opens at 65.00, shows an error under the
+  code field, and the buyer can pay 65.00.
+- **Confirmed by experiment.** Stripe checks the coupon deadline and the promotion code's `expires_at` when the buyer
+  presses pay, not when the page loads. After the deadline the first press removes the discount and pays nothing.
 
 ## 2. Candidate B: two prices, two links
 
@@ -53,7 +52,7 @@ The buy link stays a plain `<a href>`. Docs read on 2026-12-12. Nothing was crea
 |---|---|---|
 | New buyers after the deadline | Coupon is invalid, code inactive (confirmed, section 1) | Show 65.00 |
 | The cap | One link, one limit, any price (confirmed, `docs/decisions/stripe.md` 1) | Unchanged |
-| Buyer with an open session | Unconfirmed, see section 1 | Say the checkout shows the final price |
+| Buyer with an open session | Re-priced to 65.00 when they press pay, nothing charged, a second press pays 65.00 (section 6) | Say the checkout shows the final price |
 
 - **Time zone.** The deadline is one instant. The content file holds it with a zone name, like `start`, and the sync
   script turns it into Unix seconds for `redeem_by` and `expires_at`. The page formats it in the venue zone with the
@@ -64,15 +63,71 @@ The buy link stays a plain `<a href>`. Docs read on 2026-12-12. Nothing was crea
   scheduled build at the deadline refreshes the static page. The checkout never depends on either.
 - **Around the deadline.** A device clock can differ from Stripe's. In the last hour show the exact deadline and zone.
   The checkout page is the price of record. Never claim a price it does not show.
-- **Getting the early price late.** A buyer who types the code after the deadline is refused by Stripe (section 1,
-  unconfirmed for the exact message). A buyer with a session open may still pay 50.00 after the deadline if Stripe
-  checks only at page load. That costs 15.00 per such buyer. Accept it. A changed device clock does nothing.
+- **Getting the early price late.** A buyer who types the code after the deadline is refused with "This code has
+  expired." (section 6). A buyer with a session open before the deadline cannot pay 50.00 after it. Stripe re-prices
+  at the press of pay, so the early price is never paid late and no 15.00 is lost. The page must not promise 50.00
+  to a buyer who is still deciding at the deadline. A changed device clock does nothing.
 
 ## 5. Restricted keys
 
 - **Inferred** from https://docs.stripe.com/keys/restricted-api-keys: the sync script gains Write on Coupons and
   Promotion Codes, the drift check gains Read on both. The availability endpoint and the 6.8 key gain nothing.
 - **Unconfirmed.** The Dashboard labels, and whether one resource covers both. Task 6.3 records each 403 in the sandbox.
+
+## 6. Sandbox experiment, task 6.11 (2026-12-13)
+
+Account `acct_1UlmcvDGJ9tJxXeB`, sandbox key, hosted Checkout driven by Playwright (Chromium, 1000 px wide,
+`docs/evidence/6.11/logs/drive-checkout.mjs.txt`). Text below is read from the page. Screenshots are in
+`docs/evidence/6.11/`, `exp<N>-load.png` and `exp<N>-after-click<M>.png`. Cards: `4242424242424242`, expiry `12 / 30`, CVC `123`.
+Objects came from `npm run stripe:sync -- --apply` on two throwaway workshop files (not committed): `exp-611-redeem-timing`
+(run A, deadline 4 minutes ahead) and `exp-611-b` (run B, deadline 2026-12-31, start 2027-01-30). Outputs:
+`logs/apply-exp-a.txt`, `logs/apply-exp-b.txt`.
+
+| # | Question | Result |
+|---|---|---|
+| 1 | Prefilled valid code, load | Line item 65.00, Subtotal, the code row `TIMED611`, `-$15.00 off`, Total due 50.00 USD. The code is entered in the field. Screenshot `exp4-load.png` |
+| 2a | Prefilled expired code, fresh load | Subtotal 65.00, a code field with **Apply** and the message "This code has expired.", Total due 65.00. One press of pay completed, `amount_total` 6500, `amount_discount` 0. `exp2-expired-*` |
+| 2b | Prefilled deactivated code, fresh load | Same page with "This code is invalid." One press of pay completed, `amount_total` 6500. `exp2-deactivated-*` |
+| 3 | Is `redeem_by` checked at load or at pay? | At pay. Run A: coupon `redeem_by` and code `expires_at` both 1797122973 (00:49:33Z). Page loaded 00:46:31Z with 50.00. Pay pressed 00:50:06Z. The discount vanished, the page showed 65.00, session `cs_test_b025uK...` stayed `open`, `unpaid`, `amount_total` 6500, `amount_discount` 0. Nothing was charged. `exp3-*`, `logs/exp3-out.txt`, `logs/sessions-exp3-exp4.txt` |
+| 4 | Is the code's `expires_at` checked at load or at pay? | At pay. Run B: coupon `redeem_by` 1798790399, code `TIMED611` `expires_at` 1797124330 (01:12:10Z). Loaded with 50.00. Pay pressed 01:12:43Z: the page changed to 65.00 and did not pay. A second press at 01:12:53Z paid: session `cs_test_b0XPbt...` `complete`, `paid`, `amount_total` 6500, `amount_discount` 0, `pi_3Um1LODGJ9tJxXeB0kpfR9IF`. After the second press Stripe redirected to the link's `after_completion` URL, `localhost:4321/thanks/`. `exp4-*`, `logs/exp4-out.txt`, `logs/sessions-exp3-exp4.txt` |
+
+- **Not isolated.** In run A the coupon and the code expired at the same second, so run A alone does not say which
+  one Stripe checks. Run B shows the code's own `expires_at` is checked at pay. A code cannot outlive its coupon, so
+  the code's `expires_at` is always the earlier or equal bound, and the sync script sets them equal. A coupon
+  `redeem_by` earlier than a code with no `expires_at` was not tried. Whether the boundary second is inclusive was
+  not tried. Both pay presses came 33 seconds after expiry, so the boundary itself was not tested.
+- **Currency display.** The checkout opened with a currency switch (GBP default, USD second) from the runner's IP.
+  The USD price is the price of record. The page must say "USD" next to every price, and the owner decides whether
+  to turn that switch off. The sync script does not set it.
+
+**What the page must do**
+1. Never promise 50.00 to a buyer who has not paid by the deadline. Show the deadline instant with its zone, and say
+   the checkout shows the final price. A buyer who presses pay late sees 65.00 and must press again.
+2. Keep the buy link a plain `<a href>` with `prefilled_promo_code`. After the deadline the same link still reaches a
+   working checkout at 65.00, with "This code has expired." under the field. Drop the prefilled code from the link
+   after the deadline in the refreshed static build so the buyer does not see the message.
+3. Show "USD" with every price.
+
+**What the sync script must do**
+1. Set the code's `expires_at` equal to the coupon's `redeem_by` (it does).
+2. Make the promotion code text unique per workshop. It is built from the start date only, so two workshops that
+   start the same day get the same code, and the second run deactivated the first workshop's active code (seen in
+   run A, repaired by one `stripe:sync --apply`). Derive the code from the lookup key as well. This is a defect in
+   task 6.3 and needs its own task.
+3. Archive the product, price, link, coupon and codes of a workshop whose file is removed. It does not today, so the
+   throwaway objects were archived by hand.
+
+**Calls made outside the sync script (gaps, all in the sandbox)**
+- Create `TIMED611`: `POST /v1/promotion_codes` with `promotion[type]=coupon`, `promotion[coupon]=exp-611-b-early-1500-1798790399`,
+  `code=TIMED611`, `expires_at=1797124330` gave `promo_1Um1GoDGJ9tJxXeBlUGuUmPl` (`logs/timed-promo.txt`). The script sets
+  `expires_at` equal to `redeem_by`, so it cannot make this.
+- Deactivate for experiment 2b: `POST /v1/promotion_codes/promo_1Um1GeDGJ9tJxXeBmZ7rtWAQ` with `active=false`
+  (`logs/deactivate-call.txt`).
+- Archive at the end, each `POST` with `active=false`: link `plink_1Um0v3DGJ9tJxXeBndpzKOLo`, code `promo_1Um0v2DGJ9tJxXeBJW3k1Uxq`,
+  price `price_1Um0v2DGJ9tJxXeB7aWgbKwl`, product `workshop-exp-611-redeem-timing` (run A); link `plink_1Um1GfDGJ9tJxXeBr2n9xMOY`,
+  code `promo_1Um1GoDGJ9tJxXeBlUGuUmPl`, price `price_1Um1GeDGJ9tJxXeBZEWPLCL3`, product `workshop-exp-611-b` (run B)
+  (`logs/archive-calls.txt` holds the run B call output. The run A call output was not saved, so `logs/archive-state-after.txt` reads every object back and shows `active False`). The two coupons stay. They are inert without an active code, and the drift check (6.4) must not count them.
+- Final state: `npm run stripe:sync` plans "no changes" and 0 write calls.
 
 ## Changes to PLAN.md
 
@@ -86,5 +141,6 @@ The buy link stays a plain `<a href>`. Docs read on 2026-12-12. Nothing was crea
    link with `prefilled_promo_code`. Idempotent by the code. Add Coupons and Promotion Codes Write to its keys.
 4. **6.4.** Also compares `allow_promotion_codes`, the coupon amount, currency and `redeem_by`, and the promotion
    code, its `active` state and `expires_at`, against the file and `now`. Add Coupons and Promotion Codes Read.
-5. **New task 6.11.** Sandbox experiment for the three unconfirmed items in section 1. Needs: 6.3. Done when: each
-   result is recorded in this file with a screenshot under `evidence/`.
+5. **Task 6.11.** Done, see section 6.
+6. **New task, from section 6.** Make the promotion code text unique per workshop, and archive the objects of a removed
+   workshop. Needs: 6.3.
