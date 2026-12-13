@@ -491,6 +491,11 @@ async function seed(dir, file, content) {
   await writeFile(target, content);
 }
 
+const LINT_COMMAND = 'eslint --max-warnings 0 .';
+
+/** @type {(text: string) => { scripts: Record<string, string | undefined> }} */
+const parsePackage = JSON.parse;
+
 /** @typedef {{ filePath: string; messages: { ruleId: string | null; message: string }[] }[]} EslintReport */
 
 /** @type {(text: string) => EslintReport} */
@@ -509,6 +514,10 @@ function ruleOf({ ruleId, message }) {
  * @param {{ name: string; file: string; rules: string[] }[]} faults
  */
 async function lintRows(dir, faults) {
+  const pkg = parsePackage(
+    await readFile(path.join(dir, 'package.json'), 'utf8'),
+  );
+  const runsEslint = (pkg.scripts.lint ?? '').includes(LINT_COMMAND);
   const result = await exec(
     'npx',
     [
@@ -537,11 +546,11 @@ async function lintRows(dir, faults) {
   return faults.map((fault) => {
     const names = [...(fired.get(fault.file) ?? [])].sort();
     const expected = [...fault.rules].sort();
-    const ok = names.join(',') === expected.join(',');
+    const ok = runsEslint && names.join(',') === expected.join(',');
     return {
       name: fault.name,
       ok,
-      text: `eslint fired ${names.join(', ') || 'nothing'}${ok ? '' : `, expected ${expected.join(', ')}`}`,
+      text: `eslint fired ${names.join(', ') || 'nothing'}${ok ? '' : `, expected ${expected.join(', ')}`}${runsEslint ? '' : `, but npm run lint no longer runs ${LINT_COMMAND}`}`,
     };
   });
 }
