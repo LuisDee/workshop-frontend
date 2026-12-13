@@ -1,30 +1,32 @@
-# Feature: offline checkout
+# Offline checkout
 
-Source: `src/payments/fake-checkout/`. Routes: `/offline/checkout/<slug>` and `/offline/checkout-control`. Only built when `OFFLINE=true`.
+The fake Payment Link checkout a buyer reaches from the buy link when the page is built with `OFFLINE=true`. Source: `src/payments/fake-checkout/`. Routes: `/offline/checkout/<slug>` and `/offline/checkout-control`. An OFFLINE=false build contains none of it.
 
-## What it shows
+## Sub-features
 
-- One `h1`: the workshop title (pay and declined), `Sold out` or `Session expired`.
-- `main[data-screen]` is `pay`, `declined`, `sold-out` or `expired`.
-- Pay and declined: `[data-testid=amount]` and `[data-testid=tier]`, a form with one `Pay <amount>` button.
-- Declined adds `[role=alert]` with the declined message.
-- A `Back` link, `[data-testid=back]`, to the same-origin Referer or `/`.
-- The path comes from the cookie `offline_checkout_path`: `success` (default), `decline`, `expired`. Any other value gives 400.
-- `GET /offline/checkout-control` returns `{places, sessions, charges, now}`. `POST` takes `{action:'reset'}`, `{action:'sell',places}` or `{action:'setNow',epoch}`.
+- `checkout-pay` `main[data-screen=pay]` has one `h1` with the workshop title, `[data-testid=amount]`, `[data-testid=tier]` and a `Pay <amount>` button. Paying redirects to the link's redirect URL with the session id.
+- `checkout-declined` `data-screen=declined` adds `[role=alert]` with the declined message and keeps the form.
+- `checkout-expired` `data-screen=expired` has the `h1` `Session expired` and no button.
+- `checkout-sold-out` `data-screen=sold-out` has the link's inactive message `<title> is sold out.` and no button.
+- `checkout-back` `[data-testid=back]` goes to the same-origin Referer or `/`.
+- `checkout-control` `GET /offline/checkout-control` returns `{places, sessions, charges, now}`. `POST` takes `{action:'reset'}`, `{action:'sell',places}` or `{action:'setNow',epoch}`.
 
-## Selectors
+## How to get to it (user POV)
 
-- `main[data-screen]`
-- `[data-testid=amount]`, `[data-testid=tier]`, `[data-testid=back]`
-- `button` named `Pay ...`
+- A visitor presses the buy link on `/` in an offline build. The cookie `offline_checkout_path` picks `success` (default), `decline` or `expired`. Any other value gives 400.
 
-## Check
+## Driving it with Playwright
 
-- Success: Pay goes to the link's redirect URL with the session id, and the control shows one charge.
-- Decline: the declined screen shows, the control shows no charge and the link count is 0.
-- Cancel: browser back and the Back link both return to `/`, with no charge.
-- Expired: the expired screen shows and there is no button.
-- Sold out: sell `capacity - 1` through the control, pay once, then the next payer sees `<title> is sold out.`.
-- Early price: set the clock before the deadline, load the page, set it after, pay: the control shows the standard amount.
-- No console errors, no request to any origin other than the preview server.
-- Evidence under `evidence/6.2/`: `drive.json` and one screenshot per screen.
+Preconditions:
+
+- A preview is running from `SKILL.md`, Launch, built with `OFFLINE=true`.
+
+- **Spec.** Run `npx playwright test tests/e2e/offline-checkout.spec.ts --project=offline-desktop --project=phone-iphone-17 --workers=2`. Exit 0.
+- **Journey.** Success, decline, cancel, expired, sold out (sell `capacity - 1`, pay once, the next payer sees the sold out message) and the early price (set the clock before and after the deadline). Evidence under `evidence/6.2/`: `drive.json` and one screenshot per screen.
+
+Evidence: `evidence/6.2/drive.json`.
+
+## Gotchas
+
+- Wait for the redirect before reading the control state.
+- Never Read a full-size screenshot. Ask a subagent to describe a copy scaled to 1000 px.

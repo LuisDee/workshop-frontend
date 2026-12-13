@@ -68,6 +68,15 @@ const redirectPrefix = (baseURL: string | undefined) =>
     '',
   );
 
+test('a browser navigation to the checkout shows the checkout, not the 404 page', async ({
+  page,
+}) => {
+  const response = await page.goto(checkoutPath);
+  expect(response?.status()).toBe(200);
+  await expect(page.getByRole('main')).toHaveAttribute('data-screen', 'pay');
+  await expect(page.getByText('Page not found')).toHaveCount(0);
+});
+
 test('success: paying lands on the redirect URL the Payment Link is made with', async ({
   page,
   baseURL,
