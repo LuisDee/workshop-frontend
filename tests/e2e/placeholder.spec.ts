@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { Temporal } from 'temporal-polyfill';
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from './fixtures';
 
@@ -8,6 +9,7 @@ interface WorkshopFile {
   end: { at: string; zone: string };
   price: number;
   currency: string;
+  earlyBird?: { price: number; deadline: { at: string; zone: string } };
 }
 
 const file = JSON.parse(
@@ -68,6 +70,13 @@ function money(minorUnits: number, currency: string) {
   return `${symbols[currency] ?? ''}${whole}.${cents}`;
 }
 
+const earlyBirdOpen =
+  file.earlyBird !== undefined &&
+  Date.now() <=
+    Temporal.PlainDateTime.from(file.earlyBird.deadline.at).toZonedDateTime(
+      file.earlyBird.deadline.zone,
+    ).epochMilliseconds;
+
 test('the page shows the workshop facts from the content file', async ({
   page,
 }) => {
@@ -83,6 +92,9 @@ test('the page shows the workshop facts from the content file', async ({
   expect(text).toContain(clockDigits(file.end.at));
   expect(text).toContain(
     `${money(file.price, file.currency)} ${file.currency}`,
+  );
+  await expect(page.getByTestId('workshop-early-bird')).toHaveCount(
+    earlyBirdOpen ? 1 : 0,
   );
 });
 

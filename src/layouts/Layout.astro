@@ -27,6 +27,7 @@ const canonical = new URL(Astro.url.pathname, site.data.url).href;
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="theme-color" content={site.data.themeColor} />
     {robots === 'noindex' && <meta name="robots" content="noindex" />}
+    <slot name="head" />
     <style is:global>
       body {
         margin: 0;

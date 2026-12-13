@@ -1,13 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
-import { z } from 'astro/zod';
 import { PINNED_ACCOUNTS, checkEnvironment, scrubKeys } from '../env/guard';
 import { parseEnvironment } from '../env/parse';
-import {
-  assertUniqueSlugs,
-  workshopSchema,
-  type Workshop,
-} from '../lib/content-schema';
+import { loadWorkshops } from '../lib/workshop-files';
 import { apply, observe } from './apply';
 import { buyUrl, desiredFrom } from './desired';
 import { driftOf } from './drift';
@@ -53,23 +46,6 @@ function parseFlags(argv: readonly string[]): Flags {
     throw new Error('--check and --apply cannot be used together');
   }
   return { apply: applyFlag, check, live, siteUrl };
-}
-
-export function loadWorkshops(dir: string): Workshop[] {
-  const workshops = readdirSync(dir)
-    .filter((name) => name.endsWith('.json'))
-    .sort()
-    .map((name) => {
-      const parsed = workshopSchema.safeParse(
-        JSON.parse(readFileSync(path.join(dir, name), 'utf8')),
-      );
-      if (!parsed.success) {
-        throw new Error(`${name}: ${z.prettifyError(parsed.error)}`);
-      }
-      return parsed.data;
-    });
-  assertUniqueSlugs(workshops);
-  return workshops;
 }
 
 export interface Outcome {

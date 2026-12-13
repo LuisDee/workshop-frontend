@@ -1,12 +1,14 @@
 ---
-import { getCollection } from 'astro:content';
+import { SOURCE_DATE_EPOCH } from 'astro:env/server';
+import { getCollection, getEntry } from 'astro:content';
 import Contact from '../components/Contact.astro';
+import WorkshopBlock from '../components/WorkshopBlock.astro';
 import Layout from '../layouts/Layout.astro';
 import { assertUniqueSlugs } from '../lib/content-schema';
-import WorkshopBlock from '../components/WorkshopBlock.astro';
 import { unknownPlaces } from '../lib/availability';
+import { buildClock } from '../lib/clock';
+import { eventJsonLd, headTags, serializeJsonLd } from '../lib/seo';
 import { workshopBlockView } from '../lib/workshop-block';
-import { workshopWhen } from '../lib/workshop-when';
 import { booking, payments } from '../ports';
 
 const entries = await getCollection('workshops');
@@ -18,19 +20,39 @@ if (!workshop) {
   throw new Error('src/content/workshops has no workshop file');
 }
 
-const where = workshopWhen(workshop);
-const description = `${workshop.title}: ${where.date}, ${where.place}. Buy your ticket online.`;
-const view = workshopBlockView(workshop, unknownPlaces, new Date());
+const siteEntry = await getEntry('site', 'site');
+if (!siteEntry || !Astro.site) {
+  throw new Error('site.json or the site url in astro.config.mjs is missing');
+}
+const seo = {
+  workshop,
+  site: siteEntry.data,
+  siteUrl: Astro.site,
+  now: buildClock(SOURCE_DATE_EPOCH, new Date()),
+};
+const head = headTags(seo);
+const view = workshopBlockView(workshop, unknownPlaces, seo.now);
 ---
 
 <Layout
-  title={workshop.title}
-  description={description}
+  title={head.title}
+  description={head.description}
   htmlAttrs={{
     'data-payments': payments.describe().mode,
     'data-booking': booking.describe().mode,
   }}
 >
+  <Fragment slot="head">
+    {head.meta
+      .filter((tag) => tag.name !== 'description')
+      .map((tag) => (
+        <meta {...tag} />
+      ))}
+    <script
+      type="application/ld+json"
+      set:html={serializeJsonLd(eventJsonLd(seo))}
+    />
+  </Fragment>
   <style>
     .sample {
       height: 300svh;

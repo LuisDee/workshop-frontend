@@ -1,12 +1,23 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'astro/config';
+import sitemap from '@astrojs/sitemap';
 import cloudflare from '@astrojs/cloudflare';
 import { cacheCloudflare } from '@astrojs/cloudflare/cache';
 import { schema } from './src/env/schema.ts';
 import { environmentGuard } from './src/env/integration.ts';
 import { fakeCheckout } from './src/payments/fake-checkout/integration.ts';
 import { offlineWorkshopBlock } from './src/offline/workshop-block/integration.ts';
+import { shareImage } from './src/seo/integration.ts';
+import { siteSchema } from './src/lib/content-schema.ts';
+
+const { url } = siteSchema.parse(
+  JSON.parse(
+    readFileSync(new URL('./src/content/site.json', import.meta.url), 'utf8'),
+  ),
+);
 
 export default defineConfig({
+  site: url,
   adapter: cloudflare({ inspectorPort: false }),
   prerenderConflictBehavior: 'error',
   cache: { provider: cacheCloudflare() },
@@ -22,6 +33,12 @@ export default defineConfig({
       ],
     },
   },
-  integrations: [environmentGuard(), fakeCheckout(), offlineWorkshopBlock()],
+  integrations: [
+    environmentGuard(),
+    fakeCheckout(),
+    sitemap(),
+    shareImage(),
+    offlineWorkshopBlock(),
+  ],
   env: { schema, validateSecrets: true },
 });

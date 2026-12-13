@@ -3,7 +3,7 @@ import type { APIResponse, BrowserContext, Page } from '@playwright/test';
 import { formatPrice } from '../../src/lib/price';
 import { IPHONES, slugOf } from '../../scripts/phones.mjs';
 import { desiredFrom } from '../../src/stripe/desired';
-import { loadWorkshops } from '../../src/stripe/cli';
+import { loadWorkshops } from '../../src/lib/workshop-files';
 import { test, expect } from './fixtures';
 
 const RUNS_ON = ['offline-desktop', `phone-${slugOf('iPhone 17')}`];
