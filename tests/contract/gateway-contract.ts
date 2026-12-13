@@ -134,16 +134,35 @@ export function gatewayContract(label: string, make: () => ContractRun) {
         expect(await g().getProduct(names.product)).toEqual({
           id: names.product,
           name: 'contract-test one',
+          active: true,
         });
       });
 
       it('reads an updated name back', async () => {
         const names = await product();
-        await g().updateProduct(names.product, { name: 'contract-test two' });
+        await g().updateProduct(names.product, {
+          name: 'contract-test two',
+          active: true,
+        });
         expect(await g().getProduct(names.product)).toEqual({
           id: names.product,
           name: 'contract-test two',
+          active: true,
         });
+      });
+
+      it('reads a product as inactive after it is archived, and active again after it is restored', async () => {
+        const names = await product();
+        await g().updateProduct(names.product, {
+          name: 'contract-test',
+          active: false,
+        });
+        expect((await g().getProduct(names.product))?.active).toBe(false);
+        await g().updateProduct(names.product, {
+          name: 'contract-test',
+          active: true,
+        });
+        expect((await g().getProduct(names.product))?.active).toBe(true);
       });
 
       it('refuses a second product with the same id and keeps the first', async () => {
@@ -159,6 +178,7 @@ export function gatewayContract(label: string, make: () => ContractRun) {
         expect(await g().getProduct(names.product)).toEqual({
           id: names.product,
           name: 'contract-test',
+          active: true,
         });
       });
     });

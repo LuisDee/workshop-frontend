@@ -33,13 +33,19 @@ def assignment(pane):
 
 
 def project_dir(worktree):
-    return os.path.expanduser("~/.claude/projects/" + re.sub(r"[^A-Za-z0-9]", "-", worktree))
+    base = os.environ.get("FLEET_PROJECTS") or os.path.expanduser("~/.claude/projects")
+    return os.path.join(base, re.sub(r"[^A-Za-z0-9]", "-", worktree))
+
+
+def transcripts(where, recursive):
+    if os.path.isfile(where):
+        return [where]
+    return glob.glob(os.path.join(where, "**", "*.jsonl") if recursive else os.path.join(where, "*.jsonl"), recursive=recursive)
 
 
 def calls(project, since):
-    """Every tool call under a project folder since a time, oldest first: (time, is_subagent, name, input)."""
     out, tokens, peak = [], 0, 0
-    for path in glob.glob(os.path.join(project, "**", "*.jsonl"), recursive=True):
+    for path in transcripts(project, True):
         sub = "/subagents/" in path
         for line in open(path, errors="replace"):
             try:
@@ -238,7 +244,7 @@ def gate():
 def waste(project, since):
     """Where a pane's own session spends tokens since a time, and what looks wasteful. Helpers are not counted."""
     read, images, biggest, opened, names = 0, 0, (0, ""), {}, {}
-    for path in glob.glob(os.path.join(project, "*.jsonl")):
+    for path in transcripts(project, False):
         for line in open(path, errors="replace"):
             try:
                 d = json.loads(line)
@@ -275,7 +281,18 @@ def waste(project, since):
     return read, images, flags
 
 
-IMAGES, RESULT, PEAK = 6, 60_000, 250_000  # above these a pane's context is being spent on bulk (seen 2026-12-13: 16 MB of screenshots, peak 335k)
+IMAGES, RESULT, PEAK = 6, 60_000, 250_000
+
+
+def pane_stats(name, worktree, job):
+    project = project_dir(worktree)
+    found, tokens, peak = calls(project, job["since"])
+    ev = evidence(found, job["playbook"], job["waive"].split(","), has_verify(worktree), tasklist(name, job["since"]))
+    read, images, flags = waste(project, job["since"])
+    if peak > PEAK:
+        flags.insert(0, f"context peak {peak // 1000}k (limit {PEAK // 1000}k): the task is too big for one session, split it or clear")
+    return dict(task=job["task"], playbook=job["playbook"], since=job["since"], calls=len(found), tokens=tokens, peak=peak,
+                ev=ev, read=read, images=images, flags=flags)
 
 
 def report(only=None):
@@ -286,16 +303,13 @@ def report(only=None):
         if not job:
             print(f"{name}: no assignment")
             continue
-        found, tokens, peak = calls(project_dir(worktree), job["since"])
-        ev = evidence(found, job["playbook"], job["waive"].split(","), has_verify(worktree), tasklist(name, job["since"]))
+        st = pane_stats(name, worktree, job)
+        ev = st["ev"]
         kinds = {k: ev["agents"].count(k) for k in dict.fromkeys(ev["agents"])}
-        print(f"{name} task {job['task']} ({job['playbook']}) since {job['since']}: {len(found)} calls, {tokens // 1000}k out, context peak {peak // 1000}k")
+        print(f"{name} task {st['task']} ({st['playbook']}) since {st['since']}: {st['calls']} calls, {st['tokens'] // 1000}k out, context peak {st['peak'] // 1000}k")
         print(f"  playbooks read in full: {', '.join(ev['books']) or 'none'} | task list: {ev['tasks']} | agents: {kinds or 'none'} | seat runs: {ev['seat']} | edits after comment-sicko: {ev['edits_after_sicko']}")
-        read, images, flags = waste(project_dir(worktree), job["since"])
-        if peak > PEAK:
-            flags.insert(0, f"context peak {peak // 1000}k (limit {PEAK // 1000}k): the task is too big for one session, split it or clear")
-        print(f"  tokens: {read / 1e6:.1f}M cached input read by the pane itself | images in context: {images}")
-        for p in flags:
+        print(f"  tokens: {st['read'] / 1e6:.1f}M cached input read by the pane itself | images in context: {st['images']}")
+        for p in st["flags"]:
             print(f"  WASTE {p}")
         for p in ev["bad_agents"]:
             print(f"  REFUSED by the gate, pane had to retry: {p}")
