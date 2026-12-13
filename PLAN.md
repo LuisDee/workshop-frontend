@@ -153,7 +153,7 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 - [ ] **5.5 Private lessons.** Lazy Cal.com embed with a plain-link fallback. Needs: 6.10.
 - [ ] **5.6 Contact.** A direct email link and one Instagram link per host, as the teacher drew it (2026-12-13): Steph Smith `https://www.instagram.com/smithayy_`, Deja Douglas `https://www.instagram.com/dejadouglas23` (from the owner, share-tracking parameters removed). The content schema holds one Instagram link today, so move the links onto each host. The email address and whether WhatsApp stays are open (Q32). Done when: tests validate each link format.
 - [ ] **5.7 FAQ and policy pages.** Refund, privacy, terms, with placeholder text marked for the owner.
-- [ ] **5.8 Success, cancelled and not-found pages.** The success page only thanks the buyer and points to the Stripe receipt: a session id in the URL proves nothing, so it never shows a "paid" state.
+- [x] **5.8 Success, cancelled and not-found pages.** The success page only thanks the buyer and points to the Stripe receipt: a session id in the URL proves nothing, so it never shows a "paid" state.
 - [ ] **5.9 Motion layer.** Lenis (off for touch), SplitText reveals, marquee, mask reveals, reduced-motion versions through `gsap.matchMedia`, every scene registered with the freeze mode. Done when: the page is complete and sells with GSAP blocked.
 - [ ] **5.10 Search and sharing.** Event structured data, share image, sitemap, robots. Done when: a test parses the structured data and finds the same price and date as the content file.
 
