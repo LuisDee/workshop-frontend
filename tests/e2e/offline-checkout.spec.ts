@@ -78,10 +78,11 @@ test('success: paying lands on the redirect URL the Payment Link is made with', 
     workshop.title,
   );
   await page.getByRole('button', { name: /^Pay / }).click();
+  await page.waitForURL((url) => url.href.startsWith(redirectPrefix(baseURL)));
   const state = await control(page);
   expect(state.charges).toHaveLength(1);
   expect(state.places.count).toBe(1);
-  await expect(page).toHaveURL(
+  expect(page.url()).toBe(
     `${redirectPrefix(baseURL)}${state.charges[0]?.sessionId ?? ''}`,
   );
 });
