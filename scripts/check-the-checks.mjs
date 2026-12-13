@@ -852,7 +852,7 @@ async function offlineRow() {
   return {
     name: OFFLINE_NAME,
     ok,
-    text: `playwright offline spec  exit ${String(result.status)}  ${ok ? `names ${OUTSIDE_URL}` : `does not name ${OUTSIDE_URL}`}`,
+    text: `playwright offline spec  exit ${String(result.status)}  ${ok ? `names ${OUTSIDE_URL}` : `does not name ${OUTSIDE_URL}: ${result.output.slice(-600)}`}`,
   };
 }
 
