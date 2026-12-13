@@ -141,17 +141,17 @@ jobs:
   expect(buildsMatrixFromManifest(staticMatrix)).toBe(false);
 });
 
-const GATE_WITH_CHANGES = { name: 'g', script: 'g', changes: ['src/lib'] };
+const GATE_WITH_CHANGES = { name: 'g', script: 'g', reads: ['src/lib/**'] };
 
-test('a gate with no changes list always has work', () => {
+test('a gate with no reads list always has work', () => {
   expect(hasWork({ name: 'g', script: 'g' }, () => [])).toBe(true);
 });
 
-test('a gate with a changes list has work when the diff touches it', () => {
+test('a gate with a reads list has work when the diff touches it', () => {
   expect(hasWork(GATE_WITH_CHANGES, () => ['src/lib/a.ts'])).toBe(true);
 });
 
-test('a gate with a changes list skips when the diff does not touch it', () => {
+test('a gate with a reads list skips when the diff does not touch it', () => {
   expect(hasWork(GATE_WITH_CHANGES, () => [])).toBe(false);
 });
 
