@@ -5,6 +5,7 @@ import { test, expect } from './fixtures';
 interface WorkshopFile {
   title: string;
   start: { at: string; zone: string };
+  end: { at: string; zone: string };
   price: number;
   currency: string;
 }
@@ -52,6 +53,12 @@ function longDate(at: string) {
   return `${weekday ?? ''}, ${months[month - 1] ?? ''} ${String(day)}, ${String(year)}`;
 }
 
+function clockDigits(at: string) {
+  const { hour, minute } = parts(at);
+  const h = hour % 12 === 0 ? 12 : hour % 12;
+  return `${String(h)}:${String(minute).padStart(2, '0')}`;
+}
+
 function money(minorUnits: number, currency: string) {
   const whole = String(Math.floor(minorUnits / 100)).replace(
     /\B(?=(\d{3})+(?!\d))/g,
@@ -72,6 +79,8 @@ test('the page shows the workshop facts from the content file', async ({
   );
   expect(text).toContain(longDate(file.start.at));
   expect(text).toContain(file.start.zone);
+  expect(text).toContain(clockDigits(file.start.at));
+  expect(text).toContain(clockDigits(file.end.at));
   expect(text).toContain(
     `${money(file.price, file.currency)} ${file.currency}`,
   );
