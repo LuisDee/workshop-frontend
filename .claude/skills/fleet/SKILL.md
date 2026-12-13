@@ -123,7 +123,7 @@ Each wake is one overseer turn at full context, which costs far more than the bo
 the first hour). Three rules keep wakes for work only the overseer can do:
 
 - `board post ... done` with a pull request link is refused unless that pull request is open, has no
-  conflicts, is not behind its base, and has green checks. The pane gets the fix in the refusal and does it
+  conflicts, and has green checks. A base that moved is not a refusal: the train retests the combined tree. The pane gets the fix in the refusal and does it
   without the overseer. Before this, in one hour three `done` posts were for a pull request that was red (23),
   conflicting (24) or already merged (11), and each cost the overseer a turn to find out.
 - `board wait` gathers: after the first post it keeps listening for `BOARD_QUIET` seconds (150) and returns
