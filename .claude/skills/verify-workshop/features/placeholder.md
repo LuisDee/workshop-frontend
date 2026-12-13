@@ -1,21 +1,34 @@
-# Feature: placeholder page
+# Placeholder page
 
-Source: `src/pages/index.astro`. Route: `/`. Replace this file when the real page lands.
+The page at `/` shows the workshop title, date, price, a buy link and a scroll scene sample. A later task replaces the copy. The title and the buy link are what the page must keep.
 
-## What it shows
+## Sub-features
 
-- Tab title `Workshop`.
-- One `h1` reading `Workshop`.
-- One paragraph: `This page is a placeholder while the site is built.`
+- `page-title` the tab title and the one `h1` are the workshop title from `src/content/workshops/`.
+- `page-buy` the buy control is a plain `<a href>` that is visible on every profile.
+- `page-fit` nothing is wider than the page area (no sideways scroll) on every profile.
+- `page-clean` no console error, no page error, no request to another origin.
 
-## Selectors
+## How to get to it (user POV)
 
-- `h1` (exactly one)
-- `main p`
+- Open `/` on a desktop browser.
+- Open `/` on a phone, in Safari or in an in-app browser such as Instagram.
 
-## Check
+## Driving it with drive.mjs
 
-- `h1` text equals `Workshop`.
-- No console errors, no page errors.
-- No request to any origin other than the preview server.
-- Screenshot saved as `evidence/placeholder.png`.
+Preconditions:
+
+- A preview is running from `SKILL.md`, Launch, and `evidence/server.port` holds its port.
+
+- **Desktop.** Run `node .claude/skills/verify-workshop/drive.mjs --origin "http://127.0.0.1:$(cat evidence/server.port)" --target desktop`. One `PASS  desktop-chromium-1440` line, exit 0, `evidence/drive-desktop-chromium-1440.png`.
+- **Phones.** Run the same with `--target phones`. Seven `PASS` lines (three iPhones on WebKit, each with an `-in-app` twin, and `phone-galaxy-s24` on Chromium), exit 0, one `evidence/drive-<profile>.png` each.
+- **Proof.** `evidence/drive.json` has a row per profile with `pass: true`, the `h1`, the `buyLink` (`A href=...`) and `scrollWidth` at most `configuredWidth`.
+
+Evidence: `node .claude/skills/verify-workshop/drive.mjs --origin http://127.0.0.1:4321 --target desktop` exit 0, wrote `evidence/drive-desktop-chromium-1440.png`. The same with `--target phones` exit 0, wrote seven `evidence/drive-phone-*.png`. Run 2026-12-13, both write `evidence/drive.json` (the last run owns it).
+
+## Gotchas
+
+- The `h1` is the workshop title (`Beginner Heels Workshop` today), not `Workshop`. The check is that it equals the page title, so a content change does not break it.
+- The buy link today points to the in-page anchor `#motion-sample`. The Stripe Payment Link task replaces it. `drive.mjs` only requires an `<a href>`.
+- Playwright injects a stylesheet when it takes a screenshot. WebKit refuses it under the page's policy and logs a console error. `drive.mjs` stops listening before the screenshot. A hand-written driver that screenshots before it reads the console will see a false error on iPhone profiles.
+- `scrollWidth` is compared with the configured width, not `innerWidth`. Chromium with `isMobile` grows `innerWidth` to fit wide content and would hide an overflow.
