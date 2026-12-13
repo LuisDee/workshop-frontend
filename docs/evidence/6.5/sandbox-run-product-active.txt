@@ -1,0 +1,35 @@
+
+ RUN  v5.1.2 /Users/luisdeburnay/dev/workshop-wt/Rumba
+
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > account > names an account id 362ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > products > has no product that was never created 175ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > products > reads a created product back under the id it was given 416ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > products > reads an updated name back 602ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > products > reads a product as inactive after it is archived, and active again after it is restored 1042ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > products > refuses a second product with the same id and keeps the first 557ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > prices > reads a created price back 839ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > prices > keeps the amount when the price is deactivated and activated again 1212ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > prices > moves a lookup key to a new price and leaves the old price its amount 1000ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > prices > refuses a held lookup key without the transfer and changes nothing 971ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > prices > lists only the prices that match the filters 1662ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > payment links > reads a created link back as it was written 1107ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > payment links > reads changed settings back and merges metadata 1441ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > payment links > reads a link as inactive after it is switched off 1435ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > coupons > has no coupon that was never created 165ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > coupons > reads a created coupon back 372ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > coupons > refuses a second coupon with the same id and keeps the first 562ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > promotion codes > reads a created promotion code back among the active ones 590ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > promotion codes > refuses a second active code with the same text, whatever the case 947ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > promotion codes > lets the text be used again once the old code is deactivated 1020ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > promotion codes > refuses a code that expires after its coupon and creates nothing 761ms
+ ✓ tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox > promotion codes > refuses a code for a coupon that does not exist 176ms
+stdout | tests/contract/stripe-sandbox.test.ts > gateway contract: real gateway in the Stripe sandbox
+sandbox run contract-mxlc1gzt: archived or deleted {"links":["plink_1Um4E2DGJ9tJxXeBoy2R5vYu","plink_1Um4E3DGJ9tJxXeBvvvwE9iJ","plink_1Um4E4DGJ9tJxXeB0ql4OiTy"],"promos":["promo_1Um4E7DGJ9tJxXeB0jEcIOUb","promo_1Um4E7DGJ9tJxXeBiX4clGGM","promo_1Um4E8DGJ9tJxXeBClCYSc2v","promo_1Um4E9DGJ9tJxXeBEAPXvf0e","promo_1Um4E9DGJ9tJxXeBXahUu5q2"],"prices":["price_1Um4DwDGJ9tJxXeBEN6Tz2hV","price_1Um4DxDGJ9tJxXeBNsdEsJpB","price_1Um4DyDGJ9tJxXeBI0Ikcz9g","price_1Um4DyDGJ9tJxXeBZqQsb9tE","price_1Um4DzDGJ9tJxXeBjzMUpaqd","price_1Um4E0DGJ9tJxXeB4uInldRc","price_1Um4E0DGJ9tJxXeB0ldJ0MZK","price_1Um4E2DGJ9tJxXeBsB3d78mi","price_1Um4E3DGJ9tJxXeBL7nwnzh2","price_1Um4E4DGJ9tJxXeBlc0CMjvm"],"products":["contract-test-contract-mxlc1gzt-2","contract-test-contract-mxlc1gzt-3","contract-test-contract-mxlc1gzt-4","contract-test-contract-mxlc1gzt-5","contract-test-contract-mxlc1gzt-6","contract-test-contract-mxlc1gzt-7","contract-test-contract-mxlc1gzt-8","contract-test-contract-mxlc1gzt-9","contract-test-contract-mxlc1gzt-10","contract-test-contract-mxlc1gzt-11","contract-test-contract-mxlc1gzt-12","contract-test-contract-mxlc1gzt-13","contract-test-contract-mxlc1gzt-14"],"coupons":["contract-test-contract-mxlc1gzt-16","contract-test-contract-mxlc1gzt-17","contract-test-contract-mxlc1gzt-18","contract-test-contract-mxlc1gzt-19","contract-test-contract-mxlc1gzt-20","contract-test-contract-mxlc1gzt-21"]}
+
+
+ Test Files  1 passed (1)
+      Tests  22 passed (22)
+   Start at  04:17:20
+   Duration  26.31s (tests 99%)
+
