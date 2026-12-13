@@ -23,9 +23,10 @@ export function availabilityText(state: Availability): string {
   return text(state);
 }
 
-export type WorkshopBlockState =
-  | { kind: 'few-left'; left: number; text: string }
-  | { kind: Exclude<Kind, 'few-left'>; text: string };
+export interface WorkshopBlockState {
+  kind: Kind;
+  text: string;
+}
 
 export interface WorkshopBlockView {
   title: string;
@@ -41,13 +42,6 @@ export interface WorkshopBlockView {
 
 const PRICE_NOTE = 'The checkout shows the final price.';
 
-function stateView(state: Availability): WorkshopBlockState {
-  const text = availabilityText(state);
-  return state.kind === 'few-left'
-    ? { kind: 'few-left', left: state.left, text }
-    : { kind: state.kind, text };
-}
-
 export function workshopBlockView(
   workshop: Workshop,
   places: Places,
@@ -56,6 +50,7 @@ export function workshopBlockView(
   const money = (minorUnits: number) =>
     `${formatPrice(minorUnits, workshop.currency)} ${workshop.currency}`;
   const quote = priceAt(workshop, now);
+  const state = availability({ workshop, places }, now);
   return {
     title: workshop.title,
     startAt: workshop.start.at,
@@ -68,6 +63,9 @@ export function workshopBlockView(
         ? `Early-bird price ${money(quote.amount)} until ${formatInstant(quote.deadline)}, then ${money(workshop.price)}.`
         : undefined,
     priceNote: PRICE_NOTE,
-    state: stateView(availability({ workshop, places }, now)),
+    state: {
+      kind: state.kind,
+      text: availabilityText(state),
+    },
   };
 }
