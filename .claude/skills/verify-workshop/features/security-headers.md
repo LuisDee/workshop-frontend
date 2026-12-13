@@ -30,6 +30,8 @@ Preconditions:
 
 Evidence: `curl -sI` on the local preview exit 0, wrote `evidence/headers-local.txt` (five headers, no `x-robots-tag`). The spec run on all 8 projects exit 0, 64 passed (8 tests each). `curl -sI` on the workers.dev host exit 0, wrote `evidence/headers-workers-dev.txt` (all five headers and `x-robots-tag: noindex, nofollow`). Run 2026-12-13.
 
+Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.23.4, `OFFLINE=true`: `npm run test:e2e -- tests/e2e/security-headers.spec.ts --project=offline-desktop --workers=2` exit 0, 8 passed, and `phone-iphone-17` exit 0, 8 passed (the other six projects were not run). `curl -sI` on `https://workshop-frontend.luisdeburnaybastos.workers.dev/` shows all five headers and `x-robots-tag: noindex, nofollow`. The sandbox host `https://sandbox-workshop-frontend.luisdeburnaybastos.workers.dev/` shows the same five headers but `x-robots-tag: noindex` only. Table: `docs/evidence/7.8/README.md`.
+
 ## Gotchas
 
 - Nothing in this repo sets `x-robots-tag`. `public/_headers` has no such line and the local preview does not send it. Cloudflare adds it on `*.workers.dev`. On a custom domain nothing sends it, so the check above does not cover the live domain. The deploy task must add the header itself or accept that the site is indexable.

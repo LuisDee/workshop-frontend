@@ -36,6 +36,8 @@ sleep 4; sed 's/\x1b\[[0-9;]*m//g' evidence/lab-server.log | grep Local
 
 Evidence: `lab.mjs --origin http://127.0.0.1:5200` exit 0, 24 `PASS`, wrote `evidence/lab.json`, `evidence/lab-run.txt` and 24 `evidence/lab-*.png`. `evidence/lab-b-phone-iphone-17e-in-app.png` shows the title over a dark frame of the dancers' legs and shoes, no faces, buy bar at the bottom. Run 2026-12-13.
 
+Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.23.4, `OFFLINE=true`: `lab/` needed `npm install` (no `lab/node_modules`) and `cp lab/.env.example lab/.env`. `node .claude/skills/verify-workshop/lab.mjs --origin http://127.0.0.1:5199 --out <scratch>` exit 0, 24 `PASS`. The screenshots were not looked at. Table: `docs/evidence/7.8/README.md`.
+
 ## Gotchas
 
 - The lab server of another worktree can hold port 5199. Vite then prints `Port 5199 is in use, trying another one` and listens on 5200. Pass the printed URL to `--origin`. Do not stop a server you did not start.

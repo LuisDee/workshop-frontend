@@ -31,6 +31,8 @@ Preconditions:
 
 Evidence: `evidence/6.7/drive.json` and four small screenshots. The sold out follow line ran once on 2026-12-13 in desktop Chromium and iPhone 17 WebKit against a preview with a fresh `closed` answer: line `Sold out`, two host links, no overflow, no `Limited places` in `main`. The script output is in `evidence/8.7-code/drive.json`, which git ignores.
 
+Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.23.4, `OFFLINE=true`: `npm run test:e2e -- tests/e2e/buy-flow.spec.ts --project=offline-desktop --workers=2` exit 0, 35 passed, and the same on `phone-iphone-17`, exit 0, 35 passed. Table: `docs/evidence/7.8/README.md`.
+
 ## Gotchas
 
 - `evidence/6.7/drive.json` has `ok:false` for one check only: the iPhone 17 console check. WebKit logs a `style-src` refusal on every page, `/` included (see `status-pages.md`), and again on the checkout page under its own policy. Desktop has no console error. Every other step passed on both engines, including `Sold out` after the last place.

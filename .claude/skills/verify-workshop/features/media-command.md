@@ -30,6 +30,8 @@ Preconditions:
 
 Evidence: `npm run media:check` exit 0, wrote `evidence/media-check.txt` (`media:check 0 loops, 0 problems`). `npm run media` exit 0, wrote `evidence/media-run.txt` (`media: 0 files for 0 loops`, nothing under `public/media`). The scratch render exit 0, wrote `evidence/media-render.txt` (six files, sizes 6 to 44 KB against budgets of 50 to 960 KB), `--check` exit 0, and the missing-output check exit 1. Run 2026-12-13.
 
+Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.23.4, `OFFLINE=true`: `npm run media:check` exit 0 (`media:check 0 loops, 0 problems`) and `npm run media` exit 0 (`media: 0 files for 0 loops`). The scratch render was not rerun. Table: `docs/evidence/7.8/README.md`.
+
 ## Gotchas
 
 - With the committed empty manifest both commands pass and prove only the wiring. A real render needs a manifest with a loop, so use `--manifest` and `--out` in a scratch folder. Do not add a loop to the committed manifest to run this journey.

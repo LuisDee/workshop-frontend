@@ -32,6 +32,8 @@ Preconditions:
 
 Evidence: `scene.mjs` exit 0 with 32 PASS lines, wrote `evidence/scene.txt`. `npm run filmstrip` exit 0, wrote `evidence/filmstrips/sample-402.png` and `sample-1440.png` (the 1440 sheet viewed at 1000 px: five tiles, the bar grows and the card tilts left to right). `npm run test:e2e -- --project=offline-desktop tests/e2e/motion.spec.ts` exit 0, 4 passed. Run 2026-12-13.
 
+Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.23.4, `OFFLINE=true`: `scene.mjs --origin http://127.0.0.1:4388` exit 0, 32 `PASS`, no `FAIL`. `npm run test:e2e -- tests/e2e/motion.spec.ts` exit 0, 4 passed on `offline-desktop` and 4 on `phone-iphone-17`. `npm run filmstrip` was not rerun. Table: `docs/evidence/7.8/README.md`.
+
 ## Gotchas
 
 - `evidence/filmstrips/sample-390.png` is a stale file from before the iPhone 17 sheet (402 px) replaced it. Ignore it.
