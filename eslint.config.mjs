@@ -176,6 +176,24 @@ const phoneSizeFiles = [
   'playwright.config.ts',
 ];
 
+const portModules = ['payments', 'booking'];
+/** @param {string[]} names */
+const portImplementations = (names) =>
+  names.flatMap((name) => [`**/${name}/real*`, `**/${name}/offline*`]);
+/** @param {string[]} group */
+const restrictPortImports = (group) => [
+  'error',
+  {
+    patterns: [
+      {
+        group,
+        message:
+          'Import the port from src/ports.ts. Only its own module may import an implementation.',
+      },
+    ],
+  },
+];
+
 export default defineConfig(
   globalIgnores([
     'dist/',
@@ -199,6 +217,23 @@ export default defineConfig(
       },
     },
   },
+  {
+    files: ['**/*.ts', '**/*.mts', '**/*.mjs', '**/*.astro'],
+    ignores: portModules.map((name) => `src/${name}/**`),
+    rules: {
+      'no-restricted-imports': restrictPortImports(
+        portImplementations(portModules),
+      ),
+    },
+  },
+  ...portModules.map((own) => ({
+    files: [`src/${own}/**/*.ts`],
+    rules: {
+      'no-restricted-imports': restrictPortImports(
+        portImplementations(portModules.filter((name) => name !== own)),
+      ),
+    },
+  })),
   {
     files: ['scripts/filmstrip.mjs'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },

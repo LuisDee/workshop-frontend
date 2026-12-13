@@ -1,0 +1,35 @@
+import { describe, expect, test } from 'vitest';
+import { createBooking } from '../../src/booking';
+import { createPayments } from '../../src/payments';
+
+const NOT_BUILT = /^not built yet \(task 6\.\d+\)$/;
+
+describe('payments port', () => {
+  test('offline gives a local checkout address without error', async () => {
+    const payments = createPayments(true);
+    expect(payments.describe()).toEqual({ mode: 'offline' });
+    await expect(payments.checkoutUrl('heels')).resolves.toBe(
+      '/offline/checkout/heels',
+    );
+  });
+
+  test('real says it is not built yet', async () => {
+    const payments = createPayments(false);
+    expect(payments.describe()).toEqual({ mode: 'real' });
+    await expect(payments.checkoutUrl('heels')).rejects.toThrow(NOT_BUILT);
+  });
+});
+
+describe('booking port', () => {
+  test('offline gives a local booking address without error', async () => {
+    const booking = createBooking(true);
+    expect(booking.describe()).toEqual({ mode: 'offline' });
+    await expect(booking.bookingUrl()).resolves.toBe('/offline/booking');
+  });
+
+  test('real says it is not built yet', async () => {
+    const booking = createBooking(false);
+    expect(booking.describe()).toEqual({ mode: 'real' });
+    await expect(booking.bookingUrl()).rejects.toThrow(NOT_BUILT);
+  });
+});

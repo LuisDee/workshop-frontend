@@ -148,6 +148,20 @@ const LINT_FAULTS = [
       'no-restricted-syntax',
     ],
   },
+  ...['payments', 'booking'].flatMap((name) =>
+    ['real', 'offline'].map((kind) => ({
+      name: `${name} ${kind} implementation imported outside its module`,
+      file: `src/seeded-${name}-${kind}-import.ts`,
+      content: `export { ${kind}${name === 'payments' ? 'Payments' : 'Booking'} } from './${name}/${kind}';\n`,
+      rules: ['no-restricted-imports'],
+    })),
+  ),
+  {
+    name: 'payments module imports a booking implementation',
+    file: 'src/payments/seeded-cross-import.ts',
+    content: "export { offlineBooking } from '../booking/offline';\n",
+    rules: ['no-restricted-imports'],
+  },
   {
     name: 'stripe variable read in the playwright config',
     file: 'playwright.config.ts',
@@ -781,6 +795,45 @@ async function commandRows(faults) {
   return rows;
 }
 
+const OFFLINE_NAME = 'e2e: outside request in offline mode';
+const OUTSIDE_URL = 'https://outside.invalid/seeded.png';
+
+async function offlineRow() {
+  const { dir } = await makeCopy();
+  const config = path.join(dir, 'astro.config.mjs');
+  const csp = '"img-src \'self\' data:"';
+  const original = await readFile(config, 'utf8');
+  if (!original.includes(csp)) {
+    return { name: OFFLINE_NAME, ok: false, text: 'csp line not found' };
+  }
+  await writeFile(
+    config,
+    original.replace(csp, `"img-src 'self' data: https://outside.invalid"`),
+  );
+  const page = path.join(dir, 'src/pages/index.astro');
+  const markup = await readFile(page, 'utf8');
+  await writeFile(
+    page,
+    markup.replace('<main>', `<main><img src="${OUTSIDE_URL}" alt="" />`),
+  );
+  const result = await exec(
+    'npx',
+    [
+      'playwright',
+      'test',
+      'tests/e2e/offline.spec.ts',
+      '--project=offline-desktop',
+    ],
+    dir,
+  );
+  const ok = result.status !== 0 && result.output.includes(OUTSIDE_URL);
+  return {
+    name: OFFLINE_NAME,
+    ok,
+    text: `playwright offline spec  exit ${String(result.status)}  ${ok ? `names ${OUTSIDE_URL}` : `does not name ${OUTSIDE_URL}: ${result.output.slice(-600)}`}`,
+  };
+}
+
 function cleanupSync() {
   for (const folder of folders) {
     try {
@@ -820,9 +873,10 @@ const sharedNames = [...LINT_FAULTS, TYPE_FAULT, FORMAT_FAULT, ...RULE_FAULTS];
 let failed = false;
 try {
   await sweepStale();
-  const [shared, commands, ...mutation] = await Promise.all([
+  const [shared, commands, offline, ...mutation] = await Promise.all([
     sharedNames.some(wanted) ? sharedRows() : [],
     commandRows(COMMAND_FAULTS.filter(wanted)),
+    wanted({ name: OFFLINE_NAME }) ? offlineRow() : [],
     ...MUTATION_FAULTS.map((fault) =>
       wanted(fault) ? mutationRow(fault) : [],
     ),
@@ -833,6 +887,7 @@ try {
     ...mutation.flat(),
     ...commands,
     ...shared.slice(lintCount + 2),
+    ...[offline].flat(),
   ];
   for (const { name, ok, text } of order.filter(wanted)) {
     failed ||= !ok;
