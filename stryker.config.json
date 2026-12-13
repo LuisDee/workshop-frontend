@@ -5,9 +5,12 @@
     "configFile": "vitest.config.ts"
   },
   "mutate": ["src/lib/**/*.ts"],
-  "reporters": ["clear-text", "html"],
+  "reporters": ["clear-text", "html", "json"],
   "htmlReporter": {
     "fileName": "evidence/mutation/index.html"
+  },
+  "jsonReporter": {
+    "fileName": "evidence/mutation/mutation.json"
   },
   "incrementalFile": "evidence/mutation/incremental.json",
   "tempDirName": ".stryker-tmp",

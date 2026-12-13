@@ -1,11 +1,14 @@
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { rmSync } from 'node:fs';
 import {
   cp,
   mkdir,
   mkdtemp,
+  readdir,
   readFile,
   realpath,
   rm,
+  stat,
   symlink,
   writeFile,
 } from 'node:fs/promises';
@@ -13,6 +16,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { killGroup } from './scratch-tmp.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const skipped = new Set([
@@ -25,53 +29,79 @@ const skipped = new Set([
   '.playwright-mcp',
 ]);
 
+const PREFIX = 'check-the-checks-';
+const STALE_MS = 60 * 60 * 1000;
+
 /**
- * @typedef {{ name: string; file: string; command: string } & (
+ * @typedef {{ name: string; file: string; expect: string } & (
  *   | { content: string; edit?: undefined }
  *   | { content?: undefined; edit: { from: string; to: string } }
- * )} Fault
+ * )} MutationFault
  */
 
-/** @type {Fault[]} */
-const FAULTS = [
+/** @type {MutationFault[]} */
+const MUTATION_FAULTS = [
   {
-    name: 'unused variable',
-    file: 'scripts/seeded-unused-variable.mjs',
-    content: 'const unused = 1;\n',
-    command: 'lint',
-  },
-  {
-    name: 'floating promise',
-    file: 'src/seeded-floating-promise.ts',
-    content: 'Promise.resolve(1);\n',
-    command: 'lint',
-  },
-  {
-    name: 'stale eslint-disable directive',
-    file: 'src/seeded-stale-directive.ts',
-    content:
-      '// eslint-disable-next-line no-console\nexport const value = 1;\n',
-    command: 'lint',
-  },
-  {
-    name: 'type error in astro file',
-    file: 'src/pages/seeded-type-error.astro',
-    content:
-      "---\nconst count: number = 'not a number';\n---\n\n<p>{count}</p>\n",
-    command: 'typecheck',
-  },
-  {
-    name: 'badly formatted astro file',
-    file: 'src/pages/seeded-bad-format.astro',
-    content: '---\n---\n<div    class="a"   >   <p>x</p></div>\n',
-    command: 'format:check',
+    name: 'price test loses its assertion',
+    file: 'tests/unit/price.test.ts',
+    edit: {
+      from: `    expect(formatPrice(minorUnits, code)).toBe(
+      expectedPrice(minorUnits, symbol, decimals),
+    );
+`,
+      to: '    void [minorUnits, code, symbol, decimals];\n',
+    },
+    expect: 'src/lib/price.ts',
   },
   {
     name: 'schema tests lose their assertions',
     file: 'tests/unit/content-schema.test.ts',
     content:
       "import { test } from 'vitest';\n\ntest('asserts nothing', () => {});\n",
-    command: 'test:mutation',
+    expect: 'src/lib/content-schema.ts',
+  },
+];
+
+const TYPE_FAULT = {
+  name: 'type error in astro file',
+  file: 'src/pages/seeded-type-error.astro',
+  content:
+    "---\nconst count: number = 'not a number';\n---\n\n<p>{count}</p>\n",
+  code: 'ts(2322)',
+};
+
+const FORMAT_FAULT = {
+  name: 'badly formatted astro file',
+  file: 'src/pages/seeded-bad-format.astro',
+  content: '---\n---\n<div    class="a"   >   <p>x</p></div>\n',
+};
+
+/**
+ * Seeds that break one lint rule each. The stale directive has no rule id of
+ * its own: ESLint reports ruleId null and a message that starts with
+ * "Unused eslint-disable directive", which `ruleOf` names.
+ *
+ * @type {{ name: string; file: string; content: string; rules: string[] }[]}
+ */
+const LINT_FAULTS = [
+  {
+    name: 'unused variable',
+    file: 'scripts/seeded-unused-variable.mjs',
+    content: 'const unused = 1;\n',
+    rules: ['@typescript-eslint/no-unused-vars'],
+  },
+  {
+    name: 'floating promise',
+    file: 'src/seeded-floating-promise.ts',
+    content: 'Promise.resolve(1);\n',
+    rules: ['@typescript-eslint/no-floating-promises'],
+  },
+  {
+    name: 'stale eslint-disable directive',
+    file: 'src/seeded-stale-directive.ts',
+    content:
+      '// eslint-disable-next-line no-console\nexport const value = 1;\n',
+    rules: ['unused-eslint-disable-directive'],
   },
 ];
 
@@ -390,145 +420,254 @@ const RULE_FAULTS = [
   },
 ];
 
+/** @type {Set<import('node:child_process').ChildProcess>} */
+const children = new Set();
+/** @type {Set<string>} */
+const folders = new Set();
+
 /**
- * @param {string} dir
  * @param {string} command
+ * @param {string[]} args
+ * @param {string} cwd
+ * @returns {Promise<{ status: number; stdout: string; output: string }>}
  */
-function run(dir, command) {
-  const result = spawnSync('npm', ['run', command], {
-    cwd: dir,
-    encoding: 'utf8',
-    env: { ...process.env, CI: '1' },
+function exec(command, args, cwd) {
+  return new Promise((resolve) => {
+    const child = spawn(command, args, {
+      cwd,
+      env: { ...process.env, CI: '1' },
+      detached: true,
+    });
+    children.add(child);
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (/** @type {Buffer} */ chunk) => {
+      stdout += chunk.toString();
+    });
+    child.stderr.on('data', (/** @type {Buffer} */ chunk) => {
+      stderr += chunk.toString();
+    });
+    child.on('close', (status) => {
+      children.delete(child);
+      resolve({ status: status ?? 1, stdout, output: `${stdout}${stderr}` });
+    });
   });
-  return {
-    status: result.status ?? 1,
-    output: `${result.stdout}${result.stderr}`,
-  };
 }
 
-/** @param {Fault} fault */
-async function check(fault) {
-  const dir = await mkdtemp(path.join(tmpdir(), 'check-the-checks-'));
-  try {
-    await cp(root, dir, {
-      recursive: true,
-      filter: (source) => !skipped.has(path.basename(source)),
-    });
-    await symlink(
-      path.join(root, 'node_modules'),
-      path.join(dir, 'node_modules'),
-    );
-
-    const baseline = run(dir, fault.command);
-    if (baseline.status !== 0) {
-      return {
-        status: baseline.status,
-        ok: false,
-        note: 'baseline already fails',
-      };
-    }
-
-    const target = path.join(dir, fault.file);
-    if (fault.edit === undefined) {
-      await mkdir(path.dirname(target), { recursive: true });
-      await writeFile(target, fault.content);
-    } else {
-      const original = await readFile(target, 'utf8');
-      if (!original.includes(fault.edit.from)) {
-        return { status: 1, ok: false, note: 'edit target not found' };
+async function sweepStale() {
+  const now = Date.now();
+  for (const name of await readdir(tmpdir())) {
+    if (!name.startsWith(PREFIX)) continue;
+    const folder = path.join(tmpdir(), name);
+    try {
+      if (now - (await stat(folder)).mtimeMs > STALE_MS) {
+        await rm(folder, { recursive: true, force: true });
       }
-      await writeFile(target, original.replace(fault.edit.from, fault.edit.to));
+    } catch {
+      continue;
     }
-    const seeded = run(dir, fault.command);
-    return { status: seeded.status, ok: seeded.status !== 0, note: '' };
-  } finally {
-    await rm(dir, { recursive: true, force: true });
   }
 }
 
-/** @typedef {{ filePath: string; messages: { ruleId: string | null }[] }[]} EslintReport */
+async function makeCopy() {
+  const parent = await mkdtemp(path.join(tmpdir(), PREFIX));
+  folders.add(parent);
+  const dir = path.join(parent, 'repo.noindex');
+  await cp(root, dir, {
+    recursive: true,
+    filter: (source) => !skipped.has(path.basename(source)),
+  });
+  await symlink(
+    path.join(root, 'node_modules'),
+    path.join(dir, 'node_modules'),
+  );
+  return { parent, dir: await realpath(dir) };
+}
+
+/** @param {string} dir @param {string} file @param {string} content */
+async function seed(dir, file, content) {
+  const target = path.join(dir, file);
+  await mkdir(path.dirname(target), { recursive: true });
+  await writeFile(target, content);
+}
+
+const LINT_COMMAND = 'eslint --max-warnings 0 .';
+
+/** @type {(text: string) => { scripts: Record<string, string | undefined> }} */
+const parsePackage = JSON.parse;
+
+/** @typedef {{ filePath: string; messages: { ruleId: string | null; message: string }[] }[]} EslintReport */
 
 /** @type {(text: string) => EslintReport} */
 const parseReport = JSON.parse;
 
+/** @param {{ ruleId: string | null; message: string }} message */
+function ruleOf({ ruleId, message }) {
+  if (ruleId !== null) return ruleId;
+  return message.startsWith('Unused eslint-disable directive')
+    ? 'unused-eslint-disable-directive'
+    : 'parse-error';
+}
+
 /**
  * @param {string} dir
- * @param {string[]} files
- * @returns {{ status: number; fired: Map<string, Set<string>> }}
+ * @param {{ name: string; file: string; rules: string[] }[]} faults
  */
-function lintFiles(dir, files) {
-  const result = spawnSync(
-    'npx',
-    ['eslint', '--max-warnings', '0', '--format', 'json', ...files],
-    { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+async function lintRows(dir, faults) {
+  const pkg = parsePackage(
+    await readFile(path.join(dir, 'package.json'), 'utf8'),
   );
-  const report = parseReport(result.stdout);
+  const runsEslint = (pkg.scripts.lint ?? '').includes(LINT_COMMAND);
+  const result = await exec(
+    'npx',
+    [
+      'eslint',
+      '--max-warnings',
+      '0',
+      '--format',
+      'json',
+      ...faults.map(({ file }) => file),
+    ],
+    dir,
+  );
   /** @type {Map<string, Set<string>>} */
   const fired = new Map();
-  for (const { filePath, messages } of report) {
-    fired.set(
-      path.relative(dir, filePath),
-      new Set(messages.map(({ ruleId }) => ruleId ?? 'parse-error')),
-    );
-  }
-  return { status: result.status ?? 1, fired };
-}
-
-async function checkRuleFaults() {
-  const dir = await realpath(
-    await mkdtemp(path.join(tmpdir(), 'check-the-checks-')),
-  );
   try {
-    await cp(root, dir, {
-      recursive: true,
-      filter: (source) => !skipped.has(path.basename(source)),
-    });
-    await symlink(
-      path.join(root, 'node_modules'),
-      path.join(dir, 'node_modules'),
-    );
-
-    const baseline = lintFiles(dir, ['tests']);
-    const baselineClean = baseline.status === 0;
-
-    for (const fault of RULE_FAULTS) {
-      const target = path.join(dir, fault.file);
-      await mkdir(path.dirname(target), { recursive: true });
-      await writeFile(target, fault.content);
+    for (const { filePath, messages } of parseReport(result.stdout)) {
+      fired.set(path.relative(dir, filePath), new Set(messages.map(ruleOf)));
     }
-    const seeded = lintFiles(
-      dir,
-      RULE_FAULTS.map(({ file }) => file),
-    );
+  } catch {
+    return faults.map(({ name }) => ({
+      name,
+      ok: false,
+      text: `eslint gave no report: ${result.output.slice(0, 300)}`,
+    }));
+  }
+  return faults.map((fault) => {
+    const names = [...(fired.get(fault.file) ?? [])].sort();
+    const expected = [...fault.rules].sort();
+    const ok = runsEslint && names.join(',') === expected.join(',');
+    return {
+      name: fault.name,
+      ok,
+      text: `eslint fired ${names.join(', ') || 'nothing'}${ok ? '' : `, expected ${expected.join(', ')}`}${runsEslint ? '' : `, but npm run lint no longer runs ${LINT_COMMAND}`}`,
+    };
+  });
+}
 
-    return RULE_FAULTS.map((fault) => {
-      const fired = [...(seeded.fired.get(fault.file) ?? [])].sort();
-      const expected = [...fault.rules].sort();
-      const ok = baselineClean && fired.join(',') === expected.join(',');
-      const note = baselineClean ? '' : ' (baseline already fails)';
-      return {
-        name: fault.name,
-        ok,
-        text: `eslint fired ${fired.join(', ') || 'nothing'}${ok ? '' : `, expected ${expected.join(', ')}`}${note}`,
-      };
-    });
-  } finally {
-    await rm(dir, { recursive: true, force: true });
+async function sharedRows() {
+  const { dir } = await makeCopy();
+  const lintFaults = [...LINT_FAULTS, ...RULE_FAULTS];
+  for (const fault of lintFaults) await seed(dir, fault.file, fault.content);
+  await seed(dir, FORMAT_FAULT.file, FORMAT_FAULT.content);
+  await seed(dir, TYPE_FAULT.file, TYPE_FAULT.content);
+
+  const [lint, format, types] = await Promise.all([
+    lintRows(dir, lintFaults),
+    exec('npx', ['prettier', '--check', FORMAT_FAULT.file], dir),
+    exec('npm', ['run', 'typecheck'], dir),
+  ]);
+
+  const formatOk =
+    format.status !== 0 && format.output.includes(FORMAT_FAULT.file);
+  const typesOk =
+    types.status !== 0 &&
+    types.output.includes(TYPE_FAULT.file) &&
+    types.output.toLowerCase().includes(TYPE_FAULT.code);
+  return [
+    ...lint.slice(0, LINT_FAULTS.length),
+    {
+      name: TYPE_FAULT.name,
+      ok: typesOk,
+      text: `npm run typecheck  exit ${String(types.status)}  ${typesOk ? `names ${TYPE_FAULT.file} ${TYPE_FAULT.code}` : `does not name ${TYPE_FAULT.file} ${TYPE_FAULT.code}`}`,
+    },
+    {
+      name: FORMAT_FAULT.name,
+      ok: formatOk,
+      text: `prettier --check  exit ${String(format.status)}  ${formatOk ? `names ${FORMAT_FAULT.file}` : `does not name ${FORMAT_FAULT.file}`}`,
+    },
+    ...lint.slice(LINT_FAULTS.length),
+  ];
+}
+
+/**
+ * @param {MutationFault} fault
+ */
+async function mutationRow(fault) {
+  const { dir } = await makeCopy();
+  const target = path.join(dir, fault.file);
+  if (fault.edit === undefined) {
+    await seed(dir, fault.file, fault.content);
+  } else {
+    const original = await readFile(target, 'utf8');
+    if (!original.includes(fault.edit.from)) {
+      return { name: fault.name, ok: false, text: 'edit target not found' };
+    }
+    await writeFile(target, original.replace(fault.edit.from, fault.edit.to));
+  }
+  const seeded = await exec('npm', ['run', 'test:mutation'], dir);
+  const failing = [
+    ...seeded.output.matchAll(/^FAIL {2}(\S+) {2}mutation score/gm),
+  ]
+    .map((match) => match[1] ?? '')
+    .sort();
+  const ok = seeded.status !== 0 && failing.join(',') === fault.expect;
+  return {
+    name: fault.name,
+    ok,
+    text: `npm run test:mutation  exit ${String(seeded.status)}  FAIL ${failing.join(', ') || 'no file'}${ok ? '' : `, expected ${fault.expect}`}`,
+  };
+}
+
+function cleanupSync() {
+  for (const folder of folders) {
+    try {
+      rmSync(folder, {
+        recursive: true,
+        force: true,
+        maxRetries: 5,
+        retryDelay: 200,
+      });
+    } catch (error) {
+      console.error(`could not remove ${folder}: ${String(error)}`);
+    }
   }
 }
+
+/** @param {number} code */
+function die(code) {
+  for (const child of children) {
+    if (child.pid !== undefined) killGroup(child.pid, 'SIGKILL');
+  }
+  cleanupSync();
+  process.exit(code);
+}
+process.on('SIGINT', () => {
+  die(130);
+});
+process.on('SIGTERM', () => {
+  die(143);
+});
 
 let failed = false;
-for (const fault of FAULTS) {
-  const { status, ok, note } = await check(fault);
-  failed ||= !ok;
-  const suffix = note === '' ? '' : ` (${note})`;
-  console.log(
-    `${ok ? 'PASS' : 'FAIL'}  ${fault.name}  npm run ${fault.command}  exit ${String(status)}${suffix}`,
-  );
-}
-for (const { name, ok, text } of await checkRuleFaults()) {
-  failed ||= !ok;
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  ${text}`);
+try {
+  await sweepStale();
+  const [shared, ...mutation] = await Promise.all([
+    sharedRows(),
+    ...MUTATION_FAULTS.map(mutationRow),
+  ]);
+  const lintCount = LINT_FAULTS.length;
+  const order = [
+    ...shared.slice(0, lintCount + 2),
+    ...mutation,
+    ...shared.slice(lintCount + 2),
+  ];
+  for (const { name, ok, text } of order) {
+    failed ||= !ok;
+    console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  ${text}`);
+  }
+} finally {
+  cleanupSync();
 }
 
 process.exit(failed ? 1 : 0);

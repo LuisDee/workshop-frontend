@@ -1,13 +1,14 @@
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { GATES } from './gates.mjs';
-import { formatRow, runGates, writeEvidence } from './run-gates.mjs';
+import { runInScratchTmp } from './scratch-tmp.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, '..');
 
-const result = runGates(GATES, { cwd: root });
-console.log('\nverify');
-for (const row of result.rows) console.log(formatRow(row));
-writeEvidence(result, path.join(root, 'evidence', 'verify.json'));
-process.exit(result.ok ? 0 : 1);
+const { status } = await runInScratchTmp(
+  process.execPath,
+  [path.join(here, 'verify-gates.mjs')],
+  { root },
+);
+process.exit(status);

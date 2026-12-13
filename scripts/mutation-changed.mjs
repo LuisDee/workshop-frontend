@@ -39,8 +39,8 @@ if (changed.length === 0) {
 
 // Whole files, not line ranges: Stryker issue 6357.
 const run = spawnSync(
-  'npx',
-  ['stryker', 'run', '--incremental', '--mutate', changed.join(',')],
+  'node',
+  ['scripts/mutation-gate.mjs', '--incremental', '--mutate', changed.join(',')],
   { stdio: 'inherit' },
 );
 process.exit(run.status ?? 1);
