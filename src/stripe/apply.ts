@@ -1,31 +1,38 @@
-import { WORKSHOP_METADATA_KEY } from './desired';
-import type { Desired, Observed } from './model';
-import type { Action } from './model';
+import { tierLookupKey, WORKSHOP_METADATA_KEY } from './desired';
+import {
+  TIERS,
+  type Action,
+  type Desired,
+  type Observed,
+  type ObservedPrice,
+} from './model';
 import type { ReadGateway, StripeGateway } from './gateway';
 
 export async function observe(
   gateway: ReadGateway,
   desired: Desired,
 ): Promise<Observed> {
-  const { lookupKey } = desired.price;
+  const { workshop } = desired;
   const product = await gateway.getProduct(desired.product.id);
   const activePrices =
     product === undefined
       ? []
       : await gateway.listPrices({ product: product.id, active: true });
-  const [priceHoldingKey] = await gateway.listPrices({ lookupKey });
+  // Both keys are read whatever is wanted, so a tier that has ended can be retired.
+  const keyHolders: ObservedPrice[] = [];
+  for (const tier of TIERS) {
+    const [holder] = await gateway.listPrices({
+      lookupKey: tierLookupKey(workshop, tier),
+    });
+    if (holder !== undefined) keyHolders.push(holder);
+  }
   const links = (await gateway.listLinks()).filter(
-    (l) => l.metadata[WORKSHOP_METADATA_KEY] === lookupKey,
+    (l) => l.metadata[WORKSHOP_METADATA_KEY] === workshop,
   );
-  const early = desired.earlyBird;
-  const coupon =
-    early === undefined ? undefined : await gateway.getCoupon(early.couponId);
   const promos = (await gateway.listActivePromoCodes()).filter(
-    (p) =>
-      p.workshop === lookupKey ||
-      p.code.toLowerCase() === early?.code.toLowerCase(),
+    (p) => p.workshop === workshop,
   );
-  return { product, activePrices, priceHoldingKey, links, coupon, promos };
+  return { product, activePrices, keyHolders, links, promos };
 }
 
 export interface Done {
@@ -38,7 +45,7 @@ export async function apply(
   actions: readonly Action[],
 ): Promise<Done[]> {
   const done: Done[] = [];
-  let createdPriceId: string | undefined;
+  const createdPrices = new Map<string, string>();
   for (const action of actions) {
     done.push({ action, id: await run(action) });
   }
@@ -56,46 +63,26 @@ export async function apply(
           active: true,
         });
         return action.id;
-      case 'createPrice':
-        createdPriceId = (
-          await gateway.createPrice({
-            productId: action.productId,
-            amount: action.amount,
-            currency: action.currency,
-            lookupKey: action.lookupKey,
-            transferLookupKey: action.transferLookupKey,
-          })
-        ).id;
-        return createdPriceId;
+      case 'createPrice': {
+        const { id } = await gateway.createPrice({
+          productId: action.productId,
+          amount: action.amount,
+          currency: action.currency,
+          lookupKey: action.lookupKey,
+          transferLookupKey: action.transferLookupKey,
+        });
+        createdPrices.set(action.lookupKey, id);
+        return id;
+      }
       case 'deactivatePrice':
         await gateway.setPriceActive(action.price.id, false);
         return action.price.id;
-      case 'createCoupon':
-        return (
-          await gateway.createCoupon({
-            id: action.id,
-            amountOff: action.amountOff,
-            currency: action.currency,
-            redeemBy: action.redeemBy,
-          })
-        ).id;
-      case 'deleteCoupon':
-        await gateway.deleteCoupon(action.id);
-        return action.id;
       case 'deactivatePromo':
         await gateway.deactivatePromoCode(action.promo.id);
         return action.promo.id;
-      case 'createPromo':
-        return (
-          await gateway.createPromoCode({
-            code: action.code,
-            couponId: action.couponId,
-            expiresAt: action.expiresAt,
-            workshop: action.workshop,
-          })
-        ).id;
       case 'createLink': {
-        const priceId = action.priceId ?? createdPriceId;
+        const priceId =
+          action.priceId ?? createdPrices.get(action.priceLookupKey);
         if (priceId === undefined) {
           throw new Error('plan error: a link needs a price that was not made');
         }

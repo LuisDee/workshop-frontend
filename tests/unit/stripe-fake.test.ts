@@ -12,22 +12,6 @@ async function withPrice(fake: FakeStripe, lookupKey = 'lk') {
   });
 }
 
-const promo = (code: string, expiresAt = 100) => ({
-  code,
-  couponId: 'c1',
-  expiresAt,
-  workshop: 'lk',
-});
-
-async function withCoupon(fake: FakeStripe, redeemBy = 100) {
-  await fake.createCoupon({
-    id: 'c1',
-    amountOff: 1500,
-    currency: 'usd',
-    redeemBy,
-  });
-}
-
 describe('the fake refuses what Stripe refuses', () => {
   it('a second price cannot take a lookup key that is held', async () => {
     const fake = new FakeStripe();
@@ -66,46 +50,40 @@ describe('the fake refuses what Stripe refuses', () => {
       (async () => fake.createProduct({ id: 'prod', name: 'Again' }))(),
     ).rejects.toThrow(/already exists/);
   });
+});
 
-  it('a coupon id is used once', async () => {
+describe('promotion codes in the fake', () => {
+  const seeded = (fake: FakeStripe, active: boolean) =>
+    fake.state.promos.set('promo_1', {
+      id: 'promo_1',
+      code: 'EARLY1',
+      active,
+      couponId: 'c1',
+      expiresAt: 100,
+      workshop: 'lk',
+    });
+
+  it('lists only the active codes, and drops a code once it is deactivated', async () => {
     const fake = new FakeStripe();
-    await withCoupon(fake);
-    await expect(withCoupon(fake)).rejects.toThrow(/coupon c1 already exists/);
+    seeded(fake, true);
+    expect((await fake.listActivePromoCodes()).map((p) => p.id)).toEqual([
+      'promo_1',
+    ]);
+    await fake.deactivatePromoCode('promo_1');
+    expect(await fake.listActivePromoCodes()).toEqual([]);
+    expect(fake.state.promos.get('promo_1')?.active).toBe(false);
   });
 
-  it('a promotion code text is unique among active codes, whatever the case', async () => {
+  it('does not list a code that is already inactive', async () => {
     const fake = new FakeStripe();
-    await withCoupon(fake);
-    await fake.createPromoCode(promo('EARLY1'));
-    await expect(
-      (async () => fake.createPromoCode(promo('early1')))(),
-    ).rejects.toThrow(/promotion code early1 is active/);
+    seeded(fake, false);
+    expect(await fake.listActivePromoCodes()).toEqual([]);
   });
 
-  it('a promotion code text can be used again once the old code is inactive', async () => {
-    const fake = new FakeStripe();
-    await withCoupon(fake);
-    const old = await fake.createPromoCode(promo('EARLY1'));
-    await fake.deactivatePromoCode(old.id);
-    await expect(fake.createPromoCode(promo('EARLY1'))).resolves.toBeDefined();
-  });
-
-  it('a promotion code cannot outlive its coupon', async () => {
-    const fake = new FakeStripe();
-    await withCoupon(fake, 100);
-    await expect(
-      (async () => fake.createPromoCode(promo('EARLY1', 101)))(),
-    ).rejects.toThrow(/expires_at is after the coupon redeem_by/);
-    await expect(
-      fake.createPromoCode(promo('EARLY1', 100)),
-    ).resolves.toBeDefined();
-  });
-
-  it('a promotion code needs a coupon that exists', async () => {
-    const fake = new FakeStripe();
-    await expect(
-      (async () => fake.createPromoCode(promo('EARLY1')))(),
-    ).rejects.toThrow(/no coupon c1/);
+  it('has no way to make a coupon or a promotion code', () => {
+    const fake = new FakeStripe() as unknown as Record<string, unknown>;
+    expect(fake.createCoupon).toBeUndefined();
+    expect(fake.createPromoCode).toBeUndefined();
   });
 });
 

@@ -545,7 +545,7 @@ describe('a price change in the file', () => {
         .map((p) => p.amount)
         .sort(),
     ).toEqual([5000, 6500]);
-    expect(activeLinkOf(fake, 'early')).toMatchObject({ limit: 45 });
+    expect(activeLinkOf(fake, 'early')).toMatchObject({ limit: 44 });
     expect(await planFor(fake, desired)).toEqual([]);
   });
 });

@@ -5,11 +5,10 @@ import Stripe from 'stripe';
 import { describe, expect, it } from 'vitest';
 import { redactKey } from '../../src/env/guard';
 import { run } from '../../src/stripe/cli';
-import { buyUrl } from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
 import { StripePermissionDenied } from '../../src/stripe/gateway';
 import { createRealGateway, type StripeClient } from '../../src/stripe/real';
-import { desired, workshopInput } from './stripe-support';
+import { AFTER, BEFORE, workshopInput } from './stripe-support';
 
 const workshopsDir = mkdtempSync(path.join(tmpdir(), 'workshops-'));
 writeFileSync(
@@ -25,6 +24,7 @@ async function sync(
   env: Record<string, string>,
   fake = new FakeStripe(),
   dir = workshopsDir,
+  now = BEFORE,
 ) {
   const lines: string[] = [];
   let made = 0;
@@ -32,6 +32,7 @@ async function sync(
     argv,
     env,
     workshopsDir: dir,
+    now,
     createGateway: () => {
       made += 1;
       return fake;
@@ -52,18 +53,27 @@ describe('stripe:sync run', () => {
     expect(text).toContain(
       '+ price  USD 65.00  lookup_key=beginner-heels-2027-01-23',
     );
-    expect(text).toContain('+ coupon');
-    expect(text).toContain('+ promo code  EARLY20270123');
+    expect(text).toContain(
+      '+ price  USD 50.00  lookup_key=beginner-heels-2027-01-23-early',
+    );
+    expect(text).toContain('+ link early  limit=49');
+    expect(text).toContain('+ link standard  limit=1');
+    expect(text).not.toContain('coupon');
+    expect(text).not.toContain('promo code');
     expect(text).toContain('write calls: 0');
     expect(fake.writeCalls).toBe(0);
   });
 
-  it('apply writes, prints the buy link with the promotion code, and a second apply changes nothing', async () => {
+  it('apply writes, prints one plain buy link per tier, and a second apply changes nothing', async () => {
     const fake = new FakeStripe();
     const first = await sync(['--apply'], sandbox, fake);
     expect(first.text).toMatch(
-      /buy link: https:\/\/buy\.stripe\.com\/test_plink_\d+\?prefilled_promo_code=EARLY20270123/,
+      /buy link early: https:\/\/buy\.stripe\.com\/test_plink_\d+\n/,
     );
+    expect(first.text).toMatch(
+      /buy link standard: https:\/\/buy\.stripe\.com\/test_plink_\d+\n/,
+    );
+    expect(first.text).not.toContain('prefilled_promo_code');
     expect(first.text).toContain('write calls: 5');
     const second = await sync(['--apply'], sandbox, fake);
     expect(second.text).toContain('no changes');
@@ -128,6 +138,7 @@ describe('stripe:sync refusals', () => {
           argv,
           env,
           workshopsDir,
+          now: BEFORE,
           createGateway: () => {
             made += 1;
             return fake;
@@ -162,28 +173,23 @@ describe('stripe:sync refusals', () => {
   });
 });
 
-describe('the buy link', () => {
-  it('adds the promotion code to a bare url and to one that has a query', () => {
-    expect(buyUrl('https://buy.stripe.com/abc', 'EARLY1')).toBe(
-      'https://buy.stripe.com/abc?prefilled_promo_code=EARLY1',
-    );
-    expect(buyUrl('https://buy.stripe.com/abc?locale=en', 'EARLY1')).toBe(
-      'https://buy.stripe.com/abc?locale=en&prefilled_promo_code=EARLY1',
-    );
-    expect(buyUrl('https://buy.stripe.com/abc', undefined)).toBe(
-      'https://buy.stripe.com/abc',
+describe('the buy links after the cut-off', () => {
+  it('prints only the standard link, and turns the early link off', async () => {
+    const fake = new FakeStripe();
+    await sync(['--apply'], sandbox, fake);
+    const after = await sync(['--apply'], sandbox, fake, workshopsDir, AFTER);
+    expect(after.text).toMatch(/buy link standard: https:\/\/buy\.stripe\.com/);
+    expect(after.text).not.toContain('buy link early');
+    expect(after.text).toMatch(/- link {2}plink_\d+ {2}deactivate/);
+    expect([...fake.state.links.values()].filter((l) => l.active)).toHaveLength(
+      1,
     );
   });
 
-  it('derives the coupon and code from the file', () => {
-    expect(desired.earlyBird).toEqual({
-      couponId: 'beginner-heels-2027-01-23-early-1500-1798790399',
-      amountOff: 1500,
-      currency: 'usd',
-      redeemBy: 1798790399,
-      code: 'EARLY20270123',
-      expiresAt: 1798790399,
-    });
+  it('prints a missing tier as not created yet on a dry run', async () => {
+    const { text } = await sync([], sandbox);
+    expect(text).toContain('buy link early: not created yet');
+    expect(text).toContain('buy link standard: not created yet');
   });
 });
 
@@ -235,6 +241,7 @@ describe('the key never leaves a run', () => {
       argv,
       env,
       workshopsDir,
+      now: BEFORE,
       createGateway: () => fake,
       out: (line) => lines.push(line),
     }).then(

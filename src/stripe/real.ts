@@ -8,7 +8,6 @@ import {
 import { WORKSHOP_METADATA_KEY } from './desired';
 import type {
   LinkChanges,
-  ObservedCoupon,
   ObservedLink,
   ObservedPrice,
   ObservedPromo,
@@ -22,12 +21,7 @@ const asMethods = (types: readonly string[]) =>
 
 export type StripeClient = Pick<
   Stripe,
-  | 'accounts'
-  | 'products'
-  | 'prices'
-  | 'paymentLinks'
-  | 'coupons'
-  | 'promotionCodes'
+  'accounts' | 'products' | 'prices' | 'paymentLinks' | 'promotionCodes'
 >;
 
 const failure = (message: string) => new Error(message);
@@ -255,45 +249,6 @@ export function createRealGateway(
         });
       }),
 
-    getCoupon: (id: string) =>
-      call('getCoupon', async (): Promise<ObservedCoupon | undefined> => {
-        try {
-          const c = await client.coupons.retrieve(id);
-          return {
-            id: c.id,
-            amountOff: c.amount_off,
-            currency: c.currency,
-            redeemBy: c.redeem_by,
-          };
-        } catch (error) {
-          if (missing(error)) return undefined;
-          throw error;
-        }
-      }),
-
-    createCoupon: (input: {
-      id: string;
-      amountOff: number;
-      currency: string;
-      redeemBy: number;
-    }) =>
-      write('createCoupon', async () => ({
-        id: (
-          await client.coupons.create({
-            id: input.id,
-            amount_off: input.amountOff,
-            currency: input.currency,
-            redeem_by: input.redeemBy,
-            duration: 'once',
-          })
-        ).id,
-      })),
-
-    deleteCoupon: (id: string) =>
-      write('deleteCoupon', async () => {
-        await client.coupons.del(id);
-      }),
-
     listActivePromoCodes: () =>
       call('listActivePromoCodes', async (): Promise<ObservedPromo[]> => {
         const promos = await client.promotionCodes
@@ -311,23 +266,6 @@ export function createRealGateway(
           workshop: p.metadata?.[WORKSHOP_METADATA_KEY] ?? null,
         }));
       }),
-
-    createPromoCode: (input: {
-      code: string;
-      couponId: string;
-      expiresAt: number;
-      workshop: string;
-    }) =>
-      write('createPromoCode', async () => ({
-        id: (
-          await client.promotionCodes.create({
-            promotion: { type: 'coupon', coupon: input.couponId },
-            code: input.code,
-            expires_at: input.expiresAt,
-            metadata: { [WORKSHOP_METADATA_KEY]: input.workshop },
-          })
-        ).id,
-      })),
 
     deactivatePromoCode: (id: string) =>
       write('deactivatePromoCode', async () => {

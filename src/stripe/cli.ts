@@ -2,11 +2,11 @@ import { PINNED_ACCOUNTS, checkEnvironment, scrubKeys } from '../env/guard';
 import { parseEnvironment } from '../env/parse';
 import { loadWorkshops } from '../lib/workshop-files';
 import { apply, observe } from './apply';
-import { buyUrl, desiredFrom } from './desired';
+import { desiredFrom, tierOfLink } from './desired';
 import { driftOf } from './drift';
 import { readOnly, type StripeGateway } from './gateway';
 import { plan } from './plan';
-import { renderDrift, renderPlan } from './render';
+import { renderBuyLink, renderDrift, renderPlan } from './render';
 
 export interface RunOptions {
   readonly argv: readonly string[];
@@ -14,6 +14,8 @@ export interface RunOptions {
   readonly workshopsDir: string;
   readonly createGateway: (secretKey: string) => StripeGateway;
   readonly out: (line: string) => void;
+  /** The moment the run decides which tiers are on sale. Defaults to the clock. */
+  readonly now?: Date;
 }
 
 interface Flags {
@@ -100,6 +102,7 @@ async function connect(options: RunOptions) {
 
 async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   const { out } = options;
+  const now = options.now ?? new Date();
   const { flags, environment, workshops, gateway, writesBefore, account } =
     await connect(options);
 
@@ -108,7 +111,7 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
     out(`stripe:verify  env=${environment}  account=${account.id}`);
     let drifted = 0;
     for (const workshop of workshops) {
-      const desired = desiredFrom(workshop, flags.siteUrl);
+      const desired = desiredFrom(workshop, flags.siteUrl, now);
       out(`\nworkshop ${workshop.slug}`);
       const observed = await observe(reader, desired);
       const drifts = driftOf(plan(desired, observed), observed, desired);
@@ -129,7 +132,7 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   );
 
   for (const workshop of workshops) {
-    const desired = desiredFrom(workshop, flags.siteUrl);
+    const desired = desiredFrom(workshop, flags.siteUrl, now);
     out(`\nworkshop ${workshop.slug}`);
     const actions = plan(desired, await observe(gateway, desired));
     for (const line of renderPlan(actions)) out(`  ${line}`);
@@ -139,14 +142,12 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
       }
     }
     const { links } = await observe(gateway, desired);
-    const link = links
-      .filter((l) => l.active)
-      .sort((a, b) => a.created - b.created)[0];
-    out(
-      link === undefined
-        ? '  buy link: not created yet, run with --apply'
-        : `  buy link: ${buyUrl(link.url, desired.earlyBird?.code)}`,
-    );
+    for (const { tier } of desired.tiers) {
+      const link = links
+        .filter((l) => l.active && tierOfLink(l) === tier)
+        .sort((a, b) => a.created - b.created)[0];
+      out(`  ${renderBuyLink(tier, link?.url)}`);
+    }
   }
   const writeCalls = gateway.writeCalls - writesBefore;
   out(`\nwrite calls: ${String(writeCalls)}`);

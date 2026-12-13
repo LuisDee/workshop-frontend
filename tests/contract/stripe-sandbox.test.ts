@@ -66,20 +66,26 @@ function sandboxRun(): ContractRun {
       made.links.add(out.id);
       return out;
     },
-    createCoupon: async (input) => {
-      const out = await real.createCoupon(input);
-      made.coupons.add(out.id);
-      return out;
-    },
-    createPromoCode: async (input) => {
-      const out = await real.createPromoCode(input);
-      made.promos.add(out.id);
-      return out;
-    },
   };
 
   return {
     gateway,
+    async seedPromoCode(names) {
+      await client.coupons.create({
+        id: names.couponId,
+        amount_off: 1500,
+        currency: 'usd',
+        duration: 'once',
+      });
+      made.coupons.add(names.couponId);
+      const promo = await client.promotionCodes.create({
+        promotion: { type: 'coupon', coupon: names.couponId },
+        code: names.code,
+        metadata: { workshop: 'contract-test' },
+      });
+      made.promos.add(promo.id);
+      return { id: promo.id };
+    },
     ids: {
       product: `contract-test-${run}`,
       lookupKey: `contract-test-${run}`,

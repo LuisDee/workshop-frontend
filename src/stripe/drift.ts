@@ -1,12 +1,14 @@
-import type {
-  Action,
-  Desired,
-  Drift,
-  Observed,
-  ObservedCoupon,
-  ObservedLink,
-  ObservedPrice,
-  ObservedPromo,
+import { tierLookupKey, tierOf, tierOfLink } from './desired';
+import {
+  TIERS,
+  type Action,
+  type Desired,
+  type Drift,
+  type Observed,
+  type ObservedLink,
+  type ObservedPrice,
+  type ObservedPromo,
+  type Tier,
 } from './model';
 
 type Shown = string | number | boolean | null;
@@ -45,45 +47,10 @@ function priceDrift(
   return lines;
 }
 
-function couponDrift(
-  action: Extract<Action, { kind: 'createCoupon' }>,
-  coupon: ObservedCoupon | undefined,
-): Drift[] {
-  const object = `coupon ${action.id}`;
-  if (coupon === undefined) return [drift(object, 'exists', 'yes', 'missing')];
-  const lines: Drift[] = [];
-  if (coupon.amountOff !== action.amountOff) {
-    lines.push(drift(object, 'amount_off', action.amountOff, coupon.amountOff));
-  }
-  if (coupon.currency !== action.currency) {
-    lines.push(drift(object, 'currency', action.currency, coupon.currency));
-  }
-  if (coupon.redeemBy !== action.redeemBy) {
-    lines.push(drift(object, 'redeem_by', action.redeemBy, coupon.redeemBy));
-  }
-  return lines;
-}
-
-function promoDrift(
-  promo: ObservedPromo,
-  desired: Desired,
-  couponRebuilt: boolean,
-): Drift[] {
-  const object = `promo_code ${promo.code}`;
-  const early = desired.earlyBird;
-  const wanted = early?.code.toLowerCase() === promo.code.toLowerCase();
-  if (early === undefined || !wanted) {
-    return [drift(object, 'active', false, true)];
-  }
-  if (promo.couponId !== early.couponId) {
-    return [drift(object, 'coupon', early.couponId, promo.couponId)];
-  }
-  if (promo.expiresAt !== early.expiresAt) {
-    return [drift(object, 'expires_at', early.expiresAt, promo.expiresAt)];
-  }
-  if (couponRebuilt) return [];
-  return [drift(object, 'active', false, true)];
-}
+/** Every active promotion code of the workshop is drift: the checkout has no code box. */
+const promoDrift = (promo: ObservedPromo): Drift[] => [
+  drift(`promo_code ${promo.code}`, 'active', false, true),
+];
 
 function linkChangeDrift(
   action: Extract<Action, { kind: 'updateLink' }>,
@@ -157,18 +124,27 @@ export function driftOf(
   observed: Observed,
   desired: Desired,
 ): Drift[] {
-  const candidate =
-    observed.activePrices.find(
-      (p) => p.lookupKey === desired.price.lookupKey,
-    ) ??
-    observed.activePrices[0] ??
-    observed.priceHoldingKey;
-  const replacingForTerms = actions.some(
-    (a) =>
-      a.kind === 'deactivateLink' &&
-      a.link.termsRequired !== desired.link.termsRequired,
+  const tierKeys = new Set(
+    TIERS.map((tier) => tierLookupKey(desired.workshop, tier)),
   );
-  const couponRebuilt = actions.some((a) => a.kind === 'deleteCoupon');
+  const candidateFor = (lookupKey: string): ObservedPrice | undefined =>
+    observed.activePrices.find((p) => p.lookupKey === lookupKey) ??
+    observed.activePrices.find(
+      (p) => p.lookupKey === null || !tierKeys.has(p.lookupKey),
+    ) ??
+    observed.keyHolders.find((p) => p.lookupKey === lookupKey);
+  const described = new Set(
+    actions.flatMap((a) =>
+      a.kind === 'createPrice' ? [candidateFor(a.lookupKey)?.id] : [],
+    ),
+  );
+  const replacingForTerms = (tier: Tier) =>
+    actions.some(
+      (a) =>
+        a.kind === 'deactivateLink' &&
+        tierOfLink(a.link) === tier &&
+        a.link.termsRequired !== tierOf(desired, tier)?.link.termsRequired,
+    );
   const lines: Drift[] = [];
   for (const action of actions) {
     switch (action.kind) {
@@ -186,36 +162,20 @@ export function driftOf(
         }
         break;
       case 'createPrice':
-        lines.push(...priceDrift(action, candidate));
+        lines.push(...priceDrift(action, candidateFor(action.lookupKey)));
         break;
       case 'deactivatePrice':
-        if (action.price.id !== candidate?.id) {
+        if (!described.has(action.price.id)) {
           lines.push(drift(`price ${action.price.id}`, 'active', false, true));
         }
         break;
-      case 'createCoupon':
-        lines.push(...couponDrift(action, observed.coupon));
-        break;
-      case 'deleteCoupon':
-        break;
       case 'deactivatePromo':
-        lines.push(...promoDrift(action.promo, desired, couponRebuilt));
-        break;
-      case 'createPromo':
-        if (
-          !observed.promos.some(
-            (p) => p.code.toLowerCase() === action.code.toLowerCase(),
-          )
-        ) {
-          lines.push(
-            drift(`promo_code ${action.code}`, 'active', true, 'none active'),
-          );
-        }
+        lines.push(...promoDrift(action.promo));
         break;
       case 'createLink':
-        if (replacingForTerms) break;
+        if (replacingForTerms(action.tier)) break;
         lines.push(
-          drift(`link ${desired.price.lookupKey}`, 'exists', 'yes', 'missing'),
+          drift(`link ${action.priceLookupKey}`, 'exists', 'yes', 'missing'),
         );
         break;
       case 'updateLink':
@@ -226,13 +186,18 @@ export function driftOf(
           ),
         );
         break;
-      case 'deactivateLink':
-        if (action.link.termsRequired !== desired.link.termsRequired) {
+      case 'deactivateLink': {
+        const tier = tierOfLink(action.link);
+        const want = tierOf(desired, tier);
+        if (
+          want !== undefined &&
+          action.link.termsRequired !== want.link.termsRequired
+        ) {
           lines.push(
             drift(
               `link ${action.link.id}`,
               'consent_collection.terms_of_service (link will be replaced)',
-              desired.link.termsRequired ? 'required' : 'none',
+              want.link.termsRequired ? 'required' : 'none',
               action.link.termsRequired ? 'required' : 'none',
             ),
           );
@@ -240,12 +205,13 @@ export function driftOf(
           lines.push(drift(`link ${action.link.id}`, 'active', false, true));
         }
         break;
+      }
     }
   }
   if (actions.length > 0 && lines.length === 0) {
     lines.push(
       drift(
-        `workshop ${desired.price.lookupKey}`,
+        `workshop ${desired.workshop}`,
         'plan',
         'no changes',
         actions.length,

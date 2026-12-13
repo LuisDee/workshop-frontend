@@ -7,7 +7,18 @@ import { driftOf } from '../../src/stripe/drift';
 import { FakeStripe } from '../../src/stripe/fake';
 import { readOnly } from '../../src/stripe/gateway';
 import { observe } from '../../src/stripe/apply';
-import { planFor, SITE, desired, sync, workshopInput } from './stripe-support';
+import {
+  activeLinkOf,
+  AFTER,
+  BEFORE,
+  desired,
+  FIRST_LATE_MOMENT,
+  LAST_EARLY_MOMENT,
+  priceByKey,
+  SITE,
+  sync,
+  workshopInput,
+} from './stripe-support';
 
 const workshopsDir = mkdtempSync(path.join(tmpdir(), 'drift-workshops-'));
 writeFileSync(
@@ -18,12 +29,13 @@ writeFileSync(
 const key = ['rk', 'test', 'DRIFTSECRET1234567890'].join('_');
 const env = { STRIPE_SECRET_KEY: key };
 
-async function cli(argv: string[], fake: FakeStripe) {
+async function cli(argv: string[], fake: FakeStripe, now = BEFORE) {
   const lines: string[] = [];
   const result = await run({
     argv: [...argv, '--site-url', SITE],
     env,
     workshopsDir,
+    now,
     createGateway: () => fake,
     out: (line) => lines.push(line),
   });
@@ -42,10 +54,9 @@ const only = <T>(items: Iterable<T>): T => {
   return first;
 };
 
-const theLink = (fake: FakeStripe) => only(fake.state.links.values());
-const thePrice = (fake: FakeStripe) => only(fake.state.prices.values());
-const theCoupon = (fake: FakeStripe) => only(fake.state.coupons.values());
-const thePromo = (fake: FakeStripe) => only(fake.state.promos.values());
+const KEY = 'beginner-heels-2027-01-23';
+const early = (fake: FakeStripe) => activeLinkOf(fake, 'early');
+const standard = (fake: FakeStripe) => activeLinkOf(fake, 'standard');
 const theProduct = (fake: FakeStripe) => only(fake.state.products.values());
 
 const cases: [string, (fake: FakeStripe) => void, RegExp][] = [
@@ -60,94 +71,107 @@ const cases: [string, (fake: FakeStripe) => void, RegExp][] = [
     /product workshop-\S+ active file=true stripe=false/,
   ],
   [
-    'price amount',
-    (f) => (thePrice(f).amount = 9900),
+    'standard price amount',
+    (f) => (priceByKey(f, KEY).amount = 9900),
     /price price_\d+ amount file=6500 stripe=9900/,
   ],
   [
+    'early price amount',
+    (f) => (priceByKey(f, `${KEY}-early`).amount = 9900),
+    /price price_\d+ amount file=5000 stripe=9900/,
+  ],
+  [
     'price currency',
-    (f) => (thePrice(f).currency = 'eur'),
+    (f) => (priceByKey(f, KEY).currency = 'eur'),
     /price price_\d+ currency file=usd stripe=eur/,
   ],
   [
-    'price active',
-    (f) => (thePrice(f).active = false),
+    'early price active',
+    (f) => (priceByKey(f, `${KEY}-early`).active = false),
     /price price_\d+ active file=true stripe=false/,
   ],
   [
-    'link limit',
-    (f) => (theLink(f).limit = 500),
-    /link plink_\d+ limit file=50 stripe=500/,
+    'standard link limit',
+    (f) => (standard(f).limit = 500),
+    /link plink_\d+ limit file=1 stripe=500/,
+  ],
+  [
+    'early link limit',
+    (f) => (early(f).limit = 500),
+    /link plink_\d+ limit file=49 stripe=500/,
   ],
   [
     'link quantity',
-    (f) => (theLink(f).quantity = 3),
+    (f) => (early(f).quantity = 3),
     /link plink_\d+ quantity file=1 stripe=3/,
   ],
   [
     'link adjustable quantity',
-    (f) => (theLink(f).adjustableQuantityEnabled = true),
+    (f) => (standard(f).adjustableQuantityEnabled = true),
     /link plink_\d+ adjustable_quantity file=false stripe=true/,
   ],
   [
     'link success url',
-    (f) => (theLink(f).redirectUrl = 'https://elsewhere.example/'),
+    (f) => (standard(f).redirectUrl = 'https://elsewhere.example/'),
     /link plink_\d+ success_url file=https:\/\/workshop\.example\/thanks\/\S+ stripe=https:\/\/elsewhere\.example\//,
   ],
   [
-    'link inactive message',
-    (f) => (theLink(f).inactiveMessage = 'Come back later'),
+    'standard link inactive message',
+    (f) => (standard(f).inactiveMessage = 'Come back later'),
     /link plink_\d+ inactive_message file=Sorry, Beginner Heels Workshop is sold out\. stripe=Come back later/,
   ],
   [
+    'early link inactive message',
+    (f) => (early(f).inactiveMessage = 'Come back later'),
+    /link plink_\d+ inactive_message file=The early-bird price has ended\. See the workshop page for the current price\. stripe=Come back later/,
+  ],
+  [
     'link automatic tax',
-    (f) => (theLink(f).automaticTax = true),
+    (f) => (standard(f).automaticTax = true),
     /link plink_\d+ automatic_tax file=false stripe=true/,
   ],
   [
-    'link active',
-    (f) => (theLink(f).active = false),
+    'early link switched off',
+    (f) => (early(f).active = false),
     /link plink_\d+ active file=true stripe=false/,
   ],
   [
-    'link allow promotion codes',
-    (f) => (theLink(f).allowPromotionCodes = false),
-    /link plink_\d+ allow_promotion_codes file=true stripe=false/,
+    'promotion code box switched on, standard',
+    (f) => (standard(f).allowPromotionCodes = true),
+    /link plink_\d+ allow_promotion_codes file=false stripe=true/,
+  ],
+  [
+    'promotion code box switched on, early',
+    (f) => (early(f).allowPromotionCodes = true),
+    /link plink_\d+ allow_promotion_codes file=false stripe=true/,
   ],
   [
     'link waiver switched off',
-    (f) => (theLink(f).termsRequired = false),
+    (f) => (standard(f).termsRequired = false),
     /link plink_\d+ consent_collection\.terms_of_service \(link will be replaced\) file=required stripe=none/,
   ],
   [
     'link payment methods read back as the account default',
-    (f) => (theLink(f).paymentMethodTypes = null),
+    (f) => (early(f).paymentMethodTypes = null),
     /link plink_\d+ payment_method_types file=card,cashapp stripe=account default/,
   ],
   [
     'link payment methods with WeChat Pay added',
-    (f) => (theLink(f).paymentMethodTypes = ['card', 'cashapp', 'wechat_pay']),
+    (f) => (standard(f).paymentMethodTypes = ['card', 'cashapp', 'wechat_pay']),
     /link plink_\d+ payment_method_types file=card,cashapp stripe=card,cashapp,wechat_pay/,
   ],
   [
-    'coupon amount',
-    (f) => (theCoupon(f).amountOff = 900),
-    /coupon \S+ amount_off file=1500 stripe=900/,
-  ],
-  [
-    'coupon redeem_by',
-    (f) => (theCoupon(f).redeemBy = 1700000000),
-    /coupon \S+ redeem_by file=1798790399 stripe=1700000000/,
-  ],
-  [
-    'promotion code inactive',
-    (f) => (thePromo(f).active = false),
-    /promo_code EARLY20270123 active file=true stripe=none active/,
-  ],
-  [
-    'promotion code expiry',
-    (f) => (thePromo(f).expiresAt = 1700000000),
-    /promo_code EARLY20270123 expires_at file=1798790399 stripe=1700000000/,
+    'an active promotion code',
+    (f) =>
+      void f.state.promos.set('promo_x', {
+        id: 'promo_x',
+        code: 'EARLY20270123',
+        active: true,
+        couponId: 'c1',
+        expiresAt: 1798790399,
+        workshop: KEY,
+      }),
+    /promo_code EARLY20270123 active file=false stripe=true/,
   ],
 ];
 
@@ -171,20 +195,10 @@ describe('stripe:verify on one hand edit', () => {
     },
   );
 
-  it('replaces a coupon whose terms were changed, taking its promotion code with it', async () => {
+  it('reports a sold-out pair of links as in sync', async () => {
     const fake = await synced();
-    theCoupon(fake).amountOff = 900;
-    await cli(['--apply'], fake);
-    expect(theCoupon(fake).amountOff).toBe(1500);
-    const active = [...fake.state.promos.values()].filter((p) => p.active);
-    expect(active).toHaveLength(1);
-    expect(active[0]?.code).toBe('EARLY20270123');
-    expect(fake.calls.filter((c) => c === 'deleteCoupon')).toHaveLength(1);
-  });
-
-  it('reports a sold-out link as in sync', async () => {
-    const fake = await synced();
-    fake.sell(theLink(fake).id, 50);
+    fake.sell(early(fake).id, 49);
+    fake.sell(standard(fake).id, 1);
     const found = await cli(['--check'], fake);
     expect(found.drifted).toBe(0);
     expect(found.text).toContain('in sync');
@@ -192,21 +206,69 @@ describe('stripe:verify on one hand edit', () => {
 
   it('reports a link closed by hand while places are left, and apply reopens it with its sales kept', async () => {
     const fake = await synced();
-    fake.sell(theLink(fake).id, 10);
-    theLink(fake).active = false;
+    const link = early(fake);
+    fake.sell(link.id, 10);
+    link.active = false;
     const found = await cli(['--check'], fake);
     expect(found.text).toMatch(/link plink_\d+ active file=true stripe=false/);
     await cli(['--apply'], fake);
-    expect(theLink(fake).active).toBe(true);
-    expect(theLink(fake).count).toBe(10);
+    expect(early(fake).count).toBe(10);
+  });
+
+  it('reports a limit that no longer fits the shared pool', async () => {
+    const fake = await synced();
+    fake.sell(early(fake).id, 10);
+    fake.sell(standard(fake).id, 1);
+    const found = await cli(['--check'], fake);
+    expect(found.text).toMatch(/link plink_\d+ limit file=2 stripe=1/);
+    expect(found.text).toMatch(/link plink_\d+ limit file=48 stripe=49/);
+  });
+});
+
+describe('stripe:verify around the cut-off', () => {
+  it('finds an early link that is still active after the deadline', async () => {
+    const fake = await synced();
+    const link = early(fake);
+    const found = await cli(['--check'], fake, AFTER);
+    expect(found.drifted).toBeGreaterThan(0);
+    expect(found.text).toContain(
+      `link ${link.id} active file=false stripe=true`,
+    );
+    expect(found.text).toMatch(/price price_\d+ active file=false stripe=true/);
+    expect(found.writeCalls).toBe(0);
+  });
+
+  it('finds nothing the second after the deadline once sync has run', async () => {
+    const fake = await synced();
+    await cli(['--apply'], fake, AFTER);
+    expect((await cli(['--check'], fake, AFTER)).drifted).toBe(0);
+  });
+
+  it('finds nothing at the last early second, and finds the early link one second later', async () => {
+    const fake = await synced();
+    expect((await cli(['--check'], fake, LAST_EARLY_MOMENT)).drifted).toBe(0);
+    expect(
+      (await cli(['--check'], fake, FIRST_LATE_MOMENT)).drifted,
+    ).toBeGreaterThan(0);
+  });
+
+  it('finds an early link someone switched back on after the deadline', async () => {
+    const fake = await synced();
+    const link = early(fake);
+    await cli(['--apply'], fake, AFTER);
+    (fake.state.links.get(link.id) as { active: boolean }).active = true;
+    const found = await cli(['--check'], fake, AFTER);
+    expect(found.text).toContain(
+      `link ${link.id} active file=false stripe=true`,
+    );
   });
 });
 
 describe('stripe:verify as a read-only run', () => {
   it('makes no write call on a drifted account', async () => {
     const fake = await synced();
-    theLink(fake).limit = 500;
-    thePrice(fake).active = false;
+    standard(fake).limit = 500;
+    priceByKey(fake, KEY).active = false;
     const before = fake.writeCalls;
     const found = await cli(['--check'], fake);
     expect(found.drifted).toBeGreaterThan(0);
@@ -224,7 +286,7 @@ describe('stripe:verify as a read-only run', () => {
 
   it('never prints the key', async () => {
     const fake = await synced();
-    theLink(fake).limit = 500;
+    standard(fake).limit = 500;
     const { text } = await cli(['--check'], fake);
     expect(text).not.toContain(key);
     expect(text).not.toContain('DRIFTSECRET');
@@ -248,7 +310,9 @@ describe('stripe:verify as a read-only run', () => {
     const { text, drifted } = await cli(['--check'], new FakeStripe());
     expect(drifted).toBeGreaterThan(0);
     expect(text).toMatch(/product workshop-\S+ exists file=yes stripe=missing/);
-    expect(text).toMatch(/coupon \S+ exists file=yes stripe=missing/);
+    expect(text).toMatch(
+      /link beginner-heels-2027-01-23-early exists file=yes stripe=missing/,
+    );
   });
 
   it('gives the other modes a drifted count of zero', async () => {
@@ -261,7 +325,7 @@ describe('stripe:verify as a read-only run', () => {
     const fake = await synced();
     const observed = await observe(readOnly(fake), desired);
     const lines = driftOf(
-      [{ kind: 'deleteCoupon', id: 'c' }],
+      [{ kind: 'updateLink', id: standard(fake).id, changes: {} }],
       observed,
       desired,
     );
@@ -270,19 +334,7 @@ describe('stripe:verify as a read-only run', () => {
   });
 });
 
-describe('what sync --apply does for the three blind spots', () => {
-  it('rebuilds a changed coupon in a safe order: promotion codes off, coupon deleted, coupon and code made', async () => {
-    const fake = await synced();
-    theCoupon(fake).redeemBy = 1700000000;
-    const kinds = (await planFor(fake, desired)).map((a) => a.kind);
-    expect(kinds).toEqual([
-      'deactivatePromo',
-      'deleteCoupon',
-      'createCoupon',
-      'createPromo',
-    ]);
-  });
-
+describe('what sync --apply does for the blind spots', () => {
   it('unarchives a product and keeps its name', async () => {
     const fake = await synced();
     theProduct(fake).active = false;
