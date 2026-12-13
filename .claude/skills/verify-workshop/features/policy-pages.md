@@ -25,14 +25,14 @@ Preconditions:
 
 - **Pages in the browser.** Run `npx playwright test tests/e2e/policy-pages.spec.ts --project=offline-desktop`, then `--project=phone-iphone-17`. Each run passes 27 tests (footer order, landmarks, axe, marks, no workshop facts, no sideways scroll, headers, JavaScript off, contact links). Exit 0.
 - **Content and schema.** Run `npx vitest run tests/unit/pages-schema.test.ts tests/unit/pages-content.test.ts`. The files parse, use each order once, hold no marker string, and the refund file holds only the more-payments-than-places case. Exit 0.
-- **Guard.** Run `npx vitest run tests/unit/owner-text-guard.test.ts`. A production build exits non-zero and prints `owner text guard`, never `rule "account-pinned" broken`. A development build exits 0.
+- **Guard.** Run `npx vitest run tests/unit/owner-text-guard.test.ts`. A production build exits non-zero and prints both `owner text guard` and `rule "account-pinned" broken`, so neither hides the other. A development build exits 0.
 - **Look.** Open `/refund` and `/faq` in the preview and read the marks by eye. The look is the placeholder style, not a design.
 
 Evidence:
 
 ## Gotchas
 
-- The owner text guard runs before the environment guard in `astro.config.mjs`, because the environment guard refuses every production build until the production account is pinned. Once placeholders are gone, production builds reach the environment guard again.
+- The owner text check runs inside `environmentGuard` in `src/env/integration.ts` and reports with the environment rules in one error. A separate guard listed first would hide `secret-key-mode` and `account-pinned` from `build-guard.test.ts`, and one listed second would never run, because every production build fails `account-pinned` until the account is pinned.
 - The marker string lives once, in `src/lib/pages-schema.ts`. Content files never contain it, and a unit test fails if one does.
 - The FAQ text says the buy link goes to Stripe's checkout. The home page buy link is still an anchor to the sample scene until the payment task wires it, so that sentence is ahead of the page.
 - The workshop price, date and venue must never be typed in these files. The lint gate and the e2e spec both fail on them.
