@@ -66,8 +66,7 @@ const MUTATION_FAULTS = [
 
 /**
  * Seeds that must make one npm script fail. The script runs unseeded first and
- * has to pass, so a red result is the seed's doing. They run one after another:
- * the e2e ones start a web server on one port.
+ * has to pass, so a red result is the seed's doing. They run one after another.
  *
  * @typedef {{ name: string; file: string; edit: { from: string; to: string }; command: string }} CommandFault
  */
@@ -75,37 +74,10 @@ const MUTATION_FAULTS = [
 /** @type {CommandFault[]} */
 const COMMAND_FAULTS = [
   {
-    name: 'fixed bar covers the title and buy link',
-    file: 'src/pages/index.astro',
-    edit: {
-      from: '<main>',
-      to: '<main>\n      <div style="position:fixed;top:0;left:0;right:0;height:100vh;z-index:9"></div>',
-    },
-    command: 'test:e2e',
-  },
-  {
     name: 'phone matrix loses the iPhone 17e row',
     file: 'scripts/phones.mjs',
     edit: { from: "'iPhone 17e', ", to: '' },
     command: 'test:unit -- tests/unit/phone-matrix.test.ts',
-  },
-  {
-    name: 'phone-iphone-17 switches from WebKit to Chromium',
-    file: 'playwright.config.ts',
-    edit: {
-      from: "use: { ...device, browserName: 'webkit' as const },",
-      to: "use: { ...device, browserName: 'chromium' as const },",
-    },
-    command: 'test:e2e -- --project=phone-iphone-17',
-  },
-  {
-    name: 'title overflows sideways on a 360 wide Chromium phone',
-    file: 'src/pages/index.astro',
-    edit: {
-      from: '<style>',
-      to: '<style>\n      @media (max-width: 500px) {\n        main > h1 {\n          min-width: 600px;\n        }\n      }',
-    },
-    command: 'test:e2e -- --project=phone-galaxy-s24',
   },
 ];
 

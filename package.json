@@ -17,6 +17,8 @@
     "typecheck": "astro check && tsc --noEmit",
     "filmstrip": "node scripts/filmstrip.mjs",
     "check:checks": "node scripts/check-the-checks.mjs",
+    "check:gates": "node scripts/check-the-gates.mjs gates",
+    "check:phones": "node scripts/check-the-gates.mjs phones",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "test": "npm run test:unit && npm run test:e2e",
@@ -28,7 +30,9 @@
     "secret-scan": "gitleaks git --redact --no-banner -v --log-opts=\"${GITLEAKS_RANGE:-origin/main..HEAD}\"",
     "verify": "node scripts/verify.mjs",
     "doctor": "node scripts/doctor.mjs",
-    "stripe:sync": "node scripts/stripe-sync.mjs"
+    "stripe:sync": "node scripts/stripe-sync.mjs",
+    "audit": "better-npm-audit audit --level high --filter-table --require-notes --require-expiry --max-expiry-days 30",
+    "lighthouse": "node scripts/lighthouse.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "15.0.0",
@@ -43,10 +47,12 @@
     "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
     "@fast-check/vitest": "0.6.2",
+    "@lhci/cli": "0.17.0",
     "@playwright/test": "1.66.0",
     "@stryker-mutator/core": "10.1.1",
     "@stryker-mutator/vitest-runner": "10.1.1",
     "@vitest/eslint-plugin": "1.6.28",
+    "better-npm-audit": "4.2.2",
     "cf": "1.1.0",
     "eslint": "10.17.0",
     "eslint-plugin-astro": "3.2.3",
