@@ -5,8 +5,8 @@ export default {
   edits: [
     {
       file: 'src/components/Contact.astro',
-      from: '{hosts.map((host) => (',
-      to: '{hosts.slice(1).map((host) => (',
+      from: '{hosts.map((host): astroHTML.JSX.Element => (',
+      to: '{hosts.slice(1).map((host): astroHTML.JSX.Element => (',
     },
   ],
 };
