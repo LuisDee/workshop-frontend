@@ -132,6 +132,11 @@ const invalid: { name: string; files: unknown[]; path: Path }[] = [
     path: ['slug'],
   },
   {
+    name: 'duplicate lookup keys',
+    files: [base, edit(base, ['slug'], 'another-workshop')],
+    path: ['stripeLookupKey'],
+  },
+  {
     name: 'lookup key with spaces',
     files: [edit(base, ['stripeLookupKey'], 'beginner heels 2027')],
     path: ['stripeLookupKey'],
@@ -288,6 +293,12 @@ const messages: {
     files: [base, edit(base, ['stripeLookupKey'], 'another-key')],
     path: ['slug'],
     message: 'duplicate slug "beginner-heels-workshop"',
+  },
+  {
+    name: 'a repeated lookup key',
+    files: [base, edit(base, ['slug'], 'another-workshop')],
+    path: ['stripeLookupKey'],
+    message: 'duplicate stripeLookupKey "beginner-heels-2027-01-23"',
   },
   ...['Bad_Slug', 'Bad', 'a--b', '-ab', 'ab-', 'a b', 'ab\n', '', 'a_b'].map(
     (slug) => ({

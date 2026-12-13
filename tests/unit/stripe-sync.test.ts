@@ -246,6 +246,27 @@ describe('a price change in the file', () => {
   });
 });
 
+describe('a price change that stops after the old link is closed', () => {
+  it('leaves no active link, then converges with the sold places counted once', async () => {
+    const fake = await synced();
+    const oldLink = only(activeLinks(fake));
+    fake.sell(oldLink.id, 3);
+    const actions = await planFor(fake, repriced);
+    const closing = actions.findIndex((a) => a.kind === 'deactivateLink');
+    expect(actions[closing]).toMatchObject({ link: { id: oldLink.id } });
+    fake.crashAfter(closing + 1);
+    await expect(sync(fake, repriced)).rejects.toThrow('crashed');
+    fake.crashAfter(Infinity);
+    expect(activeLinks(fake)).toHaveLength(0);
+    await sync(fake, repriced);
+    expect(only(activeLinks(fake))).toMatchObject({
+      limit: 47,
+      metadata: { carried_sales: '3' },
+    });
+    expect(await writesDuring(fake, () => sync(fake, repriced))).toBe(0);
+  });
+});
+
 describe('the early bird', () => {
   it('is wound down when the file drops it, and the coupon is kept', async () => {
     const fake = await synced();

@@ -113,6 +113,9 @@ export function plan(desired: Desired, observed: Observed): Action[] {
   const activeCurrent = current.filter((l) => l.active).sort(oldestFirst);
   const [primary, ...extras] = activeCurrent;
 
+  for (const link of superseded.filter((l) => l.active)) {
+    actions.push({ kind: 'deactivateLink', link });
+  }
   if (primary !== undefined) {
     const changes = linkDrift(desired, primary);
     if (Object.keys(changes).length > 0) {
@@ -140,7 +143,7 @@ export function plan(desired: Desired, observed: Observed): Action[] {
       });
     }
   }
-  for (const link of [...extras, ...superseded.filter((l) => l.active)]) {
+  for (const link of extras) {
     actions.push({ kind: 'deactivateLink', link });
   }
 

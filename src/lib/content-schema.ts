@@ -148,19 +148,28 @@ export const siteSchema = z.strictObject({
 
 export type Site = z.output<typeof siteSchema>;
 
-export function assertUniqueSlugs(workshops: readonly { slug: string }[]) {
-  const seen = new Set<string>();
-  for (const { slug } of workshops) {
-    if (seen.has(slug)) {
-      throw new z.ZodError([
-        {
-          code: 'custom',
-          message: `duplicate slug "${slug}"`,
-          input: slug,
-          path: ['slug'],
-        },
-      ]);
+function duplicate(field: string, value: string) {
+  return new z.ZodError([
+    {
+      code: 'custom',
+      message: `duplicate ${field} "${value}"`,
+      input: value,
+      path: [field],
+    },
+  ]);
+}
+
+export function assertUniqueSlugs(
+  workshops: readonly { slug: string; stripeLookupKey: string }[],
+) {
+  const slugs = new Set<string>();
+  const keys = new Set<string>();
+  for (const { slug, stripeLookupKey } of workshops) {
+    if (slugs.has(slug)) throw duplicate('slug', slug);
+    if (keys.has(stripeLookupKey)) {
+      throw duplicate('stripeLookupKey', stripeLookupKey);
     }
-    seen.add(slug);
+    slugs.add(slug);
+    keys.add(stripeLookupKey);
   }
 }

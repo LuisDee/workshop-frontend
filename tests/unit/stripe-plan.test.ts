@@ -685,6 +685,10 @@ describe('plan on links', () => {
     expect(actions.filter((a) => a.kind === 'deactivateLink')).toEqual([
       { kind: 'deactivateLink', link: one },
     ]);
+    expect(actions.map((a) => a.kind).slice(-2)).toEqual([
+      'deactivateLink',
+      'createLink',
+    ]);
   });
 
   it('makes no link when one place is left less than zero, and one when exactly one is left', () => {
