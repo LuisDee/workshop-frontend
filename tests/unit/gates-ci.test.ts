@@ -276,3 +276,29 @@ test('diff-based gates compare a pull request with its base and a push with the 
   expect(base).toContain('github.base_ref');
   expect(base).toContain('github.event.before');
 });
+
+test('no CI job or step may continue on error, or a red gate reads green', () => {
+  const { jobs } = parse(ci) as {
+    jobs: Record<
+      string,
+      { 'continue-on-error'?: unknown; steps?: Record<string, unknown>[] }
+    >;
+  };
+  const offenders = Object.entries(jobs).flatMap(([name, job]) => [
+    ...(job['continue-on-error'] === undefined ? [] : [name]),
+    ...(job.steps ?? [])
+      .filter((step) => step['continue-on-error'] !== undefined)
+      .map(() => `${name} step`),
+  ]);
+  expect(offenders).toEqual([]);
+});
+
+test('the pre-commit hook scans staged changes for secrets', () => {
+  const { 'pre-commit': hook } = parse(
+    readFileSync('lefthook.yml', 'utf8'),
+  ) as { 'pre-commit': { jobs: { run?: string }[] } };
+  const scans = hook.jobs.filter((job) =>
+    /^gitleaks git --pre-commit --staged\b/.test(job.run ?? ''),
+  );
+  expect(scans).toHaveLength(1);
+});
