@@ -1,6 +1,6 @@
 # Hero lab
 
-Task 3.1 built A, B and C on stock footage. Task 3.1b rebuilt B and added D on the teacher's own reel. Task 3.1c reworked B and D after the owner's first look on a real phone. The code in `lab/` is a throwaway. Nothing in it ships.
+Task 3.1 built A, B and C on stock footage. Task 3.1b rebuilt B and added D on the teacher's own reel. Task 3.1c reworked B and D after the owner's first look on a real phone. Task 3.1d adds E1, E2 and E3, three whole-page mock-ups of the teacher's own drawing. The code in `lab/` is a throwaway. Nothing in it ships.
 
 C (Ticket) was dropped at the owner's request in task 3.1c.
 
@@ -165,3 +165,62 @@ Pick D as the base. It is the only variant that takes its colour from the footag
 Keep the early bird price as a large number in the hero. Keep A as the fallback if the owner will not show the sign.
 
 Two things need the owner. First, the studio's marquee sign reads on screen in all three loops, and no window of the reel avoids it while keeping the dancers. The owner accepts it partly visible in the background. Second, the page uses the dancers' faces. The owner said every dancer agreed.
+
+## E1 to E3. The teacher's drawing (task 3.1d)
+
+The teacher drew the page she wants, top to bottom, in three hand-drawn sheets. The owner chooses between these three with her. The pages are `lab/e1.html`, `e2.html` and `e3.html`, built from `lab/src/e.css`, `e.js` and one stylesheet each. They are throwaway, like the rest of the lab.
+
+All three have her six parts in her order. The hero loop plays behind the title and moves slower than the page on scroll. Three cards come next, then a lilac band with a glass BUY NOW, a clock with 12pm - 4pm and a calendar with 23rd Jan 2027. After the band come the intro video in a rounded frame, a text block, and "Contact us" with an email link and the Steph and Deja pills. Colours are lilac, black, white and silver chrome. The price ($50 early bird until 1 January, then $65) and the venue sit by the big buy button.
+
+| | E1 as drawn | E2 faces first | E3 chrome and glass |
+| --- | --- | --- | --- |
+| Hero | Title centred over the full-bleed loop | Full-bleed loop, title on a frosted panel low in the frame | The loop in a chrome-rimmed window, chrome title straddling its lower edge |
+| Cards | Three across, glass over lilac shapes | A row you swipe, glass over the floor loop | Glass slabs that stack as you scroll, over the floor loop |
+| Band | Lilac with parallax stripes, glass button | Same as E1 | Deep lilac with silver spheres, glass orb button |
+| Footage | As shot by default | As shot by default | Tinted lilac by default |
+
+E3 goes further than the drawing in one way. It keeps type off the faces by putting the hosts in a window, and it gives her palette a material (chrome type, glass slabs, a glass orb), where the drawing only names the colours.
+
+### Choices made without the owner
+
+- The buy link is `https://buy.stripe.com/lab-placeholder` and the email is `hello@example.com`. Both are placeholders.
+- A small glass buy button stays on screen on a phone after the hero, and on every page it hides only while the big band button is fully on screen. Each page says so in its lab note. On a desktop it sits at the top right.
+- The intro frame is portrait, 9:16, because the reel is portrait. The sketch drew a landscape box. The video is the whole 75 s reel as one H.264 file, 540x960, 7.6 MB, no audio track, with a poster of its first frame (37 kB). Both were made by the 4.1 renderer (`scripts/video` on `origin/main`) with its phone H.264 row and phone poster row, CRF 28 and `-q:v 6`. The AV1 rows were not run, because the 75 s encode ran over ten minutes on one thread. The page uses `preload="none"`, so nothing downloads until the visitor presses play, and the native controls play it with JavaScript off. The reel's music is not in the file. The file is in `~/dev/workshop-fleet/media/encoded/` with the loops and stays out of git.
+- The tint switch (As shot, Lilac) is two radio buttons, so it works with JavaScript off. Lilac is `hue-rotate(-52deg) saturate(0.8)` on the video. It also moves skin tones, which the owner should judge on a real screen.
+- Type is Anton and Inter, the lab's fonts. The drawing is handwritten, so the teacher has not chosen type yet.
+- The footage is the existing `hero` loop and the `floor` loop. The `floor` loop loads when its section is near the screen.
+
+### Glass on the web this year, and what an iPhone draws
+
+Sources, read through search summaries on 2026-12-13 and not as full pages: the DEV article "Liquid glass on the web, 6 ways to build it with CSS and SVG" (https://dev.to/devyatov/liquid-glass-on-the-web-6-ways-to-build-it-with-css-and-svg-3m07), the Aave write-up "Building glass for the web" (https://aave.com/design/building-glass-for-the-web), WebKit bug 245510, "backdrop-filter: url() does not work on macOS and iOS" (https://bugs.webkit.org/show_bug.cgi?id=245510), and WebKit's own post on backdrop filters (https://webkit.org/blog/3632/introducing-backdrop-filters/).
+
+- The field builds the Apple look in two layers. The base is `backdrop-filter` with a blur and a saturate, a translucent gradient fill, an inner highlight on the top edge and a hairline rim. The upgrade is an SVG displacement map applied through `backdrop-filter: url(#filter)`, which bends the footage at the edge of the glass like a lens.
+- The upgrade works in Chromium only. WebKit bug 245510 is the open report for iOS and macOS, and the search summary said patches were posted in July 2026. No source I found says it has shipped. Firefox has no SVG filters in `backdrop-filter` either.
+- Safari still needs the `-webkit-backdrop-filter` prefix, and one 2026 write-up advises hardcoded values in the prefixed line, so the lab does that.
+- WebKit's post says the effect costs extra rendering passes. A WebKit bug from January 2026 reports a blank page for about 15 s on iOS 26.2 after a change that was later reverted. I could not test iOS 26.2.
+
+So an iPhone gets the base layer and desktop Chrome could get the lens. The three pages use only the base layer, so a visitor from Instagram on an iPhone sees what the owner sees on a Mac. On an iPhone the glass blurs and brightens the footage behind it and has a lit rim. It does not bend the footage. I did not add the lens for Chrome, because it would make the desktop look different from the phone and adds nothing the teacher asked for.
+
+### What was measured
+
+All numbers come from `lab/tools/measure/e-*.mjs`, run on 2026-12-13 on WebKit with `devices['iPhone 17']`, `devices['iPhone SE (3rd gen)']`, iPhone 17 cut to 600 px tall, and Chromium at 1440x900.
+
+- **Faces.** The face band is 29 to 55% of the frame height and 15 to 90% of its width. Share of the band hidden by type, the title panel or the buy button, worst of three loop moments. E1 hides 57% on iPhone 17, 56% on SE, 61% at 600 px tall and 28% at 1440. That is the drawing, centred title included. E2 hides 0% on all three phones and 4% at 1440. E3 hides 0% everywhere. The whole band is on screen in all twelve cases.
+- **Buy reachable.** The script scrolled each page in 300 px steps. At every step one buy link is fully on screen, not faded and the link a tap would hit, on all four profiles of all three pages.
+- **Nothing clipped.** No page scrolls sideways on any profile and no text box leaves the screen.
+- **JavaScript off.** All thirteen parts (date, title, hosts, three cards, big buy button, times, price, intro frame, text, contact heading, email, both pills, small buy button) are visible on all three pages, phone and desktop. The hero shows its poster. The buy link keeps its `href`.
+- **Reduced motion.** No parallax layer moves, the hero loop is paused, and every part is visible.
+- **Contrast on the worst frame.** 34 text items. For footage text, 24 screenshots of the playing loop about 0.3 s apart, each with every glyph hidden, so the pixels read are the footage after the glass blur and veil. Light text is checked against the 95th percentile luminance behind it. All 34 pass, with a minimum of 3.6 on E3's chrome BUY NOW label, which is large text and needs 3. The smallest margin on small text is 4.7 on E3's slab numbers, which need 4.5. The first run failed on 15 items. The fixes were a darker scrim in E1, a darker panel in E2, a solid white slab number and a glass plate under the times in E3, and a darker small buy button in all three.
+- **Frame rate.** Scrolling the whole page in 9 s with the loops playing, three runs per state, iPhone 17 profile on WebKit. This is a Mac's WebKit, not an iPhone's GPU, so the numbers rank the states and do not predict a phone. Every run was 55.4 to 60.4 fps with a 95th percentile frame of 18 to 27 ms. The slowest run was E2 with glass, 55.4 fps and 41 frames over 20 ms. The same page without glass had a run with 19 slow frames. Glass and no glass overlap, and the spread between runs of one state is larger than the gap between states. Nothing here says glass over video is cheap on an iPhone. It says the cost did not show on this machine.
+
+### Recommendation
+
+Take E2 as the base for the real page. It keeps her layout and her six parts, shows both faces on the first screen on every phone height tested, and has the lowest risk of the three. Ask her about E3 next to it. E3 is the only one where lilac, black, white and silver read as a deliberate material, and its window keeps the faces clear as well. If she likes the chrome type and the glass orb, they move into E2 without changing its structure. Keep E1 only to show her what her centred title does on a phone.
+
+Open.
+
+- The frame rate on a real iPhone is not measured. Someone with the phone should open the built pages and scroll them.
+- The lilac tint is a CSS filter. A graded lilac file would look better and cost nothing at runtime, but needs new encodes.
+- The intro poster is the reel's first frame. A frame with the hosts' faces would sell the video better.
+- The intro has an H.264 file only. The real build runs the full 4.1 renditions.
+- Filmstrips of the lazy floor loop show whichever frame was playing when the shot was taken. The hero frame is fixed at 2.0 s.
