@@ -11,11 +11,12 @@ FLEET="$(cd "$(dirname "$0")" && pwd)"
 STATE="$FLEET/state"; REPO="$HOME/dev/workshop-frontend"; WT="$HOME/dev/workshop-wt"
 CLAUDE=/opt/homebrew/bin/claude   # never the shell alias: it forces --model opus
 mkdir -p "$STATE"; touch "$STATE/panes.tsv" "$STATE/assignments.tsv"
+wez() { perl -e 'alarm shift; exec @ARGV' "${WEZ_TIMEOUT:-10}" wezterm cli "$@" || { rc=$?; [ "$rc" != 142 ] || echo "fleet: wezterm cli did not answer in ${WEZ_TIMEOUT:-10} s" >&2; return "$rc"; }; }
 field() { awk -F'\t' -v n="$1" -v f="$2" '$1==n {v=$f} END {print v}' "$STATE/panes.tsv"; }
 tint() { case "$1" in red) echo '#2b0b0b';; blue) echo '#0a1433';; green) echo '#0a2613';; yellow) echo '#2b2607';; purple) echo '#1f0d33';; orange) echo '#301a05';; pink) echo '#330d24';; cyan) echo '#06282b';; *) echo '#000000';; esac; }
 # Tint a pane's background: OSC 11 written to the pane's own terminal device.
-paint() { tty="$(wezterm cli list --format json | python3 -c "import json,sys; print(next(p['tty_name'] for p in json.load(sys.stdin) if p['pane_id']==$1))")"; printf '\033]11;%s\007' "$(tint "$2")" > "$tty"; }
-type_into() { wezterm cli send-text --pane-id "$1" --no-paste "$2"; sleep 0.4; wezterm cli send-text --pane-id "$1" --no-paste $'\r'; }
+paint() { tty="$(wez list --format json | python3 -c "import json,sys; print(next(p['tty_name'] for p in json.load(sys.stdin) if p['pane_id']==$1))")"; printf '\033]11;%s\007' "$(tint "$2")" > "$tty"; }
+type_into() { wez send-text --pane-id "$1" --no-paste "$2"; sleep 0.4; wez send-text --pane-id "$1" --no-paste $'\r'; }
 
 case "${1:-}" in
 up)
@@ -26,7 +27,7 @@ up)
   [ -d "$WT/$name" ] || git -C "$REPO" worktree add -q --detach "$WT/$name" origin/main
   sid="$(uuidgen | tr 'A-Z' 'a-z')"
   # Split inside the overseer's own window: the first pane takes the right 60%, later ones halve the largest fleet pane.
-  big="$(wezterm cli list --format json | python3 -c "
+  big="$(wez list --format json | python3 -c "
 import json, sys
 mine = {l.split('\t')[2] for l in open('$STATE/panes.tsv') if l.strip()}
 live = [p for p in json.load(sys.stdin) if str(p['pane_id']) in mine]
@@ -35,14 +36,14 @@ if live:
     print(p['pane_id'], '--right' if p['size']['cols'] >= 120 else '--bottom')
 ")"
   if [ -n "$big" ]; then
-    pane="$(wezterm cli split-pane --pane-id "${big% *}" "${big#* }" --percent 50 --cwd "$WT/$name")"
+    pane="$(wez split-pane --pane-id "${big% *}" "${big#* }" --percent 50 --cwd "$WT/$name")"
   else
-    pane="$(wezterm cli split-pane --pane-id "${WEZTERM_PANE:?run fleet from the overseer pane}" --right --percent 60 --cwd "$WT/$name")"
+    pane="$(wez split-pane --pane-id "${WEZTERM_PANE:?run fleet from the overseer pane}" --right --percent 60 --cwd "$WT/$name")"
   fi
   printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$colour" "$pane" "$sid" "$WT/$name" >> "$STATE/panes.tsv"
   type_into "$pane" "env BOARD_AS=$name BOARD_DIR=$STATE PATH=$FLEET:\$PATH $CLAUDE --model sonnet -n $name --session-id $sid --settings $FLEET/pane-settings.json"
   sleep 6
-  if wezterm cli get-text --pane-id "$pane" | grep -qi "trust"; then wezterm cli send-text --pane-id "$pane" --no-paste $'\r'; fi
+  if wez get-text --pane-id "$pane" | grep -qi "trust"; then wez send-text --pane-id "$pane" --no-paste $'\r'; fi
   sleep 8
   type_into "$pane" "/color $colour"
   paint "$pane" "$colour"
@@ -75,12 +76,12 @@ paint)   # fleet paint: tint every pane's background again
 look)
   while IFS=$'\t' read -r name colour pane sid wt; do
     [ -z "${2:-}" ] || [ "$2" = "$name" ] || continue
-    echo "== $name (pane $pane)"; wezterm cli get-text --pane-id "$pane" | grep -v '^\s*$' | tail -n 12
+    echo "== $name (pane $pane)"; wez get-text --pane-id "$pane" | grep -v '^\s*$' | tail -n 12
   done < "$STATE/panes.tsv"
   ;;
 down)
   name="$2"; pane="$(field "$name" 3)"
-  wezterm cli kill-pane --pane-id "$pane" 2>/dev/null || true
+  wez kill-pane --pane-id "$pane" 2>/dev/null || true
   git -C "$REPO" worktree remove --force "$WT/$name" 2>/dev/null || true
   grep -v "^$name	" "$STATE/panes.tsv" > "$STATE/panes.tmp" || true; mv "$STATE/panes.tmp" "$STATE/panes.tsv"
   ;;

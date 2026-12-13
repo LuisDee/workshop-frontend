@@ -308,5 +308,42 @@ class FleetCheckTest(unittest.TestCase):
         self.assertRegex(out.stderr, r"CHECK BROKEN: sessions.*timed out")
 
 
+class FleetScriptTest(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        self.dir = os.path.join(self.root, "fleet")
+        os.makedirs(os.path.join(self.dir, "state"))
+        os.symlink(os.path.join(HERE, "fleet"), os.path.join(self.dir, "fleet"))
+        self.fake = os.path.join(self.root, "bin")
+        os.makedirs(self.fake)
+        with open(os.path.join(self.dir, "state", "panes.tsv"), "w") as f:
+            f.write("Tango\tred\t7\tsid\t/nowhere\n")
+
+    def wezterm_does(self, body):
+        path = os.path.join(self.fake, "wezterm")
+        with open(path, "w") as f:
+            f.write(f"#!/bin/sh\n{body}\n")
+        os.chmod(path, 0o755)
+
+    def fleet(self, *args, timeout, **extra):
+        env = dict(os.environ, PATH=self.fake + os.pathsep + os.environ["PATH"], **extra)
+        return subprocess.run([os.path.join(self.dir, "fleet"), *args], capture_output=True, text=True, env=env, timeout=timeout)
+
+    def test_look_gives_up_on_a_wezterm_that_does_not_answer(self):
+        self.wezterm_does("exec sleep 30")
+        started = time.monotonic()
+        out = self.fleet("look", timeout=20, WEZ_TIMEOUT="2")
+        self.assertLess(time.monotonic() - started, 15)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("wezterm cli did not answer", out.stderr)
+
+    def test_look_prints_the_pane_text_when_wezterm_answers(self):
+        self.wezterm_does("echo hello from the pane")
+        out = self.fleet("look", timeout=20)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertIn("== Tango (pane 7)", out.stdout)
+        self.assertIn("hello from the pane", out.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
