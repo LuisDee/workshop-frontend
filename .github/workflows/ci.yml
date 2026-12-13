@@ -29,7 +29,7 @@ jobs:
     name: ${{ matrix.name }}
     needs: gates
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     env:
       GATES_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
     strategy:
