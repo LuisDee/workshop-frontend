@@ -29,6 +29,16 @@ function coverOf(element: Element): string | undefined {
   return undefined;
 }
 
+const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
+
+/** WebKit draws video controls from blob: images of the page's own origin. A blob URL is local when the origin inside it is. */
+function isLocal(url: URL): boolean {
+  if (url.protocol === 'blob:') {
+    return URL.canParse(url.pathname) && isLocal(new URL(url.pathname));
+  }
+  return LOCAL_HOSTS.includes(url.hostname);
+}
+
 export const test = base.extend<{ blockExternal: string[] }>({
   baseURL: async ({ baseURL }, use) => {
     await use(baseURL ?? `http://localhost:${process.env.PREVIEW_PORT ?? ''}`);
@@ -37,7 +47,7 @@ export const test = base.extend<{ blockExternal: string[] }>({
     async ({ context }, use) => {
       const blocked: string[] = [];
       await context.route(
-        (url) => url.hostname !== 'localhost' && url.hostname !== '127.0.0.1',
+        (url) => !isLocal(url),
         (route) => {
           blocked.push(route.request().url());
           return route.abort('blockedbyclient');
