@@ -173,6 +173,7 @@ export const appVariableFiles = [
   'scripts/lighthouse-variance.mjs',
   'scripts/lighthouse.mjs',
   'scripts/lib/fanout.mjs',
+  'scripts/lib/formal-run.mjs',
   'scripts/lib/scratch-copy.mjs',
   'scripts/media.mjs',
   'scripts/mutation-changed.mjs',
