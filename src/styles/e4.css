@@ -383,6 +383,21 @@ html body > footer p {
 .js .intro.playing .playbtn {
   display: none;
 }
+.soundbtn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  color: #fff;
+  font: 600 15px/1 var(--text);
+  cursor: pointer;
+}
+.soundbtn:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
 
 /* copy */
 .copy {

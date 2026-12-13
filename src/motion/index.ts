@@ -25,7 +25,7 @@ if (freeze !== null && !scenes.some((scene) => scene.name === freeze.name)) {
 }
 
 document.documentElement.classList.add('js');
-wireIntro();
+wireIntro(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 function trackOf(scene: Scene): HTMLElement | null {
   return document.querySelector<HTMLElement>(scene.track);

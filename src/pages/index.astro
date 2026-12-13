@@ -201,10 +201,12 @@ const cards = [
     <div class="intro" data-rise data-intro>
       <video
         controls
+        muted
         playsinline
         preload="none"
         poster="/media/reel/intro.poster.jpg"
-        aria-label="Intro video, no sound"
+        aria-label="Intro video"
+        data-testid="intro-video"
       >
         <source src="/media/reel/intro.h264.mp4" type="video/mp4" />
       </video>
@@ -216,6 +218,14 @@ const cards = [
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M6 3.5v17l14-8.5z"></path>
         </svg>
+      </button>
+      <button
+        class="soundbtn glass"
+        type="button"
+        aria-pressed="false"
+        data-sound
+      >
+        Sound on
       </button>
     </div>
   </section>

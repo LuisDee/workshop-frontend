@@ -28,19 +28,43 @@ export function playLoops() {
     });
 }
 
-/** The glass play button on the intro video. A visitor's tap starts it, so it works with reduced motion too. */
-export function wireIntro() {
+/**
+ * The intro video: its glass play button, its sound button, and (when motion
+ * is allowed) a muted autoplay loop while it is in view. A visitor's tap starts
+ * it, so the buttons work with reduced motion too.
+ */
+export function wireIntro(reducedMotion: boolean) {
   const frame = document.querySelector<HTMLElement>('[data-intro]');
   const video = frame?.querySelector('video');
-  const button = frame?.querySelector('button');
+  const button = frame?.querySelector<HTMLButtonElement>('.playbtn');
+  const sound = frame?.querySelector<HTMLButtonElement>('[data-sound]');
   if (!frame || !video || !button) return;
   button.addEventListener('click', () => {
     video.play().catch(() => undefined);
   });
+  const showSound = () => {
+    if (!sound) return;
+    sound.setAttribute('aria-pressed', String(!video.muted));
+    sound.textContent = video.muted ? 'Sound on' : 'Sound off';
+  };
+  sound?.addEventListener('click', () => {
+    video.muted = !video.muted;
+  });
+  video.addEventListener('volumechange', showSound);
+  showSound();
   video.addEventListener('play', () => {
     frame.classList.add('playing');
   });
   video.addEventListener('pause', () => {
     if (video.currentTime === 0) frame.classList.remove('playing');
   });
+  if (reducedMotion) return;
+  video.loop = true;
+  new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) startWhenReady(video);
+      else video.pause();
+    },
+    { threshold: 0.5 },
+  ).observe(video);
 }

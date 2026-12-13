@@ -15,6 +15,7 @@ The page at `/` is the owner's stand-in design (task 3.1g). The contract is `DES
 - `e4-expect-fit` on every phone project, each of the six step titles frozen on screen (`?freeze=expect:<p>`) ends inside the plate and before the dots rail, and with reduced motion the plain list stays inside the plate (`tests/e2e/expect-cards.spec.ts`).
 - `e4-reduced` with reduced motion the six steps are a plain list and no video plays.
 - `e4-nojs` with JavaScript off every section and step shows, videos stay on their poster.
+- `e4-intro-sound` the intro video starts muted and (with motion) autoplays in view; the "Sound on" button (`aria-pressed`) toggles `video.muted` with Enter and Space, also with reduced motion where nothing autoplays; no other sound control exists and hero and floor loops are silent (`tests/e2e/front-page.spec.ts`, `tests/unit/reel-audio.test.ts`).
 - `e4-phone` on `devices['iPhone 17']` (WebKit) the title, the pill and the hero are fully on screen at load and nothing scrolls sideways.
 
 ## How to get to it (user POV)
@@ -37,5 +38,5 @@ Evidence: the specs exit 0 on 2026-12-13 (158 passed for the whole e2e suite on 
 ## Gotchas
 
 - Playwright's WebKit logs `Button failed to load ... placard` for any `<video>`. `tests/e2e/security-headers.spec.ts` ignores that one message, and `fixtures.ts` treats a `blob:` URL of the page's own origin as local.
-- The intro video is 7.6 MB (over the 1 MB budget) and `preload="none"`. See `docs/decisions/media.md`.
+- The intro video is 8.5 MB with its soundtrack (over the 1 MB budget) and `preload="none"`. See `docs/decisions/media.md`.
 - A frozen scene pauses GSAP's global timeline. Scenes that play once (`rise-*`) rest at 1 when another scene is held.

@@ -53,7 +53,7 @@ All scroll scenes are scrubbed GSAP timelines on `src/motion/registry.ts`. A sce
 
 Smooth scroll: Lenis, `lerp: .12`, driven by the GSAP ticker, lag smoothing off. Pill fade is `opacity .25s`.
 
-Media: the hero loop plays muted from its poster only when script runs. The What to expect loop loads when it nears the viewport. The intro video is `preload="none"` with a poster and a glass play button. No clip has an audio track.
+Media: the hero loop plays muted from its poster only when script runs. The What to expect loop loads when it nears the viewport. The intro video is `preload="none"` with a poster, native controls and a glass play button. With script and motion allowed it autoplays muted and loops while in view, and a visible "Sound on" / "Sound off" button switches its soundtrack. The intro is the only clip with an audio track; the hero and floor loops are silent and have no sound control.
 
 ### Without script or with reduced motion
 
