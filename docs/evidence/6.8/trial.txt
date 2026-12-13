@@ -1,0 +1,23 @@
+Trial run, 2026-12-13, by hand, before any script. Sandbox acct_1UlmcvDGJ9tJxXeB. Scratch workshop
+buy-check-6-8-trial (USD 65.00, capacity 100), made by `stripe:sync --workshops-dir`. Site served by
+`astro preview` on port 47321. Headless Chromium through Playwright, a new context per card.
+
+success 4242424242424242: paid, redirected to /thanks/?session_id=... , heading "Thank you".
+decline 4000000000000002: card field showed "Your credit card was declined. Try paying with a debit card
+  instead." No redirect.
+3-D Secure 4000002500003155: a frame on testmode-acs.stripe.com showed "3D Secure 2 Test Page" with FAIL and
+  COMPLETE buttons. COMPLETE ended on /thanks/.
+
+Seen on the page (a person read the screenshots):
+- No captcha, challenge, block or error banner before payment. Stripe loads an invisible hCaptcha frame and
+  it did not interfere.
+- The currency choice preselects GBP 52.31 against USD 65.00 for this browser. The paid sessions were still
+  usd 6500 (see results-20-runs.jsonl, every success and threeds row passed the amount and currency check).
+
+Found while writing the script:
+- A click on COMPLETE or FAIL made as soon as the frame appears does nothing. It works after about 7 seconds.
+  The script clicks again every 2 seconds until the frame is gone. Waiting for network idle was tried and
+  timed out once in 4, so it was dropped.
+
+Recheck after the pinned-account change, 1 run of 4 cards on a second scratch link: 0 of 4 failed.
+

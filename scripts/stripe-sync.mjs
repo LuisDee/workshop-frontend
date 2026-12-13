@@ -6,6 +6,19 @@ import { createServer, loadEnv } from 'vite';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const env = loadEnv('development', root, '');
 
+const argv = process.argv.slice(2);
+let workshopsDir = path.join(root, 'src/content/workshops');
+const dirFlag = argv.indexOf('--workshops-dir');
+if (dirFlag !== -1) {
+  const value = argv[dirFlag + 1];
+  if (value === undefined) {
+    console.error('--workshops-dir needs a folder');
+    process.exit(1);
+  }
+  workshopsDir = path.resolve(value);
+  argv.splice(dirFlag, 2);
+}
+
 const server = await createServer({
   root,
   appType: 'custom',
@@ -21,9 +34,9 @@ try {
   /** @type {typeof import('../src/stripe/real')} */
   const real = await server.ssrLoadModule('/src/stripe/real.ts');
   const outcome = await cli.run({
-    argv: process.argv.slice(2),
+    argv,
     env,
-    workshopsDir: path.join(root, 'src/content/workshops'),
+    workshopsDir,
     createGateway: (key) => real.createRealGateway(key),
     out: (line) => {
       console.log(line);
@@ -33,7 +46,7 @@ try {
 } catch (error) {
   failed = true;
   console.error(
-    `${process.argv.includes('--check') ? 'stripe:verify' : 'stripe:sync'} failed: ${error instanceof Error ? error.message : String(error)}`,
+    `${argv.includes('--check') ? 'stripe:verify' : 'stripe:sync'} failed: ${error instanceof Error ? error.message : String(error)}`,
   );
 } finally {
   await server.close();
