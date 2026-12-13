@@ -8,7 +8,7 @@ if (!site) {
 const { email, emailLabel, hosts } = site.data.contact;
 ---
 
-<section id="contact" data-testid="contact">
+<section id="contact" data-testid="contact" aria-label={emailLabel}>
   <a href={email}>{emailLabel}</a>
   <ul>
     {hosts.map((host) => (

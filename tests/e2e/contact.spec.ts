@@ -21,7 +21,7 @@ function checkContact() {
     page,
   }) => {
     await page.goto('/');
-    const region = page.getByTestId('contact');
+    const region = page.getByRole('region', { name: contact.emailLabel });
     await expect(region).toBeVisible();
     await expect(
       region.getByRole('link', { name: contact.emailLabel, exact: true }),
