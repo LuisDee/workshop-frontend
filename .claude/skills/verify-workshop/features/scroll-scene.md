@@ -22,11 +22,11 @@ Preconditions:
 
 - A preview is running from `SKILL.md`, Launch.
 
-- **Frozen, reduced, no JavaScript.** Run `node .claude/skills/verify-workshop/scene.mjs --origin "http://127.0.0.1:$(cat evidence/server.port)" | tee evidence/scene.txt`. Eight `PASS` lines, on Chromium 1440 and WebKit with the iPhone 17 device: `__motion` reports `frozen: sample`, the bar transform is `matrix(0.5, 0, 0, 1, ...)`, the card is `opacity=1 transform=none` under reduced motion after a scroll, and the heading and buy link show with JavaScript off. Exit 0.
+- **Frozen, reduced, no JavaScript.** Run `node .claude/skills/verify-workshop/scene.mjs --origin "http://127.0.0.1:$(cat evidence/server.port)" | tee evidence/scene.txt`. Four checks on each of the 8 profiles in `profiles.mjs` (desktop 1440, three iPhones and their in-app cases on WebKit, Galaxy S24 on Chromium), 32 `PASS` lines in all. Each profile checks that `__motion` reports `frozen: sample`, the bar transform is `matrix(0.5, 0, 0, 1, ...)`, the card is `opacity=1 transform=none` under reduced motion after a scroll, and the heading and buy link show with JavaScript off. Exit 0.
 - **Filmstrips.** Run `npm run filmstrip`. It builds the site, serves it on a free port and writes `evidence/filmstrips/sample-402.png` (iPhone 17 width) and `evidence/filmstrips/sample-1440.png`, each with tiles at progress 0, 0.25, 0.5, 0.75 and 1. Exit 0, the file paths are printed. Scale a sheet to 1000 px before you look: `sips --resampleWidth 1000 evidence/filmstrips/sample-1440.png --out <scratch>.png`.
 - **Repo tests.** `npm run test:e2e -- --project=offline-desktop tests/e2e/motion.spec.ts` runs the same facts (4 tests).
 
-Evidence: `scene.mjs` exit 0, wrote `evidence/scene.txt`. `npm run filmstrip` exit 0, wrote `evidence/filmstrips/sample-402.png` and `sample-1440.png` (the 1440 sheet viewed at 1000 px: five tiles, the bar grows and the card tilts left to right). `npm run test:e2e -- --project=offline-desktop tests/e2e/motion.spec.ts` exit 0, 4 passed. Run 2026-12-13.
+Evidence: `scene.mjs` exit 0 with 32 PASS lines, wrote `evidence/scene.txt`. `npm run filmstrip` exit 0, wrote `evidence/filmstrips/sample-402.png` and `sample-1440.png` (the 1440 sheet viewed at 1000 px: five tiles, the bar grows and the card tilts left to right). `npm run test:e2e -- --project=offline-desktop tests/e2e/motion.spec.ts` exit 0, 4 passed. Run 2026-12-13.
 
 ## Gotchas
 
