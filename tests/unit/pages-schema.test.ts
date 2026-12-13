@@ -9,7 +9,6 @@ const good = {
   slug: 'sample',
   title: 'Sample',
   description: 'A sample page.',
-  order: 1,
   sections: [
     {
       heading: 'One',
@@ -56,8 +55,6 @@ describe('page schema', () => {
     ],
     ['no sections', { ...good, sections: [] }],
     ['a bad slug', { ...good, slug: 'Not A Slug' }],
-    ['a negative order', { ...good, order: -1 }],
-    ['a fractional order', { ...good, order: 1.5 }],
     ['no description', { ...good, description: '' }],
   ])('rejects %s', (_name, bad) => {
     expect(pageSchema.safeParse(bad).success).toBe(false);

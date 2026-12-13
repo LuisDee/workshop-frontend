@@ -2,7 +2,6 @@
   "slug": "refund",
   "title": "Refunds",
   "description": "When a payment for a workshop is refunded.",
-  "order": 1,
   "sections": [
     {
       "heading": "When we refund",

@@ -19,7 +19,6 @@ export const pageSchema = z.strictObject({
   slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'use kebab-case'),
   title: text,
   description: text,
-  order: z.number().int().nonnegative(),
   sections: z
     .array(z.strictObject({ heading: text, blocks: z.array(blockSchema) }))
     .min(1),

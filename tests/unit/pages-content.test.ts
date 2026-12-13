@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { POLICY_LINKS } from '../../src/lib/policy-links';
 import { OWNER_MARKER, pageSchema } from '../../src/lib/pages-schema';
 
 const dir = 'src/content/pages';
@@ -31,9 +32,14 @@ describe('the real page files', () => {
     },
   );
 
-  it('use each order number once', () => {
-    const orders = real.map(({ raw }) => parse(JSON.parse(raw)).order);
-    expect(new Set(orders).size).toBe(orders.length);
+  it('are exactly the pages the footer lists, each at /<id>/', () => {
+    const pages = real.map(({ raw }) => parse(JSON.parse(raw)));
+    expect(pages.map((p) => p.slug).sort()).toEqual(
+      POLICY_LINKS.map((l) => l.id).sort(),
+    );
+    for (const link of POLICY_LINKS) {
+      expect(link.href).toBe(`/${link.id}/`);
+    }
   });
 
   it.each(real)('$name never contains the owner marker itself', ({ raw }) => {
