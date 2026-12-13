@@ -87,7 +87,10 @@ describe('the fake refuses what Stripe refuses', () => {
     await withCoupon(fake);
     const old = await fake.createPromoCode(promo('EARLY1'));
     await fake.deactivatePromoCode(old.id);
-    await expect(fake.createPromoCode(promo('EARLY1'))).resolves.toBeDefined();
+    const again = await fake.createPromoCode(promo('EARLY1'));
+    const active = await fake.listActivePromoCodes();
+    expect(active.map((p) => [p.id, p.code])).toEqual([[again.id, 'EARLY1']]);
+    expect(again.id).not.toBe(old.id);
   });
 
   it('a promotion code cannot outlive its coupon', async () => {
@@ -96,9 +99,11 @@ describe('the fake refuses what Stripe refuses', () => {
     await expect(
       (async () => fake.createPromoCode(promo('EARLY1', 101)))(),
     ).rejects.toThrow(/expires_at is after the coupon redeem_by/);
-    await expect(
-      fake.createPromoCode(promo('EARLY1', 100)),
-    ).resolves.toBeDefined();
+    const created = await fake.createPromoCode(promo('EARLY1', 100));
+    const active = await fake.listActivePromoCodes();
+    expect(active).toMatchObject([
+      { id: created.id, code: 'EARLY1', couponId: 'c1', expiresAt: 100 },
+    ]);
   });
 
   it('a promotion code needs a coupon that exists', async () => {
