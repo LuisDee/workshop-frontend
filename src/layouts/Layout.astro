@@ -1,0 +1,94 @@
+---
+import { getEntry } from 'astro:content';
+import { POLICY_LINKS } from '../lib/policy-links';
+
+interface Props {
+  title: string;
+  description: string;
+  robots?: 'noindex';
+  htmlAttrs?: Record<string, string>;
+}
+
+const { title, description, robots, htmlAttrs = {} } = Astro.props;
+const site = await getEntry('site', 'site');
+if (!site) {
+  throw new Error('src/content/site.json is missing');
+}
+const canonical = new URL(Astro.url.pathname, site.data.url).href;
+---
+
+<html lang="en" {...htmlAttrs}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content={site.data.themeColor} />
+    {robots === 'noindex' && <meta name="robots" content="noindex" />}
+    <style is:global>
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+      }
+      main > h1,
+      main > p,
+      body > header,
+      body > footer {
+        margin: 0;
+        padding: 1rem;
+      }
+      main:focus {
+        outline: none;
+      }
+      .skip-link {
+        position: absolute;
+        left: 0;
+        top: 0;
+        padding: 0.5rem 1rem;
+        background: #fff;
+        color: #111;
+        transform: translateY(-100%);
+      }
+      .skip-link:focus {
+        transform: none;
+      }
+      body > footer ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1rem;
+      }
+      body > footer p {
+        margin: 0.5rem 0 0;
+        padding: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">
+      Skip to main content
+    </a>
+    <header>
+      <a href="/">{site.data.name}</a>
+    </header>
+    <main id="main" tabindex="-1">
+      <slot />
+    </main>
+    <footer>
+      <ul>
+        {POLICY_LINKS.map((link): astroHTML.JSX.Element => (
+          <li>
+            <a href={link.href}>{link.label}</a>
+          </li>
+        ))}
+      </ul>
+      <p>
+        <a href={site.data.contact.email}>Contact us</a>
+      </p>
+    </footer>
+  </body>
+</html>

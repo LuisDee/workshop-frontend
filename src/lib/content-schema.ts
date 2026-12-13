@@ -138,6 +138,13 @@ export type Workshop = z.output<typeof workshopSchema>;
 
 export const siteSchema = z.strictObject({
   name: text,
+  url: z
+    .url({ protocol: /^https$/ })
+    .refine(
+      (value) => !URL.canParse(value) || new URL(value).origin === value,
+      'use an origin only',
+    ),
+  themeColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'use a #rrggbb colour'),
   contact: z.strictObject({
     email: z.string().regex(/^mailto:[^\s@]+@[^\s@]+$/, 'use a mailto: link'),
     whatsapp: z.url({ protocol: /^https$/, hostname: /^wa\.me$/ }),

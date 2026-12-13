@@ -1,10 +1,15 @@
 ---
-import StatusPage from '../../layouts/StatusPage.astro';
+import Layout from '../../layouts/Layout.astro';
 ---
 
-<StatusPage title="You left checkout" heading="You left checkout">
+<Layout
+  title="You left checkout"
+  description="You left checkout before finishing."
+  robots="noindex"
+>
+  <h1>You left checkout</h1>
   <p>You left checkout before finishing.</p>
   <p>
     <a href="/">Back to the ticket</a>
   </p>
-</StatusPage>
+</Layout>

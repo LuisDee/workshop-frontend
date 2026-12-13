@@ -561,6 +561,8 @@ test.prop([fixedOffsetWorkshop])(
 describe('site schema', () => {
   const site = {
     name: 'Workshop',
+    url: 'https://workshop.example',
+    themeColor: '#111111',
     contact: {
       email: 'mailto:hello@example.com',
       whatsapp: 'https://wa.me/15555550100',
@@ -652,6 +654,36 @@ describe('site schema', () => {
       ).toBe(true);
     },
   );
+
+  it.each([
+    ['a url over http', ['url'], 'http://workshop.example'],
+    ['a url with a path', ['url'], 'https://workshop.example/en'],
+    ['a url with a trailing slash', ['url'], 'https://workshop.example/'],
+    ['a url that is not a url', ['url'], 'workshop.example'],
+    ['a short colour', ['themeColor'], '#111'],
+    ['a colour name', ['themeColor'], 'black'],
+    ['a colour with no hash', ['themeColor'], '111111'],
+    ['a colour with a non-hex digit', ['themeColor'], '#11111g'],
+  ] as const)('rejects %s', (_name, path, value) => {
+    const result = siteSchema.safeParse(edit(site, path, value));
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([path]);
+  });
+
+  it.each([
+    [['url'], 'https://workshop.example:8443'],
+    [['themeColor'], '#AbC123'],
+  ] as const)('accepts %j as %s', (path, value) => {
+    expect(siteSchema.safeParse(edit(site, path, value)).success).toBe(true);
+  });
+
+  it('requires the url and the theme colour', () => {
+    const rest = { name: site.name, contact: site.contact };
+    const result = siteSchema.safeParse(rest);
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([
+      ['url'],
+      ['themeColor'],
+    ]);
+  });
 
   it('tells the author to use a mailto link', () => {
     const result = siteSchema.safeParse(

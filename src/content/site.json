@@ -1,5 +1,7 @@
 {
   "name": "Workshop",
+  "url": "https://workshop.example",
+  "themeColor": "#111111",
   "contact": {
     "email": "mailto:hello@example.com",
     "whatsapp": "https://wa.me/15555550100",

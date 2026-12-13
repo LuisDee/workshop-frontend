@@ -1,10 +1,15 @@
 ---
-import StatusPage from '../layouts/StatusPage.astro';
+import Layout from '../layouts/Layout.astro';
 ---
 
-<StatusPage title="Page not found" heading="Page not found">
+<Layout
+  title="Page not found"
+  description="We could not find that page."
+  robots="noindex"
+>
+  <h1>Page not found</h1>
   <p>We could not find that page.</p>
   <p>
     <a href="/">Go to the home page</a>
   </p>
-</StatusPage>
+</Layout>

@@ -1,7 +1,9 @@
 ---
 import { getCollection } from 'astro:content';
+import Layout from '../layouts/Layout.astro';
 import { assertUniqueSlugs } from '../lib/content-schema';
 import { formatPrice } from '../lib/price';
+import { workshopWhen } from '../lib/workshop-when';
 import { booking, payments } from '../ports';
 
 const entries = await getCollection('workshops');
@@ -13,6 +15,8 @@ if (!workshop) {
   throw new Error('src/content/workshops has no workshop file');
 }
 
+const where = workshopWhen(workshop);
+const description = `${workshop.title}: ${where.date}, ${where.place}. Buy your ticket online.`;
 const zone = workshop.start.zone;
 const day = new Intl.DateTimeFormat('en-US', {
   timeZone: zone,
@@ -32,83 +36,66 @@ const early = earlyBird
   : undefined;
 ---
 
-<html
-  lang="en"
-  data-payments={payments.describe().mode}
-  data-booking={booking.describe().mode}
+<Layout
+  title={workshop.title}
+  description={description}
+  htmlAttrs={{
+    'data-payments': payments.describe().mode,
+    'data-booking': booking.describe().mode,
+  }}
 >
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width" />
-    <title>{workshop.title}</title>
-    <style>
-      body {
-        margin: 0;
-        font-family: system-ui, sans-serif;
-      }
-      main > h1,
-      main > p {
-        margin: 0;
-        padding: 1rem;
-      }
-      .sample {
-        height: 300svh;
-      }
-      .sample__stage {
-        position: sticky;
-        top: 0;
-        height: 100svh;
-        display: grid;
-        align-content: center;
-        gap: 1.5rem;
-        padding: 1rem;
-        overflow: hidden;
-      }
-      .sample__bar {
-        height: 0.5rem;
-        background: #111;
-        transform-origin: left center;
-      }
-      .sample__card {
-        max-width: 24rem;
-        padding: 1rem;
-        border: 2px solid #111;
-      }
-    </style>
-  </head>
-  <body>
-    <main>
-      <h1>{workshop.title}</h1>
-      <p>
-        <time datetime={workshop.start.at}>{when}</time>
-      </p>
-      <p>{price(workshop.price)}</p>
-      {early && <p>{early}</p>}
-      <p>
-        <a data-testid="buy-link" href="#motion-sample">
-          Buy a ticket
-        </a>
-      </p>
-      <p>This page is a placeholder while the site is built.</p>
-      <section
-        id="motion-sample"
-        class="sample"
-        data-scene="sample"
-        aria-label="Motion sample"
-      >
-        <div class="sample__stage">
-          <div class="sample__bar" data-bar data-testid="sample-bar"></div>
-          <div class="sample__card" data-card data-testid="sample-card">
-            <h2>Scroll scene</h2>
-            <p>
-              This card slides as you scroll. The words stay put without it.
-            </p>
-          </div>
-        </div>
-      </section>
-    </main>
-    <script>
-      import '../motion/index';
-    </script>
-  </body>
-</html>
+  <style>
+    .sample {
+      height: 300svh;
+    }
+    .sample__stage {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      display: grid;
+      align-content: center;
+      gap: 1.5rem;
+      padding: 1rem;
+      overflow: hidden;
+    }
+    .sample__bar {
+      height: 0.5rem;
+      background: #111;
+      transform-origin: left center;
+    }
+    .sample__card {
+      max-width: 24rem;
+      padding: 1rem;
+      border: 2px solid #111;
+    }
+  </style>
+  <h1>{workshop.title}</h1>
+  <p>
+    <time datetime={workshop.start.at}>{when}</time>
+  </p>
+  <p>{price(workshop.price)}</p>
+  {early && <p>{early}</p>}
+  <p>
+    <a data-testid="buy-link" href="#motion-sample">
+      Buy a ticket
+    </a>
+  </p>
+  <p>This page is a placeholder while the site is built.</p>
+  <section
+    id="motion-sample"
+    class="sample"
+    data-scene="sample"
+    aria-label="Motion sample"
+  >
+    <div class="sample__stage">
+      <div class="sample__bar" data-bar data-testid="sample-bar"></div>
+      <div class="sample__card" data-card data-testid="sample-card">
+        <h2>Scroll scene</h2>
+        <p>This card slides as you scroll. The words stay put without it.</p>
+      </div>
+    </div>
+  </section>
+  <script>
+    import '../motion/index';
+  </script>
+</Layout>

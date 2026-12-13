@@ -1,6 +1,6 @@
 # Status pages
 
-Three pages answer a buyer who pays, backs out or mistypes an address. None claims anything about the payment, because a static page cannot know. Sources: `src/pages/thanks/index.astro`, `src/pages/cancelled/index.astro`, `src/pages/404.astro` and the layout `src/layouts/StatusPage.astro`. The two paths come from `SUCCESS_PATH` and `CANCEL_PATH` in `src/stripe/desired.ts`.
+Three pages answer a buyer who pays, backs out or mistypes an address. None claims anything about the payment, because a static page cannot know. Sources: `src/pages/thanks/index.astro`, `src/pages/cancelled/index.astro`, `src/pages/404.astro` and the shared layout `src/layouts/Layout.astro` (see `page-shell.md`). The two paths come from `SUCCESS_PATH` and `CANCEL_PATH` in `src/stripe/desired.ts`.
 
 ## Sub-features
 
@@ -8,8 +8,8 @@ Three pages answer a buyer who pays, backs out or mistypes an address. None clai
 - `status-thanks-claims` `/thanks/` has no order number, never shows the `session_id` from the URL, and has none of `confirmed` (apart from `to be confirmed`), `successful`, `order`.
 - `status-cancelled` `/cancelled/` has `h1` `You left checkout`, a link `Back to the ticket` to `/`, and no claim about charges.
 - `status-404` a missing path answers HTTP 404 with `h1` `Page not found` and a link to `/`.
-- `status-contact` every page has a `Contact us` link whose href is `contact.email` in `src/content/site.json`.
-- `status-noindex` every page has `<meta name="robots" content="noindex">`, the five security headers, and no `<script>`.
+- `status-contact` every page has a `Contact us` link, now in the shared footer, whose href is `contact.email` in `src/content/site.json`.
+- `status-noindex` every page has `<meta name="robots" content="noindex">`, the five security headers, and no `<script>`. The shared layout adds a header, a skip link and a footer to each page, and `h1` stays one per page.
 
 ## How to get to it (user POV)
 

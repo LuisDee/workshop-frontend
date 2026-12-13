@@ -1,6 +1,6 @@
 ---
 import { getCollection } from 'astro:content';
-import StatusPage from '../../layouts/StatusPage.astro';
+import Layout from '../../layouts/Layout.astro';
 import { assertUniqueSlugs } from '../../lib/content-schema';
 import { workshopWhen } from '../../lib/workshop-when';
 
@@ -13,7 +13,12 @@ if (!workshop) {
 const when = workshopWhen(workshop);
 ---
 
-<StatusPage title={`Thank you, ${workshop.title}`} heading="Thank you">
+<Layout
+  title={`Thank you, ${workshop.title}`}
+  description="Thank you for your purchase. Stripe sends your receipt by email."
+  robots="noindex"
+>
+  <h1>Thank you</h1>
   <p>
     Thank you. If you paid, Stripe sends your receipt by email to the address
     you gave at checkout.
@@ -24,4 +29,4 @@ const when = workshopWhen(workshop);
     {when.startTime} to {when.endTime} ({when.zone})
   </p>
   <p>{when.place}</p>
-</StatusPage>
+</Layout>
