@@ -4,10 +4,14 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-const TOOLS = 'claude|anthropic|gpt|openai|copilot|gemini|codex|cursor';
+const TOOLS =
+  'claude|anthropic|gpt|chatgpt|openai|copilot|gemini|codex|cursor|opus|sonnet|haiku';
 const CREDITS = [
-  new RegExp(`^\\s*co-authored-by:.*(${TOOLS})`, 'i'),
-  /generated with\s+(\[?claude)/i,
+  new RegExp(`\\b[\\w-]*-by:.*\\b(${TOOLS})\\b`, 'i'),
+  new RegExp(
+    `\\b(generated|written|made|created|assisted|authored|built|produced)\\s+(with|by|using)\\s+\\[?(${TOOLS})\\b`,
+    'i',
+  ),
   /^\s*\u{1F916}/u,
 ];
 
