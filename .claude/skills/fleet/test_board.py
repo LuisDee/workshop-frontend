@@ -13,32 +13,106 @@ class BoardTest(unittest.TestCase):
         env = dict(os.environ, BOARD_DIR=self.dir, BOARD_AS=who)
         return subprocess.run([BOARD, *args], input=stdin, capture_output=True, text=True, env=env)
 
-    def done_with_fake_gh(self, view, behind="PLAN.md .claude/skills/fleet/fleet docs/x.md", checks=0):
+    def done_with_fake_gh(self, view, receipt="pass", assignment=None, text="https://github.com/o/r/pull/23", checks=1):
         fake = tempfile.mkdtemp()
+        self.gh_log = os.path.join(fake, "gh.log")
         with open(os.path.join(fake, "gh"), "w") as f:
             f.write(f"""#!/bin/sh
+echo "$@" >> {self.gh_log}
 case "$1 $2" in
   "pr view") echo '{json.dumps(view)}' ;;
-  "api "*) printf '%s\\n' {behind} ;;
   "pr checks") exit {checks} ;;
+  *) exit 99 ;;
 esac
 """)
         os.chmod(os.path.join(fake, "gh"), 0o755)
+        repo = tempfile.mkdtemp()
+        self.receipt_args = os.path.join(repo, "receipt-args")
+        if receipt is not None:
+            os.makedirs(os.path.join(repo, "scripts"))
+            with open(os.path.join(repo, "scripts", "receipt.mjs"), "w") as f:
+                f.write(f"""import {{ writeFileSync }} from 'node:fs';
+writeFileSync({json.dumps(self.receipt_args)}, process.argv.slice(2).join(' '));
+if ({json.dumps(receipt)} !== 'pass') {{ console.log({json.dumps(receipt)}); process.exit(1); }}
+""")
+        if assignment is not None:
+            with open(os.path.join(self.dir, "assignments.tsv"), "w") as f:
+                f.write("2026-12-13T09:00:00Z\tOther\t1.1\tfeature\tverify\n")
+                f.write(f"2026-12-13T10:00:00Z\tTango\t2.4\tfeature\t{assignment}\n")
         env = dict(os.environ, BOARD_DIR=self.dir, BOARD_AS="Tango", PATH=fake + os.pathsep + os.environ["PATH"])
-        return subprocess.run([BOARD, "post", "Overseer", "done", "2.4", "https://github.com/o/r/pull/23"], capture_output=True, text=True, env=env)
+        return subprocess.run([BOARD, "post", "Overseer", "done", "2.4", text], capture_output=True, text=True, env=env, cwd=repo)
+
+    OK_VIEW = {"state": "OPEN", "mergeable": "MERGEABLE", "baseRefName": "main", "headRefOid": "abc123def456"}
 
     def test_done_reaches_the_overseer_only_when_the_pull_request_is_reviewable(self):
-        ok = {"state": "OPEN", "mergeable": "MERGEABLE", "baseRefName": "main", "headRefName": "task/x"}
+        ok = self.OK_VIEW
         for word, kw in (("already merged", dict(view=dict(ok, state="MERGED"))),
-                         ("conflicts", dict(view=dict(ok, mergeable="CONFLICTING"))),
-                         ("moved since you branched (src/lib/price.ts)", dict(view=ok, behind="PLAN.md src/lib/price.ts")),
-                         ("not green", dict(view=ok, checks=8))):
+                         ("conflicts", dict(view=dict(ok, mergeable="CONFLICTING")))):
             out = self.done_with_fake_gh(**kw)
             self.assertNotEqual(out.returncode, 0, word)
             self.assertIn(word, out.stderr)
         self.assertEqual(self.run_as("Overseer", "read").stdout.strip(), "no unread posts")
         self.assertEqual(self.done_with_fake_gh(view=ok).returncode, 0)
         self.assertEqual(self.run_as("Overseer", "read").stdout.count("pull/23"), 1)
+
+    def test_done_is_refused_with_the_reason_and_the_command_when_the_receipt_check_refuses(self):
+        out = self.done_with_fake_gh(self.OK_VIEW, receipt="REFUSED: origin/main moved since the run. Run `npm run verify` and post again.")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("origin/main moved", out.stderr)
+        self.assertIn("npm run verify", out.stderr)
+        self.assertEqual(self.run_as("Overseer", "read").stdout.strip(), "no unread posts")
+
+    def test_the_receipt_is_checked_for_the_head_commit_the_forge_reports(self):
+        self.assertEqual(self.done_with_fake_gh(self.OK_VIEW).returncode, 0)
+        self.assertEqual(open(self.receipt_args).read(), "check --head abc123def456")
+
+    def test_done_never_asks_the_forge_how_far_main_moved(self):
+        self.done_with_fake_gh(self.OK_VIEW)
+        for line in open(self.gh_log).read().splitlines():
+            self.assertTrue(line.startswith(("pr view", "pr checks")), line)
+
+    def test_green_checks_are_enough_and_the_receipt_is_not_consulted(self):
+        out = self.done_with_fake_gh(self.OK_VIEW, receipt="REFUSED: no receipt", checks=0)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertFalse(os.path.exists(self.receipt_args))
+
+    def test_red_checks_and_a_refused_receipt_name_both_in_the_refusal(self):
+        out = self.done_with_fake_gh(self.OK_VIEW, receipt="REFUSED: no receipt")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("not green", out.stderr)
+        self.assertIn("no receipt", out.stderr)
+
+    def test_done_is_refused_when_the_receipt_check_cannot_run(self):
+        out = self.done_with_fake_gh(self.OK_VIEW, receipt=None)
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("scripts/receipt.mjs", out.stderr)
+
+    def test_done_is_refused_when_the_forge_gives_no_head_commit(self):
+        out = self.done_with_fake_gh(dict(self.OK_VIEW, headRefOid=""))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("no head commit", out.stderr)
+
+    def test_a_verify_waiver_skips_the_receipt_and_is_recorded_in_the_post(self):
+        out = self.done_with_fake_gh(self.OK_VIEW, receipt="REFUSED: no receipt", assignment="no-comments,verify")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        self.assertFalse(os.path.exists(self.receipt_args))
+        self.assertIn("pull/23 [verify waived]", self.run_as("Overseer", "read").stdout)
+
+    def test_a_waiver_for_something_else_does_not_skip_the_receipt(self):
+        out = self.done_with_fake_gh(self.OK_VIEW, receipt="REFUSED: no receipt", assignment="no-comments")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("no receipt", out.stderr)
+
+    def test_a_waiver_does_not_excuse_a_conflicting_pull_request(self):
+        out = self.done_with_fake_gh(dict(self.OK_VIEW, mergeable="CONFLICTING"), assignment="verify")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("conflicts", out.stderr)
+
+    def test_the_waiver_note_cannot_push_a_post_past_the_cap(self):
+        link = "https://github.com/o/r/pull/23"
+        out = self.done_with_fake_gh(self.OK_VIEW, assignment="verify", text=link + " " + "x" * (240 - len(link) - 1))
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("240", out.stderr)
 
     def test_wait_gathers_a_cluster_of_posts_into_one_wake_but_returns_at_once_for_a_question(self):
         import threading
