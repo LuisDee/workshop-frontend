@@ -15,7 +15,7 @@ import path from 'node:path';
 export const RERUN = 'npm run verify';
 
 /**
- * @typedef {{ name: string; exit: number; seconds: number }} ReceiptGate
+ * @typedef {{ name: string; exit: number; seconds: number; skipped?: string }} ReceiptGate
  * @typedef {'PASSED' | 'FAILED' | 'INTERRUPTED'} Result
  * @typedef {{
  *   schema: 1;
@@ -477,7 +477,9 @@ export function formatPullRequest(number, result, crossReview) {
   }
   for (const gate of verdict.gates ?? []) {
     lines.push(
-      `  ${gate.name}  exit ${String(gate.exit)}  ${gate.seconds.toFixed(1)}s`,
+      gate.skipped === undefined
+        ? `  ${gate.name}  exit ${String(gate.exit)}  ${gate.seconds.toFixed(1)}s`
+        : `  ${gate.name}  ${gate.skipped}`,
     );
   }
   lines.push(

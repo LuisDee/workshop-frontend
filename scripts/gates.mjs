@@ -3,12 +3,13 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { loadRegistry } from './lib/registry.mjs';
+import { selectGates } from './lib/affected.mjs';
 import { FLAKE_PATHSPEC, MUTATION_PATHSPEC } from './lib/pathspecs.mjs';
 
 export { FLAKE_PATHSPEC, MUTATION_PATHSPEC };
 
 /**
- * @typedef {{ name: string; script: string; setup?: string; changes?: string[] }} Gate
+ * @typedef {{ name: string; script: string; setup?: string; reads?: string[] }} Gate
  */
 
 export const BASE = process.env.GATES_BASE ?? 'origin/main';
@@ -18,7 +19,7 @@ export const GATES_DIR =
   process.env.GATES_DIR ??
   path.join(path.dirname(fileURLToPath(import.meta.url)), 'gates');
 
-const GATE_KEYS = new Set(['name', 'script', 'setup', 'changes']);
+const GATE_KEYS = new Set(['name', 'script', 'setup', 'reads']);
 
 /**
  * @param {Gate} gate
@@ -37,15 +38,16 @@ function checkGate(gate) {
   if (entry.setup !== undefined && typeof entry.setup !== 'string') {
     throw new Error('setup must be a string');
   }
-  const changes = entry.changes;
+  const reads = entry.reads;
   if (
-    changes !== undefined &&
+    reads !== undefined &&
     !(
-      Array.isArray(changes) &&
-      changes.every((item) => typeof item === 'string')
+      Array.isArray(reads) &&
+      reads.length > 0 &&
+      reads.every((item) => typeof item === 'string' && item !== '')
     )
   ) {
-    throw new Error('changes must be an array of strings');
+    throw new Error('reads must be a non-empty array of glob strings');
   }
   const extra = Object.keys(entry).filter((key) => !GATE_KEYS.has(key));
   if (extra.length > 0) {
@@ -68,28 +70,75 @@ export function matrixJson(gates) {
 }
 
 /**
- * @param {readonly string[]} pathspecs
+ * @param {string[]} args
+ * @returns {string | null}
+ */
+function git(args) {
+  const result = spawnSync('git', args, { encoding: 'utf8' });
+  return result.status === 0 ? result.stdout : null;
+}
+
+/** @returns {string | null} */
+export function mergeBase() {
+  return git(['merge-base', BASE, 'HEAD'])?.trim() ?? null;
+}
+
+/** @returns {string} */
+export function shortBase() {
+  const sha = mergeBase();
+  const short = sha === null ? null : git(['rev-parse', '--short', sha]);
+  return short?.trim() ?? BASE;
+}
+
+/**
  * @returns {string[] | null}
  */
-export function changedAgainstBase(pathspecs) {
-  const result = spawnSync(
-    'git',
-    ['diff', '--name-only', `${BASE}...HEAD`, '--', ...pathspecs],
-    { encoding: 'utf8' },
-  );
-  if (result.status !== 0) return null;
-  return result.stdout.split('\n').filter((line) => line !== '');
+export function changedFiles() {
+  const base = mergeBase();
+  if (base === null) return null;
+  const tracked = git(['diff', '--name-only', '--no-renames', base]);
+  const untracked = git(['ls-files', '--others', '--exclude-standard']);
+  if (tracked === null || untracked === null) return null;
+  return [...new Set([...tracked.split('\n'), ...untracked.split('\n')])]
+    .filter((line) => line !== '')
+    .sort();
+}
+
+const isFull = () => process.env.GATES_FULL === '1';
+
+/**
+ * @param {readonly Gate[]} gates
+ * @param {() => string[] | null} [diff]
+ * @returns {import('./lib/affected.mjs').Selection[]}
+ */
+export function plan(gates, diff = changedFiles) {
+  const full = isFull();
+  const files = full ? [] : diff();
+  return selectGates(gates, files, {
+    full,
+    since: files === null || full ? BASE : shortBase(),
+  });
 }
 
 /**
  * @param {Gate} gate
- * @param {(pathspecs: readonly string[]) => string[] | null} [diff]
+ * @param {() => string[] | null} [diff]
  * @returns {boolean}
  */
-export function hasWork(gate, diff = changedAgainstBase) {
-  if (gate.changes === undefined) return true;
-  const files = diff(gate.changes);
-  return files === null || files.length > 0;
+export function hasWork(gate, diff = changedFiles) {
+  return whyGate(gate, diff).run;
+}
+
+/**
+ * @param {Gate} gate
+ * @param {() => string[] | null} [diff]
+ * @returns {import('./lib/affected.mjs').Selection}
+ */
+export function whyGate(gate, diff = changedFiles) {
+  const gates = GATES.includes(gate) ? GATES : [gate];
+  const row = plan(gates, diff).find((entry) => entry.gate === gate);
+  if (row === undefined) throw new Error(`no plan row for ${gate.name}`);
+  return row;
 }
 
 const entry = process.argv[1];
@@ -107,5 +156,12 @@ if (
       process.exit(2);
     }
     console.log(String(hasWork(gate)));
+  } else if (command === 'why') {
+    const gate = GATES.find((candidate) => candidate.name === name);
+    if (gate === undefined) {
+      console.error(`No gate named ${String(name)}`);
+      process.exit(2);
+    }
+    console.log(whyGate(gate).reason);
   }
 }

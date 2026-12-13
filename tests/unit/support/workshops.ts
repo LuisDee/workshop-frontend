@@ -48,6 +48,7 @@ export function addDays(local: string, days: number): string {
 }
 
 export interface Overrides {
+  title?: string;
   zone: string;
   start: string;
   end?: string;
@@ -62,7 +63,7 @@ export function parseWorkshop(o: Overrides): Workshop | undefined {
   const { zone } = o;
   const result = workshopSchema.safeParse({
     slug: 'sample',
-    title: 'Sample',
+    title: o.title ?? 'Sample',
     hosts: ['Host'],
     start: { at: o.start, zone },
     end: { at: o.end ?? addDays(o.start, 1), zone },

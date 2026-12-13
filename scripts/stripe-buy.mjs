@@ -202,8 +202,8 @@ try {
   };
   /** @type {typeof import('../src/env/parse')} */
   const parse = await server.ssrLoadModule('/src/env/parse.ts');
-  /** @type {typeof import('../src/stripe/cli')} */
-  const cli = await server.ssrLoadModule('/src/stripe/cli.ts');
+  /** @type {typeof import('../src/lib/workshop-files')} */
+  const files = await server.ssrLoadModule('/src/lib/workshop-files.ts');
   /** @type {typeof import('../src/stripe/real')} */
   const real = await server.ssrLoadModule('/src/stripe/real.ts');
   /** @type {typeof import('../src/stripe/desired')} */
@@ -231,7 +231,7 @@ try {
   }
   const stripe = new Stripe(secret, { apiVersion: real.API_VERSION });
 
-  const all = cli.loadWorkshops(options.workshopsDir);
+  const all = files.loadWorkshops(options.workshopsDir);
   const workshops =
     options.workshop === undefined
       ? all
