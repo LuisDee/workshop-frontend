@@ -1,0 +1,6 @@
+POST /v1/payment_links/plink_1UmAcFDGJ9tJxXeB9r9s5EKX active=false -> inactive
+POST /v1/prices/price_1UmAcEDGJ9tJxXeBWQNMYCGG active=false -> inactive
+POST /v1/products/workshop-buy-check-6-8-trial active=false -> inactive
+POST /v1/payment_links/plink_1UmB1xDGJ9tJxXeBDZq8dJj9 active=false -> inactive
+POST /v1/prices/price_1UmB1wDGJ9tJxXeBhoUmtEfe active=false -> inactive
+POST /v1/products/workshop-buy-check-6-8-recheck active=false -> inactive
