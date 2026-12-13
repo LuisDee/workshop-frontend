@@ -256,10 +256,17 @@ const refuse = (reason) => ({ ok: false, reason, command: RERUN });
 const short = (/** @type {string} */ sha) => sha.slice(0, 9);
 
 /**
- * @param {{ head: string; base: string; cwd: string; gateNames: readonly string[]; objects?: string }} input
+ * @param {{ head: string; base: string; cwd: string; gateNames: readonly string[]; fullGateNames?: readonly string[]; objects?: string }} input
  * @returns {Verdict}
  */
-export function checkReceipt({ head, base, cwd, gateNames, objects = cwd }) {
+export function checkReceipt({
+  head,
+  base,
+  cwd,
+  gateNames,
+  fullGateNames = gateNames,
+  objects = cwd,
+}) {
   const merged = mergedTree(head, base, objects);
   if (!merged.ok) {
     return {
@@ -297,7 +304,11 @@ export function checkReceipt({ head, base, cwd, gateNames, objects = cwd }) {
     );
   }
   const ran = receipt.gates.map((gate) => gate.name);
-  if (ran.join('\n') !== gateNames.join('\n')) {
+  const ranList = ran.join('\n');
+  if (
+    ranList !== gateNames.join('\n') &&
+    ranList !== fullGateNames.join('\n')
+  ) {
     return refuse(
       `the receipt's gate list differs from this checkout's scripts/gates.mjs (ran ${String(ran.length)}, expected ${String(gateNames.length)})`,
     );
@@ -357,13 +368,14 @@ const defaultVerify = (dir) => runIn(dir, ['npm', 'run', 'verify']);
  */
 
 /**
- * @param {{ number: number; cwd: string; gateNames: readonly string[]; install?: Step; verify?: Step }} input
+ * @param {{ number: number; cwd: string; gateNames: readonly string[]; fullGateNames?: readonly string[]; install?: Step; verify?: Step }} input
  * @returns {PullRequestResult}
  */
 export function checkPullRequest({
   number,
   cwd,
   gateNames,
+  fullGateNames,
   install = defaultInstall,
   verify = defaultVerify,
 }) {
@@ -394,14 +406,27 @@ export function checkPullRequest({
         .filter((line) => line !== '');
       return { status: 'conflict', files, head, base };
     }
-    const pane = checkReceipt({ head, base, cwd, gateNames, objects: dir });
+    const pane = checkReceipt({
+      head,
+      base,
+      cwd,
+      gateNames,
+      fullGateNames,
+      objects: dir,
+    });
     const installExit = install(dir);
     if (installExit !== 0) {
       return { status: 'install-failed', exit: installExit, head, base };
     }
     const verifyExit = verify(dir);
     const tested = gitOut(dir, ['rev-parse', 'HEAD']);
-    const verdict = checkReceipt({ head: tested, base, cwd: dir, gateNames });
+    const verdict = checkReceipt({
+      head: tested,
+      base,
+      cwd: dir,
+      gateNames,
+      fullGateNames,
+    });
     const receipt = readReceipt(
       receiptPath(dir, gitOut(dir, ['rev-parse', 'HEAD^{tree}'])),
     );

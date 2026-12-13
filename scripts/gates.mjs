@@ -141,6 +141,10 @@ export function changedFiles() {
     .sort();
 }
 
+/** @returns {readonly Gate[]} */
+export const verifyGates = () =>
+  process.env.GATES_NIGHTLY === '1' ? GATES : PR_GATES;
+
 const isFull = () => process.env.GATES_FULL === '1';
 
 /**
