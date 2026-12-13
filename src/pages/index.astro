@@ -18,6 +18,12 @@ if (!workshop) {
 
 const where = workshopWhen(workshop);
 const description = `${workshop.title}: ${where.date}, ${where.place}. Buy your ticket online.`;
+const buyHref =
+  payments.describe().mode === 'offline'
+    ? await payments.checkoutUrl(workshop.slug)
+    : '#motion-sample';
+const availabilityUrl = payments.availabilityUrl(workshop.slug);
+
 const zone = workshop.start.zone;
 const day = new Intl.DateTimeFormat('en-US', {
   timeZone: zone,
@@ -77,9 +83,16 @@ const early = earlyBird
   <p>{price(workshop.price)}</p>
   {early && <p>{early}</p>}
   <p>
-    <a data-testid="buy-link" href="#motion-sample">
+    <a data-testid="buy-link" href={buyHref}>
       Buy a ticket
     </a>
+  </p>
+  <p
+    data-testid="availability"
+    data-state="limited"
+    data-availability-url={availabilityUrl}
+  >
+    Limited places
   </p>
   <p>This page is a placeholder while the site is built.</p>
   <Contact />
@@ -99,5 +112,6 @@ const early = earlyBird
   </section>
   <script>
     import '../motion/index';
+    import '../availability/client';
   </script>
 </Layout>
