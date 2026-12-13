@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { loadWorkshops } from '../../src/stripe/cli';
+import { loadWorkshops } from '../../src/lib/workshop-files';
 import { formatPrice } from '../../src/lib/price';
 
 const root = path.resolve(import.meta.dirname, '../..');

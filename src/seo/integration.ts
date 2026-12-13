@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { AstroIntegration } from 'astro';
 import { SHARE_IMAGE } from '../lib/seo';
 import { renderShareImage } from '../lib/share-image';
-import { loadWorkshops } from '../stripe/cli';
+import { loadWorkshops } from '../lib/workshop-files';
 
 export function shareImage(): AstroIntegration {
   let workshopsDir = '';
