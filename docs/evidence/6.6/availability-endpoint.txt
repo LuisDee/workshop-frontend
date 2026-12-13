@@ -1,0 +1,50 @@
+Task 6.6, the availability endpoint, rerun on 2026-12-13 after the review (cache 30 s, soldOut, left, readAt) through `astro build` and `astro preview` (workerd).
+Route: GET /api/availability/beginner-heels-workshop
+
+What was real and what was not:
+- Run 1 is the sandbox (account acct_1UlmcvDGJ9tJxXeB, the one pinned for development in src/env/guard.ts). The secret key was the restricted key
+  in `pass stripe/workshop/sandbox-restricted`, given to the Worker only through a mode 600 `.dev.vars` that was deleted after the run. The key is never printed.
+- The build guard needs STRIPE_PUBLISHABLE_KEY and STRIPE_SECRET_KEY in the process when OFFLINE=false. The endpoint reads neither
+  from there, so those two were placeholders (`pk_test_placeholder...`, `rk_test_placeholder...`). The Worker used the real key from `.dev.vars`.
+- The Worker only sees STRIPE_SECRET_KEY because cloudflare.config.ts declares it with bindings.secret(). Without that line the same run answered
+  {"kind":"unknown"} with reason "no-key", which is how this was found.
+
+The build also needs STRIPE_ACCOUNT_ID, set to the sandbox account pinned in src/env/guard.ts. The key was never printed. grep -F for it in this file and in the three Worker logs finds 0 matches.
+The Worker log line follows each response. Preview was stopped with astro preview stop between runs.
+
+=== Run 1: sandbox, restricted key, OFFLINE=false
+HTTP/1.1 200 OK
+cloudflare-cdn-cache-control: public, max-age=30
+content-type: application/json
+x-content-type-options: nosniff
+{"kind":"known","limit":50,"count":0,"left":50,"soldOut":false,"readAt":"2026-12-13T05:51:05.519Z"}
+Worker log lines:
+{"event":"availability","outcome":"known"}
+--- unknown slug
+HTTP/1.1 200 OK
+cloudflare-cdn-cache-control: no-store
+{"kind":"unknown"}
+=== Run 2: wrong key, OFFLINE=false
+HTTP/1.1 200 OK
+cloudflare-cdn-cache-control: no-store
+content-type: application/json
+x-content-type-options: nosniff
+{"kind":"unknown"}
+Worker log lines:
+{"event":"availability","outcome":"unknown","reason":"stripe"}
+--- unknown slug
+HTTP/1.1 200 OK
+cloudflare-cdn-cache-control: no-store
+{"kind":"unknown"}
+=== Run 3: OFFLINE=true, no key
+HTTP/1.1 200 OK
+cloudflare-cdn-cache-control: public, max-age=30
+content-type: application/json
+x-content-type-options: nosniff
+{"kind":"known","limit":50,"count":0,"left":50,"soldOut":false,"readAt":"2026-12-13T05:51:35.643Z"}
+Worker log lines:
+{"event":"availability","outcome":"known"}
+--- unknown slug
+HTTP/1.1 200 OK
+cloudflare-cdn-cache-control: no-store
+{"kind":"unknown"}

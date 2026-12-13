@@ -14,3 +14,4 @@ playwright-report/
 .cloudflare/
 .stryker-tmp/
 media/source/
+.dev.vars*
