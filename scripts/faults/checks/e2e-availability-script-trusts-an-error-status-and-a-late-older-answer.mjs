@@ -5,7 +5,10 @@ const fault = {
   changes: [
     {
       file: 'src/availability/client.ts',
-      edit: { from: 'if (!response.ok) return UNKNOWN;', to: '' },
+      edit: {
+        from: 'if (!response.ok) return failed(`answered ${String(response.status)}`);',
+        to: '',
+      },
     },
     {
       file: 'src/availability/client.ts',

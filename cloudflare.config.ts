@@ -6,8 +6,9 @@ export default defineConfig({
     compatibilityDate: '2026-12-12',
     assets: {
       notFoundHandling: '404-page',
-      runWorkerFirst: ['/offline/*'],
+      runWorkerFirst: ['/offline/*', '/api/*'],
     },
+    observability: { enabled: true, redactQueryString: true },
     env: { STRIPE_SECRET_KEY: bindings.secret() },
   },
 });
