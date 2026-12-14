@@ -51,6 +51,7 @@
     "lighthouse": "node scripts/heavy.mjs node scripts/lighthouse.mjs",
     "buy:matrix": "node scripts/buy-matrix.mjs",
     "stripe:verify": "node scripts/stripe-sync.mjs --check",
+    "formal:availability": "node scripts/heavy.mjs node scripts/formal-availability.mjs",
     "formal:sync": "node scripts/heavy.mjs node scripts/formal-sync.mjs"
   },
   "dependencies": {
