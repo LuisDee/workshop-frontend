@@ -109,7 +109,7 @@ Flags after `-i`: `-an -map_metadata -1 -map_chapters -1 -fflags +bitexact -flag
 
 ## The E4 front page reel (task 3.1g, 2026-12-13)
 
-`public/media/reel/` holds the muted web renditions the E4 front page plays: `hero` and `floor` (AV1 and H.264) and `intro` (H.264 only), each with a poster. `hero` and `floor` have no audio stream and no sound control. `intro.h264.mp4` has one (see "Intro sound" below).
+`public/media/reel/` holds the web renditions the E4 front page plays: `hero` and `floor` (AV1 and H.264) and `intro` (H.264 only), each with a poster. `hero` and `floor` have no audio stream and no sound control. `intro.h264.mp4` has one (see "Intro sound" below).
 
 Sizes: hero 560,657 B AV1 and 699,800 B H.264, floor 1,004,042 B AV1 and 1,097,766 B H.264, posters 36 to 59 kB. `intro.h264.mp4` is 7,630,446 B, over the 1 MB budget. It stays because the owner wants the full intro on the page, and it costs nothing until a visitor presses play: `preload="none"` with a poster, and it is not in the first paint. The hero loop is the only clip a visitor downloads without asking, and only after script runs. These files are not made by `npm run media`, so the budgets above do not apply to them. Replace them with proper loops when the final design lands.
 
@@ -119,5 +119,5 @@ The owner decided that the embedded intro video plays with the reel's own soundt
 
 - Source: `steph-deja-reel.mp4`, 720x1280, about 75 s, with AAC audio. It stays outside git (kept in the fleet media folder). Only the rendition is committed.
 - Rendition: `public/media/reel/intro.h264.mp4`, the whole reel (same cut as before) at 540x960, H.264 High CRF 28 `veryslow`, plus AAC stereo 96 kbps, `+faststart`. 8,517,117 B (was 7,630,446 B without audio). Exactly one audio stream, checked by `tests/unit/reel-audio.test.ts`, which also checks that every hero and floor file has none.
-- Budget: the old 1 MB budget does not bind the intro. The file is `preload="none"` with a poster, so a visitor downloads it only when script starts it in view or when they press play.
+- Budget: the old 1 MB budget does not bind the intro. The file is `preload="none"` with a poster, so a visitor downloads it only when they press play.
 - Behaviour (owner, 2026-12-14): the video has no `muted` attribute, so it plays with sound on the visitor's first press of play. It never starts by itself and does not loop. The page has no custom play or sound button; the browser's native controls stay, with script on or off, and the visitor mutes there. Reduced motion changes nothing, since nothing autoplays.

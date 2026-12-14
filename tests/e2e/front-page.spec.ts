@@ -93,6 +93,9 @@ test.describe('the intro video sound', () => {
     const video = page.getByTestId('intro-video');
     await video.scrollIntoViewIfNeeded();
     await expect(page.getByRole('button', { name: /sound/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /play|pause/i })).toHaveCount(
+      0,
+    );
     await expect(video).toHaveAttribute('controls', '');
     const before = await state(video);
     expect(before.muted).toBe(false);
