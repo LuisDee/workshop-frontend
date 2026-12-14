@@ -220,7 +220,7 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 - [ ] **8.3 Deploy.** Production on Cloudflare, domain, redirects, headers checked on production.
 - [ ] **8.4 Live money test.** One real purchase and refund. Done when: the charge is on the pinned account and payouts are enabled.
 - [x] **8.5 Production canary.** Scheduled check: page loads, buy link opens an active checkout with the expected name, amount and currency, endpoint healthy, drift check clean. Email on failure.
-- [ ] **8.6 Analytics and error reporting,** with a consent notice if the Q1 answer requires one.
+- [x] **8.6 Analytics and error reporting,** with a consent notice if the Q1 answer requires one.
 - [x] **8.7 Handover page.** How to add a workshop, refund someone, see attendees and mark a workshop sold out.
 - [x] **8.8a Owner editing design.** Recorded in `docs/decisions/owner-editing.md`: GitHub's remote MCP server as a custom connector in Claude, one fine-grained token on a separate editor account, branch protection and CODEOWNERS on `main`, a preview URL per pull request, Stripe sync and drift check in the merge job.
 - [ ] **8.8b PARKED until after the first workshop sells (owner, 2026-12-13). Connector spike.** With a throwaway repository, use Steph's own GitHub account as a Write collaborator (owner's choice 2026-12-13, replaces the separate `workshop-editor` account; update `docs/decisions/owner-editing.md` first) with a fine-grained token, add GitHub's remote MCP as a custom connector with `X-MCP-Toolsets: repos,pull_requests`, and open a pull request. Needs: Q6. Done when: the evidence shows whether the token works for a collaborator, whether the headers are accepted, and which tools Claude lists.
