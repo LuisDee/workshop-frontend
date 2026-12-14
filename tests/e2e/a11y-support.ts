@@ -111,7 +111,12 @@ export const lowContrast = (measured: TextOverVideo[]) =>
 
 export async function pageProblems(page: Page): Promise<string[]> {
   const problems = await scan(page);
-  for (const item of lowContrast(await worstFrameContrast(page, PAGE_FRAMES))) {
+  const unmeasured: string[] = [];
+  const measured = await worstFrameContrast(page, PAGE_FRAMES, (message) => {
+    unmeasured.push(message);
+  });
+  problems.push(...unmeasured);
+  for (const item of lowContrast(measured)) {
     problems.push(
       `text over video "${item.text}" is ${item.ratio.toFixed(2)}:1, needs ${String(item.needed)}:1, at ${item.time.toFixed(2)}s`,
     );
@@ -327,14 +332,16 @@ function ratioOf(first: number, second: number): number {
 
 const LOAD_WAIT_MS = 5000;
 
-async function loaded(page: Page, video: number): Promise<boolean> {
+type ClipState = 'ready' | 'poster' | 'dead';
+
+async function clipState(page: Page, video: number): Promise<ClipState> {
   return page.evaluate(
     async ({ index, wait }) => {
       const clip = document.querySelectorAll('video')[index];
-      if (!clip) return false;
-      if (getComputedStyle(clip).visibility === 'hidden') return false;
-      if (clip.readyState >= 2) return true;
-      if (clip.dataset.a11yDead === 'yes') return false;
+      if (!clip) return 'dead';
+      if (getComputedStyle(clip).visibility === 'hidden') return 'poster';
+      if (clip.readyState >= 2) return 'ready';
+      if (clip.dataset.a11yDead === 'yes') return 'dead';
       clip.preload = 'auto';
       clip.load();
       await new Promise((resolve) => {
@@ -346,14 +353,13 @@ async function loaded(page: Page, video: number): Promise<boolean> {
         AbortSignal.timeout(wait).addEventListener('abort', done);
       });
       if (clip.readyState < 2) clip.dataset.a11yDead = 'yes';
-      return clip.readyState >= 2;
+      return clip.readyState >= 2 ? 'ready' : 'dead';
     },
     { index: video, wait: LOAD_WAIT_MS },
   );
 }
 
 async function seekTo(page: Page, video: number, time: number) {
-  if (!(await loaded(page, video))) return;
   await page.evaluate(
     async ({ index, at }) => {
       const clip = document.querySelectorAll('video')[index];
@@ -374,7 +380,6 @@ async function seekTo(page: Page, video: number, time: number) {
 }
 
 async function durationOf(page: Page, video: number): Promise<number> {
-  if (!(await loaded(page, video))) return 0;
   return page.evaluate(
     (index) => document.querySelectorAll('video')[index]?.duration ?? 0,
     video,
@@ -422,9 +427,14 @@ async function visibleBox(page: Page, index: number) {
   }, index);
 }
 
+function refuseUnmeasured(message: string): void {
+  throw new Error(message);
+}
+
 export async function worstFrameContrast(
   page: Page,
   cap = FRAME_CAP,
+  onUnmeasured: (message: string) => void = refuseUnmeasured,
 ): Promise<TextOverVideo[]> {
   const probes = await page.evaluate(probeTexts);
   if (probes.length === 0) return [];
@@ -440,13 +450,30 @@ export async function worstFrameContrast(
   try {
     const videos = [...new Set(probes.map((probe) => probe.video))];
     for (const video of videos) {
-      const duration = await durationOf(page, video);
+      const onVideo = probes.filter((item) => item.video === video);
+      const state = await clipState(page, video);
+      if (state === 'dead') {
+        for (const probe of onVideo) {
+          onUnmeasured(
+            `text over video "${probe.text}" was not measured, the clip never loaded`,
+          );
+        }
+        continue;
+      }
+      const duration = state === 'ready' ? await durationOf(page, video) : 0;
       const times = frameTimes(duration, cap);
       for (const time of times) {
-        await seekTo(page, video, time);
-        for (const probe of probes.filter((item) => item.video === video)) {
+        if (state === 'ready') await seekTo(page, video, time);
+        for (const probe of onVideo) {
           const clip = await visibleBox(page, probe.index);
-          if (clip === null) continue;
+          if (clip === null) {
+            if (time === times[0]) {
+              onUnmeasured(
+                `text over video "${probe.text}" was not measured, it has no visible box`,
+              );
+            }
+            continue;
+          }
           const { data, info } = await sharp(await page.screenshot({ clip }))
             .removeAlpha()
             .raw()

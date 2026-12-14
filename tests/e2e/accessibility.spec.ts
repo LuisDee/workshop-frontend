@@ -93,6 +93,7 @@ test.describe('text over video', () => {
     page: import('@playwright/test').Page,
     baseURL: string | undefined,
     style: string,
+    clip = '/__fixture/tiny.mp4',
   ) {
     const origin = new URL(baseURL ?? '').origin;
     await page.route(`${origin}/__fixture/**`, (route) => {
@@ -101,7 +102,7 @@ test.describe('text over video', () => {
       return route.fulfill({
         contentType: 'text/html',
         body: `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>clip</title></head><body style="margin:0">
-<video src="/__fixture/tiny.mp4" muted playsinline preload="auto" style="width:320px;height:180px"></video>
+<video src="${clip}" muted playsinline preload="auto" style="width:320px;height:180px"></video>
 <p data-testid="caption" style="position:absolute;top:60px;left:20px;margin:0;font:700 24px sans-serif;color:#fff;${style}">Caption over the clip</p>
 </body></html>`,
       });
@@ -155,6 +156,32 @@ test.describe('text over video', () => {
     await serve(page, baseURL, '');
     const [worst] = lowContrast(await worstFrameContrast(page));
     expect(worst?.text).toBe('Caption over the clip');
+  });
+
+  test('reports text over a clip that never loads instead of passing it', async ({
+    page,
+    baseURL,
+  }) => {
+    await serve(page, baseURL, 'background:#000', '/__fixture/missing.mp4');
+    const problems = await pageProblems(page);
+    expect(
+      problems.filter((problem) => problem.startsWith('text over video')),
+    ).toEqual([
+      'text over video "Caption over the clip" was not measured, the clip never loaded',
+    ]);
+  });
+
+  test('reports text over a clip that has no visible box', async ({
+    page,
+    baseURL,
+  }) => {
+    await serve(page, baseURL, 'padding:20px;font-size:0');
+    const problems = await pageProblems(page);
+    expect(
+      problems.filter((problem) => problem.startsWith('text over video')),
+    ).toEqual([
+      'text over video "Caption over the clip" was not measured, it has no visible box',
+    ]);
   });
 
   test('the page check fails without a scrim and passes with one', async ({
