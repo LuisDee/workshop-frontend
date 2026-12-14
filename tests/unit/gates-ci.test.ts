@@ -421,11 +421,11 @@ test('the matrix fails when a gate file has an unknown key', () => {
   expect(odd.stderr).toContain('15-odd.mjs');
 });
 
-test('the gate job stops at 25 minutes and names its shard', () => {
+test('the gate job stops at 45 minutes and names its shard', () => {
   const { jobs } = parse(ci) as {
     jobs: Record<string, { name?: string; 'timeout-minutes'?: number }>;
   };
-  expect(jobs.gate?.['timeout-minutes']).toBe(25);
+  expect(jobs.gate?.['timeout-minutes']).toBe(45);
   expect(jobs.gate?.name).toContain('matrix.shard');
 });
 
