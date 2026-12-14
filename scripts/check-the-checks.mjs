@@ -238,7 +238,7 @@ async function sharedRows({ lint, type, format, rule }) {
     return {
       name: fault.name,
       ok,
-      text: `npm run typecheck  exit ${String(typeResult?.status)}  ${ok ? `names ${fault.file} ${fault.code}` : `does not name ${fault.file} ${fault.code}`}`,
+      text: `npm run typecheck  exit ${String(typeResult?.status)}  ${ok ? `names ${fault.file} ${fault.code}` : `does not name ${fault.file} ${fault.code}${typeResult === undefined ? '' : `  last output: ${typeResult.output.slice(-400)}`}`}`,
     };
   });
   const formatRows = format.map((fault) => {
