@@ -34,6 +34,7 @@ export function wireIntro(reducedMotion: boolean) {
   const sound = frame?.querySelector<HTMLButtonElement>('[data-sound]');
   if (!frame || !video || !button) return;
   video.removeAttribute('controls');
+  video.tabIndex = -1;
   button.addEventListener('click', () => {
     if (video.paused) video.play().catch(() => undefined);
     else video.pause();

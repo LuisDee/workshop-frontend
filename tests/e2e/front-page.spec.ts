@@ -47,8 +47,7 @@ function checkFacts() {
     );
     const hrefs: (string | null)[] = [];
     for (const id of ['buy-link', 'buy-link-band']) {
-      const link = page.getByTestId(id);
-      await expect(link).toHaveJSProperty('tagName', 'A');
+      const link = page.locator(`a[data-testid="${id}"]`);
       await expect(link).toHaveAttribute('href', address);
       hrefs.push(await link.getAttribute('href'));
     }

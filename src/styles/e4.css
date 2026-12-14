@@ -572,6 +572,9 @@ html body > footer p {
   opacity: 0.5;
   will-change: transform;
 }
+.is-pinned .expect .plate::before {
+  content: none;
+}
 .is-pinned .expect .plate {
   --sheen: none;
   background:

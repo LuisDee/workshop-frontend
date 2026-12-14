@@ -109,28 +109,8 @@ export async function scan(page: Page): Promise<string[]> {
 export const lowContrast = (measured: TextOverVideo[]) =>
   measured.filter((item) => item.ratio < item.needed);
 
-async function scanWithoutFixedPill(page: Page): Promise<string[]> {
-  await page.evaluate(() => {
-    const hide = new CSSStyleSheet();
-    hide.replaceSync('[data-pill] { visibility: hidden !important; }');
-    document.adoptedStyleSheets = [...document.adoptedStyleSheets, hide];
-    (window as unknown as { __a11yPill: CSSStyleSheet }).__a11yPill = hide;
-  });
-  try {
-    return await scan(page);
-  } finally {
-    await page.evaluate(() => {
-      const hide = (window as unknown as { __a11yPill?: CSSStyleSheet })
-        .__a11yPill;
-      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
-        (sheet) => sheet !== hide,
-      );
-    });
-  }
-}
-
 export async function pageProblems(page: Page): Promise<string[]> {
-  const problems = await scanWithoutFixedPill(page);
+  const problems = await scan(page);
   for (const item of lowContrast(await worstFrameContrast(page, PAGE_FRAMES))) {
     problems.push(
       `text over video "${item.text}" is ${item.ratio.toFixed(2)}:1, needs ${String(item.needed)}:1, at ${item.time.toFixed(2)}s`,
