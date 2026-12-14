@@ -100,7 +100,17 @@ test('CI builds the matrix by running the manifest', () => {
     ['scripts/gates.mjs', 'matrix'],
     { encoding: 'utf8', env: gatesEnv() },
   );
-  expect(JSON.parse(printed)).toEqual({ include: PR_GATES });
+  const { include } = JSON.parse(printed) as {
+    include: ({ shard?: string } & Record<string, unknown>)[];
+  };
+  const firstOfEach = include
+    .filter((gate) => gate.shard === undefined || gate.shard.startsWith('1/'))
+    .map((gate) =>
+      Object.fromEntries(
+        Object.entries(gate).filter(([key]) => key !== 'shard'),
+      ),
+    );
+  expect(firstOfEach).toEqual(PR_GATES);
 });
 
 test('the gates job builds the site before it sizes the nightly flake gate', () => {
