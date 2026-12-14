@@ -14,10 +14,14 @@ export const GET: APIRoute = async (context) => {
   if (!found.found) return found.response;
   const { world } = found;
   return json(
-    await readPlaces(world.stripe, world.desired.price.lookupKey, {
-      timeoutMs: TIMEOUT_MS,
-      now: () => new Date(),
-      log,
-    }),
+    await readPlaces(
+      world.stripe,
+      { lookupKey: world.desired.workshop },
+      {
+        timeoutMs: TIMEOUT_MS,
+        now: () => new Date(),
+        log,
+      },
+    ),
   );
 };

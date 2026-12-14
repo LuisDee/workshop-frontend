@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { clock, sell, snapshot } from '../core';
+import { clock, sell, snapshot, syncWorld } from '../core';
 import { controlSchema } from '../parse';
 import { findWorld, json, nowSeconds, type Found } from '../shell';
 
@@ -26,13 +26,17 @@ export const POST: APIRoute = async (context) => {
   }
   const found = await findWorld(context, slug);
   if (!found.found) return found.response;
+  const { world } = found;
   if (body.data.action === 'sell') {
-    if (!found.world.stripe.state.links.get(found.world.linkId)?.active) {
-      return json({ error: 'the link is inactive' }, 409);
+    try {
+      sell(world, body.data.places, body.data.tier);
+    } catch (error) {
+      return json({ error: (error as Error).message }, 409);
     }
-    sell(found.world, body.data.places);
+  } else if (body.data.action === 'sync') {
+    await syncWorld(world, new Date(clock(world, nowSeconds()) * 1000));
   } else {
-    found.world.nowOverride = body.data.epoch;
+    world.nowOverride = body.data.epoch;
   }
   return view(found);
 };

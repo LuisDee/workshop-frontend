@@ -1,0 +1,95 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { Temporal } from 'temporal-polyfill';
+import { buildCopy, removeCopy, type SiteCopy } from './support/build-copy';
+
+const file = JSON.parse(
+  readFileSync(
+    path.resolve(
+      import.meta.dirname,
+      '../../src/content/workshops/beginner-heels-workshop.json',
+    ),
+    'utf8',
+  ),
+) as {
+  slug: string;
+  currency: string;
+  price: number;
+  earlyBird: { price: number; deadline: { at: string; zone: string } };
+};
+
+const { at, zone } = file.earlyBird.deadline;
+const deadline =
+  Temporal.PlainDateTime.from(at).toZonedDateTime(zone).epochMilliseconds /
+  1000;
+const major = (minorUnits: number) => (minorUnits / 100).toFixed(2);
+
+let lastEarlySecond: SiteCopy;
+let firstLateSecond: SiteCopy;
+const copies: SiteCopy[] = [];
+
+beforeAll(() => {
+  lastEarlySecond = buildCopy({
+    env: { SOURCE_DATE_EPOCH: String(deadline), OFFLINE: 'true' },
+  });
+  firstLateSecond = buildCopy({
+    env: { SOURCE_DATE_EPOCH: String(deadline + 1), OFFLINE: 'true' },
+  });
+  copies.push(lastEarlySecond, firstLateSecond);
+}, 600_000);
+
+afterAll(() => {
+  copies.forEach(removeCopy);
+});
+
+function buyHref(html: string): string | undefined {
+  const anchor = /<a\b[^>]*data-testid="buy-link"[^>]*>/.exec(html)?.[0];
+  return /\shref="([^"]*)"/.exec(anchor ?? '')?.[1];
+}
+
+function sentence(html: string): string {
+  const found =
+    /data-testid="workshop-early-bird"[^>]*>([^<]*)</.exec(html)?.[1] ?? '';
+  return found.replace(/[   ]/g, ' ');
+}
+
+describe('the buy control in the HTML the server sends', () => {
+  test('is a plain link to the early link in the last second of the early price', () => {
+    expect(buyHref(lastEarlySecond.read('index.html'))).toBe(
+      `/offline/checkout/${file.slug}?tier=early`,
+    );
+  });
+
+  test('is a plain link to the standard link one second later', () => {
+    expect(buyHref(firstLateSecond.read('index.html'))).toBe(
+      `/offline/checkout/${file.slug}?tier=standard`,
+    );
+  });
+
+  test('is an anchor, not a script-made control, in both builds', () => {
+    for (const copy of [lastEarlySecond, firstLateSecond]) {
+      expect(copy.read('index.html')).toMatch(
+        /<a\b[^>]*data-testid="buy-link"[^>]*\shref="[^"#][^"]*"/,
+      );
+    }
+  });
+});
+
+describe('the sentence with both prices and the deadline', () => {
+  test.each([
+    ['before', () => lastEarlySecond],
+    ['after', () => firstLateSecond],
+  ])('is in the HTML built %s the cut-off and says the same', (_when, copy) => {
+    const text = sentence(copy().read('index.html'));
+    expect(text).toContain(`$${major(file.earlyBird.price)} ${file.currency}`);
+    expect(text).toContain(`$${major(file.price)} ${file.currency}`);
+    expect(text).toContain('PST');
+  });
+
+  test('is word for word the same on both sides of the cut-off', () => {
+    expect(sentence(firstLateSecond.read('index.html'))).toBe(
+      sentence(lastEarlySecond.read('index.html')),
+    );
+  });
+});

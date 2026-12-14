@@ -77,6 +77,17 @@ const reEscape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * @typedef {import('../src/stripe/matrix').Row} Row
  */
 
+/**
+ * @param {typeof import('../src/stripe/desired')} desiredModule
+ * @param {import('../src/stripe/model').Desired} want
+ */
+function standardOf(desiredModule, want) {
+  const spec = desiredModule.tierOf(want, 'standard');
+  if (spec === undefined)
+    throw new Error('no standard tier in the desired state');
+  return spec;
+}
+
 const CARD = {
   visa: { number: '4242424242424242', cvc: '123' },
   mastercard: { number: '5555555555554444', cvc: '123' },
@@ -607,7 +618,7 @@ const soldOut = async (k, shop, email, context) => {
   const thanks = page.url();
   const again = await context.newPage();
   await again.goto(s.url, { timeout: WAIT });
-  const want = s.want.link.inactiveMessage;
+  const want = standardOf(k.desired, s.want).link.inactiveMessage;
   const started = Date.now();
   /** @type {string | undefined} */
   let said;
@@ -690,7 +701,10 @@ const waiverReal = async (k) => {
     path.join(root, 'src/content/workshops'),
   );
   if (real === undefined) throw new Error('no real workshop file');
-  const want = k.desired.desiredFrom(real, APP);
+  const want = standardOf(
+    k.desired,
+    k.desired.desiredFrom(real, APP, new Date()),
+  );
   const prices = await k.reader.listPrices({
     lookupKey: want.price.lookupKey,
     active: true,
@@ -1263,7 +1277,10 @@ try {
     scratch.products.add(`workshop-${file.slug}`);
     const result = await runSync(shopDir);
     const [workshop] = files.loadWorkshops(shopDir);
-    const want = desired.desiredFrom(workshop, APP);
+    const want = standardOf(
+      desired,
+      desired.desiredFrom(workshop, APP, new Date()),
+    );
     const prices = await reader.listPrices({ lookupKey: want.price.lookupKey });
     for (const price of prices) scratch.prices.add(price.id);
     const ids = new Set(prices.map((p) => p.id));

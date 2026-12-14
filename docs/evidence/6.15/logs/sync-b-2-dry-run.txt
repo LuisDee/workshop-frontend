@@ -1,0 +1,13 @@
+WebSocket server error: Port 24678 is already in use
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+stripe:sync dry run  env=development  account=acct_1UlmcvDGJ9tJxXeB
+
+workshop eb615-b-mxmcmkyq
+  ~ link  plink_1UmKDVDGJ9tJxXeB0J7Fzdwn  limit=1
+  ~ link  plink_1UmKDWDGJ9tJxXeBqvC43Na2  limit=2 active=true
+  buy link early: https://buy.stripe.com/test_00waEX2eZgefbxL49A6c01k
+  buy link standard: not created yet
+
+write calls: 0
+
+exit 0

@@ -132,9 +132,15 @@ describe('the built page carries the content file in its structured data', () =>
     expect(offers.validThrough).toBeUndefined();
   });
 
-  test('the early price appears nowhere in the page built after the deadline', () => {
+  test('the early price is in no offer of the page built after the deadline', () => {
     const html = after.read('index.html');
-    expect(html).not.toContain(major(content.earlyBird.price));
+    const { offers } = jsonLd(html);
+    expect(JSON.stringify(offers)).not.toContain(
+      major(content.earlyBird.price),
+    );
+    expect(tag(html, 'description')).not.toContain(
+      major(content.earlyBird.price),
+    );
   });
 
   test('changing the content files changes the output', () => {

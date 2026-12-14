@@ -26,55 +26,47 @@ function reasonFor(error: unknown): Failure {
   return 'stripe';
 }
 
-function chooseLink(links: readonly ObservedLink[], lookupKey: string) {
+export interface WorkshopKey {
+  readonly lookupKey: string;
+}
+
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+/**
+ * Places left come from Stripe alone: the places each active link still has.
+ * By the share rule they sum to the pool, so the build's capacity is not
+ * needed, and a capacity raised in Stripe shows before the next deploy.
+ */
+function placesOf(
+  links: readonly ObservedLink[],
+  { lookupKey }: WorkshopKey,
+  readAt: string,
+): Places {
   const ours = links.filter(
     (link) => link.metadata[WORKSHOP_METADATA_KEY] === lookupKey,
   );
-  const open = ours.filter((link) => link.active);
-  const [onlyOpen, ...moreOpen] = open;
-  if (onlyOpen !== undefined) {
-    if (moreOpen.length > 0) throw new Unknown('link-ambiguous');
-    return onlyOpen;
+  if (ours.length === 0) throw new Unknown('link-missing');
+  let sold = 0;
+  let left = 0;
+  let handClosed = false;
+  for (const link of ours) {
+    if (!isCount(link.count) || !isCount(link.limit)) {
+      throw new Unknown('malformed');
+    }
+    sold += link.count;
+    const open = Math.max(0, link.limit - link.count);
+    if (link.active) left += open;
+    else if (open > 0) handClosed = true;
   }
-  const full = ours.filter(
-    (link) =>
-      link.limit !== null &&
-      Number.isSafeInteger(link.limit) &&
-      Number.isSafeInteger(link.count) &&
-      link.count >= link.limit,
-  );
-  const [onlyFull, ...moreFull] = full;
-  if (onlyFull === undefined) {
-    if (ours.length === 0) throw new Unknown('link-missing');
-    return undefined;
-  }
-  if (moreFull.length > 0) throw new Unknown('link-ambiguous');
-  return onlyFull;
-}
-
-function placesOf(
-  links: readonly ObservedLink[],
-  lookupKey: string,
-  readAt: string,
-): Places {
-  const chosen = chooseLink(links, lookupKey);
-  if (chosen === undefined) return { kind: 'closed', readAt };
-  const { limit, count } = chosen;
-  if (
-    limit === null ||
-    !Number.isSafeInteger(limit) ||
-    limit <= 0 ||
-    !Number.isSafeInteger(count) ||
-    count < 0
-  ) {
-    throw new Unknown('malformed');
-  }
+  if (!Number.isSafeInteger(sold + left)) throw new Unknown('malformed');
+  if (left === 0 && handClosed) return { kind: 'closed', readAt };
   return {
     kind: 'known',
-    limit,
-    count,
-    left: Math.max(0, limit - count),
-    soldOut: count >= limit,
+    limit: sold + left,
+    count: sold,
+    left,
+    soldOut: left === 0,
     readAt,
   };
 }
@@ -95,7 +87,7 @@ async function raced<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
 
 export async function readPlaces(
   reader: LinkReader,
-  lookupKey: string,
+  workshop: WorkshopKey,
   options: ReadOptions,
 ): Promise<Places> {
   try {
@@ -103,7 +95,7 @@ export async function readPlaces(
       Promise.resolve().then(() => reader.listLinks()),
       options.timeoutMs,
     );
-    const places = placesOf(links, lookupKey, options.now().toISOString());
+    const places = placesOf(links, workshop, options.now().toISOString());
     options.log({ event: 'availability', outcome: 'known' });
     return places;
   } catch (error) {

@@ -1,10 +1,13 @@
 import { z } from 'astro/zod';
+import { TIERS } from '../../stripe/model';
 import { CHECKOUT_PATHS } from './types';
 
 export const PATH_COOKIE = 'offline_checkout_path';
 export const WORLD_COOKIE = 'offline_world';
 
 export const pathSchema = z.enum(CHECKOUT_PATHS).default('success');
+
+export const tierSchema = z.enum(TIERS).catch('standard');
 
 export const worldIdSchema = z.uuid();
 
@@ -15,7 +18,12 @@ export const payFormSchema = z.object({
 
 export const controlSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('reset') }),
-  z.strictObject({ action: z.literal('sell'), places: z.int().positive() }),
+  z.strictObject({
+    action: z.literal('sell'),
+    places: z.int().positive(),
+    tier: z.enum(TIERS).default('early'),
+  }),
+  z.strictObject({ action: z.literal('sync') }),
   z.strictObject({
     action: z.literal('setNow'),
     epoch: z.int().nonnegative().nullable(),

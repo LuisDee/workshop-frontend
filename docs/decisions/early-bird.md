@@ -1,5 +1,105 @@
 # Early-bird price design
 
+## Decision 2026-12-13 (task 6.15): a second Payment Link, no code box
+
+The owner chose a second link at the early price. This replaces the promo-code design below, which stays as the record
+of what sections 1 to 6 measured. Sources read on 2026-12-13: Stripe `payment-link/update`, `/object`, `/customize`;
+GitHub `events-that-trigger-workflows`; Cloudflare Cron Triggers.
+
+**Shape.** Two links on two prices. The early link sells at `earlyBird.price` and the standard link at `price`.
+`allow_promotion_codes` is false on both. Prices and the cut-off come only from the workshop file. Only the sync script
+creates or changes either link (rule 3). The coupon and promotion code are no longer created, and a sync deactivates
+any that exist.
+
+**No expiry on a link (confirmed).** The update page lists `active`, `inactive_message`, `restrictions` and
+`after_completion`. It has no expiry or schedule field. So Stripe cannot end the early link by itself. A job must.
+
+**What ends the early link.** The sync takes `now`. After `earlyBird.deadline` the desired state has no early link, so
+the plan deactivates the early link and its price. The `inactive_message` of the early link reads "This early-bird link
+is closed. See the workshop page for the current price and places." It is true for both ways the link can close, the
+cut-off and a full pool. **Confirmed in the sandbox (task 6.15, `docs/evidence/6.15/`, cases C3 and C4):** a deactivated
+Payment Link answers HTTP 200 with no pay form, and the page shows the link's own `inactive_message`. The same page
+shows when the link closes because it is full (B4, D4).
+
+**What runs it.** `.github/workflows/cutoff-sync.yml`, a GitHub Actions `schedule` at minutes 7, 17, 27, 37, 47 and 57
+(not on minute 0, where GitHub documents the heaviest delay), plus `workflow_dispatch`. It runs `npm ci`,
+`npm run stripe:sync -- --apply`, `npm run stripe:verify`, then `npm run build`. The key is the restricted sync key in
+the Actions secret `STRIPE_SECRET_KEY`. No key is on a laptop. The job sets `APP_ENV=development`, because production
+has no pinned account in `src/env/guard.ts` and the sync refuses an unpinned environment. Until the owner pins a live
+account the job runs against the sandbox only. At launch the job changes to `APP_ENV=production` and
+`stripe:sync -- --apply --live`, with a live restricted key in the secret. `tests/unit/cutoff-workflow.test.ts` parses
+the file: the schedule, no key in the file, the secret reference, pinned action hashes, and `verify` after `apply`
+after `npm ci`.
+
+**Not done: the deploy.** The repository has no deploy workflow, and `docs/decisions/hosting.md` says the first deploy
+is not made yet. So the job stops at the build. For the early link this changes nothing, because Stripe holds the truth
+and the dead link is dead whatever the page says. For the page, the server HTML keeps the early link after the cut-off
+until a deploy runs. What is missing: a deploy step after the build (`cf deploy` for the Cloudflare Worker), the
+secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the repository, and the Worker created in the account.
+The build in the job proves the page still builds against the current content, nothing more.
+
+**Worst case, stated.** GitHub documents that scheduled runs can be delayed under load and dropped, and publishes no
+punctuality figure. **Measured (C0):** after the deadline and before the next successful run the early address still
+opens a payable page at 50.00. In the normal case that is under 10 minutes. If runs are dropped or the job is red, it is
+until someone fixes the job. A failed sync or a failed verify turns the job red and GitHub emails the repository
+owner. Task 8.5's canary also fails when an early link is active after the deadline. Money at risk per early sale after
+the cut-off is the price difference, 15.00 USD. Nothing is oversold, because the capacity rule below holds with no
+clock.
+
+**The page.** The page is static. The server HTML states both prices and the deadline in a sentence that stays true
+after it. Before the deadline the buy control is the early link, after it the standard link, both plain `<a href>`
+(rule 1, no script). A build before the cut-off holds the early link. If the page is stale after the cut-off the
+buyer reaches the dead early link and its message, never a lower price than the page promised. Once a deploy step exists
+the job rebuilds and deploys after each sync, so the HTML switches at the first successful run. Correctness lives in
+Stripe, not in the rebuild.
+
+**One pool of 50.** A link's limit counts only its own sessions. Let `sold` be the sum of `count` over every link of
+the workshop, active or not, and `R = capacity - sold`. Each active link gets `limit = its own count + share`, and the
+shares sum to `R`. Before the cut-off the standard link gets a share of 1 when `R >= 2` and 0 otherwise, and the early
+link gets the rest, so **the early link takes the last place**. After the cut-off the standard link gets `R`. A link
+with share 0 is deactivated. So the limits never sum above `capacity` whatever the clock or the order of events, and
+the sync never lowers a limit below `count`. This replaces `carried_sales`. When the sync changes two limits it lowers
+first and raises second, so a crash leaves the sum at or below `capacity`. The cost is that the early link can read
+full while a place sits on the standard link, until the next run moves it. The availability endpoint reads Stripe only and
+never the build's `capacity`: places left are the sum over the active links of `max(0, limit - count)`, which by the
+share rule equals `R`, so a capacity raised in Stripe shows at once and not after the next deploy. It says sold out
+only when that sum is 0 and every link was read; a link with no limit or an unreadable count makes the answer unknown.
+
+**Measured in the sandbox (`docs/evidence/6.15/`).** Stripe accepts a limit equal to the count and closes the link in
+the same call (A3). Stripe closes a link when its count reaches its limit (A2b, B1b), and the sync reopens it when it
+has a share again (A4). Capacity 3: one standard sale, then a sync wrote the early limit 2 to 1 first and the standard
+limit 1 to 2 second (B2), then two buyers on the two links at once took the last two places: 3 paid sessions, never 4
+(B3, B5). Capacity 2: after one standard sale the standard link stayed shut and the last place sold on the early link at
+50.00 (D2, D3). A third buyer straight after the last sale did not complete (D3c). Seen twice in an earlier run
+(`logs/run2-limit-lag.txt`): Stripe can read `active: true` for a moment after count reaches limit, and a fresh page
+still showed a pay form then.
+
+**Sale during a sync run: closed.** A sale that lands between `observe` and the write that closes or lowers a link used
+to leave more sellable places than the pool, because the limits were worked out from counts read before the sale
+(shortest case in `formal/sync-planner/README.md`). `sync` in `src/stripe/apply.ts` now applies a plan in rounds. Round
+one runs only the steps up to the last one that closes or lowers a link. Then the account is read again and planned again,
+and the fresh plan is applied. A closed link's count is final, and lowering a link to count plus share only uses up open
+places, so a sale after the second read can only take a place the fresh plan counted as open. A round whose plan has
+nothing to close or lower is applied whole, so a run with no closing step reads the account once. The CLI and the fake
+checkout use the same function. Proof: `tests/unit/stripe-race.test.ts` (a sale injected before the first write, after
+the price write and after a close write) and `race.cfg`, which passes `P4_ShareHolds` with one sale in flight, while
+`race-no-reobserve.cfg` (the plan applied in one pass) still breaks it.
+**Open checkout session during deactivation: measured, cannot pay.** Three buyers opened the early link's checkout and
+filled card 4242, then the sync deactivated the link (deadline passed), then each pressed pay. Stripe answered HTTP 400
+`plink_no_longer_accepts_payments` ("This link can no longer accept payments") and the session stayed open and unpaid,
+count 0. With capacity 2 and one standard sale, the standard link was raised to 2, the early session failed, a
+standard buyer paid, and the total was 2 of 2. So an open session does not add a sale after the deactivation write
+has taken effect (seen at the press, seconds after the write). Not measured: a press that lands inside the milliseconds
+of the write itself. Evidence: `docs/evidence/6.15/open-session/README.md`.
+
+**Cut-off instant.** One content value, `earlyBird.deadline`, default 2026-12-31 23:59:59 Los Angeles time. The owner
+answers sheet Q36 (start or end of 1 January, Pacific) and the value changes in the file only.
+
+**Open.** The Dashboard labels for the restricted key do not change: Payment Links write was already needed.
+
+## Superseded: promo-code design (task 6.2 to 6.11)
+
+
 **Recommendation.** Use candidate A: one Payment Link at 65.00 USD, one coupon of 15.00 USD off, one promotion code,
 and a buy link that carries `prefilled_promo_code`. One link keeps one payment limit, which both prices share, with no
 server of ours in the money path. That limit is "at most N" until task 6.9 settles the race. Stripe enforces the deadline. The page only chooses which price to show.

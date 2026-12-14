@@ -20,7 +20,6 @@ export type Failure =
   | 'permission'
   | 'stripe'
   | 'link-missing'
-  | 'link-ambiguous'
   | 'malformed'
   | 'unknown-workshop'
   | 'internal';

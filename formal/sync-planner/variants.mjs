@@ -13,68 +13,46 @@ export const repoRoot = path.resolve(here, '../..');
 export const tmpRoot = path.join(repoRoot, '.formal-tmp');
 
 /**
- * @typedef {{ id: string, file: string, find: string, replace: string, breaks: string }} Variant
+ * `model` is the one invariant TLC must report for the variant's cfg. `breaks`
+ * lists the properties the patched real code must fail in the harness.
+ * @typedef {{ id: string, file: string, find: string, replace: string, model: string, breaks: string[] }} Variant
  */
 
 /** @param {string[]} parts */
 const lines = (...parts) => parts.join('\n');
 
-const supersededLoop = lines(
-  '  for (const link of superseded.filter((l) => l.active)) {',
-  "    actions.push({ kind: 'deactivateLink', link });",
-  '  }',
-);
-
-const primaryBranch = lines(
-  '  if (primary !== undefined) {',
-  '    const changes = linkDrift(desired, primary);',
-  '    if (Object.keys(changes).length > 0) {',
-  "      actions.push({ kind: 'updateLink', id: primary.id, changes });",
-  '    }',
-  '  } else if (switchedOff !== undefined) {',
-  '    actions.push({',
-  "      kind: 'updateLink',",
-  '      id: switchedOff.id,',
-  '      changes: { ...linkDrift(desired, switchedOff), active: true },',
-  '    });',
-  '  } else if (current.length === 0) {',
-  '    const carried = superseded.reduce((sum, l) => sum + l.count, 0);',
-  '    const limit = want.limit - carried;',
-  '    if (limit >= 1) {',
-  '      actions.push({',
-  "        kind: 'createLink',",
-  '        priceId: kept?.id ?? null,',
-  '        limit,',
-  '        carried,',
-  '        settings: {',
-  '          redirectUrl: want.redirectUrl,',
-  '          inactiveMessage: want.inactiveMessage,',
-  '          allowPromotionCodes: want.allowPromotionCodes,',
-  '          automaticTax: want.automaticTax,',
-  '          termsRequired: want.termsRequired,',
-  '          paymentMethodTypes: want.paymentMethodTypes,',
-  '          metadata:',
-  '            carried > 0',
-  '              ? { ...want.metadata, [CARRIED_SALES_KEY]: String(carried) }',
-  '              : want.metadata,',
-  '        },',
-  '      });',
-  '    }',
-  '  }',
-);
-
-const extrasLoop = lines(
-  '  for (const link of extras) {',
-  "    actions.push({ kind: 'deactivateLink', link });",
-  '  }',
+const lowerFirstReturn = lines(
+  '  return [',
+  '    ...changes.filter((c) => c.delta < 0),',
+  '    ...changes.filter((c) => c.delta >= 0),',
+  '  ].map((c) => c.action);',
 );
 
 const stalePriceLoop = lines(
+  '  const keptIds = new Set(kept.values());',
   '  for (const stale of observed.activePrices) {',
-  "    if (stale !== kept) actions.push({ kind: 'deactivatePrice', price: stale });",
+  '    if (!keptIds.has(stale.id)) {',
+  "      actions.push({ kind: 'deactivatePrice', price: stale });",
+  '    }',
   '  }',
   '  return actions;',
 );
+
+const extrasLoop = lines(
+  '    for (const link of extras) {',
+  "      linkActions.push({ kind: 'deactivateLink', link });",
+  '    }',
+);
+
+const transfer = lines(
+  '      transferLookupKey: observed.keyHolders.some(',
+  '        (p) => p.lookupKey === lookupKey,',
+  '      ),',
+);
+
+const deadTier = '    if (spec === undefined || share[tier] === 0) {';
+
+const updateDelta = '      return after - open(link, capacity);';
 
 const pinCheck = lines(
   '  if (account.id !== pinned) {',
@@ -89,43 +67,75 @@ export const VARIANTS = [
   {
     id: 'v1-open-before-close',
     file: 'stripe/plan.ts',
-    find: lines(supersededLoop, primaryBranch),
-    replace: lines(primaryBranch, supersededLoop),
-    breaks: 'P2a',
+    find: lowerFirstReturn,
+    replace: lines(
+      '  return [',
+      "    ...changes.filter((c) => c.action.kind !== 'deactivateLink'),",
+      "    ...changes.filter((c) => c.action.kind === 'deactivateLink'),",
+      '  ].map((c) => c.action);',
+    ),
+    model: 'P2a',
+    breaks: ['P2a', 'P4'],
   },
   {
     id: 'v2-archive-price-first',
     file: 'stripe/plan.ts',
     find: stalePriceLoop,
     replace: lines(
+      '  const keptIds = new Set(kept.values());',
       '  const stalePrices: Action[] = [];',
       '  for (const stale of observed.activePrices) {',
-      "    if (stale !== kept) stalePrices.push({ kind: 'deactivatePrice', price: stale });",
+      "    if (!keptIds.has(stale.id)) stalePrices.push({ kind: 'deactivatePrice', price: stale });",
       '  }',
       '  return [...stalePrices, ...actions];',
     ),
-    breaks: 'P2b',
+    model: 'P2b',
+    breaks: ['P2b'],
   },
   {
     id: 'v3-no-key-transfer',
     file: 'stripe/plan.ts',
-    find: '      transferLookupKey: observed.priceHoldingKey !== undefined,',
+    find: transfer,
     replace: '      transferLookupKey: false,',
-    breaks: 'P1',
+    model: 'P1',
+    breaks: ['P1'],
   },
   {
     id: 'v4-duplicates-kept',
     file: 'stripe/plan.ts',
     find: extrasLoop,
     replace: '',
-    breaks: 'P1',
+    model: 'P1',
+    breaks: ['P1', 'P4'],
   },
   {
     id: 'v5-no-pin-check',
     file: 'stripe/cli.ts',
     find: pinCheck,
     replace: '',
-    breaks: 'P3',
+    model: 'P3',
+    breaks: ['P3'],
+  },
+  {
+    id: 'v6-raise-before-lower',
+    file: 'stripe/plan.ts',
+    find: updateDelta,
+    replace: '      return 0;',
+    model: 'P4',
+    breaks: ['P4'],
+  },
+  {
+    id: 'v7-early-left-open',
+    file: 'stripe/plan.ts',
+    find: deadTier,
+    replace: lines(
+      '    if (spec === undefined) {',
+      '      continue;',
+      '    }',
+      '    if (share[tier] === 0) {',
+    ),
+    model: 'P5',
+    breaks: ['P2b', 'P4', 'P5'],
   },
 ];
 
