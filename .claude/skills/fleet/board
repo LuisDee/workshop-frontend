@@ -22,7 +22,7 @@ USAGE = """You are pane {name} of a fleet building this repo. The overseer is Ov
 - This session has no task tool. Keep the playbook's task list in {dir}/tasklists/{name}.md: write it before
   your first edit and tick each step as you finish it.
 - Work on a branch `task/<id>-<slug>` cut from origin/main in this worktree. One pull request per task. You never merge.
-- Every agent you start names subagent_type (gleipnir-agent, prior-art-scout, comment-sicko) and its kickoff's first
+- Every agent you start names subagent_type (ldbstack-agent, prior-art-scout, comment-sicko) and its kickoff's first
   line is `Read ~/.claude/skills/start-task/worker.md before anything else.` Agents stay on sonnet.
 - A gate refuses `gh pr create` until every step of your playbook has evidence in your tool calls. Do the step.
   If one truly does not apply, post `ask` to Overseer for a waiver. Never work around the gate.

@@ -77,7 +77,7 @@ class GateTest(unittest.TestCase):
     def test_pull_request_is_refused_and_names_every_gap_when_nothing_was_done(self):
         self.transcript([call("Edit", file_path="/w/src/a.ts")])
         why = self.gate("Bash", command=PR)
-        for gap in ("feature playbook", "comment-sicko", "reviewer seat", "npm run verify", "prior-art-scout", "gleipnir-agent", "opening-a-pr"):
+        for gap in ("feature playbook", "comment-sicko", "reviewer seat", "npm run verify", "prior-art-scout", "ldbstack-agent", "opening-a-pr"):
             self.assertIn(gap, why)
 
     def test_pull_request_passes_when_every_named_skill_and_agent_has_evidence(self):
