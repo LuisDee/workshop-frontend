@@ -11,15 +11,16 @@ Leg A is the TLA+ model in this folder. Leg B (`harness.test.ts`, `variants.mjs`
 | `Availability.tla` | The model. One visitor, two buyers, a pool of 3, ticks of 15 s. |
 | `real.cfg` | The code as written. Must pass. |
 | `v1-...cfg` to `v6-...cfg` | One planted bug each. Each must break exactly the rule named below. |
-| `f1-description.cfg`, `f2a-capacity-raise.cfg`, `f2b-capacity-lower.cfg` | Open findings. Each must still break the rule named below. |
+| `capacity-raised.cfg`, `capacity-lowered.cfg` | The owner edits capacity, the sync job follows. Must pass all three rules. |
+| `f1-description.cfg` | The open finding. Must still break the rule named below. |
 | `view.mjs` | Plain-English labels for `/statechart`. |
 
 ## Properties
 
 | Rule | Meaning |
 | --- | --- |
-| `S1_SoldOutIsTrue` | The line says "Sold out" only when the sum of `count` over all links of the workshop is at least the capacity. Count only rises, so a true sold out stays true. A failed or unknown read is never sold out. |
-| `S2_CountIsKnown` | The line says "N places left" only for a known read, with both `fetchedAt` and `readAt` within 30 s of now, and N equal to capacity minus the pool count Stripe held at `readAt`. Otherwise it says "Limited places". |
+| `S1_SoldOutIsTrue` | The line says "Sold out" only when no active link of the workshop had a place left (`limit - count`) at `readAt`, and `readAt` and `fetchedAt` are within 30 s of now. A failed or unknown read is never sold out. A capacity raised in Stripe shows within that 30 s. |
+| `S2_CountIsKnown` | The line says "N places left" only for a known read, with both `fetchedAt` and `readAt` within 30 s of now, and N equal to the places the active links had left at `readAt`. Otherwise it says "Limited places". |
 | `S3_PriceNotLower` | A visitor who read the page built at B and presses the buy link at V is never charged more than a price text says, unless the text says it ends. Texts checked: `view.price`, the `view.earlyBird` sentence, JSON-LD `offers.price` with `validThrough`, and the tier of the buy link. A dead early link charges nothing. |
 
 `PRICE_NOTE` ("The checkout shows the final price.") excuses only the plain headline price, which is the standard price and is never lower than a charge. The "until" sentence is a promise held to be true until the deadline, so the note does not excuse it. The meta description is not in S3, because it is finding F1.
@@ -31,9 +32,9 @@ Each variant cfg lists only `TypeOK` and the one rule. In the real code each pat
 | Id | Rule | Toggle in the model | Patch to the real code |
 | --- | --- | --- | --- |
 | V1 | S1 | `UnknownIsSoldOut` | `availabilityLine` returns sold out for an unknown read |
-| V2 | S1 | `FullLinkIsSoldOut` | `placesOf` counts the whole capacity once any link is at its limit (the one-link mistake) |
+| V2 | S1 | `FullLinkIsSoldOut` | `placesOf` returns sold out as soon as one link is at its limit, even when another link has places (the one-link mistake) |
 | V3 | S2 | `IgnoreReadAge` | `availabilityLine` no longer checks the age of `readAt` |
-| V4 | S2 | `MalformedAsZero` | `placesOf` skips a malformed count instead of making the read unknown |
+| V4 | S2 | `MalformedAsZero` | `placesOf` reads a malformed count as 0 instead of making the read unknown |
 | V5 | S3 | `DropValidThrough` | `eventJsonLd` loses `validThrough` |
 | V6 | S3 | `FlipQuote` | `priceAt` compares the wrong way round, so the buy control is the standard link before the deadline while the page says "Early-bird price until" |
 
@@ -49,13 +50,13 @@ Search for the name.
 | `SyncStep`, `StdShare`, `EarlyShare` | `sync` in `apply.ts`, `shares` in `plan.ts`, `desiredFrom` in `desired.ts` |
 | `Quote` | `priceAt` in `price.ts` |
 | `Pay`, `OpenSession` | `FakeStripe.sell`; docs/decisions/capacity.md cases A, B and C |
-| `FetchFresh` | `createAvailabilityHandler` in `handler.ts`, `readPlaces` and `placesOf` in `read.ts` |
+| `FetchFresh` | `createAvailabilityHandler` in `handler.ts`, `readPlaces` and `placesOf` in `read.ts`. Places left are the sum of `limit - count` over active links, taken from Stripe alone; the build's capacity is not an input, so the model has no deployed capacity. A read with nothing open is `known` with `left: 0` or `closed`; both give the line Sold out, and the model treats them as one |
 | `FetchCached` | the cache directive `context.cache.set({ maxAge: CACHE_SECONDS })`; the model reuses the answer while younger than 30 s |
 | `FetchFails`, `FetchMalformed` | `readPlaces` catch, `context.cache.set(false)`, `parsePlaces` in `parse.ts` |
 | `Receive` (the client keeps `places` and `fetchedAt`) | `refresh` in `client.ts` |
 | `Build`, `Load` | `workshopBlockView`, `eventJsonLd`, `description`, and `priceAt(...).tier` for the buy control in `index.astro` |
 | `ClickLoaded`, `ClickFresh` | the visitor presses the link of the loaded page, or the link of the page deployed now after reading a text elsewhere |
-| `EditCapacity` | the owner pipeline: sync, then deploy (docs/decisions/owner-editing.md). `real.cfg` has it off |
+| `EditCapacity` | the owner pipeline: sync, then deploy (docs/decisions/owner-editing.md). `real.cfg` has it off; `capacity-raised.cfg` and `capacity-lowered.cfg` turn it on |
 | `Rest` | none; the end state, so TLC does not report a deadlock |
 
 `Sync` is one atomic step. `readPlaces` sums `count` and ignores `active`, so the order of writes inside a run does not change what the page reads. That order is checked by `formal/sync-planner`.
@@ -64,7 +65,7 @@ Search for the name.
 
 Model: pool of 3, ticks of 15 s so the 30 s freshness and the 30 s cache are both 2 ticks, 6 ticks, deadline at tick 3, two buyers, at most one sync per tick, one extra build, one visitor who clicks once. The pool starts with 0 or 1 sold on each link. `real.cfg` has 479,173 distinct states and runs in about 3 s.
 
-Harness: the same action alphabet, every reachable state breadth first up to 5 ticks, 207,353 states on the real code, about 35 s. The cache is emulated as "reuse the answer while younger than `maxAge`". A malformed read is a link whose count is 1.5.
+Harness: the same action alphabet, every reachable state breadth first up to 5 ticks. The capacity tests explore each edit in the same way. The cache is emulated as "reuse the answer while younger than `maxAge`". A malformed read is a link whose count is 1.5.
 
 ## Not modelled
 
@@ -74,18 +75,17 @@ Harness: the same action alphabet, every reachable state breadth first up to 5 t
 - `SKEW_MS` (5 s) and the two guards that use it (a future `fetchedAt`, a `readAt` more than `SKEW_MS` ahead). A regression that removes either is not caught.
 - The 3 s fetch timeout, a response that arrives after a newer request.
 - Payment methods, locale and currency formatting. The harness reads amounts from the text with a regular expression.
-- Capacity edits in `real.cfg`. They are findings F2a and F2b.
+- Capacity edits in `real.cfg`. They run in `capacity-raised.cfg` and `capacity-lowered.cfg` and in two harness tests.
+- A link closed by hand in the Dashboard (the `closed` answer reached through a hand edit).
 - A deploy that clears the cache. The model keeps a cached answer for 30 s after a deploy.
 
 ## Open findings in the real code
 
-Each run line reads `ok finding Fx still reproduces`. If a fix lands, that line fails and says to update this file.
+Its run line reads `ok finding F1 still reproduces`. If a fix lands, that line fails and says to update this file.
 
 **F1, meta description, S3.** `description()` in `seo.ts` prints `priceAt(build).amount` with no end date. A page built before the deadline says "$50.00" in the description, `og:description` and `twitter:description`. Search results and share cards keep that text after the deadline. Once the sync job has closed the early link and a later build deploys, a visitor who follows the old text pays 65.00. A stale deployed page still carries the dead early link and charges nothing, so the harm is through the cached snippet. Real code, shortest path: build at 0 s, 45 s pass, the visitor reads the description, a new build is deployed, the visitor presses the buy link and is charged 65.00 against 50.00.
 
-**F2a, capacity raised, S1.** `handler.ts` gives `readPlaces` the capacity of the deployed workshop file, but Stripe's limits come from the last sync, and the owner pipeline syncs before it deploys. Shortest path: 2 places are sold, a buyer takes the third, the endpoint reads 3 of 3 sold, the owner raises capacity to 4, the sync job opens the fourth place. The deployed page still says "Sold out" until the deploy lands, while Stripe sells a place.
-
-**F2b, capacity lowered, S2.** Same window the other way. The endpoint reads 0 sold with the old capacity 3, the owner lowers it to 2, the sync job lowers the limits. The page says "3 places left" while Stripe sells 2. Raising the capacity also shows a wrong N, and the window lasts until the deploy lands, plus up to 30 s of cache.
+Capacity edits were findings F2a and F2b while `readPlaces` took the capacity of the deployed workshop file. Since PR 86 it sums `limit - count` over the active links, so a raise or a lower in Stripe shows on the next read, and both are now passing checks.
 
 ## Run it
 
