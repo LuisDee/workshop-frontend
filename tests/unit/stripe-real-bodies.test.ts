@@ -1,16 +1,22 @@
 import { describe, expect, it } from 'vitest';
+import { apply } from '../../src/stripe/apply';
+import type { Observed } from '../../src/stripe/model';
+import { plan } from '../../src/stripe/plan';
 import { createRealGateway, type StripeClient } from '../../src/stripe/real';
+import { desired, desiredAfter } from './stripe-support';
 
 const key = ['rk', 'test', 'BODYBODYBODY1234567890'].join('_');
 
 type Call = [string, ...unknown[]];
 
 function recordingClient(calls: Call[]): StripeClient {
+  let serial = 0;
   const record =
-    (name: string, result: unknown = { id: 'x' }) =>
+    (name: string, result?: unknown) =>
     (...args: unknown[]) => {
       calls.push([name, ...args]);
-      return Promise.resolve(result);
+      serial += 1;
+      return Promise.resolve(result ?? { id: `id_${String(serial)}` });
     };
   const stub = {
     products: {
@@ -25,12 +31,7 @@ function recordingClient(calls: Call[]): StripeClient {
       create: record('paymentLinks.create'),
       update: record('paymentLinks.update'),
     },
-    coupons: {
-      create: record('coupons.create'),
-      del: record('coupons.del'),
-    },
     promotionCodes: {
-      create: record('promotionCodes.create'),
       update: record('promotionCodes.update'),
     },
   };
@@ -43,7 +44,7 @@ function setup() {
 }
 
 describe('the request bodies the real gateway sends', () => {
-  it('creates a link with one fixed item, the limit, a redirect, the promotion switch and tax off', async () => {
+  it('creates a link with one fixed item, the limit, a redirect, the promotion box off and tax off', async () => {
     const { calls, gateway } = setup();
     await gateway.createLink({
       priceId: 'price_1',
@@ -51,7 +52,7 @@ describe('the request bodies the real gateway sends', () => {
       redirectUrl:
         'https://site.example/thanks/?session_id={CHECKOUT_SESSION_ID}',
       inactiveMessage: 'Sold out',
-      allowPromotionCodes: true,
+      allowPromotionCodes: false,
       automaticTax: false,
       termsRequired: true,
       paymentMethodTypes: ['card', 'cashapp'],
@@ -70,7 +71,7 @@ describe('the request bodies the real gateway sends', () => {
             },
           },
           inactive_message: 'Sold out',
-          allow_promotion_codes: true,
+          allow_promotion_codes: false,
           automatic_tax: { enabled: false },
           consent_collection: { terms_of_service: 'required' },
           payment_method_types: ['card', 'cashapp'],
@@ -169,46 +170,112 @@ describe('the request bodies the real gateway sends', () => {
     ]);
   });
 
-  it('creates a coupon that is a fixed amount, used once, with its deadline', async () => {
+  it('sends the early link and the standard link as two separate creates, each on its own price', async () => {
     const { calls, gateway } = setup();
-    await gateway.createCoupon({
-      id: 'c1',
-      amountOff: 1500,
-      currency: 'usd',
-      redeemBy: 1798790399,
-    });
-    expect(calls).toEqual([
-      [
-        'coupons.create',
-        {
-          id: 'c1',
-          amount_off: 1500,
-          currency: 'usd',
-          redeem_by: 1798790399,
-          duration: 'once',
-        },
-      ],
+    const nothing: Observed = {
+      product: undefined,
+      activePrices: [],
+      keyHolders: [],
+      links: [],
+      promos: [],
+    };
+    await apply(gateway, plan(desired, nothing));
+    expect(calls.map((c) => c[0])).toEqual([
+      'products.create',
+      'prices.create',
+      'prices.create',
+      'paymentLinks.create',
+      'paymentLinks.create',
     ]);
+    const bodies = calls.map((c) => c[1] as Record<string, unknown>);
+    expect(bodies[1]).toMatchObject({
+      unit_amount: 5000,
+      lookup_key: 'beginner-heels-2027-01-23-early',
+    });
+    expect(bodies[2]).toMatchObject({
+      unit_amount: 6500,
+      lookup_key: 'beginner-heels-2027-01-23',
+    });
+    expect(bodies[3]).toMatchObject({
+      line_items: [{ price: 'id_2', quantity: 1 }],
+      restrictions: { completed_sessions: { limit: 49 } },
+      allow_promotion_codes: false,
+      inactive_message:
+        'This early-bird link is closed. See the workshop page for the current price and places.',
+      metadata: {
+        workshop: 'beginner-heels-2027-01-23',
+        tier: 'early',
+      },
+    });
+    expect(bodies[4]).toMatchObject({
+      line_items: [{ price: 'id_3', quantity: 1 }],
+      restrictions: { completed_sessions: { limit: 1 } },
+      allow_promotion_codes: false,
+      metadata: {
+        workshop: 'beginner-heels-2027-01-23',
+        tier: 'standard',
+      },
+    });
   });
 
-  it('creates a promotion code with the deadline and no first-time restriction', async () => {
+  it('turns off the early link and its price after the cut-off with active=false only', async () => {
     const { calls, gateway } = setup();
-    await gateway.createPromoCode({
-      code: 'EARLY1',
-      couponId: 'c1',
-      expiresAt: 1798790399,
-      workshop: 'lk',
+    const earlyPrice = {
+      id: 'price_e',
+      productId: 'workshop-beginner-heels-workshop',
+      amount: 5000,
+      currency: 'usd',
+      lookupKey: 'beginner-heels-2027-01-23-early',
+      active: true,
+    };
+    const standardPrice = {
+      ...earlyPrice,
+      id: 'price_s',
+      amount: 6500,
+      lookupKey: 'beginner-heels-2027-01-23',
+    };
+    const link = (tier: 'early' | 'standard', limit: number) => ({
+      id: `plink_${tier}`,
+      active: true,
+      url: 'https://buy.stripe.com/x',
+      created: 1,
+      priceId: tier === 'early' ? 'price_e' : 'price_s',
+      lineItemId: 'li',
+      quantity: 1,
+      adjustableQuantityEnabled: false,
+      limit,
+      count: 0,
+      redirectUrl: desiredAfter.tiers[0]?.link.redirectUrl ?? null,
+      inactiveMessage:
+        tier === 'early'
+          ? 'This early-bird link is closed. See the workshop page for the current price and places.'
+          : 'Sorry, Beginner Heels Workshop is sold out.',
+      allowPromotionCodes: false,
+      automaticTax: false,
+      termsRequired: true,
+      paymentMethodTypes: ['card', 'cashapp'],
+      metadata: { workshop: 'beginner-heels-2027-01-23', tier },
     });
+    const observed: Observed = {
+      product: {
+        id: 'workshop-beginner-heels-workshop',
+        name: 'Beginner Heels Workshop',
+        active: true,
+      },
+      activePrices: [earlyPrice, standardPrice],
+      keyHolders: [earlyPrice, standardPrice],
+      links: [link('early', 49), link('standard', 1)],
+      promos: [],
+    };
+    await apply(gateway, plan(desiredAfter, observed));
     expect(calls).toEqual([
+      ['paymentLinks.update', 'plink_early', { active: false }],
       [
-        'promotionCodes.create',
-        {
-          promotion: { type: 'coupon', coupon: 'c1' },
-          code: 'EARLY1',
-          expires_at: 1798790399,
-          metadata: { workshop: 'lk' },
-        },
+        'paymentLinks.update',
+        'plink_standard',
+        { restrictions: { completed_sessions: { limit: 50 } } },
       ],
+      ['prices.update', 'price_e', { active: false }],
     ]);
   });
 
@@ -294,14 +361,12 @@ describe('the request bodies the real gateway sends', () => {
     expect(gateway.writeCalls).toBe(2);
   });
 
-  it('deletes a coupon by id and reactivates a product with its name', async () => {
+  it('reactivates a product with its name', async () => {
     const { calls, gateway } = setup();
-    await gateway.deleteCoupon('c1');
     await gateway.updateProduct('p1', { name: 'N', active: true });
     expect(calls).toEqual([
-      ['coupons.del', 'c1'],
       ['products.update', 'p1', { name: 'N', active: true }],
     ]);
-    expect(gateway.writeCalls).toBe(2);
+    expect(gateway.writeCalls).toBe(1);
   });
 });

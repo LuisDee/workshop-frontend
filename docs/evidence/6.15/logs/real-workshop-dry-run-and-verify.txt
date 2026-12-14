@@ -1,0 +1,25 @@
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+stripe:sync dry run  env=development  account=acct_1UlmcvDGJ9tJxXeB
+
+workshop beginner-heels-workshop
+  + price  USD 50.00  lookup_key=beginner-heels-2027-01-23-early
+  - promo code  EARLY20270123  promo_1Um2baDGJ9tJxXeBKYzMCDwo  deactivate
+  ~ link  plink_1Um2VrDGJ9tJxXeBMfvGvPqI  limit=4 redirectUrl="http://localhost:4321/thanks/?session_id={CHECKOUT_SESSION_ID}" allowPromotionCodes=false
+  + link early  limit=46  waiver=none  payment_methods=card,cashapp  redirect=http://localhost:4321/thanks/?session_id={CHECKOUT_SESSION_ID}
+  buy link early: not created yet
+  buy link standard: https://buy.stripe.com/test_6oU8wP06R8LNdFT5dE6c009
+
+write calls: 0
+---
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+stripe:verify  env=development  account=acct_1UlmcvDGJ9tJxXeB
+
+workshop beginner-heels-workshop
+  price beginner-heels-2027-01-23-early exists file=yes stripe=missing
+  promo_code EARLY20270123 active file=false stripe=true
+  link plink_1Um2VrDGJ9tJxXeBMfvGvPqI limit file=4 stripe=50
+  link plink_1Um2VrDGJ9tJxXeBMfvGvPqI success_url file=http://localhost:4321/thanks/?session_id={CHECKOUT_SESSION_ID} stripe=https://sandbox-workshop-frontend.luisdeburnaybastos.workers.dev/thanks/?session_id={CHECKOUT_SESSION_ID}
+  link plink_1Um2VrDGJ9tJxXeBMfvGvPqI allow_promotion_codes file=false stripe=true
+  link beginner-heels-2027-01-23-early exists file=yes stripe=missing
+
+drift: 6 fields differ from the workshop file

@@ -6,7 +6,7 @@ import { loadRegistry } from './lib/registry.mjs';
 import { selectGates } from './lib/affected.mjs';
 import { FLAKE_PATHSPEC, MUTATION_PATHSPEC } from './lib/pathspecs.mjs';
 import {
-  changedTestFiles,
+  allTestFiles,
   flakeRuns,
   shardCount,
   TEST_FILE,
@@ -15,7 +15,7 @@ import {
 export { FLAKE_PATHSPEC, MUTATION_PATHSPEC };
 
 /**
- * @typedef {{ name: string; script: string; setup?: string; reads?: string[] }} Gate
+ * @typedef {{ name: string; script: string; setup?: string; reads?: string[]; nightly?: boolean }} Gate
  */
 
 export const BASE = process.env.GATES_BASE ?? 'origin/main';
@@ -25,7 +25,7 @@ export const GATES_DIR =
   process.env.GATES_DIR ??
   path.join(path.dirname(fileURLToPath(import.meta.url)), 'gates');
 
-const GATE_KEYS = new Set(['name', 'script', 'setup', 'reads']);
+const GATE_KEYS = new Set(['name', 'script', 'setup', 'reads', 'nightly']);
 
 /**
  * @param {Gate} gate
@@ -43,6 +43,9 @@ function checkGate(gate) {
   }
   if (entry.setup !== undefined && typeof entry.setup !== 'string') {
     throw new Error('setup must be a string');
+  }
+  if (entry.nightly !== undefined && typeof entry.nightly !== 'boolean') {
+    throw new Error('nightly must be a boolean');
   }
   const reads = entry.reads;
   if (
@@ -67,6 +70,12 @@ export const GATES = await loadRegistry(GATES_DIR, {
   check: checkGate,
 });
 
+/** @type {readonly Gate[]} */
+export const PR_GATES = GATES.filter((gate) => gate.nightly !== true);
+
+/** @type {readonly Gate[]} */
+export const NIGHTLY_GATES = GATES.filter((gate) => gate.nightly === true);
+
 /**
  * @param {readonly Gate[]} gates
  * @param {Readonly<Record<string, number>>} [shards]
@@ -86,13 +95,12 @@ export function matrixJson(gates, shards = {}) {
 
 /** @returns {Record<string, number>} */
 function flakeShards() {
-  const gate = GATES.find((candidate) => candidate.name === 'flake');
-  if (gate === undefined || !hasWork(gate)) return {};
+  if (!NIGHTLY_GATES.some((gate) => gate.name === 'flake')) return {};
   try {
-    return { flake: shardCount(flakeRuns(changedTestFiles(BASE))) };
+    return { flake: shardCount(flakeRuns(allTestFiles())) };
   } catch (error) {
     console.error(
-      `sized-matrix: could not size the flake gate, using one job\n${error instanceof Error ? error.message : String(error)}`,
+      `nightly-matrix: could not size the flake gate, using one job\n${error instanceof Error ? error.message : String(error)}`,
     );
     return {};
   }
@@ -132,6 +140,10 @@ export function changedFiles() {
     .filter((line) => line !== '')
     .sort();
 }
+
+/** @returns {readonly Gate[]} */
+export const verifyGates = () =>
+  process.env.GATES_NIGHTLY === '1' ? GATES : PR_GATES;
 
 const isFull = () => process.env.GATES_FULL === '1';
 
@@ -177,9 +189,9 @@ if (
 ) {
   const [command, name] = process.argv.slice(2);
   if (command === 'matrix') {
-    console.log(matrixJson(GATES));
-  } else if (command === 'sized-matrix') {
-    console.log(matrixJson(GATES, flakeShards()));
+    console.log(matrixJson(PR_GATES));
+  } else if (command === 'nightly-matrix') {
+    console.log(matrixJson(NIGHTLY_GATES, flakeShards()));
   } else if (command === 'has-work') {
     const gate = GATES.find((candidate) => candidate.name === name);
     if (gate === undefined) {

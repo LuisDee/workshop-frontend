@@ -1,0 +1,17 @@
+account acct_1UlmcvDGJ9tJxXeB, run mxmfalx3, 2026-12-13T22:36:12.676Z
+deadline 2026-12-13T22:39:32.000Z (200 s after start); shops r1 r2 capacity 4, c2 capacity 2
+r1 early limit 3 std 1; r2 early 3 std 1; c2 early 1 std 1
+c2 standard sale: {"ok":true,"session":"cs_test_a0PzMGGAVAfLiYWuxTEyILEUkztbuW6x1zpAMpR8oCP5RaUMYt6xr6IAHz","status":"complete","paid":"paid","amount":6500,"shownTotal":"not read"}
+open sessions: r1 undefined, r2 undefined, c2 undefined; 164 s to the deadline
+waiting 168 s for the deadline
+r1 sync exit 0: early active false count 0; standard active true count 0 limit 4
+r2 sync exit 0: early active false count 0; standard active true count 0 limit 4
+c2 sync exit 0: early active false count 0; standard active true count 1 limit 2
+r1 six seconds later: early active false
+r2 six seconds later: early active false
+c2 six seconds later: early active false
+PASS   r1 open early session paid after deactivation: payment did not complete: session undefined status undefined payment_status undefined amount_total undefined; thanks redirect false; early link active false count 0; paid sessions on early link 0; page text: "Steph Smith Workshop Page sandbox Sandbox Details Beginner Heels Workshop Choose currency £40.25 $50.00 1 USD = 0.8050 GBP OR Email Payment method Card Card information Current card brand is Visa. 3-digit code on back of card Cardholder name Country "
+PASS   r2 open early session paid after deactivation: payment did not complete: session undefined status undefined payment_status undefined amount_total undefined; thanks redirect false; early link active false count 0; paid sessions on early link 0; page text: "Steph Smith Workshop Page sandbox Sandbox Details Beginner Heels Workshop Choose currency £40.25 $50.00 1 USD = 0.8050 GBP OR Email Payment method Card Card information Current card brand is Visa. 3-digit code on back of card Cardholder name Country "
+PASS   c2 open early session paid after deactivation: payment did not complete: session undefined status undefined payment_status undefined amount_total undefined; thanks redirect false; early link active false count 0; paid sessions on early link 0; page text: "Steph Smith Workshop Page sandbox Sandbox Details Beginner Heels Workshop Choose currency £40.25 $50.00 1 USD = 0.8050 GBP OR Email Payment method Card Card information Current card brand is Visa. 3-digit code on back of card Cardholder name Country "
+PASS   c2 total completed against capacity 2: standard buyer after the early session: {"ok":true,"session":"cs_test_a0mNF2iPv4CErODcmg5qwe6osuMT1vAznaGhKPDOy9yeqcW2hNGL8WIzKh","status":"complete","paid":"paid","amount":6500,"shownTotal":"not read"}; paid sessions early 0 standard 2 total 2 of capacity 2; standard link count 2
+cleanup archived: link plink_1UmLNMDGJ9tJxXeBUmpJkzoE, price price_1UmLNLDGJ9tJxXeBoNcYP9Ok, product workshop-eb615os-r1-mxmfalx3, link plink_1UmLNRDGJ9tJxXeBqZvYQMqh, price price_1UmLNRDGJ9tJxXeBnxq9fLJK, product workshop-eb615os-r2-mxmfalx3, price price_1UmLNWDGJ9tJxXeB9IoPFXTs, product workshop-eb615os-c2-mxmfalx3

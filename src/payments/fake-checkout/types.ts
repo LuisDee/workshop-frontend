@@ -1,10 +1,11 @@
 import type { FakeStripe } from '../../stripe/fake';
-import type { Desired } from '../../stripe/model';
+import type { Workshop } from '../../lib/content-schema';
+import type { Desired, Tier } from '../../stripe/model';
+
+export type { Tier };
 
 export const CHECKOUT_PATHS = ['success', 'decline', 'expired'] as const;
 export type CheckoutPath = (typeof CHECKOUT_PATHS)[number];
-
-export type Tier = 'early' | 'standard';
 
 export interface Price {
   readonly amount: number;
@@ -12,10 +13,11 @@ export interface Price {
   readonly tier: Tier;
 }
 
-export type Session =
-  | { readonly id: string; readonly state: 'open' }
-  | { readonly id: string; readonly state: 'paid' }
-  | { readonly id: string; readonly state: 'expired' };
+export interface Session {
+  readonly id: string;
+  readonly linkId: string;
+  readonly state: 'open' | 'paid' | 'expired';
+}
 
 export interface Charge extends Price {
   readonly sessionId: string;
@@ -23,8 +25,9 @@ export interface Charge extends Price {
 
 export interface World {
   readonly stripe: FakeStripe;
-  readonly linkId: string;
-  readonly desired: Desired;
+  readonly workshop: Workshop;
+  readonly origin: string;
+  desired: Desired;
   nowOverride: number | null;
   readonly sessions: Map<string, Session>;
   readonly charges: Charge[];

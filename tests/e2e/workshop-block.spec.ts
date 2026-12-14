@@ -96,12 +96,18 @@ for (const { path } of states.filter((state) => state.path !== 'closed')) {
   });
 }
 
-test('after the deadline only the standard price shows', async ({ page }) => {
+test('after the deadline the sentence with both prices and the deadline is still true and still there', async ({
+  page,
+}) => {
   await page.goto('/offline/workshop-block/closed/');
   await expect(page.getByTestId('workshop-price')).toHaveText(
     money(file.price),
   );
-  await expect(page.getByTestId('workshop-early-bird')).toHaveCount(0);
+  const sentence = page.getByTestId('workshop-early-bird');
+  await expect(sentence).toContainText(
+    `Early-bird price ${money(file.earlyBird.price)} until`,
+  );
+  await expect(sentence).toContainText(`then ${money(file.price)}.`);
 });
 
 test.describe('whatever the browser locale and zone', () => {

@@ -1,0 +1,36 @@
+account acct_1UlmcvDGJ9tJxXeB, run mxmbodpq, 2026-12-13T20:54:57.019Z
+workshop A eb615-a-mxmbodpq: capacity 50, early 50.00, standard 65.00, deadline 2026-12-13T13:03:57 Los Angeles (2026-12-13T21:03:57.000Z)
+workshop B eb615-b-mxmbodpq: capacity 3, deadline 2026-12-20T12:54:57 Los Angeles
+PASS   A0 first sync makes two links from one pool of 50: exit 0; early limit 49, standard limit 1
+PASS   A0b verify is in sync after the first sync: exit 0
+PASS   A1 the early link pays 50.00 before the cut-off: session cs_test_a07oU1f1vP3jJny3yjgDc2zEeE2TEXAeGW0JA6HK6I9L5OXqzy4RcxieX9 complete/paid amount_total 5000; page showed "not read"
+PASS   A2 the standard link pays 65.00 before the cut-off: session cs_test_a0XTka5jLAGsuCqr5uYNse8EQAPFtnL3830FNUYeTYSdJDpUOnlXxpI3ca complete/paid amount_total 6500; page showed "not read"
+PASS   A2b state after one sale on each link: early count 1 limit 49 active true; standard count 1 limit 1 active false
+PASS   A3 Stripe accepts a limit equal to the count: accepted: limit 1, count 1, active false
+   after the experiment: early active false limit 1 count 1
+   plan after sales:
+  ~ link  plink_1UmJnMDGJ9tJxXeBmZGbVl8Y  limit=48 active=true
+  ~ link  plink_1UmJnMDGJ9tJxXeB0plJwdKv  limit=2 active=true
+PASS   A4 after sales the sync restores both limits to count plus share: early limit 48 count 1 active true; standard limit 2 count 1 active true (expected 48 and 2, pool 50 minus 2 sold = 48 left, standard share 1)
+PASS   B0 capacity 3 starts as early limit 2 and standard limit 1: early limit 2, standard limit 1
+PASS   B1 the standard link sells its one place at 65.00: session cs_test_a0J0pBXvapZ3EEterPLriIDiQR7oZniobBFlyG31Uji4tnTshZVXpRPjyy amount_total 6500
+PASS   B1b state after the standard sale: standard count 1 limit 1 active true; early count 0 limit 2 active true
+   dry run plan after the standard sale:
+  ~ link  plink_1UmJnmDGJ9tJxXeBcNQUHd9J  limit=1
+  ~ link  plink_1UmJnmDGJ9tJxXeBPurq2y99  limit=2 active=true
+PASS   B2 the sync lowers the early limit before it raises the standard limit: plan order: early update at line 1, standard update at line 2; result early limit 1, standard limit 2 active true (one place sold, 2 left: 1 each)
+PASS   B3 two buyers take the last two places at the same moment, one per link: early buyer session cs_test_a0Z16NHPJE0Fay6le987HWfjSqpB92cIdrYGK46QQLQGG0cIWvrnAkmZL0 5000; standard buyer session cs_test_a0MvBB2HjtM6BnaFf8fXtEYOc32sPyL1FqQXewMKFhFi0vWI8VYbNu0Ee4 6500; completed paid sessions across both links: 3 of capacity 3
+PASS   B4 once 3 are sold neither link takes a fourth buyer: early page: "The early-bird price has ended. See the workshop page for the current price." (pay form false); standard page: "Sorry, Beginner Heels Workshop is sold out." (pay form false)
+PASS   B5 total completed never exceeds capacity 3: counts early 1 standard 2, sum 3; active early false, active standard false
+PASS   B6 verify is in sync for the sold-out workshop: exit 0
+waiting 474 s for the cut-off of A
+PASS   C0 the saved early address after the deadline but before any sync: the early link still opens a pay form: true. This is the window the job closes. Page: "Steph Smith Workshop Page sandbox Sandbox Details Beginner Heels Workshop Choose currency £40.25 $50.00 1 USD = 0.8050 G"
+PASS   C1 the sync after the cut-off deactivates the early link and its price: early link active false, early price active false
+PASS   C2 the standard link takes the whole remaining pool after the cut-off: standard count 1 limit 49 (expected count + 48 = 49)
+PASS   C3 the saved early address refuses a buyer after the cut-off: HTTP 200, pay form present false
+PASS   C4 the dead early page shows the custom inactive_message: page text: "The early-bird price has ended. See the workshop page for the current price."; link inactive_message: "The early-bird price has ended. See the workshop page for the current price."
+PASS   C5 the standard link still opens a pay form after the cut-off: pay form true
+PASS   C6 the standard link pays 65.00 after the cut-off: session cs_test_a00cVlUSYqzGIIKSAKyvi3LHNntHEhsOyNjh2SHxcWJzNSQ9uJiuSreUoQ amount_total 6500
+PASS   C7 verify is in sync after the cut-off: exit 0
+PASS   C8 a second sync after the cut-off writes nothing: write calls: 0
+cleanup archived: link plink_1UmJnMDGJ9tJxXeB0plJwdKv, price price_1UmJnLDGJ9tJxXeByk3ZMyLj, product workshop-eb615-a-mxmbodpq, price price_1UmJnlDGJ9tJxXeBT6N4Nema, price price_1UmJnlDGJ9tJxXeBfP2FLRAZ, product workshop-eb615-b-mxmbodpq

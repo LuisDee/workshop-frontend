@@ -12,7 +12,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { GATES, GATES_DIR, hasWork } from '../../scripts/gates.mjs';
+import { GATES, GATES_DIR, PR_GATES, hasWork } from '../../scripts/gates.mjs';
 import { loadRegistry } from '../../scripts/lib/registry.mjs';
 
 const MATRIX_RUN = 'npm run ${{ matrix.script }}';
@@ -48,7 +48,10 @@ function drift(workflow: string, gateScripts: readonly string[]) {
   };
 }
 
-const MATRIX_COMMAND = 'node scripts/gates.mjs sized-matrix';
+const MATRIX_COMMANDS = {
+  matrix: 'node scripts/gates.mjs matrix',
+  nightly: 'node scripts/gates.mjs nightly-matrix',
+};
 
 function buildsMatrixFromManifest(workflow: string) {
   const { jobs } = parse(workflow) as {
@@ -61,10 +64,13 @@ function buildsMatrixFromManifest(workflow: string) {
     >;
   };
   const gates = jobs.gates;
-  const step = gates?.steps?.find((candidate) => candidate.id === 'matrix');
+  const runOf = (id: string) =>
+    gates?.steps?.find((candidate) => candidate.id === id)?.run ?? '';
   return (
-    gates?.outputs?.matrix === '${{ steps.matrix.outputs.matrix }}' &&
-    (step?.run ?? '').includes(`$(${MATRIX_COMMAND})`)
+    gates?.outputs?.matrix ===
+      '${{ steps.nightly.outputs.matrix || steps.matrix.outputs.matrix }}' &&
+    runOf('matrix').includes(`$(${MATRIX_COMMANDS.matrix})`) &&
+    runOf('nightly').includes(`$(${MATRIX_COMMANDS.nightly})`)
   );
 }
 
@@ -94,10 +100,10 @@ test('CI builds the matrix by running the manifest', () => {
     ['scripts/gates.mjs', 'matrix'],
     { encoding: 'utf8', env: gatesEnv() },
   );
-  expect(JSON.parse(printed)).toEqual({ include: GATES });
+  expect(JSON.parse(printed)).toEqual({ include: PR_GATES });
 });
 
-test('the gates job builds the site before it sizes the flake gate', () => {
+test('the gates job builds the site before it sizes the nightly flake gate', () => {
   const { jobs } = parse(ci) as {
     jobs: Record<
       string,
@@ -106,10 +112,10 @@ test('the gates job builds the site before it sizes the flake gate', () => {
   };
   const steps = jobs.gates?.steps ?? [];
   const build = steps.findIndex((step) => step.run === 'npm run build');
-  const size = steps.findIndex((step) => step.id === 'matrix');
+  const size = steps.findIndex((step) => step.id === 'nightly');
   expect(build).toBeGreaterThan(-1);
   expect(build).toBeLessThan(size);
-  expect(steps[build]?.if).toBe("steps.flake.outputs.has_work == 'true'");
+  expect(steps[build]?.if).toBe("env.GATES_NIGHTLY == '1'");
 });
 
 test('every gate script exists in package.json', () => {
@@ -150,7 +156,7 @@ test('fails when the matrix is typed into the workflow', () => {
 jobs:
   gates:
     outputs:
-      matrix: \${{ steps.matrix.outputs.matrix }}
+      matrix: \${{ steps.nightly.outputs.matrix || steps.matrix.outputs.matrix }}
     steps:
       - id: matrix
         run: echo 'matrix={"include":[{"name":"lint","script":"lint"}]}' >> "$GITHUB_OUTPUT"
@@ -421,11 +427,13 @@ test('the matrix fails when a gate file has an unknown key', () => {
   expect(odd.stderr).toContain('15-odd.mjs');
 });
 
-test('the gate job stops at 45 minutes and names its shard', () => {
+test('the gate job stops at 45 minutes on a pull request, 60 on the nightly, and names its shard', () => {
   const { jobs } = parse(ci) as {
     jobs: Record<string, { name?: string; 'timeout-minutes'?: number }>;
   };
-  expect(jobs.gate?.['timeout-minutes']).toBe(45);
+  expect(jobs.gate?.['timeout-minutes']).toBe(
+    "${{ github.event_name == 'schedule' && 60 || github.event_name == 'workflow_dispatch' && 60 || 45 }}",
+  );
   expect(jobs.gate?.name).toContain('matrix.shard');
 });
 

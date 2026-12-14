@@ -1,0 +1,46 @@
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+account acct_1UlmcvDGJ9tJxXeB, run mxmc8wfe, 2026-12-13T21:10:54.136Z
+workshop A eb615-a-mxmc8wfe: capacity 50, early 50.00, standard 65.00, deadline 2026-12-13T13:19:54 Los Angeles (2026-12-13T21:19:54.000Z)
+workshop B eb615-b-mxmc8wfe: capacity 3, deadline 2026-12-20T13:10:54 Los Angeles
+PASS   A0 first sync makes two links from one pool of 50: exit 0; early limit 49, standard limit 1
+PASS   A0b verify is in sync after the first sync: exit 0
+PASS   A1 the early link pays 50.00 before the cut-off: session cs_test_a0zom9sMHF0Xfsw4ThpgHPAEdipBJ93SCqJQb6R1Qakjymt2ZKhD1OjOQO complete/paid amount_total 5000; page showed "not read"
+PASS   A2 the standard link pays 65.00 before the cut-off: session cs_test_a0CjS7NJN2leve7lfBJ8m5Ff7SZPf4tHnBEnT9oQDERUgLk0XRS705jvVO complete/paid amount_total 6500; page showed "not read"
+PASS   A2b state after one sale on each link: early count 1 limit 49 active true; standard count 1 limit 1 active false
+PASS   A3 Stripe accepts a limit equal to the count: accepted: limit 1, count 1, active false
+   after the experiment: early active false limit 1 count 1
+   plan after sales:
+  ~ link  plink_1UmK2nDGJ9tJxXeBF1O955Wg  limit=48 active=true
+  ~ link  plink_1UmK2nDGJ9tJxXeBPmubmLBD  limit=2 active=true
+PASS   A4 after sales the sync restores both limits to count plus share: early limit 48 count 1 active true; standard limit 2 count 1 active true (expected 48 and 2, pool 50 minus 2 sold = 48 left, standard share 1)
+PASS   B0 capacity 3 starts as early limit 2 and standard limit 1: early limit 2, standard limit 1
+PASS   B1 the standard link sells its one place at 65.00: session cs_test_a0amaELSniVSAScl1uUdFidILRcBtzMztE5gGYMYmimCPMWbgEyKJLmJbI amount_total 6500
+PASS   B1b state after the standard sale: standard count 1 limit 1 active true; early count 0 limit 2 active true
+   dry run plan after the standard sale:
+  ~ link  plink_1UmK3CDGJ9tJxXeBTK7yLzXG  limit=1
+  ~ link  plink_1UmK3DDGJ9tJxXeBTxhkY1vQ  limit=2
+PASS   B2 the sync lowers the early limit before it raises the standard limit: plan order: early update at line 1, standard update at line 2; result early limit 1, standard limit 2 active true (one place sold, 2 left: 1 each)
+PASS   B3 two buyers take the last two places at the same moment, one per link: early buyer session cs_test_a0PrcuTduQWJi5gk3rfbjJurdMLNEoag3ACuniT5TD4cadn0SFyY3rxfUs 5000; standard buyer session cs_test_a0S9V3CcUC5Gmxn0YgsrlSlJNOVL2BlsVJ9RF8Cp7HrfpmGDmqkLMTJVRd 6500; completed paid sessions across both links: 3 of capacity 3
+FAIL   B4 once 3 are sold neither link takes a fourth buyer: early page: "Steph Smith Workshop Page sandbox Sandbox Details Beginner Heels Workshop Choose currency £40.25 $50.00 1 USD = 0.8050 G" (pay form true); standard page: "Sorry, Beginner Heels Workshop is sold out." (pay form false)
+PASS   B5 total completed never exceeds capacity 3: counts early 1 standard 2, sum 3; active early false, active standard false
+PASS   B6 verify is in sync for the sold-out workshop: exit 0
+PASS   D0 capacity 2 starts as one place on each link: early limit 1, standard limit 1
+PASS   D1 the standard link sells one place at 65.00: session cs_test_a0QKy7n5GNKGlQVIO7Xh1Z1eeTVhmwUeowWLrgp5zjTCPfhHdrKjqZfDfb amount_total 6500
+   dry run plan with one place left:
+  no changes
+PASS   D2 with one place left the early link holds it and the standard link is shut: early active true limit 1; standard active false limit 1 count 1
+PASS   D2b what the shut standard link shows while the last place is early: page text: "Sorry, Beginner Heels Workshop is sold out."
+PASS   D3 the last place sells at the early price, 50.00: session cs_test_a0gUdveW0bp1JKozWrzEysJl2dqo7bJkM3QH4r2KSzbklaeJJp0JaKyQX3 amount_total 5000
+FAIL   D4 after two sales neither link takes a third buyer, total 2 of 2: counts early 1 standard 1; early page: "Steph Smith Workshop Page sandbox Sandbox Details Beginner Heels Workshop Choose currency £40.25 $50.00 1 USD = 0.8050 GBP OR Email Payment method Card Card inf"
+PASS   D5 verify is in sync for the full workshop: exit 0
+waiting 447 s for the cut-off of A
+PASS   C0 the saved early address after the deadline but before any sync: the early link still opens a pay form: true. This is the window the job closes. Page: "Steph Smith Workshop Page sandbox Sandbox Details Beginner Heels Workshop Choose currency £40.25 $50.00 1 USD = 0.8050 G"
+PASS   C1 the sync after the cut-off deactivates the early link and its price: early link active false, early price active false
+PASS   C2 the standard link takes the whole remaining pool after the cut-off: standard count 1 limit 49 (expected count + 48 = 49)
+PASS   C3 the saved early address refuses a buyer after the cut-off: HTTP 200, pay form present false
+PASS   C4 the dead early page shows the custom inactive_message: page text: "This early-bird link is closed. See the workshop page for the current price and places."; link inactive_message: "This early-bird link is closed. See the workshop page for the current price and places."
+PASS   C5 the standard link still opens a pay form after the cut-off: pay form true
+PASS   C6 the standard link pays 65.00 after the cut-off: session cs_test_a0g26pqWKNzBPHyyNnUSXMKoeom0rqafX3tSDAAeNPbmTqpYyeRrRnGBwM amount_total 6500
+PASS   C7 verify is in sync after the cut-off: exit 0
+PASS   C8 a second sync after the cut-off writes nothing: write calls: 0
+cleanup archived: link plink_1UmK2nDGJ9tJxXeBPmubmLBD, price price_1UmK2mDGJ9tJxXeBH6Jcb0Qq, product workshop-eb615-a-mxmc8wfe, price price_1UmK3CDGJ9tJxXeB5k14o4Oo, price price_1UmK3CDGJ9tJxXeBRNmigVzr, product workshop-eb615-b-mxmc8wfe, price price_1UmK3qDGJ9tJxXeBtnJDpKcA, price price_1UmK3pDGJ9tJxXeBAQPq7yML, product workshop-eb615-d-mxmc8wfe

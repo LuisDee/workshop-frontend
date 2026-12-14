@@ -1,7 +1,7 @@
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { GATES, plan } from './gates.mjs';
+import { plan, verifyGates } from './gates.mjs';
 import {
   buildReceipt,
   fetchBase,
@@ -42,7 +42,11 @@ function receiptFor(gates, interrupted, tree) {
 
 writeReceipt(root, receiptFor([], true, treeAtStart));
 
-const result = runGates(GATES, { cwd: root, selection: plan(GATES) });
+const gateList = verifyGates();
+const result = runGates(gateList, {
+  cwd: root,
+  selection: plan(gateList),
+});
 console.log('\nverify');
 for (const row of result.rows) console.log(formatRow(row));
 writeEvidence(result, path.join(root, 'evidence', 'verify.json'));

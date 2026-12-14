@@ -9,7 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { GATES } from '../../scripts/gates.mjs';
+import { GATES, PR_GATES } from '../../scripts/gates.mjs';
 import {
   buildReceipt,
   checkPullRequest,
@@ -23,7 +23,8 @@ import {
 } from '../../scripts/lib/receipt.mjs';
 
 const script = path.resolve('scripts/receipt.mjs');
-const gateNames = GATES.map((gate) => gate.name);
+const gateNames = PR_GATES.map((gate) => gate.name);
+const fullGateNames = GATES.map((gate) => gate.name);
 
 function git(cwd: string, ...args: string[]) {
   return execFileSync(
@@ -100,6 +101,7 @@ function check(work: string) {
     base: git(work, 'rev-parse', 'origin/main'),
     cwd: work,
     gateNames,
+    fullGateNames,
   });
 }
 
@@ -194,6 +196,30 @@ test('a branch that has not taken origin/main cannot earn a passing receipt', ()
   expect(check(f.work).ok).toBe(false);
 });
 
+test('a receipt from verify:full, which ran every gate, is accepted', () => {
+  const { work } = setUpPassing();
+  record(work, {
+    gates: fullGateNames.map((name) => ({ name, exit: 0, seconds: 1 })),
+  });
+  expect(check(work).ok).toBe(true);
+});
+
+test('the pull request list leaves out the nightly gates and the full list has them', () => {
+  expect(fullGateNames.length).toBeGreaterThan(gateNames.length);
+  expect(gateNames).not.toContain('flake');
+  expect(fullGateNames).toContain('flake');
+});
+
+test('a receipt that ran some nightly gates but not all of them is refused', () => {
+  const { work } = setUpPassing();
+  record(work, {
+    gates: [...passingGates(), { name: 'flake', exit: 0, seconds: 1 }],
+  });
+  const verdict = check(work);
+  expect(verdict.ok).toBe(false);
+  expect(verdict.reason).toMatch(/gate list/);
+});
+
 test('a receipt whose gate list differs from this checkout is refused', () => {
   const { work } = setUpPassing();
   record(work, { gates: passingGates().slice(1) });
@@ -271,7 +297,13 @@ function fakeVerify(over: { gates?: unknown[]; exit?: number } = {}) {
 }
 
 function prInput(f: { work: string }) {
-  return { number: 7, cwd: f.work, gateNames, install: () => 0 };
+  return {
+    number: 7,
+    cwd: f.work,
+    gateNames,
+    fullGateNames,
+    install: () => 0,
+  };
 }
 
 test('pr merges the head onto main, runs verify there, and prints PASS with the gates', () => {

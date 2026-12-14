@@ -1,20 +1,17 @@
-import { CARRIED_SALES_KEY, WORKSHOP_METADATA_KEY } from './desired';
-import type {
-  Action,
-  Desired,
-  LinkChanges,
-  Observed,
-  ObservedLink,
-  ObservedPromo,
+import { tierLookupKey, tierOfLink, WORKSHOP_METADATA_KEY } from './desired';
+import {
+  TIERS,
+  type Action,
+  type Desired,
+  type LinkChanges,
+  type Observed,
+  type ObservedLink,
+  type Tier,
+  type TierSpec,
 } from './model';
 
 const oldestFirst = (a: ObservedLink, b: ObservedLink) =>
   a.created - b.created || a.id.localeCompare(b.id);
-
-function carriedSales(link: ObservedLink): number {
-  const carried = Number(link.metadata[CARRIED_SALES_KEY] ?? 0);
-  return Number.isInteger(carried) && carried > 0 ? carried : 0;
-}
 
 export function sameSet(
   observed: readonly string[] | null,
@@ -25,12 +22,14 @@ export function sameSet(
   return have.size === want.length && want.every((m) => have.has(m));
 }
 
-function linkDrift(desired: Desired, link: ObservedLink): LinkChanges {
-  const want = desired.link;
+function linkDrift(
+  spec: TierSpec,
+  link: ObservedLink,
+  limit: number,
+): LinkChanges {
+  const want = spec.link;
   const changes: Record<string, unknown> = {};
-  if (link.limit !== want.limit - carriedSales(link)) {
-    changes.limit = want.limit - carriedSales(link);
-  }
+  if (link.limit !== limit) changes.limit = limit;
   if (link.redirectUrl !== want.redirectUrl) {
     changes.redirectUrl = want.redirectUrl;
   }
@@ -50,9 +49,76 @@ function linkDrift(desired: Desired, link: ObservedLink): LinkChanges {
   return changes;
 }
 
+function shares(wanted: ReadonlySet<Tier>, left: number): Record<Tier, number> {
+  if (!wanted.has('early')) return { early: 0, standard: left };
+  const standard = left >= 2 ? 1 : 0;
+  return { early: left - standard, standard };
+}
+
+function open(link: ObservedLink, capacity: number): number {
+  if (!link.active) return 0;
+  return Math.max(0, (link.limit ?? capacity + link.count) - link.count);
+}
+
+function openChange(
+  action: Action,
+  byId: ReadonlyMap<string, ObservedLink>,
+  capacity: number,
+): number {
+  switch (action.kind) {
+    case 'deactivateLink':
+      return -open(action.link, capacity);
+    case 'updateLink': {
+      const link = byId.get(action.id);
+      if (link === undefined) return 0;
+      const after =
+        (action.changes.active ?? link.active)
+          ? Math.max(
+              0,
+              (action.changes.limit ?? link.limit ?? capacity + link.count) -
+                link.count,
+            )
+          : 0;
+      return after - open(link, capacity);
+    }
+    default:
+      return 0;
+  }
+}
+
+function lowerFirst(
+  actions: readonly Action[],
+  observed: readonly ObservedLink[],
+  capacity: number,
+): Action[] {
+  const byId = new Map(observed.map((l) => [l.id, l]));
+  const changes = actions.map((action) => ({
+    action,
+    delta: openChange(action, byId, capacity),
+  }));
+  return [
+    ...changes.filter((c) => c.delta < 0),
+    ...changes.filter((c) => c.delta >= 0),
+  ].map((c) => c.action);
+}
+
+/** The steps up to and including the last one that closes or lowers a link. */
+export function closingSteps(
+  actions: readonly Action[],
+  observed: Observed,
+  capacity: number,
+): Action[] {
+  const byId = new Map(observed.links.map((l) => [l.id, l]));
+  let last = -1;
+  actions.forEach((action, i) => {
+    if (openChange(action, byId, capacity) < 0) last = i;
+  });
+  return actions.slice(0, last + 1);
+}
+
 export function plan(desired: Desired, observed: Observed): Action[] {
   const actions: Action[] = [];
-  const { product, price, link: want } = desired;
+  const { product, capacity } = desired;
 
   if (observed.product === undefined) {
     actions.push({ kind: 'createProduct', ...product });
@@ -69,138 +135,103 @@ export function plan(desired: Desired, observed: Observed): Action[] {
     });
   }
 
-  const kept = observed.activePrices.find(
-    (p) =>
-      p.amount === price.amount &&
-      p.currency === price.currency &&
-      p.lookupKey === price.lookupKey,
-  );
-  if (kept === undefined) {
+  const wanted = new Set(desired.tiers.map((t) => t.tier));
+  const kept = new Map<Tier, string>();
+  for (const spec of desired.tiers) {
+    const { amount, currency, lookupKey } = spec.price;
+    const found = observed.activePrices.find(
+      (p) =>
+        p.amount === amount &&
+        p.currency === currency &&
+        p.lookupKey === lookupKey,
+    );
+    if (found !== undefined) {
+      kept.set(spec.tier, found.id);
+      continue;
+    }
     actions.push({
       kind: 'createPrice',
       productId: product.id,
-      amount: price.amount,
-      currency: price.currency,
-      lookupKey: price.lookupKey,
-      transferLookupKey: observed.priceHoldingKey !== undefined,
+      amount,
+      currency,
+      lookupKey,
+      transferLookupKey: observed.keyHolders.some(
+        (p) => p.lookupKey === lookupKey,
+      ),
     });
   }
 
-  const early = desired.earlyBird;
-  const staleCoupon =
-    early !== undefined &&
-    observed.coupon !== undefined &&
-    (observed.coupon.amountOff !== early.amountOff ||
-      observed.coupon.currency !== early.currency ||
-      observed.coupon.redeemBy !== early.redeemBy);
-  const onStaleCoupon = (p: ObservedPromo) =>
-    staleCoupon && p.couponId === early.couponId;
-  if (early !== undefined) {
-    if (staleCoupon) {
-      for (const promo of observed.promos.filter(onStaleCoupon)) {
-        actions.push({ kind: 'deactivatePromo', promo });
-      }
-      actions.push({ kind: 'deleteCoupon', id: early.couponId });
-    }
-    if (observed.coupon === undefined || staleCoupon) {
-      actions.push({
-        kind: 'createCoupon',
-        id: early.couponId,
-        amountOff: early.amountOff,
-        currency: early.currency,
-        redeemBy: early.redeemBy,
-      });
-    }
-  }
-  const matchingPromo =
-    early === undefined || staleCoupon
-      ? undefined
-      : observed.promos.find(
-          (p) =>
-            p.code.toLowerCase() === early.code.toLowerCase() &&
-            p.couponId === early.couponId &&
-            p.expiresAt === early.expiresAt,
-        );
   for (const promo of observed.promos) {
-    if (promo !== matchingPromo && !onStaleCoupon(promo)) {
-      actions.push({ kind: 'deactivatePromo', promo });
-    }
-  }
-  if (early !== undefined && matchingPromo === undefined) {
-    actions.push({
-      kind: 'createPromo',
-      code: early.code,
-      couponId: early.couponId,
-      expiresAt: early.expiresAt,
-      workshop: price.lookupKey,
-    });
+    actions.push({ kind: 'deactivatePromo', promo });
   }
 
   const ours = observed.links.filter(
-    (l) => l.metadata[WORKSHOP_METADATA_KEY] === price.lookupKey,
+    (l) => l.metadata[WORKSHOP_METADATA_KEY] === desired.workshop,
   );
-  // Stripe cannot change consent_collection on a link, so a link with the
-  // wrong waiver setting is replaced the way a link on an old price is.
-  const current =
-    kept === undefined
-      ? []
-      : ours.filter(
-          (l) =>
-            l.priceId === kept.id && l.termsRequired === want.termsRequired,
-        );
-  const superseded = ours.filter((l) => !current.includes(l));
-  const activeCurrent = current.filter((l) => l.active).sort(oldestFirst);
-  const [primary, ...extras] = activeCurrent;
-  const hasPlacesLeft = (l: ObservedLink) =>
-    l.limit === null || l.count < l.limit;
-  const [switchedOff] = current
-    .filter((l) => !l.active && hasPlacesLeft(l))
-    .sort(oldestFirst);
+  const sold = ours.reduce((sum, l) => sum + l.count, 0);
+  const share = shares(wanted, Math.max(0, capacity - sold));
 
-  for (const link of superseded.filter((l) => l.active)) {
-    actions.push({ kind: 'deactivateLink', link });
-  }
-  if (primary !== undefined) {
-    const changes = linkDrift(desired, primary);
-    if (Object.keys(changes).length > 0) {
-      actions.push({ kind: 'updateLink', id: primary.id, changes });
+  const linkActions: Action[] = [];
+  for (const tier of TIERS) {
+    const spec = desired.tiers.find((t) => t.tier === tier);
+    const mine = ours.filter((l) => tierOfLink(l) === tier);
+    if (spec === undefined || share[tier] === 0) {
+      for (const link of mine.filter((l) => l.active)) {
+        linkActions.push({ kind: 'deactivateLink', link });
+      }
+      continue;
     }
-  } else if (switchedOff !== undefined) {
-    actions.push({
-      kind: 'updateLink',
-      id: switchedOff.id,
-      changes: { ...linkDrift(desired, switchedOff), active: true },
-    });
-  } else if (current.length === 0) {
-    const carried = superseded.reduce((sum, l) => sum + l.count, 0);
-    const limit = want.limit - carried;
-    if (limit >= 1) {
-      actions.push({
-        kind: 'createLink',
-        priceId: kept?.id ?? null,
-        limit,
-        carried,
-        settings: {
-          redirectUrl: want.redirectUrl,
-          inactiveMessage: want.inactiveMessage,
-          allowPromotionCodes: want.allowPromotionCodes,
-          automaticTax: want.automaticTax,
-          termsRequired: want.termsRequired,
-          paymentMethodTypes: want.paymentMethodTypes,
-          metadata:
-            carried > 0
-              ? { ...want.metadata, [CARRIED_SALES_KEY]: String(carried) }
-              : want.metadata,
+    const priceId = kept.get(tier);
+    const current = mine.filter(
+      (l) =>
+        l.priceId === priceId && l.termsRequired === spec.link.termsRequired,
+    );
+    const superseded = mine.filter((l) => !current.includes(l));
+    const [primary, ...extras] = current
+      .filter((l) => l.active)
+      .sort(oldestFirst);
+    // With no active link in `current`, every link in it is switched off.
+    const [switchedOff] = [...current].sort(oldestFirst);
+
+    for (const link of superseded.filter((l) => l.active)) {
+      linkActions.push({ kind: 'deactivateLink', link });
+    }
+    const limitFor = (link: ObservedLink) => link.count + share[tier];
+    if (primary !== undefined) {
+      const changes = linkDrift(spec, primary, limitFor(primary));
+      if (Object.keys(changes).length > 0) {
+        linkActions.push({ kind: 'updateLink', id: primary.id, changes });
+      }
+    } else if (switchedOff !== undefined) {
+      linkActions.push({
+        kind: 'updateLink',
+        id: switchedOff.id,
+        changes: {
+          ...linkDrift(spec, switchedOff, limitFor(switchedOff)),
+          active: true,
         },
       });
+    } else {
+      linkActions.push({
+        kind: 'createLink',
+        tier,
+        priceId: priceId ?? null,
+        priceLookupKey: tierLookupKey(desired.workshop, tier),
+        limit: share[tier],
+        settings: spec.link,
+      });
+    }
+    for (const link of extras) {
+      linkActions.push({ kind: 'deactivateLink', link });
     }
   }
-  for (const link of extras) {
-    actions.push({ kind: 'deactivateLink', link });
-  }
+  actions.push(...lowerFirst(linkActions, ours, capacity));
 
+  const keptIds = new Set(kept.values());
   for (const stale of observed.activePrices) {
-    if (stale !== kept) actions.push({ kind: 'deactivatePrice', price: stale });
+    if (!keptIds.has(stale.id)) {
+      actions.push({ kind: 'deactivatePrice', price: stale });
+    }
   }
   return actions;
 }

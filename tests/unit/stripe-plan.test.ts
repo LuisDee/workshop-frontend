@@ -1,41 +1,45 @@
 import { describe, expect, it } from 'vitest';
 import { apply, observe } from '../../src/stripe/apply';
-import { buyUrl, desiredFrom } from '../../src/stripe/desired';
+import { desiredFrom, tierOf } from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
 import type {
   Observed,
   ObservedLink,
   ObservedPrice,
   ObservedPromo,
+  Tier,
 } from '../../src/stripe/model';
 import { plan } from '../../src/stripe/plan';
+import { renderAction, renderPlan } from '../../src/stripe/render';
 import {
-  renderAction,
-  renderBuyLink,
-  renderPlan,
-} from '../../src/stripe/render';
-import {
+  AFTER,
+  BEFORE,
   desired,
+  desiredAfter,
+  FIRST_LATE_MOMENT,
+  LAST_EARLY_MOMENT,
   SITE,
   withoutEarlyBird,
   workshopWith,
 } from './stripe-support';
 
 const KEY = 'beginner-heels-2027-01-23';
+const EARLY_KEY = `${KEY}-early`;
 const PRODUCT = 'workshop-beginner-heels-workshop';
-const COUPON = `${KEY}-early-1500-1798790399`;
+const SOLD_OUT = 'Sorry, Beginner Heels Workshop is sold out.';
+const EARLY_ENDED =
+  'This early-bird link is closed. See the workshop page for the current price and places.';
 
 const nothing: Observed = {
   product: undefined,
   activePrices: [],
-  priceHoldingKey: undefined,
+  keyHolders: [],
   links: [],
-  coupon: undefined,
   promos: [],
 };
 
 const price = (over: Partial<ObservedPrice> = {}): ObservedPrice => ({
-  id: 'price_a',
+  id: 'price_s',
   productId: PRODUCT,
   amount: 6500,
   currency: 'usd',
@@ -44,32 +48,38 @@ const price = (over: Partial<ObservedPrice> = {}): ObservedPrice => ({
   ...over,
 });
 
-const link = (over: Partial<ObservedLink> = {}): ObservedLink => ({
-  id: 'plink_a',
+const earlyPrice = (over: Partial<ObservedPrice> = {}): ObservedPrice =>
+  price({ id: 'price_e', amount: 5000, lookupKey: EARLY_KEY, ...over });
+
+const link = (tier: Tier, over: Partial<ObservedLink> = {}): ObservedLink => ({
+  id: tier === 'early' ? 'plink_e' : 'plink_s',
   active: true,
-  url: 'https://buy.stripe.com/x',
-  created: 100,
-  priceId: 'price_a',
-  lineItemId: 'li_a',
+  url: `https://buy.stripe.com/${tier}`,
+  created: tier === 'early' ? 100 : 101,
+  priceId: tier === 'early' ? 'price_e' : 'price_s',
+  lineItemId: tier === 'early' ? 'li_e' : 'li_s',
   quantity: 1,
   adjustableQuantityEnabled: false,
-  limit: 50,
+  limit: tier === 'early' ? 49 : 1,
   count: 0,
-  redirectUrl: desired.link.redirectUrl,
-  inactiveMessage: desired.link.inactiveMessage,
-  allowPromotionCodes: true,
+  redirectUrl: tierOf(desired, tier)?.link.redirectUrl ?? null,
+  inactiveMessage: tier === 'early' ? EARLY_ENDED : SOLD_OUT,
+  allowPromotionCodes: false,
   automaticTax: false,
   termsRequired: true,
   paymentMethodTypes: ['card', 'cashapp'],
-  metadata: { workshop: KEY },
+  metadata: { workshop: KEY, tier },
   ...over,
 });
+
+const early = (over: Partial<ObservedLink> = {}) => link('early', over);
+const standard = (over: Partial<ObservedLink> = {}) => link('standard', over);
 
 const promo = (over: Partial<ObservedPromo> = {}): ObservedPromo => ({
   id: 'promo_a',
   code: 'EARLY20270123',
   active: true,
-  couponId: COUPON,
+  couponId: 'c1',
   expiresAt: 1798790399,
   workshop: KEY,
   ...over,
@@ -77,22 +87,19 @@ const promo = (over: Partial<ObservedPromo> = {}): ObservedPromo => ({
 
 const settled: Observed = {
   product: { id: PRODUCT, name: 'Beginner Heels Workshop', active: true },
-  activePrices: [price()],
-  priceHoldingKey: price(),
-  links: [link()],
-  coupon: {
-    id: COUPON,
-    amountOff: 1500,
-    currency: 'usd',
-    redeemBy: 1798790399,
-  },
-  promos: [promo()],
+  activePrices: [earlyPrice(), price()],
+  keyHolders: [earlyPrice(), price()],
+  links: [early(), standard()],
+  promos: [],
 };
 
 const settledWith = (over: Partial<Observed>): Observed => ({
   ...settled,
   ...over,
 });
+
+const linkUpdates = (actions: ReturnType<typeof plan>) =>
+  actions.filter((a) => a.kind === 'updateLink');
 
 describe('renderAction', () => {
   it('shows every kind of action as the line a person reads', () => {
@@ -143,41 +150,23 @@ describe('renderAction', () => {
     ).toBe('- price  price_old  USD 0.00  deactivate');
     expect(
       renderAction({
-        kind: 'createCoupon',
-        id: 'c1',
-        amountOff: 1500,
-        currency: 'usd',
-        redeemBy: 1798790399,
-      }),
-    ).toBe('+ coupon  c1  USD 15.00 off  redeem_by=1798790399');
-    expect(
-      renderAction({
         kind: 'deactivatePromo',
         promo: promo({ id: 'promo_9' }),
       }),
     ).toBe('- promo code  EARLY20270123  promo_9  deactivate');
     expect(
       renderAction({
-        kind: 'createPromo',
-        code: 'EARLY1',
-        couponId: 'c1',
-        expiresAt: 1798790399,
-        workshop: KEY,
-      }),
-    ).toBe('+ promo code  EARLY1  coupon=c1  expires_at=1798790399');
-    expect(
-      renderAction({
         kind: 'deactivateLink',
-        link: link({ id: 'plink_old' }),
+        link: standard({ id: 'plink_old' }),
       }),
     ).toBe('- link  plink_old  deactivate');
   });
 
-  it('mentions sold places only when some were carried over', () => {
+  it('names the tier and the limit of a new link', () => {
     const settings = {
       redirectUrl: 'https://r.example/t',
       inactiveMessage: 'm',
-      allowPromotionCodes: true,
+      allowPromotionCodes: false,
       automaticTax: false as const,
       termsRequired: true,
       paymentMethodTypes: ['card', 'cashapp'],
@@ -186,24 +175,26 @@ describe('renderAction', () => {
     expect(
       renderAction({
         kind: 'createLink',
+        tier: 'early',
         priceId: null,
-        limit: 50,
-        carried: 0,
+        priceLookupKey: EARLY_KEY,
+        limit: 49,
         settings,
       }),
     ).toBe(
-      '+ link  limit=50  waiver=required  payment_methods=card,cashapp  redirect=https://r.example/t',
+      '+ link early  limit=49  waiver=required  payment_methods=card,cashapp  redirect=https://r.example/t',
     );
     expect(
       renderAction({
         kind: 'createLink',
-        priceId: null,
-        limit: 47,
-        carried: 3,
-        settings,
+        tier: 'standard',
+        priceId: 'price_s',
+        priceLookupKey: KEY,
+        limit: 1,
+        settings: { ...settings, termsRequired: false },
       }),
     ).toBe(
-      '+ link  limit=47  (3 already sold on the old link)  waiver=required  payment_methods=card,cashapp  redirect=https://r.example/t',
+      '+ link standard  limit=1  waiver=none  payment_methods=card,cashapp  redirect=https://r.example/t',
     );
   });
 
@@ -233,81 +224,99 @@ describe('renderAction', () => {
   });
 });
 
-describe('renderPlan and renderBuyLink', () => {
+describe('renderPlan', () => {
   it('says there is nothing to do, or lists one line per action in order', () => {
     expect(renderPlan([])).toEqual(['no changes']);
     expect(
       renderPlan([
         { kind: 'createProduct', id: 'a', name: 'A' },
-        { kind: 'deactivateLink', link: link({ id: 'plink_z' }) },
+        { kind: 'deactivateLink', link: standard({ id: 'plink_z' }) },
       ]),
     ).toEqual(['+ product  a  "A"', '- link  plink_z  deactivate']);
-  });
-
-  it('prints the buy link with the early bird code, or without it', () => {
-    expect(renderBuyLink(desired, undefined)).toBe('buy link: not created yet');
-    expect(renderBuyLink(desired, 'https://buy.stripe.com/abc')).toBe(
-      'buy link: https://buy.stripe.com/abc?prefilled_promo_code=EARLY20270123',
-    );
-    expect(renderBuyLink(withoutEarlyBird, 'https://buy.stripe.com/abc')).toBe(
-      'buy link: https://buy.stripe.com/abc',
-    );
   });
 });
 
 describe('desiredFrom', () => {
-  it('derives every Stripe value from the workshop file', () => {
+  it('derives both tiers from the workshop file before the cut-off', () => {
     expect(desired).toEqual({
       product: { id: PRODUCT, name: 'Beginner Heels Workshop' },
-      price: { amount: 6500, currency: 'usd', lookupKey: KEY },
-      link: {
-        limit: 50,
-        redirectUrl:
-          'https://workshop.example/thanks/?session_id={CHECKOUT_SESSION_ID}',
-        inactiveMessage: 'Sorry, Beginner Heels Workshop is sold out.',
-        allowPromotionCodes: true,
-        automaticTax: false,
-        termsRequired: true,
-        paymentMethodTypes: ['card', 'cashapp'],
-        metadata: { workshop: KEY },
-      },
-      earlyBird: {
-        couponId: COUPON,
-        amountOff: 1500,
-        currency: 'usd',
-        redeemBy: 1798790399,
-        code: 'EARLY20270123',
-        expiresAt: 1798790399,
-      },
+      workshop: KEY,
+      capacity: 50,
+      tiers: [
+        {
+          tier: 'early',
+          price: { amount: 5000, currency: 'usd', lookupKey: EARLY_KEY },
+          link: {
+            redirectUrl:
+              'https://workshop.example/thanks/?session_id={CHECKOUT_SESSION_ID}',
+            inactiveMessage: EARLY_ENDED,
+            allowPromotionCodes: false,
+            automaticTax: false,
+            termsRequired: true,
+            paymentMethodTypes: ['card', 'cashapp'],
+            metadata: { workshop: KEY, tier: 'early' },
+          },
+        },
+        {
+          tier: 'standard',
+          price: { amount: 6500, currency: 'usd', lookupKey: KEY },
+          link: {
+            redirectUrl:
+              'https://workshop.example/thanks/?session_id={CHECKOUT_SESSION_ID}',
+            inactiveMessage: SOLD_OUT,
+            allowPromotionCodes: false,
+            automaticTax: false,
+            termsRequired: true,
+            paymentMethodTypes: ['card', 'cashapp'],
+            metadata: { workshop: KEY, tier: 'standard' },
+          },
+        },
+      ],
     });
   });
 
-  it('has no early bird and no promotion codes without one, and trims trailing slashes', () => {
+  it('has the early tier at the last early second and not one second later', () => {
+    const at = (now: Date) =>
+      desiredFrom(workshopWith({}), SITE, now).tiers.map((t) => t.tier);
+    expect(at(LAST_EARLY_MOMENT)).toEqual(['early', 'standard']);
+    expect(at(FIRST_LATE_MOMENT)).toEqual(['standard']);
+    expect(at(AFTER)).toEqual(['standard']);
+    expect(desiredAfter.tiers.map((t) => t.tier)).toEqual(['standard']);
+  });
+
+  it('has only the standard tier without an early bird, and trims trailing slashes', () => {
     const plain = desiredFrom(
       workshopWith({ earlyBird: undefined }),
       `${SITE}//`,
+      BEFORE,
     );
-    expect(plain.earlyBird).toBeUndefined();
-    expect(plain.link.allowPromotionCodes).toBe(false);
-    expect(plain.link.redirectUrl).toBe(
+    expect(plain.tiers.map((t) => t.tier)).toEqual(['standard']);
+    expect(plain.tiers[0]?.link.redirectUrl).toBe(
       'https://workshop.example/thanks/?session_id={CHECKOUT_SESSION_ID}',
     );
   });
 
-  it('builds a buy url that keeps existing query parameters', () => {
-    expect(buyUrl('https://b.example/x', undefined)).toBe(
-      'https://b.example/x',
-    );
-    expect(buyUrl('https://b.example/x?a=1', 'E1')).toBe(
-      'https://b.example/x?a=1&prefilled_promo_code=E1',
-    );
+  it('never turns on the promotion code box, on any tier', () => {
+    for (const want of [desired, desiredAfter, withoutEarlyBird]) {
+      for (const t of want.tiers) {
+        expect(t.link.allowPromotionCodes).toBe(false);
+      }
+    }
   });
 });
 
 describe('plan on an empty account', () => {
-  it('creates everything in the order Stripe needs it', () => {
+  it('creates both prices, then both links, with the shared pool split between them', () => {
     expect(plan(desired, nothing)).toEqual([
       { kind: 'createProduct', id: PRODUCT, name: 'Beginner Heels Workshop' },
+      {
+        kind: 'createPrice',
+        productId: PRODUCT,
+        amount: 5000,
+        currency: 'usd',
+        lookupKey: EARLY_KEY,
+        transferLookupKey: false,
+      },
       {
         kind: 'createPrice',
         productId: PRODUCT,
@@ -317,43 +326,44 @@ describe('plan on an empty account', () => {
         transferLookupKey: false,
       },
       {
-        kind: 'createCoupon',
-        id: COUPON,
-        amountOff: 1500,
-        currency: 'usd',
-        redeemBy: 1798790399,
-      },
-      {
-        kind: 'createPromo',
-        code: 'EARLY20270123',
-        couponId: COUPON,
-        expiresAt: 1798790399,
-        workshop: KEY,
+        kind: 'createLink',
+        tier: 'early',
+        priceId: null,
+        priceLookupKey: EARLY_KEY,
+        limit: 49,
+        settings: tierOf(desired, 'early')?.link,
       },
       {
         kind: 'createLink',
+        tier: 'standard',
         priceId: null,
-        limit: 50,
-        carried: 0,
-        settings: {
-          redirectUrl: desired.link.redirectUrl,
-          inactiveMessage: desired.link.inactiveMessage,
-          allowPromotionCodes: true,
-          automaticTax: false,
-          termsRequired: true,
-          paymentMethodTypes: ['card', 'cashapp'],
-          metadata: { workshop: KEY },
-        },
+        priceLookupKey: KEY,
+        limit: 1,
+        settings: tierOf(desired, 'standard')?.link,
       },
     ]);
   });
 
-  it('skips the coupon and promotion code when the file has no early bird', () => {
+  it('makes only the standard price and link after the cut-off, with every place on it', () => {
+    expect(plan(desiredAfter, nothing).map((a) => a.kind)).toEqual([
+      'createProduct',
+      'createPrice',
+      'createLink',
+    ]);
+    expect(
+      plan(desiredAfter, nothing).find((a) => a.kind === 'createLink'),
+    ).toMatchObject({ tier: 'standard', limit: 50 });
+  });
+
+  it('makes only the standard price and link without an early bird', () => {
     expect(plan(withoutEarlyBird, nothing).map((a) => a.kind)).toEqual([
       'createProduct',
       'createPrice',
       'createLink',
     ]);
+    expect(
+      plan(withoutEarlyBird, nothing).find((a) => a.kind === 'createLink'),
+    ).toMatchObject({ tier: 'standard', limit: 50 });
   });
 });
 
@@ -377,12 +387,6 @@ describe('plan on a settled account', () => {
       },
     ]);
   });
-
-  it('does not recreate a coupon that exists', () => {
-    expect(
-      plan(desired, settledWith({ coupon: undefined })).map((a) => a.kind),
-    ).toEqual(['createCoupon']);
-  });
 });
 
 describe('plan on prices', () => {
@@ -393,15 +397,15 @@ describe('plan on prices', () => {
   ];
 
   it.each(differing)(
-    'a price with another %s is replaced and then deactivated',
+    'a standard price with another %s is replaced and then deactivated',
     (_name, over) => {
       const stale = price({ id: 'price_old', ...over });
       expect(
         plan(
           desired,
           settledWith({
-            activePrices: [stale],
-            priceHoldingKey: undefined,
+            activePrices: [earlyPrice(), stale],
+            keyHolders: [earlyPrice()],
             links: [],
           }),
         ).filter((a) => a.kind.endsWith('Price')),
@@ -419,126 +423,179 @@ describe('plan on prices', () => {
     },
   );
 
+  it('replaces an early price with another amount without touching the standard price', () => {
+    const stale = earlyPrice({ id: 'price_old', amount: 4500 });
+    expect(
+      plan(
+        desired,
+        settledWith({
+          activePrices: [stale, price()],
+          keyHolders: [stale, price()],
+          links: [],
+        }),
+      ).filter((a) => a.kind.endsWith('Price')),
+    ).toEqual([
+      {
+        kind: 'createPrice',
+        productId: PRODUCT,
+        amount: 5000,
+        currency: 'usd',
+        lookupKey: EARLY_KEY,
+        transferLookupKey: true,
+      },
+      { kind: 'deactivatePrice', price: stale },
+    ]);
+  });
+
   it('moves the lookup key when another price holds it', () => {
     const holder = price({ id: 'price_old', amount: 5000 });
     expect(
       plan(
         desired,
         settledWith({
-          activePrices: [holder],
-          priceHoldingKey: holder,
+          activePrices: [earlyPrice(), holder],
+          keyHolders: [earlyPrice(), holder],
           links: [],
         }),
       ).find((a) => a.kind === 'createPrice'),
-    ).toMatchObject({ transferLookupKey: true });
+    ).toMatchObject({ lookupKey: KEY, transferLookupKey: true });
   });
 
-  it('keeps the matching price and deactivates every other active one, in order', () => {
+  it('keeps the matching prices and deactivates every other active one, in order', () => {
     const s1 = price({ id: 'price_s1', amount: 1 });
     const s2 = price({ id: 'price_s2', amount: 2, lookupKey: null });
     expect(
-      plan(desired, settledWith({ activePrices: [s1, price(), s2] })),
+      plan(
+        desired,
+        settledWith({
+          activePrices: [s1, earlyPrice(), price(), s2],
+        }),
+      ),
     ).toEqual([
       { kind: 'deactivatePrice', price: s1 },
       { kind: 'deactivatePrice', price: s2 },
     ]);
   });
+
+  it('deactivates the early price after the cut-off, once its link is off', () => {
+    const actions = plan(desiredAfter, settled);
+    const kinds = actions.map((a) => a.kind);
+    expect(actions).toContainEqual({
+      kind: 'deactivatePrice',
+      price: earlyPrice(),
+    });
+    expect(kinds.indexOf('deactivateLink')).toBeLessThan(
+      kinds.indexOf('deactivatePrice'),
+    );
+  });
 });
 
 describe('plan on promotion codes', () => {
-  it('deactivates every promotion code when the file has no early bird', () => {
+  it('deactivates every promotion code of the workshop and makes none', () => {
     const other = promo({ id: 'promo_b', code: 'SPRING' });
-    expect(
-      plan(withoutEarlyBird, settledWith({ promos: [promo(), other] })).filter(
-        (a) => a.kind !== 'updateLink',
-      ),
-    ).toEqual([
+    const actions = plan(desired, settledWith({ promos: [promo(), other] }));
+    expect(actions).toEqual([
       { kind: 'deactivatePromo', promo: promo() },
       { kind: 'deactivatePromo', promo: other },
     ]);
   });
 
-  it('accepts the code in any letter case', () => {
-    expect(
-      plan(
-        desired,
-        settledWith({ promos: [promo({ code: 'early20270123' })] }),
-      ),
-    ).toEqual([]);
-  });
-
-  const wrong: [string, Partial<ObservedPromo>][] = [
-    ['coupon', { couponId: 'other' }],
-    ['expiry', { expiresAt: 1 }],
-    ['code', { code: 'LATE' }],
-  ];
-
-  it.each(wrong)(
-    'replaces a promotion code with the wrong %s',
-    (_name, over) => {
-      const bad = promo({ id: 'promo_bad', ...over });
-      expect(plan(desired, settledWith({ promos: [bad] }))).toEqual([
-        { kind: 'deactivatePromo', promo: bad },
-        {
-          kind: 'createPromo',
-          code: 'EARLY20270123',
-          couponId: COUPON,
-          expiresAt: 1798790399,
-          workshop: KEY,
-        },
-      ]);
-    },
-  );
-
-  it('keeps one matching code and deactivates a duplicate', () => {
-    const copy = promo({ id: 'promo_copy' });
-    expect(plan(desired, settledWith({ promos: [promo(), copy] }))).toEqual([
-      { kind: 'deactivatePromo', promo: copy },
-    ]);
+  it('plans no coupon or promotion code action on any account', () => {
+    for (const observed of [nothing, settled]) {
+      for (const want of [desired, desiredAfter, withoutEarlyBird]) {
+        const kinds: string[] = plan(want, observed).map((a) => a.kind);
+        expect(kinds).not.toContain('createCoupon');
+        expect(kinds).not.toContain('createPromo');
+        expect(kinds).not.toContain('deleteCoupon');
+      }
+    }
   });
 });
 
 describe('plan on links', () => {
   it('ignores links that belong to another workshop', () => {
-    const foreign = link({ id: 'plink_f', metadata: { workshop: 'other' } });
-    const bare = link({ id: 'plink_g', metadata: {} });
+    const foreign = standard({
+      id: 'plink_f',
+      metadata: { workshop: 'other' },
+    });
+    const bare = standard({ id: 'plink_g', metadata: {} });
     expect(
-      plan(desired, settledWith({ links: [foreign, bare, link()] })),
+      plan(
+        desired,
+        settledWith({ links: [foreign, bare, early(), standard()] }),
+      ),
     ).toEqual([]);
   });
 
-  const drifts: [string, Partial<ObservedLink>, object][] = [
-    ['limit', { limit: 49 }, { limit: 50 }],
-    ['unlimited', { limit: null }, { limit: 50 }],
+  it('reads a link that has no tier as the standard link', () => {
+    const legacy = standard({ metadata: { workshop: KEY } });
+    expect(plan(desired, settledWith({ links: [early(), legacy] }))).toEqual(
+      [],
+    );
+  });
+
+  const drifts: [string, Tier, Partial<ObservedLink>, object][] = [
+    ['limit', 'standard', { limit: 49 }, { limit: 1 }],
+    ['limit', 'early', { limit: 50 }, { limit: 49 }],
+    ['unlimited', 'standard', { limit: null }, { limit: 1 }],
     [
       'redirect',
+      'early',
       { redirectUrl: null },
-      { redirectUrl: desired.link.redirectUrl },
+      { redirectUrl: tierOf(desired, 'early')?.link.redirectUrl },
     ],
     [
       'inactive message',
+      'standard',
       { inactiveMessage: 'x' },
-      { inactiveMessage: desired.link.inactiveMessage },
+      { inactiveMessage: SOLD_OUT },
+    ],
+    [
+      'inactive message',
+      'early',
+      { inactiveMessage: SOLD_OUT },
+      { inactiveMessage: EARLY_ENDED },
     ],
     [
       'promotion codes',
-      { allowPromotionCodes: false },
+      'early',
       { allowPromotionCodes: true },
+      { allowPromotionCodes: false },
     ],
-    ['automatic tax', { automaticTax: true }, { automaticTax: false }],
-    ['quantity', { quantity: 2 }, { fixLineItem: 'li_a' }],
+    [
+      'promotion codes',
+      'standard',
+      { allowPromotionCodes: true },
+      { allowPromotionCodes: false },
+    ],
+    [
+      'automatic tax',
+      'standard',
+      { automaticTax: true },
+      { automaticTax: false },
+    ],
+    ['quantity', 'early', { quantity: 2 }, { fixLineItem: 'li_e' }],
     [
       'adjustable quantity',
+      'standard',
       { adjustableQuantityEnabled: true },
-      { fixLineItem: 'li_a' },
+      { fixLineItem: 'li_s' },
     ],
   ];
 
   it.each(drifts)(
-    'puts back a drifted %s and nothing else',
-    (_n, over, changes) => {
-      expect(plan(desired, settledWith({ links: [link(over)] }))).toEqual([
-        { kind: 'updateLink', id: 'plink_a', changes },
+    'puts back a drifted %s on the %s link and nothing else',
+    (_n, tier, over, changes) => {
+      const links = [
+        tier === 'early' ? early(over) : early(),
+        tier === 'standard' ? standard(over) : standard(),
+      ];
+      expect(plan(desired, settledWith({ links }))).toEqual([
+        {
+          kind: 'updateLink',
+          id: tier === 'early' ? 'plink_e' : 'plink_s',
+          changes,
+        },
       ]);
     },
   );
@@ -548,86 +605,31 @@ describe('plan on links', () => {
       plan(
         desired,
         settledWith({
-          links: [link({ limit: 1, quantity: 3, automaticTax: true })],
+          links: [
+            early(),
+            standard({ limit: 7, quantity: 3, automaticTax: true }),
+          ],
         }),
       ),
     ).toEqual([
       {
         kind: 'updateLink',
-        id: 'plink_a',
-        changes: { limit: 50, automaticTax: false, fixLineItem: 'li_a' },
+        id: 'plink_s',
+        changes: { limit: 1, automaticTax: false, fixLineItem: 'li_s' },
       },
     ]);
   });
 
-  it('counts sales carried from an earlier link against the limit', () => {
+  it('keeps the oldest active link of a tier, breaking ties by id, and deactivates the rest in that order', () => {
+    const oldest = standard({ id: 'plink_b', created: 1 });
+    const tieA = standard({ id: 'plink_a', created: 5 });
+    const tieC = standard({ id: 'plink_c', created: 5 });
+    const newest = standard({ id: 'plink_d', created: 9 });
     expect(
       plan(
         desired,
-        settledWith({
-          links: [
-            link({
-              limit: 47,
-              metadata: { workshop: KEY, carried_sales: '3' },
-            }),
-          ],
-        }),
+        settledWith({ links: [early(), newest, tieC, oldest, tieA] }),
       ),
-    ).toEqual([]);
-    expect(
-      plan(
-        desired,
-        settledWith({
-          links: [
-            link({
-              limit: 50,
-              metadata: { workshop: KEY, carried_sales: '3' },
-            }),
-          ],
-        }),
-      ),
-    ).toEqual([{ kind: 'updateLink', id: 'plink_a', changes: { limit: 47 } }]);
-  });
-
-  it.each(['abc', '-2', '1.5', '0', ''])(
-    'treats carried sales of "%s" as none',
-    (value) => {
-      expect(
-        plan(
-          desired,
-          settledWith({
-            links: [
-              link({ metadata: { workshop: KEY, carried_sales: value } }),
-            ],
-          }),
-        ),
-      ).toEqual([]);
-    },
-  );
-
-  it('does not read an invalid carried sales count as a discount', () => {
-    expect(
-      plan(
-        desired,
-        settledWith({
-          links: [
-            link({
-              limit: 49,
-              metadata: { workshop: KEY, carried_sales: '-1' },
-            }),
-          ],
-        }),
-      ),
-    ).toEqual([{ kind: 'updateLink', id: 'plink_a', changes: { limit: 50 } }]);
-  });
-
-  it('keeps the oldest active link, breaking ties by id, and deactivates the rest in that order', () => {
-    const oldest = link({ id: 'plink_b', created: 1 });
-    const tieA = link({ id: 'plink_a', created: 5 });
-    const tieC = link({ id: 'plink_c', created: 5 });
-    const newest = link({ id: 'plink_d', created: 9 });
-    expect(
-      plan(desired, settledWith({ links: [newest, tieC, oldest, tieA] })),
     ).toEqual([
       { kind: 'deactivateLink', link: tieA },
       { kind: 'deactivateLink', link: tieC },
@@ -635,75 +637,137 @@ describe('plan on links', () => {
     ]);
   });
 
-  it('keeps the older of two links created in the same second by id', () => {
-    const a = link({ id: 'plink_a', created: 5 });
-    const b = link({ id: 'plink_b', created: 5 });
-    expect(plan(desired, settledWith({ links: [b, a] }))).toEqual([
-      { kind: 'deactivateLink', link: b },
+  it('counts a sale on a tier against the whole pool, whatever the tier', () => {
+    const sold = early({ count: 10 });
+    expect(plan(desired, settledWith({ links: [sold, standard()] }))).toEqual(
+      [],
+    );
+  });
+
+  it('gives the standard link another place when it sells its one, and takes it from the early link first', () => {
+    const closed = standard({ active: false, count: 1 });
+    const actions = plan(
+      desired,
+      settledWith({ links: [early({ count: 10 }), closed] }),
+    );
+    expect(actions).toEqual([
+      { kind: 'updateLink', id: 'plink_e', changes: { limit: 48 } },
+      {
+        kind: 'updateLink',
+        id: 'plink_s',
+        changes: { limit: 2, active: true },
+      },
     ]);
   });
 
-  it('leaves a sold-out link alone and makes no new one', () => {
+  it('leaves a sold-out account alone and makes no new link', () => {
     expect(
       plan(
         desired,
-        settledWith({ links: [link({ active: false, count: 50 })] }),
+        settledWith({
+          links: [
+            early({ active: false, count: 49 }),
+            standard({ active: false, count: 1 }),
+          ],
+        }),
       ),
     ).toEqual([]);
   });
 
+  it('closes the standard link and gives the last place to the early link, closing first', () => {
+    const open = standard({ count: 0, limit: 1 });
+    const full = early({ count: 49, limit: 49 });
+    expect(plan(desired, settledWith({ links: [full, open] }))).toEqual([
+      { kind: 'deactivateLink', link: open },
+      { kind: 'updateLink', id: 'plink_e', changes: { limit: 50 } },
+    ]);
+  });
+
+  it('reopens a full early link when only one place is left and the standard link holds none', () => {
+    const observed = settledWith({
+      links: [
+        early({ active: false, count: 49, limit: 49 }),
+        standard({ active: false, count: 0, limit: 1 }),
+      ],
+    });
+    expect(plan(desired, observed)).toEqual([
+      {
+        kind: 'updateLink',
+        id: 'plink_e',
+        changes: { limit: 50, active: true },
+      },
+    ]);
+  });
+
+  it('plans no write that sets a limit below a link’s own count', () => {
+    for (const earlyCount of [0, 1, 20, 49]) {
+      for (const standardCount of [0, 1]) {
+        const observed = settledWith({
+          links: [
+            early({ count: earlyCount, limit: 49 }),
+            standard({ count: standardCount, limit: 1 }),
+          ],
+        });
+        for (const want of [desired, desiredAfter]) {
+          for (const action of linkUpdates(plan(want, observed))) {
+            const target = observed.links.find((l) => l.id === action.id);
+            const limit = action.changes.limit ?? Infinity;
+            expect(limit).toBeGreaterThanOrEqual(target?.count ?? 0);
+          }
+        }
+      }
+    }
+  });
+
   it('makes a link for a kept price when the old link is inactive and on another price', () => {
-    const old = link({
+    const old = standard({
       id: 'plink_old',
       priceId: 'price_old',
       active: false,
       count: 3,
     });
-    expect(plan(desired, settledWith({ links: [old] }))).toEqual([
+    const actions = plan(desired, settledWith({ links: [early(), old] }));
+    expect(actions).toEqual([
+      {
+        kind: 'updateLink',
+        id: 'plink_e',
+        changes: { limit: 46 },
+      },
       {
         kind: 'createLink',
-        priceId: 'price_a',
-        limit: 47,
-        carried: 3,
-        settings: {
-          redirectUrl: desired.link.redirectUrl,
-          inactiveMessage: desired.link.inactiveMessage,
-          allowPromotionCodes: true,
-          automaticTax: false,
-          termsRequired: true,
-          paymentMethodTypes: ['card', 'cashapp'],
-          metadata: { workshop: KEY, carried_sales: '3' },
-        },
+        tier: 'standard',
+        priceId: 'price_s',
+        priceLookupKey: KEY,
+        limit: 1,
+        settings: tierOf(desired, 'standard')?.link,
       },
     ]);
   });
 
-  it('replaces an active link whose waiver setting differs, keeping the sold count', () => {
-    const noWaiver = link({ termsRequired: false, count: 4 });
-    expect(plan(desired, settledWith({ links: [noWaiver] }))).toEqual([
+  it('replaces an active link whose waiver setting differs, counting its sales against the pool', () => {
+    const noWaiver = early({ termsRequired: false, count: 4 });
+    expect(
+      plan(desired, settledWith({ links: [noWaiver, standard()] })),
+    ).toEqual([
       { kind: 'deactivateLink', link: noWaiver },
       {
         kind: 'createLink',
-        priceId: 'price_a',
-        limit: 46,
-        carried: 4,
-        settings: {
-          redirectUrl: desired.link.redirectUrl,
-          inactiveMessage: desired.link.inactiveMessage,
-          allowPromotionCodes: true,
-          automaticTax: false,
-          termsRequired: true,
-          paymentMethodTypes: ['card', 'cashapp'],
-          metadata: { workshop: KEY, carried_sales: '4' },
-        },
+        tier: 'early',
+        priceId: 'price_e',
+        priceLookupKey: EARLY_KEY,
+        limit: 45,
+        settings: tierOf(desired, 'early')?.link,
       },
     ]);
   });
 
   it('never reopens a closed link that has the wrong waiver setting', () => {
-    const closed = link({ termsRequired: false, active: false, count: 2 });
-    const actions = plan(desired, settledWith({ links: [closed] }));
-    expect(actions.map((a) => a.kind)).toEqual(['createLink']);
+    const closed = standard({ termsRequired: false, active: false, count: 1 });
+    const actions = plan(desired, settledWith({ links: [early(), closed] }));
+    expect(actions.map((a) => a.kind)).toContain('createLink');
+    expect(
+      actions.some((a) => a.kind === 'updateLink' && a.id === 'plink_s'),
+    ).toBe(false);
   });
 
   it.each([
@@ -713,11 +777,11 @@ describe('plan on links', () => {
   ])(
     'updates a link whose payment methods are %s to the pinned set',
     (_n, observed) => {
-      const wrong = link({ paymentMethodTypes: observed });
-      expect(plan(desired, settledWith({ links: [wrong] }))).toEqual([
+      const wrong = standard({ paymentMethodTypes: observed });
+      expect(plan(desired, settledWith({ links: [early(), wrong] }))).toEqual([
         {
           kind: 'updateLink',
-          id: 'plink_a',
+          id: 'plink_s',
           changes: { paymentMethodTypes: ['card', 'cashapp'] },
         },
       ]);
@@ -725,112 +789,361 @@ describe('plan on links', () => {
   );
 
   it('reopens a switched-off link and fixes its payment methods in one update', () => {
-    const off = link({ active: false, paymentMethodTypes: null });
-    expect(plan(desired, settledWith({ links: [off] }))).toEqual([
+    const off = standard({ active: false, paymentMethodTypes: null });
+    expect(plan(desired, settledWith({ links: [early(), off] }))).toEqual([
       {
         kind: 'updateLink',
-        id: 'plink_a',
+        id: 'plink_s',
         changes: { paymentMethodTypes: ['card', 'cashapp'], active: true },
       },
     ]);
   });
 
   it('plans nothing when the same payment methods come back in another order', () => {
-    const reordered = link({ paymentMethodTypes: ['cashapp', 'card'] });
-    expect(plan(desired, settledWith({ links: [reordered] }))).toEqual([]);
+    const reordered = standard({ paymentMethodTypes: ['cashapp', 'card'] });
+    expect(plan(desired, settledWith({ links: [early(), reordered] }))).toEqual(
+      [],
+    );
   });
 
-  it('pins the methods the file lists, sorted, and nothing else', () => {
+  it('pins the methods the file lists, sorted, on every tier', () => {
     const cardOnly = desiredFrom(
       workshopWith({ paymentMethods: ['card'] }),
       SITE,
+      BEFORE,
     );
-    expect(cardOnly.link.paymentMethodTypes).toEqual(['card']);
-    expect(desired.link.paymentMethodTypes).toEqual(['card', 'cashapp']);
+    expect(cardOnly.tiers.map((t) => t.link.paymentMethodTypes)).toEqual([
+      ['card'],
+      ['card'],
+    ]);
     const flipped = desiredFrom(
       workshopWith({ paymentMethods: ['cashapp', 'card'] }),
       SITE,
+      BEFORE,
     );
-    expect(flipped.link.paymentMethodTypes).toEqual(['card', 'cashapp']);
-    expect(plan(cardOnly, settledWith({ links: [link()] }))).toEqual([
-      {
-        kind: 'updateLink',
-        id: 'plink_a',
-        changes: { paymentMethodTypes: ['card'] },
-      },
+    expect(flipped.tiers.map((t) => t.link.paymentMethodTypes)).toEqual([
+      ['card', 'cashapp'],
+      ['card', 'cashapp'],
     ]);
-  });
-
-  it('prints the payment methods on a new link and on an update', () => {
     expect(
-      renderAction({
-        kind: 'updateLink',
-        id: 'plink_a',
-        changes: { paymentMethodTypes: ['card', 'cashapp'] },
-      }),
-    ).toBe('~ link  plink_a  paymentMethodTypes=["card","cashapp"]');
-    const lines = renderPlan(plan(desired, nothing));
-    expect(lines.filter((l) => l.startsWith('+ link'))).toEqual([
-      expect.stringContaining('payment_methods=card,cashapp'),
+      plan(cardOnly, settled)
+        .filter((a) => a.kind === 'updateLink')
+        .map((a) => a.id),
+    ).toEqual(['plink_e', 'plink_s']);
+  });
+
+  it('asks for the waiver on new links only when the file does', () => {
+    const optional = desiredFrom(
+      workshopWith({ waiverRequired: false }),
+      SITE,
+      BEFORE,
+    );
+    const actions = plan(optional, settled);
+    expect(actions.filter((a) => a.kind === 'deactivateLink')).toHaveLength(2);
+    const made = actions.filter((a) => a.kind === 'createLink');
+    expect(made).toHaveLength(2);
+    for (const m of made) {
+      expect(m).toMatchObject({ settings: { termsRequired: false } });
+    }
+  });
+});
+
+describe('plan at the cut-off', () => {
+  it('deactivates the early link and its price, and gives every remaining place to the standard link', () => {
+    const observed = settledWith({
+      links: [early({ count: 10 }), standard()],
+    });
+    const actions = plan(desiredAfter, observed);
+    expect(actions).toEqual([
+      { kind: 'deactivateLink', link: early({ count: 10 }) },
+      { kind: 'updateLink', id: 'plink_s', changes: { limit: 40 } },
+      { kind: 'deactivatePrice', price: earlyPrice() },
     ]);
   });
 
-  it('asks for the waiver on the new link only when the file does', () => {
-    const optional = desiredFrom(workshopWith({ waiverRequired: false }), SITE);
-    expect(optional.link.termsRequired).toBe(false);
-    expect(desired.link.termsRequired).toBe(true);
-    const actions = plan(optional, settledWith({ links: [link()] }));
-    expect(actions[0]).toEqual({ kind: 'deactivateLink', link: link() });
-    expect(actions[1]).toMatchObject({
-      kind: 'createLink',
-      settings: { termsRequired: false },
+  it('plans nothing once the early link and price are already off', () => {
+    const observed = settledWith({
+      activePrices: [price()],
+      links: [early({ active: false, count: 10 }), standard({ limit: 40 })],
     });
-    expect(actions).toHaveLength(2);
+    expect(plan(desiredAfter, observed)).toEqual([]);
   });
 
-  it('adds up sales across every superseded link and deactivates the active ones', () => {
-    const one = link({ id: 'plink_1', priceId: 'price_old', count: 2 });
-    const two = link({
-      id: 'plink_2',
-      priceId: 'price_old2',
-      count: 4,
-      active: false,
+  it('turns off an early link that is still active after the deadline, whatever else is true', () => {
+    const observed = settledWith({
+      activePrices: [price()],
+      links: [early(), standard({ limit: 50 })],
     });
-    const actions = plan(
-      desired,
+    const actions = plan(desiredAfter, observed);
+    expect(actions).toContainEqual({ kind: 'deactivateLink', link: early() });
+  });
+
+  it('never leaves the early link alive when the file has no early bird', () => {
+    const actions = plan(withoutEarlyBird, settled);
+    expect(actions).toContainEqual({ kind: 'deactivateLink', link: early() });
+    expect(actions).toContainEqual({
+      kind: 'deactivatePrice',
+      price: earlyPrice(),
+    });
+  });
+});
+
+describe('plan: the shared pool and the order of limit changes', () => {
+  const grid: [string, Observed, 'before' | 'after', Record<string, number>][] =
+    [
+      ['R=50', settled, 'before', { plink_e: 49, plink_s: 1 }],
+      [
+        'R=1 with the early link still open',
+        settledWith({
+          links: [
+            early({ count: 48 }),
+            standard({ active: false, limit: 1, count: 1 }),
+          ],
+        }),
+        'before',
+        { plink_e: 49 },
+      ],
+      [
+        'R=1 with the early link already closed',
+        settledWith({
+          links: [
+            early({ active: false, count: 49 }),
+            standard({ limit: 1, count: 0 }),
+          ],
+        }),
+        'before',
+        { plink_e: 50 },
+      ],
+      [
+        'R=0',
+        settledWith({
+          links: [
+            early({ active: false, count: 49 }),
+            standard({ active: false, limit: 1, count: 1 }),
+          ],
+        }),
+        'before',
+        {},
+      ],
+      [
+        'after the cut-off, 10 sold',
+        settledWith({ links: [early({ count: 10 }), standard()] }),
+        'after',
+        { plink_s: 40 },
+      ],
+    ];
+
+  it.each(grid)(
+    '%s ends with limits that add up to the places left',
+    async (_name, observed, when, limits) => {
+      const want = when === 'before' ? desired : desiredAfter;
+      const fake = new FakeStripe();
+      fake.state.products.set(PRODUCT, {
+        id: PRODUCT,
+        name: 'Beginner Heels Workshop',
+        active: true,
+      });
+      for (const p of observed.activePrices)
+        fake.state.prices.set(p.id, structuredClone(p));
+      for (const l of observed.links)
+        fake.state.links.set(l.id, structuredClone(l));
+      await apply(fake, plan(want, await observe(fake, want)));
+      const active = [...fake.state.links.values()].filter((l) => l.active);
+      for (const [id, limit] of Object.entries(limits)) {
+        expect(fake.state.links.get(id)?.limit).toBe(limit);
+      }
+      const sold = [...fake.state.links.values()].reduce(
+        (s, l) => s + l.count,
+        0,
+      );
+      const open = active.reduce((s, l) => s + ((l.limit ?? 0) - l.count), 0);
+      expect(sold + open).toBeLessThanOrEqual(50);
+    },
+  );
+
+  it('lowers before it raises when one run changes two limits', () => {
+    const observed = settledWith({
+      links: [
+        early({ count: 10, limit: 49 }),
+        standard({ active: false, count: 1 }),
+      ],
+    });
+    const changes = plan(desired, observed).filter(
+      (a) => a.kind === 'updateLink',
+    );
+    expect(changes.map((a) => a.id)).toEqual(['plink_e', 'plink_s']);
+    expect(changes[0]?.changes.limit).toBeLessThan(49);
+  });
+
+  it('lowers before it raises across the cut-off', () => {
+    const observed = settledWith({
+      links: [early({ count: 10 }), standard()],
+    });
+    const kinds = plan(desiredAfter, observed).map((a) =>
+      a.kind === 'updateLink' ? `update ${a.id}` : a.kind,
+    );
+    expect(kinds.indexOf('deactivateLink')).toBeLessThan(
+      kinds.indexOf('update plink_s'),
+    );
+  });
+
+  it('does not count a link of another workshop in the pool', () => {
+    const foreign = standard({
+      id: 'plink_f',
+      count: 30,
+      metadata: { workshop: 'other', tier: 'standard' },
+    });
+    expect(
+      plan(desired, settledWith({ links: [early(), standard(), foreign] })),
+    ).toEqual([]);
+  });
+});
+
+describe('plan: where the places go before and after the cut-off', () => {
+  const withSold = (earlySold: number, standardSold: number): Observed =>
+    settledWith({
+      links: [
+        early({ count: earlySold, limit: 49, active: true }),
+        standard({ count: standardSold, limit: 1, active: true }),
+      ],
+    });
+
+  const stateFor = (observed: Observed): FakeStripe => {
+    const fake = new FakeStripe();
+    fake.state.products.set(PRODUCT, {
+      id: PRODUCT,
+      name: 'Beginner Heels Workshop',
+      active: true,
+    });
+    for (const p of observed.activePrices)
+      fake.state.prices.set(p.id, structuredClone(p));
+    for (const l of observed.links)
+      fake.state.links.set(l.id, structuredClone(l));
+    return fake;
+  };
+
+  const placesOpen = (fake: FakeStripe, tier: Tier) => {
+    const l = fake.state.links.get(tier === 'early' ? 'plink_e' : 'plink_s');
+    return l?.active ? (l.limit ?? 0) - l.count : 0;
+  };
+
+  const settle = async (observed: Observed, want = desired) => {
+    const fake = stateFor(observed);
+    await apply(fake, plan(want, await observe(fake, want)));
+    return fake;
+  };
+
+  it.each([
+    [0, 0, 0],
+    [1, 1, 0],
+    [2, 1, 1],
+    [3, 2, 1],
+    [50, 49, 1],
+  ])(
+    'with %i places left before the cut-off, the early link gets %i and the standard link %i',
+    async (left, earlyPlaces, standardPlaces) => {
+      const sold = 50 - left;
+      const fake = await settle(
+        settledWith({
+          links: [
+            early({ count: sold, limit: 49 + sold }),
+            standard({ count: 0, limit: 1 }),
+          ],
+        }),
+      );
+      expect(placesOpen(fake, 'early')).toBe(earlyPlaces);
+      expect(placesOpen(fake, 'standard')).toBe(standardPlaces);
+    },
+  );
+
+  it('gives the last place to the early link at the early price and switches the standard link off', async () => {
+    const fake = await settle(
       settledWith({
-        activePrices: [],
-        priceHoldingKey: undefined,
-        links: [one, two],
+        links: [
+          early({ count: 48, limit: 49 }),
+          standard({ count: 1, limit: 2 }),
+        ],
       }),
     );
-    expect(actions.find((a) => a.kind === 'createLink')).toMatchObject({
-      priceId: null,
-      limit: 44,
-      carried: 6,
-      settings: { metadata: { workshop: KEY, carried_sales: '6' } },
-    });
-    expect(actions.filter((a) => a.kind === 'deactivateLink')).toEqual([
-      { kind: 'deactivateLink', link: one },
-    ]);
-    expect(actions.map((a) => a.kind).slice(-2)).toEqual([
-      'deactivateLink',
-      'createLink',
-    ]);
+    expect(placesOpen(fake, 'early')).toBe(1);
+    expect(placesOpen(fake, 'standard')).toBe(0);
+    expect(fake.state.links.get('plink_s')?.active).toBe(false);
   });
 
-  it('makes no link when one place is left less than zero, and one when exactly one is left', () => {
-    const sold = (count: number) =>
-      plan(
-        desired,
-        settledWith({
-          links: [link({ priceId: 'price_old', count, active: false })],
-        }),
-      ).filter((a) => a.kind === 'createLink');
-    expect(sold(50)).toEqual([]);
-    expect(sold(51)).toEqual([]);
-    expect(sold(49)).toMatchObject([{ limit: 1, carried: 49 }]);
+  it('with one place left and none sold on the standard link, it ends on the early link only', async () => {
+    const fake = await settle(
+      settledWith({
+        links: [
+          early({ count: 49, limit: 49 }),
+          standard({ count: 0, limit: 1 }),
+        ],
+      }),
+    );
+    expect(fake.state.links.get('plink_e')?.limit).toBe(50);
+    expect(fake.state.links.get('plink_e')?.active).toBe(true);
+    expect(fake.state.links.get('plink_s')?.active).toBe(false);
   });
+
+  it('reopens a closed early link when the last place falls to it', async () => {
+    const fake = await settle(
+      settledWith({
+        links: [
+          early({ count: 49, limit: 49, active: false }),
+          standard({ count: 0, limit: 1 }),
+        ],
+      }),
+    );
+    expect(placesOpen(fake, 'early')).toBe(1);
+    expect(placesOpen(fake, 'standard')).toBe(0);
+  });
+
+  it('after the cut-off the standard link gets every place left and is switched back on', async () => {
+    const fake = await settle(
+      settledWith({
+        links: [
+          early({ count: 10, limit: 49 }),
+          standard({ count: 1, limit: 1, active: false }),
+        ],
+      }),
+      desiredAfter,
+    );
+    expect(fake.state.links.get('plink_e')?.active).toBe(false);
+    expect(fake.state.links.get('plink_s')?.active).toBe(true);
+    expect(placesOpen(fake, 'standard')).toBe(39);
+  });
+
+  it('with no early bird the standard link gets every place left', async () => {
+    const fake = await settle(
+      settledWith({ links: [standard({ count: 4, limit: 5 })] }),
+      withoutEarlyBird,
+    );
+    expect(placesOpen(fake, 'standard')).toBe(46);
+  });
+
+  const starts: [string, Observed, typeof desired][] = [
+    ['fresh', withSold(0, 0), desired],
+    ['early nearly sold', withSold(48, 0), desired],
+    ['early sold, standard sold', withSold(48, 1), desired],
+    ['one place left', withSold(49, 0), desired],
+    ['cut-off, mixed sales', withSold(10, 1), desiredAfter],
+  ];
+
+  it.each(starts)(
+    'a run that stops after any single write never opens more places than are left (%s)',
+    async (_name, observed, want) => {
+      const actions = plan(want, observed);
+      for (let k = 0; k <= actions.length; k += 1) {
+        const fake = stateFor(observed);
+        await apply(fake, actions.slice(0, k));
+        const links = [...fake.state.links.values()];
+        const sold = links.reduce((s, l) => s + l.count, 0);
+        const open = links
+          .filter((l) => l.active)
+          .reduce((s, l) => s + Math.max(0, (l.limit ?? 0) - l.count), 0);
+        expect(sold + open).toBeLessThanOrEqual(50);
+      }
+    },
+  );
 });
 
 describe('apply', () => {
@@ -841,19 +1154,24 @@ describe('apply', () => {
     expect(fake.calls).toEqual([
       'createProduct',
       'createPrice',
-      'createCoupon',
-      'createPromoCode',
+      'createPrice',
+      'createLink',
       'createLink',
     ]);
     expect(done.map((d) => d.action)).toEqual(actions);
     expect(done.map((d) => d.id)).toEqual([
       PRODUCT,
       'price_1',
-      COUPON,
-      'promo_2',
+      'price_2',
       'plink_3',
+      'plink_5',
     ]);
-    expect([...fake.state.links.values()][0]?.priceId).toBe('price_1');
+    const links = [...fake.state.links.values()];
+    expect(links.map((l) => [l.priceId, l.limit])).toEqual([
+      ['price_1', 49],
+      ['price_2', 1],
+    ]);
+    expect(links.map((l) => l.metadata.tier)).toEqual(['early', 'standard']);
   });
 
   it('applies updates and deactivations to the right objects', async () => {
@@ -863,11 +1181,11 @@ describe('apply', () => {
       name: 'Old',
       active: true,
     });
-    fake.state.prices.set('price_a', price());
+    fake.state.prices.set('price_s', price());
     const p = promo();
     fake.state.promos.set('promo_a', p);
     const { id: madeId } = await fake.createLink({
-      priceId: 'price_a',
+      priceId: 'price_s',
       limit: 50,
       redirectUrl: 'r',
       inactiveMessage: 'm',
@@ -877,7 +1195,7 @@ describe('apply', () => {
       paymentMethodTypes: ['card', 'cashapp'],
       metadata: { workshop: KEY },
     });
-    const made = link({ id: madeId });
+    const made = standard({ id: madeId });
     const done = await apply(fake, [
       { kind: 'updateProduct', id: PRODUCT, from: 'Old', name: 'New' },
       { kind: 'deactivatePrice', price: price() },
@@ -887,13 +1205,13 @@ describe('apply', () => {
     ]);
     expect(done.map((d) => d.id)).toEqual([
       PRODUCT,
-      'price_a',
+      'price_s',
       'promo_a',
       made.id,
       made.id,
     ]);
     expect(fake.state.products.get(PRODUCT)?.name).toBe('New');
-    expect(fake.state.prices.get('price_a')?.active).toBe(false);
+    expect(fake.state.prices.get('price_s')?.active).toBe(false);
     expect(fake.state.promos.get('promo_a')?.active).toBe(false);
     expect(fake.state.links.get(made.id)).toMatchObject({
       limit: 44,
@@ -907,76 +1225,38 @@ describe('apply', () => {
       apply(fake, [
         {
           kind: 'createLink',
+          tier: 'standard',
           priceId: null,
+          priceLookupKey: KEY,
           limit: 5,
-          carried: 0,
-          settings: desired.link,
+          settings: tierOf(desired, 'standard')?.link ?? {
+            redirectUrl: '',
+            inactiveMessage: '',
+            allowPromotionCodes: false,
+            automaticTax: false,
+            termsRequired: true,
+            paymentMethodTypes: [],
+            metadata: {},
+          },
         },
       ]),
     ).rejects.toThrow('plan error: a link needs a price that was not made');
     expect(fake.writeCalls).toBe(0);
   });
 
-  it('sends the coupon, promotion code and link fields Stripe needs', async () => {
+  it('puts each new link on the price made for its own tier', async () => {
     const fake = new FakeStripe();
-    await fake.createProduct({ id: PRODUCT, name: 'n' });
-    await apply(fake, [
-      {
-        kind: 'createCoupon',
-        id: 'c1',
-        amountOff: 1500,
-        currency: 'usd',
-        redeemBy: 99,
-      },
-      {
-        kind: 'createPromo',
-        code: 'E1',
-        couponId: 'c1',
-        expiresAt: 98,
-        workshop: KEY,
-      },
-      {
-        kind: 'createPrice',
-        productId: PRODUCT,
-        amount: 6500,
-        currency: 'usd',
-        lookupKey: KEY,
-        transferLookupKey: false,
-      },
-      {
-        kind: 'createLink',
-        priceId: null,
-        limit: 7,
-        carried: 0,
-        settings: desired.link,
-      },
-    ]);
-    expect(fake.state.coupons.get('c1')).toEqual({
-      id: 'c1',
-      amountOff: 1500,
-      currency: 'usd',
-      redeemBy: 99,
-    });
-    expect([...fake.state.promos.values()][0]).toMatchObject({
-      code: 'E1',
-      couponId: 'c1',
-      expiresAt: 98,
-      workshop: KEY,
-    });
-    expect([...fake.state.prices.values()][0]).toMatchObject({
-      productId: PRODUCT,
-      amount: 6500,
-      currency: 'usd',
-      lookupKey: KEY,
-    });
-    expect([...fake.state.links.values()][0]).toMatchObject({
-      limit: 7,
-      redirectUrl: desired.link.redirectUrl,
-      inactiveMessage: desired.link.inactiveMessage,
-      allowPromotionCodes: true,
-      automaticTax: false,
-      metadata: { workshop: KEY },
-    });
+    await apply(fake, plan(desired, nothing));
+    const prices = new Map(
+      [...fake.state.prices.values()].map((p) => [p.id, p]),
+    );
+    for (const l of fake.state.links.values()) {
+      const tier = l.metadata.tier;
+      expect(prices.get(l.priceId)).toMatchObject({
+        amount: tier === 'early' ? 5000 : 6500,
+        lookupKey: tier === 'early' ? EARLY_KEY : KEY,
+      });
+    }
   });
 
   it('moves the lookup key when the price action says so', async () => {
@@ -1011,34 +1291,26 @@ describe('observe', () => {
       name: 'Beginner Heels Workshop',
       active: true,
     });
-    fake.state.prices.set('price_a', price());
+    fake.state.prices.set('price_s', price());
+    fake.state.prices.set('price_e', earlyPrice());
     fake.state.prices.set(
       'price_off',
-      price({ id: 'price_off', active: false }),
+      price({ id: 'price_off', active: false, lookupKey: null }),
     );
     fake.state.prices.set(
       'price_other',
-      price({ id: 'price_other', productId: 'x' }),
+      price({ id: 'price_other', productId: 'x', lookupKey: 'zzz' }),
     );
-    fake.state.links.set('plink_a', link());
+    fake.state.links.set('plink_s', standard());
+    fake.state.links.set('plink_e', early());
     fake.state.links.set(
       'plink_f',
-      link({ id: 'plink_f', metadata: { workshop: 'other' } }),
+      standard({ id: 'plink_f', metadata: { workshop: 'other' } }),
     );
-    fake.state.coupons.set(COUPON, {
-      id: COUPON,
-      amountOff: 1500,
-      currency: 'usd',
-      redeemBy: 1798790399,
-    });
     fake.state.promos.set('promo_a', promo());
     fake.state.promos.set(
       'promo_other',
       promo({ id: 'promo_other', code: 'SPRING', workshop: 'other' }),
-    );
-    fake.state.promos.set(
-      'promo_code',
-      promo({ id: 'promo_code', code: 'early20270123', workshop: null }),
     );
     fake.state.promos.set(
       'promo_off',
@@ -1050,27 +1322,42 @@ describe('observe', () => {
       name: 'Beginner Heels Workshop',
       active: true,
     });
-    expect(seen.activePrices.map((p) => p.id)).toEqual(['price_a']);
-    expect(seen.priceHoldingKey?.id).toBe('price_a');
-    expect(seen.links.map((l) => l.id)).toEqual(['plink_a']);
-    expect(seen.coupon?.id).toBe(COUPON);
-    expect(seen.promos.map((p) => p.id)).toEqual(['promo_a', 'promo_code']);
+    expect(seen.activePrices.map((p) => p.id).sort()).toEqual([
+      'price_e',
+      'price_s',
+    ]);
+    expect(seen.keyHolders.map((p) => p.id).sort()).toEqual([
+      'price_e',
+      'price_s',
+    ]);
+    expect(seen.links.map((l) => l.id).sort()).toEqual(['plink_e', 'plink_s']);
+    expect(seen.promos.map((p) => p.id)).toEqual(['promo_a']);
   });
 
-  it('does not look for prices of a product that is not there, nor a coupon nobody wants', async () => {
+  it('reads the early price holder even after the cut-off, so it can be retired', async () => {
     const fake = new FakeStripe();
-    fake.state.prices.set('price_a', price());
-    fake.state.promos.set(
-      'promo_other',
-      promo({ id: 'promo_other', code: 'SPRING', workshop: 'other' }),
-    );
+    fake.state.products.set(PRODUCT, {
+      id: PRODUCT,
+      name: 'Beginner Heels Workshop',
+      active: true,
+    });
+    fake.state.prices.set('price_e', earlyPrice());
+    fake.state.links.set('plink_e', early());
+    const seen = await observe(fake, desiredAfter);
+    expect(seen.links.map((l) => l.id)).toEqual(['plink_e']);
+    expect(seen.activePrices.map((p) => p.id)).toEqual(['price_e']);
+  });
+
+  it('does not look for prices of a product that is not there', async () => {
+    const fake = new FakeStripe();
+    fake.state.prices.set('price_s', price());
     const seen = await observe(fake, withoutEarlyBird);
     expect(seen.activePrices).toEqual([]);
-    expect(seen.priceHoldingKey?.id).toBe('price_a');
-    expect(seen.coupon).toBeUndefined();
+    expect(seen.keyHolders.map((p) => p.id)).toEqual(['price_s']);
     expect(seen.promos).toEqual([]);
     expect(fake.calls).toEqual([
       'getProduct',
+      'listPrices',
       'listPrices',
       'listLinks',
       'listActivePromoCodes',

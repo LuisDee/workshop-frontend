@@ -7,6 +7,7 @@ import Layout from '../layouts/Layout.astro';
 import { assertUniqueSlugs } from '../lib/content-schema';
 import { unknownPlaces } from '../lib/availability';
 import { buildClock } from '../lib/clock';
+import { priceAt } from '../lib/price';
 import { eventJsonLd, headTags, serializeJsonLd } from '../lib/seo';
 import { workshopBlockView } from '../lib/workshop-block';
 import { booking, payments } from '../ports';
@@ -34,7 +35,7 @@ const head = headTags(seo);
 const view = workshopBlockView(workshop, unknownPlaces, seo.now);
 const buyHref =
   payments.describe().mode === 'offline'
-    ? await payments.checkoutUrl(workshop.slug)
+    ? await payments.checkoutUrl(workshop.slug, priceAt(workshop, seo.now).tier)
     : '#motion-sample';
 const availabilityUrl = payments.availabilityUrl(workshop.slug);
 const { hosts } = siteEntry.data.contact;

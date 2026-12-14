@@ -4,23 +4,27 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 jobs:
   gates:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      GATES_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
-      GATES_FULL: ${{ github.event_name == 'push' && '1' || '0' }}
+      GATES_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before || 'origin/main' }}
+      GATES_FULL: ${{ github.event_name != 'pull_request' && '1' || '0' }}
+      GATES_NIGHTLY: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
     outputs:
-      matrix: ${{ steps.matrix.outputs.matrix }}
+      matrix: ${{ steps.nightly.outputs.matrix || steps.matrix.outputs.matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,24 +33,27 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - id: flake
-        name: Check whether the flake gate has work
-        run: echo "has_work=$(node scripts/gates.mjs has-work flake)" >> "$GITHUB_OUTPUT"
-      - if: steps.flake.outputs.has_work == 'true'
-        run: npm ci
-      - name: Build the site so playwright --list can read the built pages
-        if: steps.flake.outputs.has_work == 'true'
-        run: npm run build
       - id: matrix
-        run: echo "matrix=$(node scripts/gates.mjs sized-matrix)" >> "$GITHUB_OUTPUT"
+        if: env.GATES_NIGHTLY != '1'
+        run: echo "matrix=$(node scripts/gates.mjs matrix)" >> "$GITHUB_OUTPUT"
+      - name: Install dependencies to size the nightly
+        if: env.GATES_NIGHTLY == '1'
+        run: npm ci
+      - name: Build the pages the flake sizing lists
+        if: env.GATES_NIGHTLY == '1'
+        run: npm run build
+      - id: nightly
+        if: env.GATES_NIGHTLY == '1'
+        run: echo "matrix=$(node scripts/gates.mjs nightly-matrix)" >> "$GITHUB_OUTPUT"
   gate:
     name: ${{ matrix.name }}${{ matrix.shard && format(' {0}', matrix.shard) || '' }}
     needs: gates
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: ${{ github.event_name == 'schedule' && 60 || github.event_name == 'workflow_dispatch' && 60 || 45 }}
     env:
-      GATES_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
-      GATES_FULL: ${{ github.event_name == 'push' && '1' || '0' }}
+      GATES_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before || 'origin/main' }}
+      GATES_FULL: ${{ github.event_name != 'pull_request' && '1' || '0' }}
+      GATES_NIGHTLY: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.gates.outputs.matrix) }}
@@ -125,9 +132,34 @@ jobs:
         if: steps.work.outputs.has_work == 'true'
         env:
           GATES_FULL: '1'
+          GATES_NIGHTLY: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
           GATE_SHARD: ${{ matrix.shard }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: npm run ${{ matrix.script }}
+  report:
+    needs: [gates, gate]
+    concurrency:
+      group: nightly-red-issue
+      cancel-in-progress: false
+    if: always() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RESULT: ${{ (needs.gates.result == 'failure' || needs.gate.result == 'failure') && 'red' || (needs.gates.result == 'cancelled' || needs.gate.result == 'cancelled') && 'cancelled' || 'green' }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      EVENT_NAME: ${{ github.event_name }}
+      REF: ${{ github.ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Open, update or close the nightly red issue
+        run: node scripts/nightly-issue.mjs "$RESULT" "$RUN_URL" "$EVENT_NAME" "$REF"
