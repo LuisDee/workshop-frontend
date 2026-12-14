@@ -15,11 +15,11 @@ The page at `/` is the owner's stand-in design (task 3.1g). The contract is `DES
 - `e4-expect-fit` on every phone project, each of the six step titles frozen on screen (`?freeze=expect:<p>`) ends inside the plate and before the dots rail, and with reduced motion the plain list stays inside the plate (`tests/e2e/expect-cards.spec.ts`).
 - `e4-reduced` with reduced motion the six steps are a plain list and no video plays.
 - `e4-nojs` with JavaScript off every section and step shows, videos stay on their poster.
-- `e4-intro-sound` the intro video starts muted and (with motion) autoplays in view; the "Sound on" button (`aria-pressed`) toggles `video.muted` with Enter and Space, also with reduced motion where nothing autoplays; no other sound control exists and hero and floor loops are silent (`tests/e2e/front-page.spec.ts`, `tests/unit/reel-audio.test.ts`).
-- `e4-intro-controls` with script the intro video has no native controls. One play and pause button, then the "Sound on" button, reach focus in that order, sit above the video, and show a focus ring (`tests/e2e/accessibility.spec.ts`, keyboard walk on `/`).
+- `e4-intro-sound` the intro video is not muted and stays paused at load, even in view; it plays with sound on the first press of play; no sound button exists and hero and floor loops are silent (`tests/e2e/front-page.spec.ts`, `tests/unit/reel-audio.test.ts`).
+- `e4-intro-controls` the intro video keeps its native controls, with script on or off, and is one stop in the keyboard walk and shows a white focus ring inside its frame; no custom play or sound button sits over it (`tests/e2e/front-page.spec.ts`, `tests/e2e/accessibility.spec.ts`).
 - `e4-hero-faces` at 402 wide (`devices['iPhone 17']`) the title block sits in the lower half and both dancers' faces stay clear of the title and the dark scrim.
 - `e4-contact-tall` on a tall viewport the Contact block still finishes its rise, because the rise start is clamped to the end of the page.
-- `e4-contrast` the text over the hero video, the pill, the sound button and the What to expect plate pass contrast on a frozen page (`?freeze=hero-parallax:0`), measured on the text's own line boxes (`tests/e2e/accessibility.spec.ts`, text over video).
+- `e4-contrast` the text over the hero video, the pill and the What to expect plate pass contrast on a frozen page (`?freeze=hero-parallax:0`), measured on the text's own line boxes (`tests/e2e/accessibility.spec.ts`, text over video).
 - `e4-phone` on `devices['iPhone 17']` (WebKit) the title, the pill and the hero are fully on screen at load and nothing scrolls sideways.
 
 ## How to get to it (user POV)
