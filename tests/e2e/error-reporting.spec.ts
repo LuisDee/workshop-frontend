@@ -10,7 +10,7 @@ test.beforeEach(({}, info) => {
 });
 
 const { slug } = workshop;
-const checkoutPath = `/offline/checkout/${slug}`;
+const checkout = new RegExp(`/offline/checkout/${slug}(\\?tier=[a-z]+)?$`);
 const availabilityPath = `**/offline/availability/${slug}`;
 const endpoint = '**/api/client-error';
 
@@ -218,7 +218,7 @@ test.describe('the page reports what breaks, and the buy link never depends on i
     await throwLater(page, 'seeded failure');
     await expect.poll(() => attempts).toBeGreaterThan(1);
     await page.getByTestId('buy-link').click();
-    await expect(page).toHaveURL(new RegExp(`${checkoutPath}$`));
+    await expect(page).toHaveURL(checkout);
   });
 
   test('with scripts blocked the buy link is in the server HTML and still works', async ({
@@ -232,7 +232,7 @@ test.describe('the page reports what breaks, and the buy link never depends on i
     const page = await context.newPage();
     await page.goto('/');
     await page.getByTestId('buy-link').click();
-    await expect(page).toHaveURL(new RegExp(`${checkoutPath}$`));
+    await expect(page).toHaveURL(checkout);
     await context.close();
   });
 });
