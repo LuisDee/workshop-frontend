@@ -16,6 +16,7 @@ export interface EnvironmentConfig {
   readonly stripeSecretKey?: string | undefined;
   readonly stripePublishableKey?: string | undefined;
   readonly stripeAccountId?: string | undefined;
+  readonly stripeApiHost?: string | undefined;
 }
 
 export type GuardResult =
@@ -70,7 +71,39 @@ function checkKeyMode(
   return `${config.environment} accepts only ${allowed.join(' or ')} ${label}s, got ${redactKey(key)}`;
 }
 
+const LOOPBACK_HOST = /^(127\.0\.0\.1|localhost)(?::(\d{1,5}))?$/;
+
+export function parseApiHost(
+  value: string,
+): { readonly host: string; readonly port: number | undefined } | undefined {
+  const match = LOOPBACK_HOST.exec(value);
+  if (match === null) return undefined;
+  const port = match[2] === undefined ? undefined : Number(match[2]);
+  if (port !== undefined && (port < 1 || port > 65_535)) return undefined;
+  return { host: match[1] ?? '', port };
+}
+
+function checkApiHost(config: EnvironmentConfig): string | undefined {
+  const host = config.stripeApiHost;
+  if (host === undefined || host === '') return undefined;
+  if (parseApiHost(host) === undefined) {
+    return `STRIPE_API_HOST accepts only 127.0.0.1 or localhost with an optional port, got ${JSON.stringify(host)}`;
+  }
+  if (config.environment === 'production') {
+    return 'STRIPE_API_HOST is refused when APP_ENV is production';
+  }
+  const key = config.stripeSecretKey;
+  if (
+    key === undefined ||
+    !SECRET_PREFIXES.test.some((p) => key.startsWith(p))
+  ) {
+    return `STRIPE_API_HOST needs a test secret key (sk_test_ or rk_test_), got ${key === undefined ? 'none' : redactKey(key)}`;
+  }
+  return undefined;
+}
+
 const RULES = [
+  { id: 'api-host', check: checkApiHost },
   {
     id: 'secret-key-mode',
     check: (config: EnvironmentConfig) =>
@@ -112,7 +145,6 @@ const RULES = [
       if (config.offline) return undefined;
       const missing = [
         ['STRIPE_SECRET_KEY', config.stripeSecretKey],
-        ['STRIPE_PUBLISHABLE_KEY', config.stripePublishableKey],
         ['STRIPE_ACCOUNT_ID', config.stripeAccountId],
       ]
         .filter(([, value]) => value === undefined || value === '')

@@ -4,20 +4,20 @@ summary: Covers the frozen scene, `window.__motion`, reduced motion, JavaScript 
 
 # Scroll scene
 
-The page has a scroll scene (`data-scene="sample"`): a sticky stage where a bar grows and a card tilts as the visitor scrolls. The scene must be readable with JavaScript off and with reduced motion, and it can be frozen at a fixed progress for screenshots (AGENTS.md rules 7 and 8).
+The page has several scroll scenes (`data-scene="<name>"`, listed in `e4-front-page.md`). This file keeps the generic checks, written against `hero-parallax` and `expect`. It was written for the placeholder `sample` scene, which task 3.1g removed. The scene must be readable with JavaScript off and with reduced motion, and it can be frozen at a fixed progress for screenshots (AGENTS.md rules 7 and 8).
 
 ## Sub-features
 
-- `scene-freeze` `/?freeze=sample:0.5` holds the scene at 50% and reports it in `window.__motion`.
+- `scene-freeze` `/?freeze=hero-parallax:1` holds the scene at 100% and reports it in `window.__motion`.
 - `scene-unknown` `/?freeze=nope:0.5` raises a page error naming the registered scenes.
-- `scene-reduced` with `prefers-reduced-motion: reduce` the card stays opaque and unmoved while scrolling.
-- `scene-nojs` with JavaScript off the heading, text, bar and buy link are visible.
+- `scene-reduced` with `prefers-reduced-motion: reduce` the steps stay a plain list.
+- `scene-nojs` with JavaScript off the headings, steps and buy link are visible.
 - `scene-filmstrip` `npm run filmstrip` writes one contact sheet per scene and width.
 
 ## How to get to it (user POV)
 
-- Scroll `/` past the buy link to the `Scroll scene` section.
-- Add `?freeze=sample:<0..1>` to the URL to hold the scene (a screenshot or review aid, not a visitor route).
+- Scroll `/` to What to expect.
+- Add `?freeze=<scene>:<0..1>` to the URL to hold the scene (a screenshot or review aid, not a visitor route).
 - Turn on reduce motion in the operating system.
 
 ## Driving it with scene.mjs and the filmstrip script

@@ -8,7 +8,7 @@ import { run } from '../../src/stripe/cli';
 import { FakeStripe } from '../../src/stripe/fake';
 import { StripePermissionDenied } from '../../src/stripe/gateway';
 import { createRealGateway, type StripeClient } from '../../src/stripe/real';
-import { AFTER, BEFORE, workshopInput } from './stripe-support';
+import { AFTER, BEFORE, siteFileWith, workshopInput } from './stripe-support';
 
 const workshopsDir = mkdtempSync(path.join(tmpdir(), 'workshops-'));
 writeFileSync(
@@ -24,6 +24,7 @@ async function sync(
   env: Record<string, string>,
   fake = new FakeStripe(),
   dir = workshopsDir,
+  site = siteFile,
   now = BEFORE,
 ) {
   const lines: string[] = [];
@@ -32,6 +33,7 @@ async function sync(
     argv,
     env,
     workshopsDir: dir,
+    siteFile: site,
     now,
     createGateway: () => {
       made += 1;
@@ -42,7 +44,9 @@ async function sync(
   return { text: lines.join('\n'), fake, made, result };
 }
 
+const sandboxSite = 'https://sandbox.workers.example';
 const sandbox = { STRIPE_SECRET_KEY: key };
+const siteFile = siteFileWith({ sandboxUrl: sandboxSite });
 
 describe('stripe:sync run', () => {
   it('dry run plans every object, prints the diff and writes nothing', async () => {
@@ -98,6 +102,62 @@ describe('stripe:sync run', () => {
   });
 });
 
+describe('the link return url', () => {
+  const localLink = async () => {
+    const fake = new FakeStripe();
+    await sync(
+      ['--apply', '--site-url', 'http://localhost:4321'],
+      sandbox,
+      fake,
+    );
+    return fake;
+  };
+
+  it('verify exits with drift and names the return url when the link returns to localhost', async () => {
+    const fake = await localLink();
+    const { text, result } = await sync(['--check'], sandbox, fake);
+    expect(result.drifted).toBeGreaterThan(0);
+    expect(text).toContain('success_url');
+    expect(text).toContain('http://localhost:4321/thanks/');
+    expect(text).toContain(`${sandboxSite}/thanks/`);
+  });
+
+  it('verify passes when the link returns to sandboxUrl', async () => {
+    const fake = new FakeStripe();
+    await sync(['--apply'], sandbox, fake);
+    const { text, result } = await sync(['--check'], sandbox, fake);
+    expect(result.drifted).toBe(0);
+    expect(text).toContain('in sync');
+  });
+
+  it('is an error, with no gateway made, when there is no flag and no sandboxUrl', async () => {
+    const fake = new FakeStripe();
+    await expect(
+      sync(['--check'], sandbox, fake, workshopsDir, siteFileWith({})),
+    ).rejects.toThrow(/no site url/);
+    expect(fake.calls).toEqual([]);
+  });
+
+  it('--site-url overrides sandboxUrl', async () => {
+    const { fake } = await sync(
+      ['--apply', '--site-url', 'https://other.example'],
+      sandbox,
+    );
+    expect([...fake.state.links.values()][0]?.redirectUrl).toBe(
+      'https://other.example/thanks/?session_id={CHECKOUT_SESSION_ID}',
+    );
+  });
+
+  it('--live refuses --site-url', async () => {
+    await expect(
+      sync(['--live', '--check', '--site-url', 'http://localhost:4321'], {
+        APP_ENV: 'production',
+        STRIPE_SECRET_KEY: liveKey,
+      }),
+    ).rejects.toThrow(/--live takes its site url from the site file/);
+  });
+});
+
 describe('stripe:sync refusals', () => {
   const refusals: [string, string[], Record<string, string>, RegExp][] = [
     [
@@ -138,6 +198,7 @@ describe('stripe:sync refusals', () => {
           argv,
           env,
           workshopsDir,
+          siteFile,
           now: BEFORE,
           createGateway: () => {
             made += 1;
@@ -177,7 +238,14 @@ describe('the buy links after the cut-off', () => {
   it('prints only the standard link, and turns the early link off', async () => {
     const fake = new FakeStripe();
     await sync(['--apply'], sandbox, fake);
-    const after = await sync(['--apply'], sandbox, fake, workshopsDir, AFTER);
+    const after = await sync(
+      ['--apply'],
+      sandbox,
+      fake,
+      workshopsDir,
+      siteFile,
+      AFTER,
+    );
     expect(after.text).toMatch(/buy link standard: https:\/\/buy\.stripe\.com/);
     expect(after.text).not.toContain('buy link early');
     expect(after.text).toMatch(/- link {2}plink_\d+ {2}deactivate/);
@@ -241,6 +309,7 @@ describe('the key never leaves a run', () => {
       argv,
       env,
       workshopsDir,
+      siteFile,
       now: BEFORE,
       createGateway: () => fake,
       out: (line) => lines.push(line),

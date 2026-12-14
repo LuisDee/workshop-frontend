@@ -1,0 +1,95 @@
+import { readFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import path from 'node:path';
+
+const root = path.resolve(import.meta.dirname, '../../..');
+export const PINNED = 'acct_1UlmcvDGJ9tJxXeB';
+
+const lookupKey = (
+  JSON.parse(
+    readFileSync(
+      path.join(root, 'src/content/workshops/beginner-heels-workshop.json'),
+      'utf8',
+    ),
+  ) as { stripeLookupKey: string }
+).stripeLookupKey;
+
+const notFound = {
+  error: { type: 'invalid_request_error', code: 'resource_missing' },
+};
+const emptyList = (route: string) => ({
+  object: 'list',
+  data: [],
+  has_more: false,
+  url: route,
+});
+const paymentLink = {
+  id: 'plink_stub',
+  object: 'payment_link',
+  active: true,
+  url: 'https://buy.stripe.com/test_stub',
+  line_items: {
+    object: 'list',
+    has_more: false,
+    url: '/v1/payment_links/plink_stub/line_items',
+    data: [
+      {
+        id: 'li_stub',
+        quantity: 1,
+        price: { id: 'price_stub' },
+        adjustable_quantity: { enabled: false },
+      },
+    ],
+  },
+  restrictions: { completed_sessions: { limit: 50, count: 0 } },
+  after_completion: {
+    type: 'redirect',
+    redirect: { url: 'https://x.invalid/' },
+  },
+  inactive_message: null,
+  allow_promotion_codes: true,
+  automatic_tax: { enabled: false },
+  metadata: { workshop: lookupKey },
+};
+
+const earlyLink = {
+  ...paymentLink,
+  id: 'plink_stub_early',
+  url: 'https://buy.stripe.com/test_stub_early',
+  metadata: { workshop: lookupKey, tier: 'early' },
+};
+
+function answer(route: string): { status: number; body: unknown } {
+  if (route === '/v1/account') return { status: 200, body: { id: PINNED } };
+  if (route.startsWith('/v1/products/') || route.startsWith('/v1/coupons/')) {
+    return { status: 404, body: notFound };
+  }
+  if (route === '/v1/prices' || route === '/v1/promotion_codes') {
+    return { status: 200, body: emptyList(route) };
+  }
+  if (route === '/v1/payment_links') {
+    return {
+      status: 200,
+      body: { ...emptyList(route), data: [paymentLink, earlyLink] },
+    };
+  }
+  return { status: 500, body: { error: { message: `stub: no ${route}` } } };
+}
+
+export function startStripeStub(): Promise<{ server: Server; host: string }> {
+  const server = createServer((request, response) => {
+    const { status, body } = answer(
+      new URL(request.url ?? '/', 'http://stub').pathname,
+    );
+    response.writeHead(status, { 'content-type': 'application/json' });
+    response.end(JSON.stringify(body));
+  });
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      const port =
+        typeof address === 'object' && address !== null ? address.port : 0;
+      resolve({ server, host: `127.0.0.1:${String(port)}` });
+    });
+  });
+}

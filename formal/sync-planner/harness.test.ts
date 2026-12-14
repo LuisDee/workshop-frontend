@@ -539,7 +539,8 @@ async function wrongAccount(start: Start) {
   let outcome = 'the run was accepted';
   try {
     await cliModule.run({
-      argv: ['--apply'],
+      argv: ['--apply', '--site-url', 'https://workshop.example'],
+      siteFile: path.join(import.meta.dirname, '../../src/content/site.json'),
       env: { STRIPE_SECRET_KEY: SANDBOX_KEY },
       workshopsDir: dir,
       createGateway: () => fake,

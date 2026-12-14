@@ -1,5 +1,9 @@
 import { closingSteps, plan } from './plan';
-import { tierLookupKey, WORKSHOP_METADATA_KEY } from './desired';
+import {
+  tierLookupKey,
+  WORKSHOP_METADATA_KEY,
+  type ReadTarget,
+} from './desired';
 import {
   TIERS,
   type Action,
@@ -11,7 +15,7 @@ import type { ReadGateway, StripeGateway } from './gateway';
 
 export async function observe(
   gateway: ReadGateway,
-  desired: Desired,
+  desired: ReadTarget,
 ): Promise<Observed> {
   const { workshop } = desired;
   const product = await gateway.getProduct(desired.product.id);

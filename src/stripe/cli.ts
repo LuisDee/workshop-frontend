@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { z } from 'astro/zod';
 import { PINNED_ACCOUNTS, checkEnvironment, scrubKeys } from '../env/guard';
 import { parseEnvironment } from '../env/parse';
+import { siteSchema } from '../lib/content-schema';
 import { loadWorkshops } from '../lib/workshop-files';
 import { observe, sync } from './apply';
 import { desiredFrom, tierOfLink } from './desired';
@@ -12,6 +16,7 @@ export interface RunOptions {
   readonly argv: readonly string[];
   readonly env: Readonly<Record<string, string | undefined>>;
   readonly workshopsDir: string;
+  readonly siteFile: string;
   readonly createGateway: (secretKey: string) => StripeGateway;
   readonly out: (line: string) => void;
   readonly now?: Date;
@@ -21,11 +26,11 @@ interface Flags {
   readonly apply: boolean;
   readonly check: boolean;
   readonly live: boolean;
-  readonly siteUrl: string;
+  readonly siteUrl: string | undefined;
 }
 
 function parseFlags(argv: readonly string[]): Flags {
-  let siteUrl = 'http://localhost:4321';
+  let siteUrl: string | undefined;
   let applyFlag = false;
   let check = false;
   let live = false;
@@ -46,7 +51,31 @@ function parseFlags(argv: readonly string[]): Flags {
   if (applyFlag && check) {
     throw new Error('--check and --apply cannot be used together');
   }
+  if (live && siteUrl !== undefined) {
+    throw new Error(
+      '--live takes its site url from the site file, not --site-url',
+    );
+  }
   return { apply: applyFlag, check, live, siteUrl };
+}
+
+export function resolveSiteUrl(flags: Flags, siteFile: string): string {
+  if (flags.siteUrl !== undefined) return flags.siteUrl;
+  const parsed = siteSchema.safeParse(
+    JSON.parse(readFileSync(siteFile, 'utf8')),
+  );
+  if (!parsed.success) {
+    throw new Error(
+      `${path.basename(siteFile)}: ${z.prettifyError(parsed.error)}`,
+    );
+  }
+  const url = flags.live ? parsed.data.url : parsed.data.sandboxUrl;
+  if (url === undefined) {
+    throw new Error(
+      'no site url: pass --site-url or set sandboxUrl in the site file, so the payment link returns to a real site',
+    );
+  }
+  return url;
 }
 
 export interface Outcome {
@@ -86,6 +115,7 @@ async function connect(options: RunOptions) {
     throw new Error('STRIPE_SECRET_KEY is missing');
   }
   const pinned = PINNED_ACCOUNTS[environment];
+  const siteUrl = resolveSiteUrl(flags, options.siteFile);
   const workshops = loadWorkshops(options.workshopsDir);
 
   const gateway = options.createGateway(config.stripeSecretKey);
@@ -96,21 +126,36 @@ async function connect(options: RunOptions) {
       `the key belongs to ${account.id}, but ${environment} is pinned to ${String(pinned)}`,
     );
   }
-  return { flags, environment, workshops, gateway, writesBefore, account };
+  return {
+    flags,
+    siteUrl,
+    environment,
+    workshops,
+    gateway,
+    writesBefore,
+    account,
+  };
 }
 
 async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   const { out } = options;
   const now = options.now ?? new Date();
-  const { flags, environment, workshops, gateway, writesBefore, account } =
-    await connect(options);
+  const {
+    flags,
+    siteUrl,
+    environment,
+    workshops,
+    gateway,
+    writesBefore,
+    account,
+  } = await connect(options);
 
   if (flags.check) {
     const reader = readOnly(gateway);
     out(`stripe:verify  env=${environment}  account=${account.id}`);
     let drifted = 0;
     for (const workshop of workshops) {
-      const desired = desiredFrom(workshop, flags.siteUrl, now);
+      const desired = desiredFrom(workshop, siteUrl, now);
       out(`\nworkshop ${workshop.slug}`);
       const observed = await observe(reader, desired);
       const drifts = driftOf(plan(desired, observed), observed, desired);
@@ -131,7 +176,7 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   );
 
   for (const workshop of workshops) {
-    const desired = desiredFrom(workshop, flags.siteUrl, now);
+    const desired = desiredFrom(workshop, siteUrl, now);
     out(`\nworkshop ${workshop.slug}`);
     const observed = await observe(gateway, desired);
     const actions = plan(desired, observed);

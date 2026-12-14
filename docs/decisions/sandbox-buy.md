@@ -34,6 +34,7 @@ The buyer's browser preselected GBP 52.31 for a USD 65.00 price. Every paid sess
 1. Sync a scratch workshop so the real link keeps its places. Copy the workshop file to a folder, give the copy its
    own `slug` and `stripeLookupKey`, set `capacity` to 100, and run
    `npm run stripe:sync -- --workshops-dir <folder> --site-url http://localhost:47321 --apply`.
+   The flag stays: without it the sync returns to `sandboxUrl` in `src/content/site.json`.
 2. Build and serve the site on that port: `npm run build && npx astro preview --port 47321`.
 3. Run `npm run stripe:buy -- --workshops-dir <folder> --runs 20 --out <folder>` with
    `STRIPE_SECRET_KEY` set from `pass stripe/workshop/sandbox-restricted` and `APP_ENV=development`.
@@ -60,6 +61,14 @@ host, so the proof is run by hand before each release and after any change to th
 - `PLAN.md` also asks that the real checkout page shows the same name, amount and currency as the fake. The script
   checks amount and currency on the session, not on the page text, and does not read the product name. That part
   is open.
+
+## Where the link returns
+
+The link's success URL is `<site url>/thanks/`. The site url is `--site-url`, else `sandboxUrl` in `src/content/site.json`
+(the deployed preview), else the run fails. There is no localhost default. On 2026-12-13 the owner paid the sandbox
+link on a phone and landed on localhost, because the old default made `stripe:verify` report "in sync" against it.
+Now `stripe:verify` shows the `success_url` drift whenever the link does not return to the deployed site. `--live`
+reads `url` from the same file and refuses `--site-url`.
 
 ## Payment matrix (task 6.14)
 

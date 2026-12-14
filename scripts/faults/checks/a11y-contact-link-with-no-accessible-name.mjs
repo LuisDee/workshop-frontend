@@ -6,8 +6,15 @@ const fault = {
     {
       file: 'src/components/Contact.astro',
       edit: {
-        from: '<a href={email}>{emailLabel}</a>',
-        to: '<a href={email}></a>',
+        from: '          aria-label={host.label}\n',
+        to: '',
+      },
+    },
+    {
+      file: 'src/components/Contact.astro',
+      edit: {
+        from: '          {host.name}\n',
+        to: '',
       },
     },
   ],

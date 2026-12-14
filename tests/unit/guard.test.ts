@@ -74,10 +74,7 @@ function oracle(
   }
   if (live) return 'account-pinned';
   if (account === 'other') return 'account-pinned';
-  const somethingMissing =
-    secretPrefix === 'missing' ||
-    publicPrefix === 'missing' ||
-    account === 'missing';
+  const somethingMissing = secretPrefix === 'missing' || account === 'missing';
   if (!offline && somethingMissing) return 'required-when-online';
   return undefined;
 }

@@ -1,3 +1,6 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { workshopSchema, type Workshop } from '../../src/lib/content-schema';
 import { apply, observe } from '../../src/stripe/apply';
 import { desiredFrom } from '../../src/stripe/desired';
@@ -91,6 +94,32 @@ export const activeLinks = (fake: FakeStripe) =>
 
 export const activePromos = (fake: FakeStripe) =>
   [...fake.state.promos.values()].filter((p) => p.active);
+
+export function siteFileWith(extra: Record<string, string>): string {
+  const dir = mkdtempSync(path.join(tmpdir(), 'site-'));
+  const file = path.join(dir, 'site.json');
+  writeFileSync(
+    file,
+    JSON.stringify({
+      name: 'Workshop',
+      url: SITE,
+      themeColor: '#111111',
+      contact: {
+        emailLabel: 'Contact us',
+        whatsapp: 'https://wa.me/15555550100',
+        hosts: [
+          {
+            name: 'A',
+            label: 'A on Instagram',
+            instagram: 'https://www.instagram.com/a',
+          },
+        ],
+      },
+      ...extra,
+    }),
+  );
+  return file;
+}
 
 export const linksOf = (fake: FakeStripe, tier: Tier) =>
   [...fake.state.links.values()].filter(

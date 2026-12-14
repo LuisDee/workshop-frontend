@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import {
   cpSync,
   mkdtempSync,
@@ -11,11 +11,11 @@ import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import { fakeKey } from './fake-keys';
+import { PINNED, startStripeStub } from './support/stripe-stub';
 import { linkNodeModules } from './support/build-copy';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const nodeBin = path.dirname(process.execPath);
-const PINNED = 'acct_1UlmcvDGJ9tJxXeB';
 const SKIPPED = new Set([
   'node_modules',
   'dist',
@@ -42,7 +42,7 @@ afterAll(() => {
   for (const dir of copies) rmSync(dir, { recursive: true, force: true });
 });
 
-function buildInCopy(variables: Record<string, string>) {
+async function buildInCopy(variables: Record<string, string>) {
   const dir = mkdtempSync(path.join(tmpdir(), 'fake-checkout-build-'));
   copies.push(dir);
   cpSync(root, dir, {
@@ -51,16 +51,29 @@ function buildInCopy(variables: Record<string, string>) {
   });
   linkNodeModules(dir);
   const outDir = path.join(dir, 'out');
-  const result = spawnSync('npm', ['run', 'build', '--', '--outDir', outDir], {
-    cwd: dir,
-    encoding: 'utf8',
-    env: { PATH: `${nodeBin}:/usr/bin:/bin`, HOME: homedir(), ...variables },
-  });
+  const result = await new Promise<{ status: number | null; output: string }>(
+    (resolve) => {
+      const child = spawn('npm', ['run', 'build', '--', '--outDir', outDir], {
+        cwd: dir,
+        env: {
+          PATH: `${nodeBin}:/usr/bin:/bin`,
+          HOME: homedir(),
+          ...variables,
+        },
+      });
+      let output = '';
+      child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
+      child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()));
+      child.on('close', (status) => {
+        resolve({ status, output });
+      });
+    },
+  );
   const built = [outDir, path.join(dir, '.cloudflare', 'output')].flatMap(
     (folder) => filesIn(folder),
   );
   return {
-    outcome: result.status === 0 ? 'built' : `${result.stdout}${result.stderr}`,
+    outcome: result.status === 0 ? 'built' : result.output,
     built,
     markersFound: FAKE_CHECKOUT_MARKERS.filter((marker) =>
       built.some((file) => readFileSync(file, 'utf8').includes(marker)),
@@ -79,8 +92,8 @@ function filesIn(folder: string): string[] {
 }
 
 describe('the fake checkout in the built output', () => {
-  test('an OFFLINE=true build contains every part of it', () => {
-    const { outcome, built, markersFound } = buildInCopy({
+  test('an OFFLINE=true build contains every part of it', async () => {
+    const { outcome, built, markersFound } = await buildInCopy({
       APP_ENV: 'development',
       OFFLINE: 'true',
     });
@@ -89,13 +102,17 @@ describe('the fake checkout in the built output', () => {
     expect(markersFound).toEqual(FAKE_CHECKOUT_MARKERS);
   }, 240_000);
 
-  test('an OFFLINE=false build contains none of it', () => {
-    const { outcome, built, markersFound } = buildInCopy({
+  test('an OFFLINE=false build contains none of it', async () => {
+    const stub = await startStripeStub();
+    const { outcome, built, markersFound } = await buildInCopy({
       APP_ENV: 'development',
       OFFLINE: 'false',
       STRIPE_SECRET_KEY: fakeKey('sk_test_', 'FAKEFAKEFAKE1234'),
       STRIPE_PUBLISHABLE_KEY: fakeKey('pk_test_', 'FAKEFAKEFAKE5678'),
       STRIPE_ACCOUNT_ID: PINNED,
+      STRIPE_API_HOST: stub.host,
+    }).finally(() => {
+      stub.server.close();
     });
     expect(outcome).toBe('built');
     expect(built.length).toBeGreaterThan(0);

@@ -173,8 +173,9 @@ export async function runSabotage({
     await removeCopy(clean.parent);
   }
   if (baseline.status !== 0) {
+    const failing = baseline.failed.slice(0, 8).join('; ');
     log(
-      'BASELINE RED  the end-to-end suite fails without any patch, so no patch was run. Fix the suite first.',
+      `BASELINE RED  the end-to-end suite fails without any patch, so no patch was run. Fix the suite first.${failing === '' ? ' The report named no failed test.' : ` Failed: ${failing}`}`,
     );
     return {
       ok: false,

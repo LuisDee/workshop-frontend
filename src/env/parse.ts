@@ -26,5 +26,6 @@ export function parseEnvironment(
     stripeSecretKey: blank(raw.STRIPE_SECRET_KEY),
     stripePublishableKey: blank(raw.STRIPE_PUBLISHABLE_KEY),
     stripeAccountId: blank(raw.STRIPE_ACCOUNT_ID),
+    stripeApiHost: blank(raw.STRIPE_API_HOST),
   };
 }

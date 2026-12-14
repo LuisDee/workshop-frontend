@@ -33,4 +33,9 @@ export const schema = {
     access: 'public',
     optional: true,
   }),
+  STRIPE_API_HOST: envField.string({
+    context: 'server',
+    access: 'public',
+    optional: true,
+  }),
 };

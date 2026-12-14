@@ -1,6 +1,12 @@
 export interface Scene {
   name: string;
   track: string;
+  start?: string;
+  end?: string;
+  scrub?: number | boolean;
+  once?: boolean;
+  rest?: number;
+  prepare?: (root: HTMLElement) => void;
   build: (tl: gsap.core.Timeline, root: HTMLElement) => void;
 }
 

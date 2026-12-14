@@ -16,6 +16,7 @@ import {
   LAST_EARLY_MOMENT,
   priceByKey,
   SITE,
+  siteFileWith,
   sync,
   workshopInput,
 } from './stripe-support';
@@ -35,6 +36,7 @@ async function cli(argv: string[], fake: FakeStripe, now = BEFORE) {
     argv: [...argv, '--site-url', SITE],
     env,
     workshopsDir,
+    siteFile: siteFileWith({}),
     now,
     createGateway: () => fake,
     out: (line) => lines.push(line),

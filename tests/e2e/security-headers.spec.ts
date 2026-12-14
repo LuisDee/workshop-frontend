@@ -33,8 +33,12 @@ async function watchViolations(page: Page) {
     });
   });
   const consoleProblems: string[] = [];
+  const webkitControlIcon = /^Button failed to load, iconName = [\w-]+-placard/;
   page.on('console', (message) => {
-    if (['error', 'warning'].includes(message.type())) {
+    if (
+      ['error', 'warning'].includes(message.type()) &&
+      !webkitControlIcon.test(message.text())
+    ) {
       consoleProblems.push(message.text());
     }
   });

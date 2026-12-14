@@ -1,10 +1,9 @@
 {
   "name": "Workshop",
   "url": "https://workshop.example",
+  "sandboxUrl": "https://sandbox-workshop-frontend.luisdeburnaybastos.workers.dev",
   "themeColor": "#111111",
   "contact": {
-    "email": "mailto:hello@example.com",
-    "emailIsPlaceholder": true,
     "emailLabel": "Contact us",
     "whatsapp": "https://wa.me/15555550100",
     "hosts": [

@@ -1,5 +1,5 @@
 import Stripe from 'stripe';
-import { redactKey } from '../env/guard';
+import { parseApiHost, redactKey } from '../env/guard';
 import {
   StripePermissionDenied,
   type NewLink,
@@ -24,6 +24,28 @@ export type StripeClient = Pick<
   'accounts' | 'products' | 'prices' | 'paymentLinks' | 'promotionCodes'
 >;
 
+export function createStripeClient(
+  key: string,
+  apiHost?: string,
+  extra: Partial<Stripe.StripeConfig> = {},
+): Stripe {
+  const stub = apiHost === undefined ? undefined : parseApiHost(apiHost);
+  if (apiHost !== undefined && stub === undefined) {
+    throw new Error('STRIPE_API_HOST must be 127.0.0.1 or localhost');
+  }
+  return new Stripe(key, {
+    apiVersion: API_VERSION,
+    ...extra,
+    ...(stub === undefined
+      ? {}
+      : {
+          protocol: 'http' as const,
+          host: stub.host,
+          ...(stub.port === undefined ? {} : { port: stub.port }),
+        }),
+  });
+}
+
 const failure = (message: string) => new Error(message);
 
 function errorCode(error: unknown): unknown {
@@ -34,7 +56,7 @@ function errorCode(error: unknown): unknown {
 
 export function createRealGateway(
   key: string,
-  client: StripeClient = new Stripe(key, { apiVersion: API_VERSION }),
+  client: StripeClient = createStripeClient(key),
 ): StripeGateway & { writeCalls: number } {
   const redact = (text: string) => text.replaceAll(key, redactKey(key));
 

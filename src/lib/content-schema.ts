@@ -166,18 +166,21 @@ const instagramProfile = z
     'use an https://www.instagram.com/<profile> link with no query, fragment or trailing slash',
   );
 
+const siteOrigin = z
+  .url({ protocol: /^https$/ })
+  .refine(
+    (value) => !URL.canParse(value) || new URL(value).origin === value,
+    'use an origin only',
+  );
+
 export const siteSchema = z.strictObject({
   name: text,
-  url: z
-    .url({ protocol: /^https$/ })
-    .refine(
-      (value) => !URL.canParse(value) || new URL(value).origin === value,
-      'use an origin only',
-    ),
+  url: siteOrigin,
+  sandboxUrl: siteOrigin.optional(),
   themeColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'use a #rrggbb colour'),
   contact: z.strictObject({
-    email: mailto,
-    emailIsPlaceholder: z.boolean(),
+    email: mailto.optional(),
+    emailIsPlaceholder: z.boolean().optional(),
     emailLabel: text,
     whatsapp: z.url({ protocol: /^https$/, hostname: /^wa\.me$/ }),
     hosts: z

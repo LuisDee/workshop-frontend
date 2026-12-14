@@ -25,11 +25,11 @@ describe('payments port', () => {
     );
   });
 
-  test('real says it is not built yet', async () => {
+  test('real without a source of keys says so', async () => {
     const payments = createPayments(false);
     expect(payments.describe()).toEqual({ mode: 'real' });
     await expect(payments.checkoutUrl('heels', 'early')).rejects.toThrow(
-      NOT_BUILT,
+      /real mode has no source of keys/,
     );
   });
 });

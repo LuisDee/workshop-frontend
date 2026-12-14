@@ -4,9 +4,9 @@ export default {
   why: 'AGENTS rule 7: content only a script can reveal. Expect tests/e2e/motion.spec.ts "javascript off" to fail.',
   edits: [
     {
-      file: 'src/pages/index.astro',
-      from: '    .sample__card {\n',
-      to: '    html:not(.ready) .sample__card {\n      visibility: hidden;\n    }\n    .sample__card {\n',
+      file: 'src/styles/e4.css',
+      from: '.copy h2 {\n',
+      to: 'html:not(.ready) .copy h2 {\n  visibility: hidden;\n}\n.copy h2 {\n',
     },
     {
       file: 'src/motion/index.ts',

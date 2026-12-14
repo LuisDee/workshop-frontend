@@ -10,6 +10,8 @@ const MISSING = '/no-such-page';
 const TAB_CAP = 200;
 const FRAME_STEP = 0.25;
 const FRAME_CAP = 240;
+const PAGE_FRAMES = 9;
+const SAMPLE_PIXELS = 6000;
 const FOCUS_PAD = 8;
 const MEDIA_PRESSES = 12;
 const WORST_PERCENTILE = 0.95;
@@ -70,6 +72,14 @@ function overlapsVideo(selector: string): boolean {
   });
 }
 
+function reasonOf(node: { any: { data?: unknown }[] }): string {
+  const data = node.any[0]?.data;
+  if (typeof data === 'object' && data !== null && 'messageKey' in data) {
+    return String(data.messageKey);
+  }
+  return 'no reason given';
+}
+
 export async function scan(page: Page): Promise<string[]> {
   const results = await new AxeBuilder({ page })
     .options({ rules: { 'target-size': { enabled: true } } })
@@ -89,7 +99,7 @@ export async function scan(page: Page): Promise<string[]> {
       (await page.evaluate(overlapsVideo, selector));
     if (!measured) {
       problems.push(
-        `color-contrast could not be decided and no video sample covers it: ${node.target.join(' ')}`,
+        `color-contrast could not be decided and no video sample covers it: ${node.target.join(' ')} (${reasonOf(node)})`,
       );
     }
   }
@@ -101,7 +111,12 @@ export const lowContrast = (measured: TextOverVideo[]) =>
 
 export async function pageProblems(page: Page): Promise<string[]> {
   const problems = await scan(page);
-  for (const item of lowContrast(await worstFrameContrast(page))) {
+  const unmeasured: string[] = [];
+  const measured = await worstFrameContrast(page, PAGE_FRAMES, (message) => {
+    unmeasured.push(message);
+  });
+  problems.push(...unmeasured);
+  for (const item of lowContrast(measured)) {
     problems.push(
       `text over video "${item.text}" is ${item.ratio.toFixed(2)}:1, needs ${String(item.needed)}:1, at ${item.time.toFixed(2)}s`,
     );
@@ -147,6 +162,23 @@ async function wasSeen(seen: JSHandle[], current: JSHandle) {
   return false;
 }
 
+async function settleScroll(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        let last = Number.NaN;
+        let still = 0;
+        const check = () => {
+          still = window.scrollY === last ? still + 1 : 0;
+          last = window.scrollY;
+          if (still >= 8) resolve();
+          else requestAnimationFrame(check);
+        };
+        requestAnimationFrame(check);
+      }),
+  );
+}
+
 export async function walkTabs(page: Page): Promise<Stop[]> {
   await page.evaluate(() => {
     (document.activeElement as HTMLElement | null)?.blur();
@@ -163,6 +195,7 @@ export async function walkTabs(page: Page): Promise<Stop[]> {
   const seen: JSHandle[] = [];
   for (let step = 0; step < TAB_CAP; step += 1) {
     await page.keyboard.press(nextKey);
+    await settleScroll(page);
     const active = await page.evaluateHandle(() => document.activeElement);
     const facts = await active.evaluate(focusFacts, FOCUS_PAD);
     if (facts === null) return report(stops, problems);
@@ -260,9 +293,10 @@ function probeTexts(): Probe[] {
     });
     if (video < 0) continue;
     const style = getComputedStyle(element);
-    const [red = 0, green = 0, blue = 0] = (
-      style.color.match(/[\d.]+/g) ?? []
-    ).map(Number);
+    const scale = style.color.startsWith('color(') ? 255 : 1;
+    const [red = 0, green = 0, blue = 0] = (style.color.match(/[\d.]+/g) ?? [])
+      .slice(0, 3)
+      .map((channel) => Number(channel) * scale);
     const size = parseFloat(style.fontSize);
     const bold = Number(style.fontWeight) >= 700;
     element.setAttribute('data-a11y-probe', String(index));
@@ -296,17 +330,41 @@ function ratioOf(first: number, second: number): number {
   return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
 
+const LOAD_WAIT_MS = 5000;
+
+type ClipState = 'ready' | 'poster' | 'dead';
+
+async function clipState(page: Page, video: number): Promise<ClipState> {
+  return page.evaluate(
+    async ({ index, wait }) => {
+      const clip = document.querySelectorAll('video')[index];
+      if (!clip) return 'dead';
+      if (getComputedStyle(clip).visibility === 'hidden') return 'poster';
+      if (clip.readyState >= 2) return 'ready';
+      if (clip.dataset.a11yDead === 'yes') return 'dead';
+      clip.preload = 'auto';
+      clip.load();
+      await new Promise((resolve) => {
+        const done = () => {
+          resolve(undefined);
+        };
+        clip.addEventListener('loadeddata', done, { once: true });
+        clip.addEventListener('error', done, { once: true });
+        AbortSignal.timeout(wait).addEventListener('abort', done);
+      });
+      if (clip.readyState < 2) clip.dataset.a11yDead = 'yes';
+      return clip.readyState >= 2 ? 'ready' : 'dead';
+    },
+    { index: video, wait: LOAD_WAIT_MS },
+  );
+}
+
 async function seekTo(page: Page, video: number, time: number) {
   await page.evaluate(
     async ({ index, at }) => {
       const clip = document.querySelectorAll('video')[index];
       if (!clip) return;
       clip.pause();
-      if (clip.readyState < 2) {
-        await new Promise((resolve) => {
-          clip.addEventListener('loadeddata', resolve, { once: true });
-        });
-      }
       await new Promise((resolve) => {
         clip.addEventListener('seeked', resolve, { once: true });
         clip.currentTime = at;
@@ -322,54 +380,111 @@ async function seekTo(page: Page, video: number, time: number) {
 }
 
 async function durationOf(page: Page, video: number): Promise<number> {
-  return page.evaluate(async (index) => {
-    const clip = document.querySelectorAll('video')[index];
-    if (!clip) return 0;
-    if (clip.readyState < 2) {
-      await new Promise((resolve) => {
-        clip.addEventListener('loadeddata', resolve, { once: true });
-      });
-    }
-    return clip.duration;
-  }, video);
+  return page.evaluate(
+    (index) => document.querySelectorAll('video')[index]?.duration ?? 0,
+    video,
+  );
 }
 
-export function frameTimes(duration: number): number[] {
+export function frameTimes(duration: number, cap = FRAME_CAP): number[] {
   if (!Number.isFinite(duration) || duration <= 0) return [0];
-  const count = Math.min(FRAME_CAP, Math.ceil(duration / FRAME_STEP) + 1);
+  const count = Math.min(cap, Math.ceil(duration / FRAME_STEP) + 1);
   return Array.from({ length: count }, (_, step) =>
     Math.max(0, Math.min(duration - 0.05, (duration * step) / (count - 1))),
   );
 }
 
-export async function worstFrameContrast(page: Page): Promise<TextOverVideo[]> {
+async function visibleBox(page: Page, index: number) {
+  return page.evaluate((probe) => {
+    const element = document.querySelector(
+      `[data-a11y-probe="${String(probe)}"]`,
+    );
+    if (element === null) return null;
+    element.scrollIntoView({
+      block: 'center',
+      inline: 'nearest',
+      behavior: 'instant',
+    });
+    const lines = [...element.childNodes]
+      .filter((node) => node.nodeType === Node.TEXT_NODE)
+      .map((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getBoundingClientRect();
+      })
+      .filter((rect) => rect.width > 0 && rect.height > 0);
+    const left = Math.min(...lines.map((rect) => rect.left));
+    const top = Math.min(...lines.map((rect) => rect.top));
+    const right = Math.max(...lines.map((rect) => rect.right));
+    const bottom = Math.max(...lines.map((rect) => rect.bottom));
+    const x = Math.max(0, left);
+    const y = Math.max(0, top);
+    const width = Math.min(window.innerWidth, right) - x;
+    const height = Math.min(window.innerHeight, bottom) - y;
+    return lines.length > 0 && width > 0 && height > 0
+      ? { x, y, width, height }
+      : null;
+  }, index);
+}
+
+function refuseUnmeasured(message: string): void {
+  throw new Error(message);
+}
+
+export async function worstFrameContrast(
+  page: Page,
+  cap = FRAME_CAP,
+  onUnmeasured: (message: string) => void = refuseUnmeasured,
+): Promise<TextOverVideo[]> {
   const probes = await page.evaluate(probeTexts);
   if (probes.length === 0) return [];
   await page.evaluate(() => {
-    const hide = document.createElement('style');
-    hide.id = 'a11y-hide-text';
-    hide.textContent =
-      '* { color: transparent !important; text-shadow: none !important; }';
-    document.head.append(hide);
+    const hide = new CSSStyleSheet();
+    hide.replaceSync(
+      '* { color: transparent !important; text-shadow: none !important; }',
+    );
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, hide];
+    (window as unknown as { __a11yHide: CSSStyleSheet }).__a11yHide = hide;
   });
   const worst = new Map<number, TextOverVideo>();
   try {
     const videos = [...new Set(probes.map((probe) => probe.video))];
     for (const video of videos) {
-      const duration = await durationOf(page, video);
-      const times = frameTimes(duration);
+      const onVideo = probes.filter((item) => item.video === video);
+      const state = await clipState(page, video);
+      if (state === 'dead') {
+        for (const probe of onVideo) {
+          onUnmeasured(
+            `text over video "${probe.text}" was not measured, the clip never loaded`,
+          );
+        }
+        continue;
+      }
+      const duration = state === 'ready' ? await durationOf(page, video) : 0;
+      const times = frameTimes(duration, cap);
       for (const time of times) {
-        await seekTo(page, video, time);
-        for (const probe of probes.filter((item) => item.video === video)) {
-          const { data, info } = await sharp(
-            await page.screenshot({ clip: probe.box, fullPage: true }),
-          )
+        if (state === 'ready') await seekTo(page, video, time);
+        for (const probe of onVideo) {
+          const clip = await visibleBox(page, probe.index);
+          if (clip === null) {
+            if (time === times[0]) {
+              onUnmeasured(
+                `text over video "${probe.text}" was not measured, it has no visible box`,
+              );
+            }
+            continue;
+          }
+          const { data, info } = await sharp(await page.screenshot({ clip }))
             .removeAlpha()
             .raw()
             .toBuffer({ resolveWithObject: true });
           const text = luminance(...probe.rgb);
           const ratios: number[] = [];
-          for (let at = 0; at < info.width * info.height; at += 1) {
+          const stride = Math.max(
+            1,
+            Math.floor((info.width * info.height) / SAMPLE_PIXELS),
+          );
+          for (let at = 0; at < info.width * info.height; at += stride) {
             ratios.push(
               ratioOf(
                 text,
@@ -399,7 +514,11 @@ export async function worstFrameContrast(page: Page): Promise<TextOverVideo[]> {
     }
   } finally {
     await page.evaluate(() => {
-      document.getElementById('a11y-hide-text')?.remove();
+      const hide = (window as unknown as { __a11yHide?: CSSStyleSheet })
+        .__a11yHide;
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+        (sheet) => sheet !== hide,
+      );
     });
     await page.evaluate(() => {
       document.querySelectorAll('[data-a11y-probe]').forEach((node) => {

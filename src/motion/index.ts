@@ -1,7 +1,9 @@
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { SplitText } from 'gsap/SplitText';
 import Lenis from 'lenis';
 import { parseFreeze } from './freeze';
+import { playLoops, wireIntro } from './media';
 import type { Scene } from './registry';
 import { createSceneRegistry } from './scenes';
 
@@ -12,6 +14,7 @@ declare global {
 }
 
 gsap.registerPlugin(ScrollTrigger);
+gsap.registerPlugin(SplitText);
 
 const scenes = createSceneRegistry().all();
 const freeze = parseFreeze(window.location.search);
@@ -21,8 +24,21 @@ if (freeze !== null && !scenes.some((scene) => scene.name === freeze.name)) {
   throw new Error(message);
 }
 
+document.documentElement.classList.add('js');
+wireIntro(
+  freeze !== null ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+);
+
 function trackOf(scene: Scene): HTMLElement | null {
   return document.querySelector<HTMLElement>(scene.track);
+}
+
+function present(): { scene: Scene; root: HTMLElement }[] {
+  return scenes.flatMap((scene) => {
+    const root = trackOf(scene);
+    return root === null ? [] : [{ scene, root }];
+  });
 }
 
 function timelineOf(scene: Scene, root: HTMLElement) {
@@ -38,11 +54,20 @@ function runFrozen(held: { name: string; progress: number }) {
     video.pause();
     video.currentTime = 0;
   });
-  for (const scene of scenes) {
-    const root = trackOf(scene);
-    if (root === null) continue;
-    const progress = scene.name === held.name ? held.progress : 0;
-    timelineOf(scene, root).progress(progress).pause();
+  document
+    .querySelectorAll<HTMLVideoElement>('video[preload="none"][poster]')
+    .forEach((video) => {
+      const frame = video.parentElement;
+      if (frame === null) return;
+      frame.style.background = `#000 url("${video.poster}") center / contain no-repeat`;
+      video.style.visibility = 'hidden';
+    });
+  const found = present();
+  for (const { scene, root } of found) scene.prepare?.(root);
+  for (const { scene, root } of found) {
+    const progress =
+      scene.name === held.name ? held.progress : (scene.rest ?? 0);
+    timelineOf(scene, root).progress(1).progress(progress).pause();
   }
 }
 
@@ -58,17 +83,29 @@ function runLive() {
     };
     gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
-    for (const scene of scenes) {
-      const root = trackOf(scene);
-      if (root === null) continue;
-      ScrollTrigger.create({
-        trigger: root,
-        start: 'top top',
-        end: 'bottom bottom',
-        scrub: 0.6,
-        animation: timelineOf(scene, root),
-      });
+    const found = present();
+    for (const { scene, root } of found) scene.prepare?.(root);
+    for (const { scene, root } of found) {
+      const animation = timelineOf(scene, root);
+      const start = scene.start ?? 'top top';
+      if (scene.once === true) {
+        root.addEventListener('focusin', () => {
+          animation.progress(1);
+        });
+      }
+      ScrollTrigger.create(
+        scene.once === true
+          ? { trigger: root, start, once: true, animation }
+          : {
+              trigger: root,
+              start,
+              end: scene.end ?? 'bottom bottom',
+              scrub: scene.scrub ?? 0.6,
+              animation,
+            },
+      );
     }
+    playLoops();
     return () => {
       gsap.ticker.remove(tick);
       lenis.destroy();

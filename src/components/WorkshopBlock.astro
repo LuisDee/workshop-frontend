@@ -3,10 +3,11 @@ import type { WorkshopBlockView } from '../lib/workshop-block';
 
 interface Props {
   view: WorkshopBlockView;
+  showTitle?: boolean;
   live?: boolean;
 }
 
-const { view, live = false } = Astro.props;
+const { view, showTitle = true, live = false } = Astro.props;
 const liveLineOwnsState = live && view.state.kind === 'on-sale';
 ---
 
@@ -15,9 +16,11 @@ const liveLineOwnsState = live && view.state.kind === 'on-sale';
   aria-labelledby="workshop-title"
   data-state={view.state.kind}
 >
-  <h1 id="workshop-title" data-testid="workshop-title">
-    {view.title}
-  </h1>
+  {showTitle && (
+    <h1 id="workshop-title" data-testid="workshop-title">
+      {view.title}
+    </h1>
+  )}
   <p>
     <time data-testid="workshop-when" datetime={view.startAt}>
       {view.when}

@@ -613,8 +613,6 @@ describe('site schema', () => {
     url: 'https://workshop.example',
     themeColor: '#111111',
     contact: {
-      email: 'mailto:hello@example.com',
-      emailIsPlaceholder: true,
       emailLabel: 'Contact us',
       whatsapp: 'https://wa.me/15555550100',
       hosts,
@@ -754,15 +752,19 @@ describe('site schema', () => {
 
   describe('the email address', () => {
     const path = ['contact', 'email'];
+    const withEmail = (email: unknown) =>
+      withContact({ email, emailIsPlaceholder: false });
+
+    it('is optional, and so is the placeholder flag', () => {
+      expect(siteSchema.safeParse(withContact({})).success).toBe(true);
+    });
 
     it('accepts an address', () => {
       expect(
-        siteSchema.safeParse(
-          withContact({ email: 'mailto:hi.there@sub.example.com' }),
-        ).success,
+        siteSchema.safeParse(withEmail('mailto:hi.there@sub.example.com'))
+          .success,
       ).toBe(true);
     });
-
     it.each([
       ['no address', 'mailto:'],
       ['a domain with no dot', 'mailto:a@b'],
@@ -771,7 +773,7 @@ describe('site schema', () => {
       ['a space in the address', 'mailto:a@b.co d'],
       ['two addresses', 'mailto:a@b.co,c@d.co'],
     ])('rejects %s', (_name, value) => {
-      const result = siteSchema.safeParse(withContact({ email: value }));
+      const result = siteSchema.safeParse(withEmail(value));
       expect(result.error?.issues.map((issue) => issue.path)).toEqual([path]);
     });
 
@@ -782,7 +784,7 @@ describe('site schema', () => {
     ])(
       'rejects %s and tells the author to use a mailto link',
       (_name, value) => {
-        const result = siteSchema.safeParse(withContact({ email: value }));
+        const result = siteSchema.safeParse(withEmail(value));
         expect(result.error?.issues.map((issue) => issue.message)).toEqual([
           'use a mailto: link',
         ]);
@@ -790,21 +792,14 @@ describe('site schema', () => {
     );
 
     it('says the address is not valid when mailto: has a bad address', () => {
-      const result = siteSchema.safeParse(withContact({ email: 'mailto:a@b' }));
+      const result = siteSchema.safeParse(withEmail('mailto:a@b'));
       expect(result.error?.issues).toHaveLength(1);
       expect(result.error?.issues[0]?.message).toBe(
         'use a valid email address after mailto:',
       );
     });
 
-    it('requires the placeholder flag and a label', () => {
-      const noFlag = {
-        ...withContact({}).contact,
-        emailIsPlaceholder: undefined,
-      };
-      expect(issuePaths({ ...withContact({}), contact: noFlag })).toEqual([
-        ['contact', 'emailIsPlaceholder'],
-      ]);
+    it('still requires a label', () => {
       expect(issuePaths(withContact({ emailLabel: '' }))).toEqual([
         ['contact', 'emailLabel'],
       ]);

@@ -8,12 +8,26 @@ if (!site) {
 const { email, emailLabel, hosts } = site.data.contact;
 ---
 
-<section id="contact" data-testid="contact" aria-label={emailLabel}>
-  <a href={email}>{emailLabel}</a>
+<section
+  id="contact"
+  class="contact"
+  data-testid="contact"
+  data-scene="rise-contact"
+  aria-labelledby="contact-h"
+>
+  <h2 id="contact-h" data-rise>
+    {emailLabel}
+  </h2>
+  {email && (
+    <a class="mail" data-rise href={email}>
+      {email.replace('mailto:', '')}
+    </a>
+  )}
   <ul>
-    {hosts.map((host) => (
-      <li>
+    {hosts.map((host): astroHTML.JSX.Element => (
+      <li data-rise>
         <a
+          class="glass"
           href={host.instagram}
           aria-label={host.label}
           target="_blank"

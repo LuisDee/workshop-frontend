@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import {
   cp,
+  mkdir,
   mkdtemp,
   readdir,
   realpath,
@@ -24,6 +25,14 @@ export const SKIPPED = new Set([
   '.playwright-mcp',
   'test-results',
   'playwright-report',
+]);
+
+export const CACHES = new Set([
+  '.astro',
+  '.mf',
+  '.vite',
+  '.vite-temp',
+  '.vitest-cache',
 ]);
 
 export const STALE_MS = 60 * 60 * 1000;
@@ -105,11 +114,35 @@ export async function makeCopy(root, prefix) {
   });
   copying.add(copied);
   await copied.finally(() => copying.delete(copied));
-  await symlink(
-    path.join(root, 'node_modules'),
-    path.join(dir, 'node_modules'),
-  );
+  await linkModules(root, dir);
   return { parent, dir: await realpath(dir) };
+}
+
+/**
+ * Astro, Vite, Vitest and Miniflare write their caches inside node_modules.
+ * One shared folder let two scratch copies write the same data-store.json at
+ * once, so each copy gets its own node_modules with a link per package and a
+ * private cache folder.
+ * @param {string} root
+ * @param {string} dir
+ */
+async function linkModules(root, dir) {
+  const source = path.join(root, 'node_modules');
+  const target = path.join(dir, 'node_modules');
+  /** @type {string[]} */
+  let entries;
+  try {
+    entries = await readdir(source);
+  } catch (error) {
+    if (!(error instanceof Error) || !('code' in error)) throw error;
+    if (error.code !== 'ENOENT') throw error;
+    return;
+  }
+  await mkdir(target);
+  for (const entry of entries) {
+    if (CACHES.has(entry)) continue;
+    await symlink(path.join(source, entry), path.join(target, entry));
+  }
 }
 
 /** @param {string} parent */

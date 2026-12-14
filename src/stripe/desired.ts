@@ -14,6 +14,15 @@ export function inactiveMessage(workshop: Pick<Workshop, 'title'>): string {
   return `Sorry, ${workshop.title} is sold out.`;
 }
 
+export type ReadTarget = Pick<Desired, 'product' | 'workshop'>;
+
+export function readTargetFrom(workshop: Workshop): ReadTarget {
+  return {
+    product: { id: `workshop-${workshop.slug}`, name: workshop.title },
+    workshop: workshop.stripeLookupKey,
+  };
+}
+
 export function tierLookupKey(workshopKey: string, tier: Tier): string {
   return tier === 'early' ? `${workshopKey}-early` : workshopKey;
 }

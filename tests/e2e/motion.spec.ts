@@ -1,5 +1,13 @@
-import type { Locator } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+
+interface WorkshopFile {
+  whatToExpect: string[];
+}
+const { whatToExpect: steps } = JSON.parse(
+  readFileSync('src/content/workshops/beginner-heels-workshop.json', 'utf8'),
+) as WorkshopFile;
 
 function hiddenBy(locator: Locator) {
   return locator.evaluate((element) => {
@@ -11,63 +19,19 @@ function hiddenBy(locator: Locator) {
       if (style.clipPath !== 'none') {
         return `clip-path ${style.clipPath} on <${node.tagName.toLowerCase()}>`;
       }
+      if (style.visibility === 'hidden') {
+        return `visibility hidden on <${node.tagName.toLowerCase()}>`;
+      }
     }
     return undefined;
   });
 }
 
-test.describe('sample scene content without motion', () => {
-  test.describe('javascript off', () => {
-    test.use({ javaScriptEnabled: false });
+function stepsOf(page: Page) {
+  return page.getByTestId('steps').getByRole('listitem');
+}
 
-    test('content and bar are visible', async ({ page }) => {
-      await page.goto('/');
-      await expect(
-        page.getByRole('heading', { name: 'Scroll scene' }),
-      ).toBeVisible();
-      await expect(
-        page.getByText('The words stay put without it.'),
-      ).toBeVisible();
-      await expect(page.getByTestId('sample-bar')).toBeVisible();
-      for (const content of [
-        page.getByRole('heading', { name: 'Scroll scene' }),
-        page.getByText('The words stay put without it.'),
-        page.getByTestId('sample-bar'),
-      ]) {
-        expect(await hiddenBy(content)).toBeUndefined();
-      }
-    });
-  });
-
-  test.describe('reduced motion', () => {
-    test.use({ reducedMotion: 'reduce' });
-
-    test('content is visible, fully opaque and not moved', async ({ page }) => {
-      await page.goto('/');
-      const card = page.getByTestId('sample-card');
-      await expect(card).toBeVisible();
-      await expect(
-        page.getByText('The words stay put without it.'),
-      ).toBeVisible();
-      await expect(card).toHaveCSS('opacity', '1');
-      await expect(card).toHaveCSS('transform', 'none');
-      await page.evaluate(() => {
-        window.scrollBy(0, 600);
-      });
-      await expect(card).toHaveCSS('transform', 'none');
-    });
-  });
-});
-
-test('a frozen scene is held at the requested progress', async ({ page }) => {
-  await page.goto('/?freeze=sample:0.5');
-  await page.waitForFunction(() => window.__motion !== undefined);
-  const bar = page.getByTestId('sample-bar');
-  await expect(bar).toHaveCSS('transform', /^matrix\(0\.5, 0, 0, 1,/);
-  await page.evaluate(() => {
-    window.scrollBy(0, 400);
-  });
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
+async function settle(page: Page) {
   await page.evaluate(
     () =>
       new Promise((resolve) => {
@@ -76,7 +40,124 @@ test('a frozen scene is held at the requested progress', async ({ page }) => {
         });
       }),
   );
-  await expect(bar).toHaveCSS('transform', /^matrix\(0\.5, 0, 0, 1,/);
+}
+
+async function shownSteps(page: Page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('[data-step]')]
+      .filter((step) => getComputedStyle(step).visibility === 'visible')
+      .map((step) => step.querySelector('[data-title]')?.textContent ?? ''),
+  );
+}
+
+test.describe('the page content without motion', () => {
+  test.describe('javascript off', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('the sections and every step of what to expect are visible', async ({
+      page,
+    }) => {
+      await page.goto('/');
+      await expect(
+        page.getByRole('heading', { name: 'What to expect' }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'The workshop' }),
+      ).toBeVisible();
+      await expect(stepsOf(page)).toHaveText(
+        steps.map((step) => new RegExp(step)),
+      );
+      for (const content of [
+        page.getByRole('heading', { name: 'The workshop' }),
+        page.getByRole('region', { name: 'Contact us' }),
+        ...(await stepsOf(page).all()),
+      ]) {
+        await expect(content).toBeVisible();
+        expect(await hiddenBy(content)).toBeUndefined();
+      }
+    });
+  });
+
+  test.describe('reduced motion', () => {
+    test.use({ reducedMotion: 'reduce' });
+
+    test('the steps stay a plain list and no video plays', async ({ page }) => {
+      await page.goto('/');
+      await expect(stepsOf(page)).toHaveCount(steps.length);
+      for (const step of await stepsOf(page).all()) {
+        await expect(step).toBeVisible();
+        await expect(step).toHaveCSS('position', 'static');
+        expect(await hiddenBy(step)).toBeUndefined();
+      }
+      await expect(page.getByTestId('expect-track')).not.toHaveClass(
+        /is-pinned/,
+      );
+      await page.evaluate(() => {
+        window.scrollBy(0, 600);
+      });
+      await settle(page);
+      const playing = await page.evaluate(
+        () =>
+          [...document.querySelectorAll('video')].filter((v) => !v.paused)
+            .length,
+      );
+      expect(playing).toBe(0);
+      await expect(page.getByTestId('buy-link')).toBeVisible();
+    });
+  });
+});
+
+test('a frozen what-to-expect scene shows one step and stays put when scrolled', async ({
+  page,
+}) => {
+  await page.goto('/?freeze=expect:0.5');
+  await page.waitForFunction(() => window.__motion !== undefined);
+  await expect(page.getByTestId('expect-track')).toHaveClass(/is-pinned/);
+  const held = await shownSteps(page);
+  expect(held).toHaveLength(1);
+  expect(steps).toContain(held[0]?.trim());
+  await page.evaluate(() => {
+    window.scrollBy(0, 400);
+  });
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
+  await settle(page);
+  expect(await shownSteps(page)).toEqual(held);
+});
+
+test('a frozen what-to-expect scene starts on the first step and ends on the last', async ({
+  page,
+}) => {
+  await page.goto('/?freeze=expect:0');
+  await page.waitForFunction(() => window.__motion?.frozen === 'expect');
+  expect((await shownSteps(page)).map((step) => step.trim())).toEqual([
+    steps[0],
+  ]);
+  await page.goto('/?freeze=expect:1');
+  await page.waitForFunction(() => window.__motion?.frozen === 'expect');
+  expect((await shownSteps(page)).map((step) => step.trim())).toEqual([
+    steps.at(-1),
+  ]);
+});
+
+test('a frozen buy pill is hidden at the middle and shown at the ends', async ({
+  page,
+}) => {
+  const pill = page.getByTestId('buy-link');
+  await page.goto('/?freeze=buy-pill:0.5');
+  await page.waitForFunction(() => window.__motion?.frozen === 'buy-pill');
+  await expect(pill).toBeHidden();
+  await page.goto('/?freeze=buy-pill:0');
+  await page.waitForFunction(() => window.__motion?.frozen === 'buy-pill');
+  await expect(pill).toBeVisible();
+});
+
+test('a frozen hero scene holds the video scaled', async ({ page }) => {
+  await page.goto('/?freeze=hero-parallax:1');
+  await page.waitForFunction(() => window.__motion?.frozen === 'hero-parallax');
+  await expect(page.getByTestId('hero-video')).toHaveCSS(
+    'transform',
+    /^matrix\(1\.12, 0, 0, 1\.12,/,
+  );
 });
 
 test('freezing an unknown scene reports a clear error', async ({ page }) => {

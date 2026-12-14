@@ -4,6 +4,8 @@ summary: Covers `/`: title, buy link, no overflow, no console error, on desktop 
 
 # Placeholder page
 
+> Superseded 2026-12-13 by `e4-front-page.md`: the placeholder copy and the scroll scene sample are gone from `/`. The facts checks below still hold.
+
 The page at `/` shows the workshop title, date, price, a buy link and a scroll scene sample. A later task replaces the copy. The title and the buy link are what the page must keep.
 
 ## Sub-features
