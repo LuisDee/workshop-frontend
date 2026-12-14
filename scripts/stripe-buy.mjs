@@ -248,7 +248,15 @@ try {
   const browser = await chromium.launch();
   try {
     for (const workshop of workshops) {
-      const want = desired.desiredFrom(workshop, 'http://localhost:4321');
+      const wanted = desired.desiredFrom(
+        workshop,
+        'http://localhost:4321',
+        new Date(),
+      );
+      const want = desired.tierOf(wanted, 'standard');
+      if (want === undefined) {
+        throw new Error(`no standard tier for ${workshop.slug}`);
+      }
       const prices = await reader.listPrices({
         lookupKey: want.price.lookupKey,
         active: true,

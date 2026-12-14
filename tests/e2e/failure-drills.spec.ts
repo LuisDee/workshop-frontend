@@ -21,6 +21,7 @@ test.beforeEach(({}, info) => {
 
 const { slug, title } = workshop;
 const checkoutPath = `/offline/checkout/${slug}`;
+const tieredCheckout = new RegExp(`^${checkoutPath}\\?tier=(early|standard)$`);
 
 const DELAY_MS = 1500;
 const THREE_G = {
@@ -105,7 +106,7 @@ const DRILLS: Drill[] = [
 async function survives(page: Page) {
   const link = page.getByTestId('buy-link');
   await expect(link).toBeVisible();
-  await expect(link).toHaveAttribute('href', checkoutPath);
+  await expect(link).toHaveAttribute('href', tieredCheckout);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
   expect(await emptySections(page), 'sections with no height').toEqual([]);
   for (const progress of [0, 0.25, 0.5, 0.75, 1]) {
@@ -153,7 +154,9 @@ for (const drill of DRILLS) {
     );
     await undo(drill, context);
     await page.getByTestId('buy-link').click();
-    await expect(page).toHaveURL(new RegExp(`${checkoutPath}$`));
+    await expect(page).toHaveURL(
+      new RegExp(`${checkoutPath}\\?tier=(early|standard)$`),
+    );
     await expect(page.getByRole('main')).toBeVisible();
   });
 }

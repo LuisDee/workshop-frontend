@@ -23,6 +23,8 @@ const INVARIANT = {
   P2a: 'P2a_NoDoubleBuyWindow',
   P2b: 'P2b_NoStrandedLink',
   P3: 'P3_PinnedAccountOnly',
+  P4: 'P4_ShareHolds',
+  P5: 'P5_EarlyDeadAfterCutoff',
 };
 
 /**
@@ -75,7 +77,7 @@ async function tlc(name) {
       jar,
       'tlc2.TLC',
       '-workers',
-      '1',
+      'auto',
       '-metadir',
       meta,
       '-config',
@@ -144,7 +146,7 @@ try {
   );
   for (const variant of VARIANTS) {
     const result = await tlc(variant.id);
-    const want = INVARIANT[variant.breaks];
+    const want = INVARIANT[variant.model];
     const broken = [...result.output.matchAll(/Invariant (\w+) is violated/g)]
       .map((m) => m[1])
       .join(',');
@@ -154,6 +156,25 @@ try {
       `breaks ${broken || 'nothing'}, expected ${want ?? 'unknown'}`,
     );
   }
+
+  const race = await tlc('race');
+  check(
+    'model, sale during run',
+    race.status === 0 && race.output.includes('No error has been found'),
+    'passes with one sale in flight',
+  );
+
+  const unobserved = await tlc('race-no-reobserve');
+  const unobservedBroken = [
+    ...unobserved.output.matchAll(/Invariant (\w+) is violated/g),
+  ]
+    .map((m) => m[1])
+    .join(',');
+  check(
+    'model, no re-observe',
+    unobservedBroken === 'P4_ShareHolds',
+    `a sale between observe and the lowering write breaks ${unobservedBroken || 'nothing'} when the plan is not read again, expected P4_ShareHolds`,
+  );
 
   const code = await harness(undefined);
   const codePasses = code.status === 0 && code.failed.length === 0;
@@ -178,8 +199,8 @@ try {
       const failed = result.failed.join(',');
       check(
         `real code, ${variant.id}`,
-        failed === variant.breaks,
-        `breaks ${failed || 'nothing'}, expected ${variant.breaks}`,
+        failed === variant.breaks.join(','),
+        `breaks ${failed || 'nothing'}, expected ${variant.breaks.join(',')}`,
       );
     }
     for (const { dir } of patched) removeVariantSrc(dir);

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
-import { CANCEL_PATH, desiredFrom } from '../../src/stripe/desired';
+import { CANCEL_PATH, desiredFrom, tierOf } from '../../src/stripe/desired';
 import { workshopSchema } from '../../src/lib/content-schema';
 import { test, expect } from './fixtures';
 
@@ -159,12 +159,18 @@ test.describe('cancelled page words', () => {
 });
 
 test.describe('the pages Stripe sends a buyer to exist', () => {
-  const link = desiredFrom(
-    workshopSchema.parse({
-      ...(raw as object),
-    }),
-    'http://localhost:4321',
-  ).link;
+  const standard = tierOf(
+    desiredFrom(
+      workshopSchema.parse({
+        ...(raw as object),
+      }),
+      'http://localhost:4321',
+      new Date(),
+    ),
+    'standard',
+  );
+  if (standard === undefined) throw new Error('no standard link is wanted');
+  const link = standard.link;
   const urls = {
     success: link.redirectUrl,
     cancel: `http://localhost:4321${CANCEL_PATH}`,

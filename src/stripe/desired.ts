@@ -1,61 +1,77 @@
 import type { Workshop } from '../lib/content-schema';
-import type { Desired } from './model';
+import { priceAt } from '../lib/price';
+import type { Desired, ObservedLink, Tier, TierSpec } from './model';
 
 export const WORKSHOP_METADATA_KEY = 'workshop';
-export const CARRIED_SALES_KEY = 'carried_sales';
+export const TIER_METADATA_KEY = 'tier';
 export const SUCCESS_PATH = '/thanks/';
 export const CANCEL_PATH = '/cancelled/';
+
+export const EARLY_ENDED_MESSAGE =
+  'This early-bird link is closed. See the workshop page for the current price and places.';
 
 export function inactiveMessage(workshop: Pick<Workshop, 'title'>): string {
   return `Sorry, ${workshop.title} is sold out.`;
 }
 
-export type ReadTarget = Pick<Desired, 'product' | 'price' | 'earlyBird'>;
+export type ReadTarget = Pick<Desired, 'product' | 'workshop'>;
 
 export function readTargetFrom(workshop: Workshop): ReadTarget {
-  const lookupKey = workshop.stripeLookupKey;
-  const currency = workshop.currency.toLowerCase();
-  const base = {
+  return {
     product: { id: `workshop-${workshop.slug}`, name: workshop.title },
-    price: { amount: workshop.price, currency, lookupKey },
-  };
-  const early = workshop.earlyBird;
-  if (early === undefined) return base;
-  const amountOff = workshop.price - early.price;
-  const redeemBy = early.deadline.epoch;
-  return {
-    ...base,
-    earlyBird: {
-      couponId: `${lookupKey}-early-${String(amountOff)}-${String(redeemBy)}`,
-      amountOff,
-      currency,
-      redeemBy,
-      code: `EARLY${workshop.start.at.slice(0, 10).replaceAll('-', '')}`,
-      expiresAt: redeemBy,
-    },
+    workshop: workshop.stripeLookupKey,
   };
 }
 
-export function desiredFrom(workshop: Workshop, siteUrl: string): Desired {
-  const target = readTargetFrom(workshop);
-  return {
-    ...target,
+export function tierLookupKey(workshopKey: string, tier: Tier): string {
+  return tier === 'early' ? `${workshopKey}-early` : workshopKey;
+}
+
+export function tierOfLink(link: Pick<ObservedLink, 'metadata'>): Tier {
+  return link.metadata[TIER_METADATA_KEY] === 'early' ? 'early' : 'standard';
+}
+
+export function tierOf(desired: Desired, tier: Tier): TierSpec | undefined {
+  return desired.tiers.find((t) => t.tier === tier);
+}
+
+export function desiredFrom(
+  workshop: Workshop,
+  siteUrl: string,
+  now: Date,
+): Desired {
+  const key = workshop.stripeLookupKey;
+  const currency = workshop.currency.toLowerCase();
+  const quote = priceAt(workshop, now);
+  const shared = {
+    redirectUrl: `${siteUrl.replace(/\/+$/, '')}${SUCCESS_PATH}?session_id={CHECKOUT_SESSION_ID}`,
+    allowPromotionCodes: false,
+    automaticTax: false,
+    termsRequired: workshop.waiverRequired,
+    paymentMethodTypes: [...new Set(workshop.paymentMethods)].sort(),
+  } as const;
+  const spec = (
+    tier: Tier,
+    amount: number,
+    inactiveMessage: string,
+  ): TierSpec => ({
+    tier,
+    price: { amount, currency, lookupKey: tierLookupKey(key, tier) },
     link: {
-      limit: workshop.capacity,
-      redirectUrl: `${siteUrl.replace(/\/+$/, '')}${SUCCESS_PATH}?session_id={CHECKOUT_SESSION_ID}`,
-      inactiveMessage: inactiveMessage(workshop),
-      allowPromotionCodes: workshop.earlyBird !== undefined,
-      automaticTax: false,
-      termsRequired: workshop.waiverRequired,
-      paymentMethodTypes: [...new Set(workshop.paymentMethods)].sort(),
-      metadata: { [WORKSHOP_METADATA_KEY]: workshop.stripeLookupKey },
+      ...shared,
+      inactiveMessage,
+      metadata: { [WORKSHOP_METADATA_KEY]: key, [TIER_METADATA_KEY]: tier },
     },
+  });
+  const tiers: TierSpec[] = [];
+  if (quote.tier === 'early') {
+    tiers.push(spec('early', quote.amount, EARLY_ENDED_MESSAGE));
+  }
+  tiers.push(spec('standard', workshop.price, inactiveMessage(workshop)));
+  return {
+    product: { id: `workshop-${workshop.slug}`, name: workshop.title },
+    workshop: key,
+    capacity: workshop.capacity,
+    tiers,
   };
-}
-
-export function buyUrl(linkUrl: string, code: string | undefined): string {
-  if (code === undefined) return linkUrl;
-  const url = new URL(linkUrl);
-  url.searchParams.set('prefilled_promo_code', code);
-  return url.toString();
 }

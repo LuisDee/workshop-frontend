@@ -5,12 +5,12 @@ import { PINNED_ACCOUNTS, checkEnvironment, scrubKeys } from '../env/guard';
 import { parseEnvironment } from '../env/parse';
 import { siteSchema } from '../lib/content-schema';
 import { loadWorkshops } from '../lib/workshop-files';
-import { apply, observe } from './apply';
-import { buyUrl, desiredFrom } from './desired';
+import { observe, sync } from './apply';
+import { desiredFrom, tierOfLink } from './desired';
 import { driftOf } from './drift';
 import { readOnly, type StripeGateway } from './gateway';
 import { plan } from './plan';
-import { renderDrift, renderPlan } from './render';
+import { renderBuyLink, renderDrift, renderPlan } from './render';
 
 export interface RunOptions {
   readonly argv: readonly string[];
@@ -19,6 +19,7 @@ export interface RunOptions {
   readonly siteFile: string;
   readonly createGateway: (secretKey: string) => StripeGateway;
   readonly out: (line: string) => void;
+  readonly now?: Date;
 }
 
 interface Flags {
@@ -138,6 +139,7 @@ async function connect(options: RunOptions) {
 
 async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   const { out } = options;
+  const now = options.now ?? new Date();
   const {
     flags,
     siteUrl,
@@ -153,7 +155,7 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
     out(`stripe:verify  env=${environment}  account=${account.id}`);
     let drifted = 0;
     for (const workshop of workshops) {
-      const desired = desiredFrom(workshop, siteUrl);
+      const desired = desiredFrom(workshop, siteUrl, now);
       out(`\nworkshop ${workshop.slug}`);
       const observed = await observe(reader, desired);
       const drifts = driftOf(plan(desired, observed), observed, desired);
@@ -174,24 +176,23 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   );
 
   for (const workshop of workshops) {
-    const desired = desiredFrom(workshop, siteUrl);
+    const desired = desiredFrom(workshop, siteUrl, now);
     out(`\nworkshop ${workshop.slug}`);
-    const actions = plan(desired, await observe(gateway, desired));
+    const observed = await observe(gateway, desired);
+    const actions = plan(desired, observed);
     for (const line of renderPlan(actions)) out(`  ${line}`);
     if (flags.apply) {
-      for (const { action, id } of await apply(gateway, actions)) {
+      for (const { action, id } of await sync(gateway, desired, observed)) {
         out(`  applied ${action.kind} ${id ?? ''}`.trimEnd());
       }
     }
     const { links } = await observe(gateway, desired);
-    const link = links
-      .filter((l) => l.active)
-      .sort((a, b) => a.created - b.created)[0];
-    out(
-      link === undefined
-        ? '  buy link: not created yet, run with --apply'
-        : `  buy link: ${buyUrl(link.url, desired.earlyBird?.code)}`,
-    );
+    for (const { tier } of desired.tiers) {
+      const link = links
+        .filter((l) => l.active && tierOfLink(l) === tier)
+        .sort((a, b) => a.created - b.created)[0];
+      out(`  ${renderBuyLink(tier, link?.url)}`);
+    }
   }
   const writeCalls = gateway.writeCalls - writesBefore;
   out(`\nwrite calls: ${String(writeCalls)}`);

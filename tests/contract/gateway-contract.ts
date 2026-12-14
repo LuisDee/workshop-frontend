@@ -9,13 +9,11 @@ export interface ContractRun {
     readonly couponId: string;
     readonly code: string;
   };
+  seedPromoCode(names: { couponId: string; code: string }): Promise<{
+    id: string;
+  }>;
   cleanup(): Promise<void>;
 }
-
-const NOW = Math.floor(Date.now() / 1000);
-const DAY = 86_400;
-const REDEEM_BY = NOW + 60 * DAY;
-const EXPIRES_AT = NOW + 30 * DAY;
 
 const refused = async (attempt: () => Promise<unknown>) => attempt();
 
@@ -68,7 +66,7 @@ export function gatewayContract(label: string, make: () => ContractRun) {
     const linkSettings = {
       redirectUrl: 'https://example.com/thanks',
       inactiveMessage: 'contract-test sold out',
-      allowPromotionCodes: true,
+      allowPromotionCodes: false,
       automaticTax: false as const,
       termsRequired: true,
       paymentMethodTypes: ['card', 'cashapp'],
@@ -89,24 +87,6 @@ export function gatewayContract(label: string, make: () => ContractRun) {
       const links = await g().listLinks();
       return links.find((l) => l.id === id);
     };
-
-    async function coupon(redeemBy = REDEEM_BY) {
-      const names = fresh();
-      await g().createCoupon({
-        id: names.couponId,
-        amountOff: 1500,
-        currency: 'usd',
-        redeemBy,
-      });
-      return names;
-    }
-
-    const promoInput = (names: { code: string; couponId: string }) => ({
-      code: names.code,
-      couponId: names.couponId,
-      expiresAt: EXPIRES_AT,
-      workshop: 'contract-test',
-    });
 
     const activePromo = (id: string) =>
       g()
@@ -286,7 +266,7 @@ export function gatewayContract(label: string, make: () => ContractRun) {
           count: 0,
           redirectUrl: 'https://example.com/thanks',
           inactiveMessage: 'contract-test sold out',
-          allowPromotionCodes: true,
+          allowPromotionCodes: false,
           automaticTax: false,
           metadata: { contract: 'one' },
         });
@@ -324,113 +304,74 @@ export function gatewayContract(label: string, make: () => ContractRun) {
       });
     });
 
-    describe('coupons', () => {
-      it('has no coupon that was never created', async () => {
-        const names = fresh();
-        expect(await g().getCoupon(names.couponId)).toBeUndefined();
-      });
-
-      it('reads a created coupon back', async () => {
-        const names = await coupon();
-        expect(await g().getCoupon(names.couponId)).toEqual({
-          id: names.couponId,
-          amountOff: 1500,
+    describe('two links on two prices', () => {
+      it('keeps each link on its own price, limit and tier', async () => {
+        const names = await product();
+        const early = await g().createPrice({
+          productId: names.product,
+          amount: 5000,
           currency: 'usd',
-          redeemBy: REDEEM_BY,
+          lookupKey: `${names.lookupKey}-early`,
+          transferLookupKey: false,
+        });
+        const standard = await g().createPrice({
+          productId: names.product,
+          amount: 6500,
+          currency: 'usd',
+          lookupKey: names.lookupKey,
+          transferLookupKey: false,
+        });
+        const first = await g().createLink({
+          ...linkSettings,
+          priceId: early.id,
+          limit: 49,
+          metadata: { workshop: names.lookupKey, tier: 'early' },
+        });
+        const second = await g().createLink({
+          ...linkSettings,
+          priceId: standard.id,
+          limit: 1,
+          metadata: { workshop: names.lookupKey, tier: 'standard' },
+        });
+        expect(await linkById(first.id)).toMatchObject({
+          priceId: early.id,
+          limit: 49,
+          metadata: { tier: 'early' },
+        });
+        expect(await linkById(second.id)).toMatchObject({
+          priceId: standard.id,
+          limit: 1,
+          metadata: { tier: 'standard' },
         });
       });
 
-      it('refuses a second coupon with the same id and keeps the first', async () => {
-        const names = await coupon();
-        await expect(
-          refused(() =>
-            g().createCoupon({
-              id: names.couponId,
-              amountOff: 900,
-              currency: 'usd',
-              redeemBy: REDEEM_BY,
-            }),
-          ),
-        ).rejects.toThrow();
-        expect(await g().getCoupon(names.couponId)).toEqual({
-          id: names.couponId,
-          amountOff: 1500,
-          currency: 'usd',
-          redeemBy: REDEEM_BY,
-        });
+      it('lowers one limit and raises the other, and reads both back', async () => {
+        const one = await link(49);
+        const two = await link(1);
+        await g().updateLink(one.linkId, { limit: 48 });
+        await g().updateLink(two.linkId, { limit: 2 });
+        expect((await linkById(one.linkId))?.limit).toBe(48);
+        expect((await linkById(two.linkId))?.limit).toBe(2);
       });
     });
 
     describe('promotion codes', () => {
-      it('reads a created promotion code back among the active ones', async () => {
-        const names = await coupon();
-        const created = await g().createPromoCode(promoInput(names));
-        expect(await activePromo(created.id)).toEqual({
-          id: created.id,
+      it('lists a promotion code made outside the sync among the active ones', async () => {
+        const names = fresh();
+        const made = await run.seedPromoCode(names);
+        expect(await activePromo(made.id)).toMatchObject({
+          id: made.id,
           code: names.code,
           active: true,
-          couponId: names.couponId,
-          expiresAt: EXPIRES_AT,
           workshop: 'contract-test',
         });
       });
 
-      it('refuses a second active code with the same text, whatever the case', async () => {
-        const names = await coupon();
-        const first = await g().createPromoCode(promoInput(names));
-        await expect(
-          refused(() => g().createPromoCode(promoInput(names))),
-        ).rejects.toThrow();
-        await expect(
-          refused(() =>
-            g().createPromoCode({
-              ...promoInput(names),
-              code: names.code.toLowerCase(),
-            }),
-          ),
-        ).rejects.toThrow();
-        const active = await g().listActivePromoCodes();
-        expect(
-          active
-            .filter((p) => p.code.toLowerCase() === names.code.toLowerCase())
-            .map((p) => p.id),
-        ).toEqual([first.id]);
-      });
-
-      it('lets the text be used again once the old code is deactivated', async () => {
-        const names = await coupon();
-        const first = await g().createPromoCode(promoInput(names));
-        await g().deactivatePromoCode(first.id);
-        const second = await g().createPromoCode(promoInput(names));
-        expect(second.id).not.toBe(first.id);
-        const active = await g().listActivePromoCodes();
-        expect(
-          active.filter((p) => p.code === names.code).map((p) => p.id),
-        ).toEqual([second.id]);
-      });
-
-      it('refuses a code that expires after its coupon and creates nothing', async () => {
-        const names = await coupon(REDEEM_BY);
-        await expect(
-          refused(() =>
-            g().createPromoCode({
-              ...promoInput(names),
-              expiresAt: REDEEM_BY + DAY,
-            }),
-          ),
-        ).rejects.toThrow();
-        const ok = await g().createPromoCode(promoInput(names));
-        const active = await g().listActivePromoCodes();
-        expect(
-          active.filter((p) => p.couponId === names.couponId).map((p) => p.id),
-        ).toEqual([ok.id]);
-      });
-
-      it('refuses a code for a coupon that does not exist', async () => {
+      it('no longer lists a code once it is deactivated', async () => {
         const names = fresh();
-        await expect(
-          refused(() => g().createPromoCode(promoInput(names))),
-        ).rejects.toThrow();
+        const made = await run.seedPromoCode(names);
+        await g().deactivatePromoCode(made.id);
+        expect(await activePromo(made.id)).toBeUndefined();
       });
     });
   });

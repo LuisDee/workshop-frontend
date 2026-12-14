@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { FakeStripe } from '../../src/stripe/fake';
+import type { Desired } from '../../src/stripe/model';
 import {
+  activeLinkOf,
   activeLinks,
   activePrices,
   activePromos,
+  committedPlaces,
   desired,
+  desiredAfter,
+  linksOf,
   planFor,
+  priceByKey,
   repriced,
   stateOf,
   sync,
@@ -13,7 +19,10 @@ import {
   writesDuring,
 } from './stripe-support';
 
-async function synced(want = desired) {
+const CAPACITY = 50;
+const KEY = 'beginner-heels-2027-01-23';
+
+async function synced(want: Desired = desired) {
   const fake = new FakeStripe();
   await sync(fake, want);
   return fake;
@@ -25,11 +34,8 @@ const only = <T>(items: readonly T[]): T => {
 };
 
 describe('a fresh account', () => {
-  it('gets the product, price, coupon, promotion code and link the file describes', async () => {
+  it('gets the product, both prices, both links and no coupon or promotion code', async () => {
     const fake = await synced();
-    const price = only(activePrices(fake));
-    const link = only(activeLinks(fake));
-    const promo = only(activePromos(fake));
     expect(fake.state.products.get('workshop-beginner-heels-workshop')).toEqual(
       {
         id: 'workshop-beginner-heels-workshop',
@@ -37,31 +43,38 @@ describe('a fresh account', () => {
         active: true,
       },
     );
-    expect(price).toMatchObject({
-      amount: 6500,
-      currency: 'usd',
-      lookupKey: 'beginner-heels-2027-01-23',
-    });
-    expect(link).toMatchObject({
-      priceId: price.id,
+    const prices = activePrices(fake);
+    expect(prices.map((p) => [p.amount, p.currency, p.lookupKey])).toEqual([
+      [5000, 'usd', `${KEY}-early`],
+      [6500, 'usd', KEY],
+    ]);
+    const early = activeLinkOf(fake, 'early');
+    const standard = activeLinkOf(fake, 'standard');
+    expect(early).toMatchObject({
+      priceId: prices[0]?.id,
       quantity: 1,
       adjustableQuantityEnabled: false,
-      limit: 50,
+      limit: 49,
       redirectUrl:
         'https://workshop.example/thanks/?session_id={CHECKOUT_SESSION_ID}',
-      inactiveMessage: 'Sorry, Beginner Heels Workshop is sold out.',
-      allowPromotionCodes: true,
+      inactiveMessage:
+        'This early-bird link is closed. See the workshop page for the current price and places.',
+      allowPromotionCodes: false,
       automaticTax: false,
       termsRequired: true,
       paymentMethodTypes: ['card', 'cashapp'],
-      metadata: { workshop: 'beginner-heels-2027-01-23' },
+      metadata: { workshop: KEY, tier: 'early' },
     });
-    expect(fake.state.coupons.get(promo.couponId)).toMatchObject({
-      amountOff: 1500,
-      currency: 'usd',
-      redeemBy: promo.expiresAt,
+    expect(standard).toMatchObject({
+      priceId: prices[1]?.id,
+      limit: 1,
+      inactiveMessage: 'Sorry, Beginner Heels Workshop is sold out.',
+      allowPromotionCodes: false,
+      metadata: { workshop: KEY, tier: 'standard' },
     });
-    expect(promo.code).toBe('EARLY20270123');
+    expect(activePromos(fake)).toEqual([]);
+    expect(fake.calls).not.toContain('createCoupon');
+    expect(fake.calls).not.toContain('createPromoCode');
   });
 
   it('plans nothing and writes nothing the second time', async () => {
@@ -71,16 +84,22 @@ describe('a fresh account', () => {
     expect(await writesDuring(fake, () => sync(fake))).toBe(0);
     expect(stateOf(fake)).toEqual(before);
   });
+
+  it('holds only the standard price and link when the file has no early bird', async () => {
+    const fake = await synced(withoutEarlyBird);
+    expect(activePrices(fake).map((p) => p.lookupKey)).toEqual([KEY]);
+    expect(only(activeLinks(fake))).toMatchObject({ limit: CAPACITY });
+  });
 });
 
-async function addSecondLink(f: FakeStripe) {
-  const first = only(activeLinks(f));
+async function addSecondLink(f: FakeStripe, tier: 'early' | 'standard') {
+  const first = activeLinkOf(f, tier);
   await f.createLink({
     priceId: first.priceId,
-    limit: 50,
+    limit: 5,
     redirectUrl: first.redirectUrl ?? '',
     inactiveMessage: '',
-    allowPromotionCodes: true,
+    allowPromotionCodes: false,
     automaticTax: false,
     termsRequired: true,
     paymentMethodTypes: ['card', 'cashapp'],
@@ -93,48 +112,58 @@ describe('a single field drifted by hand', () => {
     [
       'product name',
       (f) => {
-        only([...f.state.products.values()]).name = 'Old';
+        for (const p of f.state.products.values()) p.name = 'Old';
       },
     ],
-    ['payment limit', (f) => void (only(activeLinks(f)).limit = 49)],
-    ['redirect url', (f) => void (only(activeLinks(f)).redirectUrl = null)],
+    ['standard limit', (f) => void (activeLinkOf(f, 'standard').limit = 9)],
+    ['early limit', (f) => void (activeLinkOf(f, 'early').limit = 20)],
     [
-      'inactive message',
-      (f) => void (only(activeLinks(f)).inactiveMessage = 'x'),
+      'early redirect url',
+      (f) => void (activeLinkOf(f, 'early').redirectUrl = null),
     ],
     [
-      'promotion codes switched off',
-      (f) => void (only(activeLinks(f)).allowPromotionCodes = false),
+      'early inactive message',
+      (f) => void (activeLinkOf(f, 'early').inactiveMessage = 'x'),
+    ],
+    [
+      'promotion box switched on, early',
+      (f) => void (activeLinkOf(f, 'early').allowPromotionCodes = true),
+    ],
+    [
+      'promotion box switched on, standard',
+      (f) => void (activeLinkOf(f, 'standard').allowPromotionCodes = true),
     ],
     [
       'automatic tax switched on',
-      (f) => void (only(activeLinks(f)).automaticTax = true),
+      (f) => void (activeLinkOf(f, 'standard').automaticTax = true),
     ],
     [
-      'waiver switched off',
-      (f) => void (only(activeLinks(f)).termsRequired = false),
+      'waiver switched off, early',
+      (f) => void (activeLinkOf(f, 'early').termsRequired = false),
     ],
-    ['quantity', (f) => void (only(activeLinks(f)).quantity = 2)],
+    ['quantity', (f) => void (activeLinkOf(f, 'early').quantity = 2)],
     [
       'adjustable quantity',
-      (f) => void (only(activeLinks(f)).adjustableQuantityEnabled = true),
+      (f) =>
+        void (activeLinkOf(f, 'standard').adjustableQuantityEnabled = true),
     ],
     [
-      'coupon and promotion code gone',
+      'an active promotion code of the workshop',
       (f) => {
-        f.state.coupons.clear();
-        f.state.promos.clear();
+        f.state.promos.set('promo_x', {
+          id: 'promo_x',
+          code: 'EARLY20270123',
+          active: true,
+          couponId: 'c1',
+          expiresAt: 1_800_000_000,
+          workshop: KEY,
+        });
       },
     ],
     [
-      'promotion code inactive',
-      (f) => void (only(activePromos(f)).active = false),
+      'early price deactivated',
+      (f) => void (priceByKey(f, `${KEY}-early`).active = false),
     ],
-    [
-      'promotion code expiry',
-      (f) => void (only(activePromos(f)).expiresAt = 1_800_000_000 - 1),
-    ],
-    ['price deactivated', (f) => void (only(activePrices(f)).active = false)],
     [
       'an extra active price',
       async (f) => {
@@ -147,7 +176,8 @@ describe('a single field drifted by hand', () => {
         });
       },
     ],
-    ['an extra active link on the same price', addSecondLink],
+    ['an extra active early link', (f) => addSecondLink(f, 'early')],
+    ['an extra active standard link', (f) => addSecondLink(f, 'standard')],
   ];
 
   it.each(drifts)('%s is put back, once', async (_name, drift) => {
@@ -158,34 +188,236 @@ describe('a single field drifted by hand', () => {
     await sync(fake);
     expect(await planFor(fake, desired)).toEqual([]);
     expect(await writesDuring(fake, () => sync(fake))).toBe(0);
-    expect(activePrices(fake)).toHaveLength(1);
-    expect(activeLinks(fake)).toHaveLength(1);
-    expect(activePromos(fake)).toHaveLength(1);
-    expect(only(activeLinks(fake))).toMatchObject({
-      limit: 50,
+    expect(activePrices(fake)).toHaveLength(2);
+    expect(activeLinks(fake)).toHaveLength(2);
+    expect(activePromos(fake)).toHaveLength(0);
+    expect(activeLinkOf(fake, 'standard')).toMatchObject({
+      limit: 1,
       quantity: 1,
       adjustableQuantityEnabled: false,
+    });
+    expect(activeLinkOf(fake, 'early')).toMatchObject({
+      limit: 49,
+      allowPromotionCodes: false,
     });
     expect(stateOf(fake).products).toEqual(reference.products);
   });
 
-  it('keeps the original link when two are active', async () => {
+  it('keeps the original link of a tier when two are active', async () => {
     const fake = await synced();
-    const original = only(activeLinks(fake)).id;
-    await addSecondLink(fake);
+    const original = activeLinkOf(fake, 'early').id;
+    await addSecondLink(fake, 'early');
     await sync(fake);
-    expect(only(activeLinks(fake)).id).toBe(original);
+    expect(activeLinkOf(fake, 'early').id).toBe(original);
+  });
+});
+
+describe('an account made by the single-link sync', () => {
+  it('moves to two links without a second standard link, a coupon or a promotion code', async () => {
+    const fake = new FakeStripe();
+    await fake.createProduct({
+      id: 'workshop-beginner-heels-workshop',
+      name: 'Beginner Heels Workshop',
+    });
+    const price = await fake.createPrice({
+      productId: 'workshop-beginner-heels-workshop',
+      amount: 6500,
+      currency: 'usd',
+      lookupKey: KEY,
+      transferLookupKey: false,
+    });
+    const old = await fake.createLink({
+      priceId: price.id,
+      limit: 47,
+      redirectUrl:
+        'https://workshop.example/thanks/?session_id={CHECKOUT_SESSION_ID}',
+      inactiveMessage: 'Sorry, Beginner Heels Workshop is sold out.',
+      allowPromotionCodes: true,
+      automaticTax: false,
+      termsRequired: true,
+      paymentMethodTypes: ['card', 'cashapp'],
+      metadata: { workshop: KEY, carried_sales: '3' },
+    });
+    fake.state.promos.set('promo_old', {
+      id: 'promo_old',
+      code: 'EARLY20270123',
+      active: true,
+      couponId: 'c1',
+      expiresAt: 1_800_000_000,
+      workshop: KEY,
+    });
+    fake.sell(old.id, 5);
+    await sync(fake);
+    expect(activePromos(fake)).toEqual([]);
+    expect(fake.state.links.get(old.id)).toMatchObject({
+      active: true,
+      allowPromotionCodes: false,
+      count: 5,
+    });
+    expect(linksOf(fake, 'standard')).toHaveLength(1);
+    expect(committedPlaces(fake)).toBe(CAPACITY);
+    expect(await planFor(fake, desired)).toEqual([]);
+  });
+});
+
+describe('the cut-off', () => {
+  it('turns off the early link and price, gives every place to the standard link, then plans nothing', async () => {
+    const fake = await synced();
+    fake.sell(activeLinkOf(fake, 'early').id, 10);
+    const early = activeLinkOf(fake, 'early');
+    await sync(fake, desiredAfter);
+    expect(fake.state.links.get(early.id)?.active).toBe(false);
+    expect(activePrices(fake).map((p) => p.lookupKey)).toEqual([KEY]);
+    expect(only(activeLinks(fake))).toMatchObject({
+      metadata: { tier: 'standard' },
+      limit: 40,
+    });
+    expect(committedPlaces(fake)).toBe(CAPACITY);
+    expect(await planFor(fake, desiredAfter)).toEqual([]);
+    expect(await writesDuring(fake, () => sync(fake, desiredAfter))).toBe(0);
+  });
+
+  it('keeps the early link off, and never turns it back on, on every later run', async () => {
+    const fake = await synced();
+    const early = activeLinkOf(fake, 'early');
+    await sync(fake, desiredAfter);
+    for (let i = 0; i < 3; i += 1) await sync(fake, desiredAfter);
+    expect(fake.state.links.get(early.id)?.active).toBe(false);
+  });
+
+  it('turns an early link that someone switched on by hand off again', async () => {
+    const fake = await synced();
+    const early = activeLinkOf(fake, 'early');
+    await sync(fake, desiredAfter);
+    (fake.state.links.get(early.id) as { active: boolean }).active = true;
+    await sync(fake, desiredAfter);
+    expect(fake.state.links.get(early.id)?.active).toBe(false);
+  });
+
+  it('keeps counting early sales against the pool after the cut-off', async () => {
+    const fake = await synced();
+    fake.sell(activeLinkOf(fake, 'early').id, 10);
+    await sync(fake, desiredAfter);
+    fake.sell(activeLinkOf(fake, 'standard').id, 20);
+    await sync(fake, desiredAfter);
+    expect(activeLinkOf(fake, 'standard')).toMatchObject({
+      count: 20,
+      limit: 40,
+    });
+    expect(committedPlaces(fake)).toBe(CAPACITY);
+  });
+});
+
+describe('one pool of places across both links', () => {
+  it('hands the last place to the early link and closes the standard link', async () => {
+    const fake = await synced();
+    fake.sell(activeLinkOf(fake, 'early').id, 49);
+    await sync(fake);
+    expect(activeLinks(fake)).toHaveLength(1);
+    expect(activeLinkOf(fake, 'early')).toMatchObject({ count: 49, limit: 50 });
+    expect(await writesDuring(fake, () => sync(fake))).toBe(0);
+    fake.sell(activeLinkOf(fake, 'early').id, 1);
+    expect(activeLinks(fake)).toHaveLength(0);
+    expect(await writesDuring(fake, () => sync(fake))).toBe(0);
+    expect(committedPlaces(fake)).toBe(CAPACITY);
+  });
+
+  it('keeps one place on the standard link and raises it after a standard sale', async () => {
+    const fake = await synced();
+    fake.sell(activeLinkOf(fake, 'early').id, 10);
+    fake.sell(activeLinkOf(fake, 'standard').id, 1);
+    await sync(fake);
+    expect(activeLinkOf(fake, 'standard')).toMatchObject({
+      count: 1,
+      limit: 2,
+    });
+    expect(activeLinkOf(fake, 'early')).toMatchObject({ count: 10, limit: 48 });
+    expect(committedPlaces(fake)).toBe(CAPACITY);
+  });
+
+  it('sells exactly the capacity and no more, whichever links the buyers use', async () => {
+    const fake = await synced();
+    let sold = 0;
+    for (
+      let round = 0;
+      round < 100 && activeLinks(fake).length > 0;
+      round += 1
+    ) {
+      const link = activeLinks(fake)[round % activeLinks(fake).length];
+      if (link === undefined) break;
+      fake.sell(link.id, 1);
+      sold += 1;
+      expect(committedPlaces(fake)).toBeLessThanOrEqual(CAPACITY);
+      await sync(fake);
+      expect(committedPlaces(fake)).toBeLessThanOrEqual(CAPACITY);
+    }
+    expect(sold).toBe(CAPACITY);
+    expect(activeLinks(fake)).toHaveLength(0);
+  });
+
+  it('gets no new link at a new price when nothing is left to sell', async () => {
+    const fake = await synced();
+    fake.sell(activeLinkOf(fake, 'early').id, 49);
+    fake.sell(activeLinkOf(fake, 'standard').id, 1);
+    await sync(fake, repriced);
+    expect(activeLinks(fake)).toHaveLength(0);
+    expect(await planFor(fake, repriced)).toEqual([]);
+  });
+
+  it('is not a function of which links exist: replacing a link keeps every sale counted once', async () => {
+    const fake = await synced();
+    fake.sell(activeLinkOf(fake, 'early').id, 3);
+    activeLinkOf(fake, 'early').termsRequired = false;
+    await sync(fake);
+    expect(activeLinkOf(fake, 'early')).toMatchObject({
+      termsRequired: true,
+      count: 0,
+      limit: 46,
+    });
+    expect(committedPlaces(fake)).toBe(CAPACITY);
+    expect(await planFor(fake, desired)).toEqual([]);
+    expect(await writesDuring(fake, () => sync(fake))).toBe(0);
   });
 });
 
 describe('an earlier run that stopped half way', () => {
-  const scenarios: [string, () => Promise<FakeStripe>, typeof desired][] = [
+  type Start = () => Promise<FakeStripe>;
+  const scenarios: [string, Start, Desired][] = [
     ['fresh account', () => Promise.resolve(new FakeStripe()), desired],
+    [
+      'early sales, then the standard link sells its place',
+      async () => {
+        const fake = await synced();
+        fake.sell(activeLinkOf(fake, 'early').id, 10);
+        fake.sell(activeLinkOf(fake, 'standard').id, 1);
+        return fake;
+      },
+      desired,
+    ],
+    [
+      'the cut-off, after early sales',
+      async () => {
+        const fake = await synced();
+        fake.sell(activeLinkOf(fake, 'early').id, 10);
+        return fake;
+      },
+      desiredAfter,
+    ],
+    [
+      'the cut-off, with the last early place gone',
+      async () => {
+        const fake = await synced();
+        fake.sell(activeLinkOf(fake, 'early').id, 49);
+        return fake;
+      },
+      desiredAfter,
+    ],
     [
       'price change after sales',
       async () => {
         const fake = await synced();
-        fake.sell(only(activeLinks(fake)).id, 3);
+        fake.sell(activeLinkOf(fake, 'early').id, 3);
+        fake.sell(activeLinkOf(fake, 'standard').id, 1);
         return fake;
       },
       repriced,
@@ -194,7 +426,7 @@ describe('an earlier run that stopped half way', () => {
       'waiver switched off by hand after sales',
       async () => {
         const fake = await synced();
-        const link = only(activeLinks(fake));
+        const link = activeLinkOf(fake, 'early');
         fake.sell(link.id, 3);
         link.termsRequired = false;
         return fake;
@@ -204,7 +436,7 @@ describe('an earlier run that stopped half way', () => {
   ];
 
   it.each(scenarios)(
-    '%s converges after a stop at every write',
+    '%s converges after a stop at every write, and never commits more than the capacity',
     async (_n, start, want) => {
       const reference = await start();
       const total = await writesDuring(reference, () => sync(reference, want));
@@ -212,16 +444,44 @@ describe('an earlier run that stopped half way', () => {
         const fake = await start();
         fake.crashAfter(stopAfter);
         await expect(sync(fake, want)).rejects.toThrow('crashed');
+        expect(committedPlaces(fake)).toBeLessThanOrEqual(CAPACITY);
         fake.crashAfter(Infinity);
         await sync(fake, want);
+        expect(committedPlaces(fake)).toBeLessThanOrEqual(CAPACITY);
         expect(stateOf(fake)).toEqual(stateOf(reference));
-        expect(activePrices(fake)).toHaveLength(1);
-        expect(activeLinks(fake)).toHaveLength(1);
         expect(await planFor(fake, want)).toEqual([]);
       }
       expect(total).toBeGreaterThan(0);
     },
   );
+
+  it('stays within the capacity after every write of every plan from many starting counts', async () => {
+    for (const earlySold of [0, 1, 10, 48, 49]) {
+      for (const standardSold of [0, 1]) {
+        for (const want of [desired, desiredAfter]) {
+          const start = async () => {
+            const fake = await synced();
+            if (earlySold > 0)
+              fake.sell(activeLinkOf(fake, 'early').id, earlySold);
+            if (standardSold > 0) {
+              fake.sell(activeLinkOf(fake, 'standard').id, standardSold);
+            }
+            return fake;
+          };
+          const reference = await start();
+          const total = await writesDuring(reference, () =>
+            sync(reference, want),
+          );
+          for (let stopAfter = 0; stopAfter <= total; stopAfter += 1) {
+            const fake = await start();
+            fake.crashAfter(stopAfter);
+            await sync(fake, want).catch(() => undefined);
+            expect(committedPlaces(fake)).toBeLessThanOrEqual(CAPACITY);
+          }
+        }
+      }
+    }
+  });
 });
 
 describe('a link whose payment methods differ from the file', () => {
@@ -232,14 +492,12 @@ describe('a link whose payment methods differ from the file', () => {
     'is updated in place when it reads %s, and the second plan is empty',
     async (_name, observed) => {
       const fake = await synced();
-      const link = only(activeLinks(fake));
-      fake.sell(link.id, 3);
+      const link = activeLinkOf(fake, 'standard');
       link.paymentMethodTypes = observed;
       const first = await sync(fake);
       expect(first.map((a) => a.kind)).toEqual(['updateLink']);
-      expect(only(activeLinks(fake))).toMatchObject({
+      expect(activeLinkOf(fake, 'standard')).toMatchObject({
         id: link.id,
-        count: 3,
         paymentMethodTypes: ['card', 'cashapp'],
       });
       expect(await planFor(fake, desired)).toEqual([]);
@@ -249,114 +507,97 @@ describe('a link whose payment methods differ from the file', () => {
 });
 
 describe('a link whose waiver setting differs from the file', () => {
-  it('is replaced by one with the waiver, keeping the sold count, and then plans nothing', async () => {
+  it('is replaced by one with the waiver, counting its sales against the pool, and then plans nothing', async () => {
     const fake = await synced();
-    const old = only(activeLinks(fake));
+    const old = activeLinkOf(fake, 'early');
     fake.sell(old.id, 3);
     old.termsRequired = false;
     await sync(fake);
     expect(fake.state.links.get(old.id)?.active).toBe(false);
-    expect(only(activeLinks(fake))).toMatchObject({
+    expect(activeLinkOf(fake, 'early')).toMatchObject({
       termsRequired: true,
       paymentMethodTypes: ['card', 'cashapp'],
-      limit: 47,
-      metadata: { carried_sales: '3' },
+      count: 0,
+      limit: 46,
     });
+    expect(committedPlaces(fake)).toBeLessThanOrEqual(CAPACITY);
     expect(await planFor(fake, desired)).toEqual([]);
     expect(await writesDuring(fake, () => sync(fake))).toBe(0);
   });
 });
 
 describe('a price change in the file', () => {
-  it('makes a new price that holds the key and keeps one active price and link', async () => {
+  it('makes new prices that hold the keys and keeps one active price and link per tier', async () => {
     const fake = await synced();
-    const oldPrice = only(activePrices(fake));
-    const oldLink = only(activeLinks(fake));
-    fake.sell(oldLink.id, 3);
+    const oldPrices = activePrices(fake);
+    const oldLinks = activeLinks(fake);
+    fake.sell(activeLinkOf(fake, 'early').id, 3);
     await sync(fake, repriced);
-    const price = only(activePrices(fake));
-    const link = only(activeLinks(fake));
-    expect(price).toMatchObject({
-      amount: 7000,
-      lookupKey: desired.price.lookupKey,
-    });
-    expect(fake.state.prices.get(oldPrice.id)).toMatchObject({
-      active: false,
-      lookupKey: null,
-    });
-    expect(link).toMatchObject({
-      priceId: price.id,
-      limit: 47,
-      metadata: { workshop: desired.price.lookupKey, carried_sales: '3' },
-    });
-    expect(fake.state.links.get(oldLink.id)?.active).toBe(false);
-    expect(only(activePromos(fake)).couponId).toBe(
-      repriced.earlyBird?.couponId,
+    const prices = activePrices(fake);
+    expect(prices.map((p) => [p.amount, p.lookupKey]).sort()).toEqual(
+      [
+        [5500, `${KEY}-early`],
+        [7000, KEY],
+      ].sort(),
     );
+    for (const old of oldPrices) {
+      expect(fake.state.prices.get(old.id)).toMatchObject({
+        active: false,
+        lookupKey: null,
+      });
+    }
+    for (const old of oldLinks) {
+      expect(fake.state.links.get(old.id)?.active).toBe(false);
+    }
+    expect(activeLinkOf(fake, 'early')).toMatchObject({ limit: 46 });
+    expect(activeLinkOf(fake, 'standard')).toMatchObject({ limit: 1 });
+    expect(committedPlaces(fake)).toBe(CAPACITY);
     expect(await planFor(fake, repriced)).toEqual([]);
     expect(await writesDuring(fake, () => sync(fake, repriced))).toBe(0);
   });
 
   it('puts the price back with the earlier sales still counted', async () => {
     const fake = await synced();
-    fake.sell(only(activeLinks(fake)).id, 3);
+    fake.sell(activeLinkOf(fake, 'early').id, 3);
     await sync(fake, repriced);
-    fake.sell(only(activeLinks(fake)).id, 2);
+    fake.sell(activeLinkOf(fake, 'early').id, 2);
     await sync(fake, desired);
-    expect(only(activePrices(fake))).toMatchObject({ amount: 6500 });
-    expect(only(activeLinks(fake))).toMatchObject({ limit: 45 });
+    expect(
+      activePrices(fake)
+        .map((p) => p.amount)
+        .sort(),
+    ).toEqual([5000, 6500]);
+    expect(activeLinkOf(fake, 'early')).toMatchObject({ limit: 44 });
     expect(await planFor(fake, desired)).toEqual([]);
   });
 });
 
-describe('a price change that stops after the old link is closed', () => {
+describe('a price change that stops after the old links are closed', () => {
   it('leaves no active link, then converges with the sold places counted once', async () => {
     const fake = await synced();
-    const oldLink = only(activeLinks(fake));
-    fake.sell(oldLink.id, 3);
+    fake.sell(activeLinkOf(fake, 'early').id, 3);
     const actions = await planFor(fake, repriced);
-    const closing = actions.findIndex((a) => a.kind === 'deactivateLink');
-    expect(actions[closing]).toMatchObject({ link: { id: oldLink.id } });
-    fake.crashAfter(closing + 1);
+    const closing = actions.filter((a) => a.kind === 'deactivateLink').length;
+    fake.crashAfter(
+      actions.findIndex((a) => a.kind === 'deactivateLink') + closing,
+    );
     await expect(sync(fake, repriced)).rejects.toThrow('crashed');
     fake.crashAfter(Infinity);
     expect(activeLinks(fake)).toHaveLength(0);
     await sync(fake, repriced);
-    expect(only(activeLinks(fake))).toMatchObject({
-      limit: 47,
-      metadata: { carried_sales: '3' },
-    });
+    expect(activeLinkOf(fake, 'early')).toMatchObject({ limit: 46 });
     expect(await writesDuring(fake, () => sync(fake, repriced))).toBe(0);
-  });
-});
-
-describe('the early bird', () => {
-  it('is wound down when the file drops it, and the coupon is kept', async () => {
-    const fake = await synced();
-    await sync(fake, withoutEarlyBird);
-    expect(activePromos(fake)).toHaveLength(0);
-    expect(fake.state.coupons.size).toBe(1);
-    expect(only(activeLinks(fake)).allowPromotionCodes).toBe(false);
-    expect(await planFor(fake, withoutEarlyBird)).toEqual([]);
   });
 });
 
 describe('a sold-out link', () => {
   it('is neither reactivated nor duplicated', async () => {
     const fake = await synced();
-    const link = only(activeLinks(fake));
-    fake.sell(link.id, 50);
+    const early = activeLinkOf(fake, 'early');
+    fake.sell(early.id, 49);
+    fake.sell(activeLinkOf(fake, 'standard').id, 1);
     expect(await writesDuring(fake, () => sync(fake))).toBe(0);
-    expect(fake.state.links.size).toBe(1);
-    expect(fake.state.links.get(link.id)?.active).toBe(false);
-  });
-
-  it('gets no new link at a new price when nothing is left to sell', async () => {
-    const fake = await synced();
-    fake.sell(only(activeLinks(fake)).id, 50);
-    await sync(fake, repriced);
-    expect(activeLinks(fake)).toHaveLength(0);
-    expect(fake.state.links.size).toBe(1);
-    expect(await planFor(fake, repriced)).toEqual([]);
+    expect(fake.state.links.size).toBe(2);
+    expect(fake.state.links.get(early.id)?.active).toBe(false);
   });
 });

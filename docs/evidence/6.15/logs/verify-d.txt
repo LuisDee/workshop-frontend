@@ -1,0 +1,10 @@
+WebSocket server error: Port 24678 is already in use
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+stripe:verify  env=development  account=acct_1UlmcvDGJ9tJxXeB
+
+workshop eb615-d-mxmcmkyq
+  in sync
+
+in sync
+
+exit 0

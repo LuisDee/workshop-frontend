@@ -4,7 +4,7 @@ summary: Covers the fake checkout at `/offline/checkout/<slug>`, with pay, decli
 
 # Offline checkout
 
-The fake Payment Link checkout a buyer reaches from the buy link when the page is built with `OFFLINE=true`. Source: `src/payments/fake-checkout/`. Routes: `/offline/checkout/<slug>` and `/offline/checkout-control`. An OFFLINE=false build contains none of it.
+The fake Payment Link checkout a buyer reaches from the buy link when the page is built with `OFFLINE=true`. Source: `src/payments/fake-checkout/`. Routes: `/offline/checkout/<slug>?tier=early|standard` and `/offline/checkout-control`. An OFFLINE=false build contains none of it.
 
 ## Sub-features
 
@@ -13,7 +13,7 @@ The fake Payment Link checkout a buyer reaches from the buy link when the page i
 - `checkout-expired` `data-screen=expired` has the `h1` `Session expired` and no button.
 - `checkout-sold-out` `data-screen=sold-out` has the link's inactive message `<title> is sold out.` and no button.
 - `checkout-back` `[data-testid=back]` goes to the same-origin Referer or `/`.
-- `checkout-control` `GET /offline/checkout-control` returns `{places, sessions, charges, now}`. `POST` takes `{action:'reset'}`, `{action:'sell',places}` or `{action:'setNow',epoch}`.
+- `checkout-control` `GET /offline/checkout-control` returns `{places, links, sessions, charges, now}`. `POST` takes `{action:'reset'}`, `{action:'sell',places,tier}`, `{action:'setNow',epoch}` or `{action:'sync'}`. See `two-price-buy.md`.
 
 ## How to get to it (user POV)
 
@@ -26,7 +26,7 @@ Preconditions:
 - A preview is running from `SKILL.md`, Launch, built with `OFFLINE=true`.
 
 - **Spec.** Run `npx playwright test tests/e2e/offline-checkout.spec.ts --project=offline-desktop --project=phone-iphone-17 --workers=2`. Exit 0.
-- **Journey.** Success, decline, cancel, expired, sold out (sell `capacity - 1`, pay once, the next payer sees the sold out message) and the early price (set the clock before and after the deadline). Evidence under `evidence/6.2/`: `drive.json` and one screenshot per screen.
+- **Journey.** Success, decline, cancel, expired, sold out (leave one early place, pay once, the next payer is refused) and the two prices (`two-price-buy.md`). Evidence under `evidence/6.2/`: `drive.json` and one screenshot per screen.
 
 Evidence: `evidence/6.2/drive.json`.
 

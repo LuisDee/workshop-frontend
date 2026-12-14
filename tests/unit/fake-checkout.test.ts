@@ -1,22 +1,32 @@
 import { test, fc } from '@fast-check/vitest';
 import { describe, expect, it } from 'vitest';
 import {
-  amountAt,
   createWorld,
-  linkOf,
+  linkFor,
   open,
   sell,
+  snapshot,
   submit,
+  syncWorld,
 } from '../../src/payments/fake-checkout/core';
 import type {
   CheckoutPath,
   Screen,
   World,
 } from '../../src/payments/fake-checkout/types';
-import { SITE, workshopWith } from './stripe-support';
+import { EARLY_ENDED_MESSAGE } from '../../src/stripe/desired';
+import type { Tier } from '../../src/stripe/model';
+import {
+  AFTER,
+  BEFORE,
+  FIRST_LATE_MOMENT,
+  LAST_EARLY_MOMENT,
+  SITE,
+  workshopWith,
+} from './stripe-support';
 
-const withCapacity = (capacity: number) => workshopWith({ capacity });
-const world = (capacity = 50) => createWorld(withCapacity(capacity), SITE);
+const world = (capacity = 50, now = BEFORE) =>
+  createWorld(workshopWith({ capacity }), SITE, now);
 
 function sessionOf(screen: Screen): string {
   if (screen.kind !== 'pay')
@@ -24,138 +34,219 @@ function sessionOf(screen: Screen): string {
   return screen.sessionId;
 }
 
-interface Step {
-  readonly path: CheckoutPath;
-  readonly pick: number;
+const soldOf = (w: World) => snapshot(w, 0).places.sold;
+
+function linksWithinLimits(w: World): boolean {
+  return [...w.stripe.state.links.values()].every(
+    (link) => link.limit === null || link.count <= link.limit,
+  );
 }
 
-function play(w: World, steps: readonly Step[]): void {
+interface Step {
+  readonly tier: Tier;
+  readonly path: CheckoutPath;
+  readonly pick: number;
+  readonly job: boolean;
+}
+
+async function play(w: World, steps: readonly Step[]): Promise<void> {
   const opened: string[] = [];
-  for (const { path, pick } of steps) {
+  for (const { tier, path, pick, job } of steps) {
+    if (job) {
+      await syncWorld(w, BEFORE);
+      continue;
+    }
     const target = opened[pick % Math.max(opened.length, 1)];
     if (target === undefined || pick % 2 === 0) {
-      const screen = open(w, path, 0);
+      const screen = open(w, path, tier);
       if (screen.kind === 'pay') opened.push(screen.sessionId);
     } else {
-      submit(w, target, path, 0);
+      submit(w, target, path);
     }
   }
 }
 
-describe('the price at the moment of payment', () => {
-  it('is the early price one second before the deadline and standard at it', async () => {
-    const { desired } = await world();
-    const deadline = desired.earlyBird?.redeemBy ?? 0;
-    expect(amountAt(desired, deadline - 1)).toEqual({
+describe('the price a link charges', () => {
+  it('is the early price on the early link and the standard price on the standard link', async () => {
+    const w = await world();
+    expect(open(w, 'success', 'early')).toMatchObject({
+      kind: 'pay',
       amount: 5000,
       currency: 'usd',
       tier: 'early',
     });
-    expect(amountAt(desired, deadline)).toEqual({
+    expect(open(w, 'success', 'standard')).toMatchObject({
+      kind: 'pay',
       amount: 6500,
       currency: 'usd',
       tier: 'standard',
     });
   });
 
-  test.prop([fc.integer({ min: 0, max: 4_000_000_000 })])(
-    'is never above standard and never below the early price',
-    async (now) => {
-      const { desired } = await world();
-      const { amount } = amountAt(desired, now);
-      expect(amount).toBeGreaterThanOrEqual(5000);
-      expect(amount).toBeLessThanOrEqual(6500);
-    },
-  );
-
-  it('charges standard after the deadline for a page loaded before it', async () => {
+  it('charges what the link it was opened on charges, and records the tier', async () => {
     const w = await world();
-    const deadline = w.desired.earlyBird?.redeemBy ?? 0;
-    const page = open(w, 'success', deadline - 10);
-    expect(page).toMatchObject({ kind: 'pay', amount: 5000, tier: 'early' });
-    const done = submit(w, sessionOf(page), 'success', deadline + 10);
-    expect(done.kind).toBe('redirect');
-    expect(w.charges).toEqual([
-      {
-        sessionId: sessionOf(page),
-        amount: 6500,
-        currency: 'usd',
-        tier: 'standard',
-      },
+    const early = sessionOf(open(w, 'success', 'early'));
+    const standard = sessionOf(open(w, 'success', 'standard'));
+    submit(w, early, 'success');
+    submit(w, standard, 'success');
+    expect(w.charges.map((c) => [c.amount, c.tier])).toEqual([
+      [5000, 'early'],
+      [6500, 'standard'],
     ]);
   });
 });
 
-describe('the link is the only place counter', () => {
-  it('sells the last place once and tells the second payer the link is inactive', async () => {
-    const w = await world(1);
-    const first = sessionOf(open(w, 'success', 0));
-    const second = sessionOf(open(w, 'success', 0));
-    expect(submit(w, first, 'success', 0).kind).toBe('redirect');
-    expect(submit(w, second, 'success', 0)).toEqual({
+describe('the cut-off', () => {
+  it('keeps the early link open up to the last early second and ends it after', async () => {
+    const w = await world(50, LAST_EARLY_MOMENT);
+    expect(open(w, 'success', 'early').kind).toBe('pay');
+    await syncWorld(w, FIRST_LATE_MOMENT);
+    expect(open(w, 'success', 'early')).toEqual({
       kind: 'soldOut',
-      message: linkOf(w).inactiveMessage,
+      message: EARLY_ENDED_MESSAGE,
     });
-    expect(w.charges).toHaveLength(1);
-    expect(open(w, 'success', 0).kind).toBe('soldOut');
+    expect(open(w, 'success', 'standard')).toMatchObject({
+      kind: 'pay',
+      amount: 6500,
+    });
   });
 
-  it('shows the inactive message from the sync desired state', async () => {
-    const w = await world(1);
-    sell(w, 1);
-    expect(open(w, 'success', 0)).toEqual({
+  it('refuses a buyer whose early session was open when the link ended', async () => {
+    const w = await world();
+    const id = sessionOf(open(w, 'success', 'early'));
+    await syncWorld(w, AFTER);
+    expect(submit(w, id, 'success')).toEqual({
       kind: 'soldOut',
-      message: w.desired.link.inactiveMessage,
+      message: EARLY_ENDED_MESSAGE,
     });
+    expect(w.charges).toEqual([]);
+  });
+
+  it('still takes the early price until the job has run: the stated worst case', async () => {
+    const w = await world();
+    const id = sessionOf(open(w, 'success', 'early'));
+    submit(w, id, 'success');
+    expect(w.charges.map((c) => [c.amount, c.tier])).toEqual([[5000, 'early']]);
+  });
+
+  it('has no early link at all in a world first synced after the cut-off', async () => {
+    const w = await world(50, AFTER);
+    expect(linkFor(w, 'early')).toBeUndefined();
+    expect(open(w, 'success', 'early')).toEqual({
+      kind: 'soldOut',
+      message: EARLY_ENDED_MESSAGE,
+    });
+    expect(open(w, 'success', 'standard').kind).toBe('pay');
+  });
+
+  it('gives every place to the standard link once the early link has ended', async () => {
+    const w = await world(3);
+    await syncWorld(w, AFTER);
+    const ids = [1, 2, 3].map(() => sessionOf(open(w, 'success', 'standard')));
+    ids.forEach((id) => submit(w, id, 'success'));
+    expect(w.charges).toHaveLength(3);
+    expect(open(w, 'success', 'standard').kind).toBe('soldOut');
+  });
+});
+
+describe('one pool of places across both links', () => {
+  it('lets the last two places go one to each tier and then refuses everyone', async () => {
+    const w = await world(3);
+    sell(w, 1, 'early');
+    await syncWorld(w, BEFORE);
+    const early = sessionOf(open(w, 'success', 'early'));
+    const standard = sessionOf(open(w, 'success', 'standard'));
+    expect(submit(w, early, 'success').kind).toBe('redirect');
+    expect(submit(w, standard, 'success').kind).toBe('redirect');
+    expect(soldOf(w)).toBe(3);
+    expect(open(w, 'success', 'early').kind).toBe('soldOut');
+    expect(open(w, 'success', 'standard').kind).toBe('soldOut');
+  });
+
+  it('sells exactly the capacity when every buyer pays and no more', async () => {
+    const w = await world(4);
+    const sessions = (
+      ['early', 'early', 'early', 'standard', 'standard'] as const
+    )
+      .map((tier) => open(w, 'success', tier))
+      .filter((screen) => screen.kind === 'pay')
+      .map(sessionOf);
+    sessions.forEach((id) => submit(w, id, 'success'));
+    expect(soldOf(w)).toBe(4);
+    expect(w.charges).toHaveLength(4);
+  });
+
+  it('counts a sale on either link against the same capacity', async () => {
+    const w = await world(10);
+    sell(w, 3, 'early');
+    sell(w, 1, 'standard');
+    expect(snapshot(w, 0).places).toEqual({ capacity: 10, sold: 4, left: 6 });
   });
 
   test.prop([
     fc.array(
       fc.record({
-        path: fc.constantFrom('success', 'decline', 'expired' as const),
+        tier: fc.constantFrom<Tier>('early', 'standard'),
+        path: fc.constantFrom<CheckoutPath>('success', 'decline', 'expired'),
         pick: fc.nat(5),
+        job: fc.boolean(),
       }),
-      { maxLength: 30 },
+      { maxLength: 40 },
     ),
   ])(
-    'the link count equals the charges and never passes the limit',
+    'never charges more buyers than the capacity, whatever the order',
     async (steps) => {
       const w = await world(3);
-      play(w, steps);
-      const link = linkOf(w);
-      expect(link.count).toBe(w.charges.length);
-      expect(link.count).toBeLessThanOrEqual(3);
-      expect(link.active).toBe(link.count < 3);
+      await play(w, steps);
+      expect(soldOf(w)).toBe(w.charges.length);
+      expect(soldOf(w)).toBeLessThanOrEqual(3);
+      expect(linksWithinLimits(w)).toBe(true);
     },
   );
+});
+
+describe('the link is the only place counter', () => {
+  it('tells the second payer the link is inactive', async () => {
+    const w = await world(3);
+    sell(w, 1, 'early');
+    await syncWorld(w, BEFORE);
+    const first = sessionOf(open(w, 'success', 'standard'));
+    const second = sessionOf(open(w, 'success', 'standard'));
+    expect(submit(w, first, 'success').kind).toBe('redirect');
+    expect(submit(w, second, 'success')).toEqual({
+      kind: 'soldOut',
+      message: linkFor(w, 'standard')?.inactiveMessage,
+    });
+    expect(w.charges).toHaveLength(1);
+  });
 });
 
 describe('the other paths', () => {
   it('a declined card charges nothing and offers the form again', async () => {
     const w = await world();
-    const id = sessionOf(open(w, 'success', 0));
-    expect(submit(w, id, 'decline', 0)).toMatchObject({
+    const id = sessionOf(open(w, 'success', 'early'));
+    expect(submit(w, id, 'decline')).toMatchObject({
       kind: 'declined',
       sessionId: id,
       amount: 5000,
     });
     expect(w.charges).toEqual([]);
-    expect(linkOf(w).count).toBe(0);
-    expect(submit(w, id, 'success', 0).kind).toBe('redirect');
+    expect(snapshot(w, 0).places.sold).toBe(0);
+    expect(submit(w, id, 'success').kind).toBe('redirect');
   });
 
   it('an expired session shows no form and cannot be paid', async () => {
     const w = await world();
-    expect(open(w, 'expired', 0)).toEqual({ kind: 'expired' });
-    expect(submit(w, 'cs_test_1', 'success', 0)).toEqual({ kind: 'expired' });
-    expect(submit(w, 'cs_unknown', 'success', 0)).toEqual({ kind: 'expired' });
+    expect(open(w, 'expired', 'early')).toEqual({ kind: 'expired' });
+    expect(submit(w, 'cs_test_1', 'success')).toEqual({ kind: 'expired' });
+    expect(submit(w, 'cs_unknown', 'success')).toEqual({ kind: 'expired' });
     expect(w.charges).toEqual([]);
   });
 
   it('success lands on the redirect URL of the link with the real session id', async () => {
     const w = await world();
-    const id = sessionOf(open(w, 'success', 0));
-    expect(submit(w, id, 'success', 0)).toEqual({
+    const id = sessionOf(open(w, 'success', 'early'));
+    expect(submit(w, id, 'success')).toEqual({
       kind: 'redirect',
       url: `${SITE}/thanks/?session_id=${id}`,
     });
@@ -163,10 +254,10 @@ describe('the other paths', () => {
 
   it('paying a paid session again charges nothing more', async () => {
     const w = await world();
-    const id = sessionOf(open(w, 'success', 0));
-    submit(w, id, 'success', 0);
-    submit(w, id, 'success', 0);
+    const id = sessionOf(open(w, 'success', 'early'));
+    submit(w, id, 'success');
+    submit(w, id, 'success');
     expect(w.charges).toHaveLength(1);
-    expect(linkOf(w).count).toBe(1);
+    expect(snapshot(w, 0).places.sold).toBe(1);
   });
 });

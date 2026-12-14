@@ -36,7 +36,10 @@ const seo = {
 };
 const head = headTags(seo);
 const view = workshopBlockView(workshop, unknownPlaces, seo.now);
-const buyHref = await payments.checkoutUrl(workshop.slug);
+const buyHref = await payments.checkoutUrl(
+  workshop.slug,
+  priceAt(workshop, seo.now).tier,
+);
 const availabilityUrl = payments.availabilityUrl(workshop.slug);
 const contactHosts = siteEntry.data.contact.hosts;
 const pillPrice = formatPrice(

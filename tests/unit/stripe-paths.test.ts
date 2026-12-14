@@ -4,17 +4,19 @@ import {
   SUCCESS_PATH,
   desiredFrom,
 } from '../../src/stripe/desired';
-import { workshopWith } from './stripe-support';
+import { BEFORE, workshopWith } from './stripe-support';
 
 describe('the pages Stripe sends a buyer to', () => {
   it('sends a paying buyer to the success path with the session placeholder', () => {
-    const { redirectUrl } = desiredFrom(
+    const { tiers } = desiredFrom(
       workshopWith({}),
       'https://workshop.example/',
-    ).link;
-    expect(redirectUrl).toBe(
-      'https://workshop.example/thanks/?session_id={CHECKOUT_SESSION_ID}',
+      BEFORE,
     );
+    expect(tiers.map((t) => t.link.redirectUrl)).toEqual([
+      'https://workshop.example/thanks/?session_id={CHECKOUT_SESSION_ID}',
+      'https://workshop.example/thanks/?session_id={CHECKOUT_SESSION_ID}',
+    ]);
     expect(SUCCESS_PATH).toBe('/thanks/');
   });
 

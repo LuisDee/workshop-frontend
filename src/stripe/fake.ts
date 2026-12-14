@@ -1,7 +1,6 @@
 import type { NewLink, StripeGateway } from './gateway';
 import type {
   LinkChanges,
-  ObservedCoupon,
   ObservedLink,
   ObservedPrice,
   ObservedProduct,
@@ -12,7 +11,6 @@ export interface FakeState {
   products: Map<string, ObservedProduct>;
   prices: Map<string, ObservedPrice>;
   links: Map<string, ObservedLink>;
-  coupons: Map<string, ObservedCoupon>;
   promos: Map<string, ObservedPromo>;
 }
 
@@ -23,12 +21,16 @@ export class FakeStripe implements StripeGateway {
     products: new Map(),
     prices: new Map(),
     links: new Map(),
-    coupons: new Map(),
     promos: new Map(),
   };
   private clock = 1_700_000_000;
   private serial = 0;
   private writesLeft = Infinity;
+  private readonly injected: {
+    after: number;
+    linkId: string;
+    places: number;
+  }[] = [];
 
   constructor(readonly accountId = 'acct_1UlmcvDGJ9tJxXeB') {}
 
@@ -43,6 +45,10 @@ export class FakeStripe implements StripeGateway {
     if (link.limit !== null && link.count >= link.limit) link.active = false;
   }
 
+  sellAfterWrite(writes: number, linkId: string, places: number): void {
+    this.injected.push({ after: this.writeCalls + writes, linkId, places });
+  }
+
   private next(prefix: string): string {
     this.serial += 1;
     return `${prefix}_${String(this.serial)}`;
@@ -50,6 +56,11 @@ export class FakeStripe implements StripeGateway {
 
   private write(call: string): void {
     this.calls.push(call);
+    const due = this.injected.findIndex((s) => s.after === this.writeCalls);
+    if (due !== -1) {
+      const [sale] = this.injected.splice(due, 1);
+      if (sale !== undefined) this.sell(sale.linkId, sale.places);
+    }
     if (this.writesLeft <= 0) throw new Error(`fake: crashed before ${call}`);
     this.writesLeft -= 1;
     this.writeCalls += 1;
@@ -220,38 +231,6 @@ export class FakeStripe implements StripeGateway {
     return Promise.resolve();
   }
 
-  getCoupon(id: string) {
-    this.read('getCoupon');
-    return Promise.resolve(this.state.coupons.get(id));
-  }
-
-  createCoupon(input: {
-    id: string;
-    amountOff: number;
-    currency: string;
-    redeemBy: number;
-  }) {
-    this.write('createCoupon');
-    if (this.state.coupons.has(input.id)) {
-      throw new Error(`fake: coupon ${input.id} already exists`);
-    }
-    this.state.coupons.set(input.id, {
-      id: input.id,
-      amountOff: input.amountOff,
-      currency: input.currency,
-      redeemBy: input.redeemBy,
-    });
-    return Promise.resolve({ id: input.id });
-  }
-
-  deleteCoupon(id: string) {
-    this.write('deleteCoupon');
-    if (!this.state.coupons.delete(id)) {
-      throw new Error(`fake: no coupon ${id}`);
-    }
-    return Promise.resolve();
-  }
-
   listActivePromoCodes() {
     this.read('listActivePromoCodes');
     return Promise.resolve(
@@ -259,35 +238,6 @@ export class FakeStripe implements StripeGateway {
         .filter((p) => p.active)
         .map((p) => ({ ...p })),
     );
-  }
-
-  createPromoCode(input: {
-    code: string;
-    couponId: string;
-    expiresAt: number;
-    workshop: string;
-  }) {
-    this.write('createPromoCode');
-    const coupon = this.state.coupons.get(input.couponId);
-    if (coupon === undefined)
-      throw new Error(`fake: no coupon ${input.couponId}`);
-    if (coupon.redeemBy !== null && input.expiresAt > coupon.redeemBy) {
-      throw new Error('fake: expires_at is after the coupon redeem_by');
-    }
-    const taken = [...this.state.promos.values()].some(
-      (p) => p.active && p.code.toLowerCase() === input.code.toLowerCase(),
-    );
-    if (taken) throw new Error(`fake: promotion code ${input.code} is active`);
-    const id = this.next('promo');
-    this.state.promos.set(id, {
-      id,
-      code: input.code,
-      active: true,
-      couponId: input.couponId,
-      expiresAt: input.expiresAt,
-      workshop: input.workshop,
-    });
-    return Promise.resolve({ id });
   }
 
   deactivatePromoCode(id: string) {

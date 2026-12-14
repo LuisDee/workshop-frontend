@@ -149,7 +149,7 @@ describe('when the answer cannot be known', () => {
     [
       'the link data is malformed',
       {
-        makeReader: () => Promise.resolve(readerOf(link({ limit: null }))),
+        makeReader: () => Promise.resolve(readerOf(link({ count: null }))),
       },
       'malformed',
     ],

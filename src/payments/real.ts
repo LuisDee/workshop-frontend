@@ -2,8 +2,9 @@ import { PINNED_ACCOUNTS, checkEnvironment, scrubKeys } from '../env/guard';
 import { parseEnvironment } from '../env/parse';
 import type { Workshop } from '../lib/content-schema';
 import { observe } from '../stripe/apply';
-import { buyUrl, readTargetFrom } from '../stripe/desired';
+import { readTargetFrom, tierOfLink } from '../stripe/desired';
 import type { ReadGateway } from '../stripe/gateway';
+import type { Tier } from '../stripe/model';
 import type { Payments } from './types';
 
 export interface RealDeps {
@@ -12,7 +13,11 @@ export interface RealDeps {
   readonly createGateway: (secretKey: string, apiHost?: string) => ReadGateway;
 }
 
-async function lookUp(deps: RealDeps, slug: string): Promise<string> {
+async function lookUp(
+  deps: RealDeps,
+  slug: string,
+  tier: Tier,
+): Promise<string> {
   const workshop = deps.workshops.find((candidate) => candidate.slug === slug);
   if (workshop === undefined) {
     throw new Error(`payments: no workshop "${slug}" in src/content/workshops`);
@@ -35,22 +40,22 @@ async function lookUp(deps: RealDeps, slug: string): Promise<string> {
   const want = readTargetFrom(workshop);
   const { links } = await observe(gateway, want);
   const link = links
-    .filter((candidate) => candidate.active)
+    .filter((candidate) => candidate.active && tierOfLink(candidate) === tier)
     .sort((a, b) => a.created - b.created)[0];
   if (link === undefined) {
     throw new Error(
-      `payments: no active payment link for ${slug} on ${account.id}; run npm run stripe:sync -- --apply`,
+      `payments: no active ${tier} payment link for ${slug} on ${account.id}; run npm run stripe:sync -- --apply`,
     );
   }
-  return buyUrl(link.url, want.earlyBird?.code);
+  return link.url;
 }
 
 export function createRealPayments(source: () => Promise<RealDeps>): Payments {
   return {
     describe: () => ({ mode: 'real' }),
-    checkoutUrl: async (slug) => {
+    checkoutUrl: async (slug, tier) => {
       const deps = await source();
-      return lookUp(deps, slug).catch((error: unknown) => {
+      return lookUp(deps, slug, tier).catch((error: unknown) => {
         throw new Error(
           scrubKeys(
             error instanceof Error ? error.message : String(error),

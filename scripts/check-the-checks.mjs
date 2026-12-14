@@ -143,32 +143,39 @@ async function scriptRow(fault) {
 }
 
 const REQUIRED_GATE_SCRIPTS = [
-  'check:credit',
-  'check:features',
-  'check:checks:core',
-  'check:checks:commands',
-  'check:checks:mutants:1',
-  'check:checks:mutants:2',
+  { command: 'matrix', script: 'check:credit' },
+  { command: 'matrix', script: 'check:features' },
+  { command: 'matrix', script: 'check:checks:core' },
+  { command: 'matrix', script: 'check:checks:commands' },
+  { command: 'nightly-matrix', script: 'check:checks:mutants:1' },
+  { command: 'nightly-matrix', script: 'check:checks:mutants:2' },
 ];
 
 /** @type {(text: string) => { include: { script: string }[] }} */
 const parseMatrix = JSON.parse;
 
-async function gateRows() {
-  const result = await exec('node', ['scripts/gates.mjs', 'matrix'], root);
-  /** @type {string[]} */
-  let scripts = [];
+/** @param {string} command */
+async function matrixScripts(command) {
+  const result = await exec('node', ['scripts/gates.mjs', command], root);
   try {
-    scripts = parseMatrix(result.stdout).include.map(({ script }) => script);
+    return parseMatrix(result.stdout).include.map(({ script }) => script);
   } catch {
-    scripts = [];
+    return [];
   }
-  return REQUIRED_GATE_SCRIPTS.map((script) => {
-    const ok = scripts.includes(script);
+}
+
+async function gateRows() {
+  const listed = {
+    matrix: await matrixScripts('matrix'),
+    'nightly-matrix': await matrixScripts('nightly-matrix'),
+  };
+  return REQUIRED_GATE_SCRIPTS.map(({ command, script }) => {
+    const ok =
+      listed[/** @type {keyof typeof listed} */ (command)].includes(script);
     return {
-      name: `gates: ${script} stays in the gate list`,
+      name: `gates: ${script} stays in the ${command === 'matrix' ? 'gate list' : 'nightly gate list'}`,
       ok,
-      text: `scripts/gates.mjs matrix  ${ok ? `lists ${script}` : `does not list ${script}`}`,
+      text: `scripts/gates.mjs ${command}  ${ok ? `lists ${script}` : `does not list ${script}`}`,
     };
   });
 }
