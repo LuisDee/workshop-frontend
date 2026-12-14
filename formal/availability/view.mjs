@@ -1,6 +1,6 @@
 /**
  * @typedef {{ e: number, s: number }} PerTier
- * @typedef {{ kind: string, fetchedAt: number, readAt: number, total: number, limit: number }} Read
+ * @typedef {{ kind: string, fetchedAt: number, readAt: number, open: number, shown: number }} Read
  * @typedef {{
  *   t: number,
  *   sold: PerTier,
@@ -13,7 +13,6 @@
  *   click: { done: boolean, B: number, V: number, fresh: boolean, charge: number },
  *   capFile: number,
  *   capStripe: number,
- *   capDep: number,
  * }} Vars
  */
 
@@ -34,7 +33,7 @@ const line = (v) => {
   const r = v.read;
   if (r.kind === 'none') return 'no answer fetched yet';
   if (r.kind === 'unknown') return 'last fetch failed';
-  return `answer from ${at(r.readAt)} says ${String(r.total)} of ${String(r.limit)} sold, fetched at ${at(r.fetchedAt)}`;
+  return `answer from ${at(r.readAt)} says ${String(r.shown)} places open (Stripe had ${String(r.open)}), fetched at ${at(r.fetchedAt)}`;
 };
 
 export const title = 'Availability line and price on the workshop page';
@@ -44,15 +43,15 @@ export const state = (v) => {
   if (v.click.done) {
     return `Visit over, the buyer was charged ${String(v.click.charge)} of a possible ${String(PRICE.s)} units`;
   }
-  const raised =
-    v.capStripe !== v.capDep
-      ? ` Stripe sells ${String(v.capStripe)} places, the deployed page counts ${String(v.capDep)}.`
+  const edited =
+    v.capFile !== v.capStripe
+      ? ` The workshop file says ${String(v.capFile)} places, the last sync used ${String(v.capStripe)}.`
       : '';
   const page =
     v.seen === NO_BUILD
       ? 'Visitor has not loaded the page.'
       : `Visitor read the page built at ${at(v.seen)}.`;
-  return `At ${at(v.t)}. ${link(v, 'e')}; ${link(v, 's')}. Page built at ${at(v.built)}. ${page} Client: ${line(v)}.${raised}`;
+  return `At ${at(v.t)}. ${link(v, 'e')}; ${link(v, 's')}. Page built at ${at(v.built)}. ${page} Client: ${line(v)}.${edited}`;
 };
 
 /** @param {Vars} v */

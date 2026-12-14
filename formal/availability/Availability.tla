@@ -12,7 +12,7 @@ CONSTANTS
     Horizon,          \* last tick; a tick is 15 s
     Deadline,         \* the first tick that is no longer early-bird
     Buyers,           \* the people who can pay through a link
-    EditCap,          \* "none" (real) | "raise" | "lower": F2, the owner edits capacity
+    EditCap,          \* "none" | "raise" | "lower": the owner edits capacity
     CheckDescription, \* FALSE (real) | TRUE: F1, the meta description is checked
     UnknownIsSoldOut, \* FALSE (real) | TRUE (V1)
     FullLinkIsSoldOut,\* FALSE (real) | TRUE (V2)
@@ -34,11 +34,10 @@ VARIABLES
     seen,       \* tick of the build whose texts the visitor read, or NoBuild
     click,      \* the visitor's click on the buy control, or NoClick
     capFile,    \* capacity in the workshop file
-    capStripe,  \* capacity the last sync used
-    capDep      \* capacity in the deployed build
+    capStripe   \* capacity the last sync used
 
 vars == <<t, sold, lim, act, synced, bs, cdn, read, built, seen, click,
-          capFile, capStripe, capDep>>
+          capFile, capStripe>>
 
 Tiers == {"e", "s"}
 FRESH == 2     \* FRESH_MS = 30 s
@@ -52,9 +51,11 @@ Price(tier) == IF tier = "e" THEN 1 ELSE 2
 
 Pool(s) == s["e"] + s["s"]
 
+\* open: the places Stripe sold through open links at readAt. shown: the
+\* places the endpoint reported.
 NoRead == [kind |-> "none", fetchedAt |-> 0, readAt |-> 0,
-           total |-> 0, truth |-> 0, limit |-> 0]
-NoCdn == [valid |-> FALSE, readAt |-> 0, total |-> 0, truth |-> 0, limit |-> 0]
+           open |-> 0, shown |-> 0]
+NoCdn == [valid |-> FALSE, readAt |-> 0, open |-> 0, shown |-> 0]
 NoClick == [done |-> FALSE, B |-> 0, V |-> 0, fresh |-> FALSE, charge |-> 0]
 
 \* priceAt in src/lib/price.ts
@@ -77,9 +78,9 @@ Line(rd, now) ==
     THEN [kind |-> "limited", n |-> 0]
     ELSE IF ~IgnoreReadAge /\ now - rd.readAt > FRESH
     THEN [kind |-> "limited", n |-> 0]
-    ELSE IF rd.total >= rd.limit
+    ELSE IF rd.shown = 0
     THEN [kind |-> "sold-out", n |-> 0]
-    ELSE [kind |-> "left", n |-> Max(0, rd.limit - rd.total)]
+    ELSE [kind |-> "left", n |-> rd.shown]
 
 TypeOK ==
     /\ t \in 0..Horizon
@@ -89,9 +90,8 @@ TypeOK ==
     /\ bs \in [Buyers -> {"none", "e", "s", "done"}]
     /\ read.kind \in {"none", "known", "unknown"}
 
-(* Stripe: the sync job. One atomic step: readPlaces sums count and ignores  *)
-(* active, and the order of the writes inside a run is checked by            *)
-(* formal/sync-planner.                                                      *)
+(* Stripe: the sync job. One atomic step: the order of the writes inside a  *)
+(* run is checked by formal/sync-planner.                                    *)
 SyncStep ==
     LET r == Max(0, capFile - Pool(sold))
         early == Quote(t) = "e"
@@ -120,7 +120,6 @@ Init ==
     /\ click = NoClick
     /\ capFile = Cap
     /\ capStripe = Cap
-    /\ capDep = Cap
 
 Live == ~click.done
 
@@ -129,19 +128,19 @@ Tick ==
     /\ t' = t + 1
     /\ synced' = FALSE
     /\ UNCHANGED <<sold, lim, act, bs, cdn, read, built, seen, click,
-                   capFile, capStripe, capDep>>
+                   capFile, capStripe>>
 
 Sync ==
     /\ Live /\ ~synced
     /\ SyncStep
     /\ synced' = TRUE
-    /\ UNCHANGED <<t, sold, bs, cdn, read, built, seen, click, capFile, capDep>>
+    /\ UNCHANGED <<t, sold, bs, cdn, read, built, seen, click, capFile>>
 
 OpenSession(b, x) ==
     /\ Live /\ bs[b] = "none" /\ act[x]
     /\ bs' = [bs EXCEPT ![b] = x]
     /\ UNCHANGED <<t, sold, lim, act, synced, cdn, read, built, seen, click,
-                   capFile, capStripe, capDep>>
+                   capFile, capStripe>>
 
 \* Stripe refuses a paid session on a link that closed first
 \* (docs/decisions/capacity.md, cases A and B).
@@ -154,26 +153,30 @@ Pay(b) ==
        ELSE UNCHANGED <<sold, act>>
     /\ bs' = [bs EXCEPT ![b] = "done"]
     /\ UNCHANGED <<t, lim, synced, cdn, read, built, seen, click,
-                   capFile, capStripe, capDep>>
+                   capFile, capStripe>>
 
 CacheFresh == cdn.valid /\ t - cdn.readAt < CACHE
 
 AnyLinkFull == \E x \in Tiers : sold[x] >= lim[x]
 
-\* readPlaces in src/availability/read.ts, for a read that worked
+OpenOn(x) == IF act[x] THEN Max(0, lim[x] - sold[x]) ELSE 0
+
+OpenActive == OpenOn("e") + OpenOn("s")
+
+\* readPlaces in src/availability/read.ts, for a read that worked: the
+\* places the active links still have. The build's capacity is not an input.
+\* A read with no active place is the "known" answer with left 0 or the
+\* "closed" answer; both give the line Sold out.
 FreshEntry ==
-    [valid |-> TRUE, readAt |-> t,
-     total |-> IF FullLinkIsSoldOut /\ AnyLinkFull THEN Max(capDep, Pool(sold))
-               ELSE Pool(sold),
-     truth |-> Pool(sold), limit |-> capDep]
+    [valid |-> TRUE, readAt |-> t, open |-> OpenActive,
+     shown |-> IF FullLinkIsSoldOut /\ AnyLinkFull THEN 0 ELSE OpenActive]
 
 Receive(entry) ==
     read' = [kind |-> "known", fetchedAt |-> t, readAt |-> entry.readAt,
-             total |-> entry.total, truth |-> entry.truth,
-             limit |-> entry.limit]
+             open |-> entry.open, shown |-> entry.shown]
 
 Unchanged == UNCHANGED <<t, sold, lim, act, synced, bs, built, seen, click,
-                         capFile, capStripe, capDep>>
+                         capFile, capStripe>>
 
 \* handler.ts: a known answer is cached for CACHE_SECONDS
 FetchCached ==
@@ -199,7 +202,8 @@ FetchFails ==
 FetchMalformed ==
     /\ Live /\ ~CacheFresh
     /\ IF MalformedAsZero
-       THEN LET e == [FreshEntry EXCEPT !.total = 0]
+       THEN \E x \in Tiers :
+            LET e == [FreshEntry EXCEPT !.shown = OpenActive + (IF act[x] THEN sold[x] ELSE 0)]
             IN /\ cdn' = e /\ Receive(e)
        ELSE /\ read' = [NoRead EXCEPT !.kind = "unknown", !.fetchedAt = t]
             /\ UNCHANGED cdn
@@ -210,12 +214,11 @@ EditCapacity ==
     /\ Live /\ EditCap /= "none" /\ capFile = Cap
     /\ capFile' = IF EditCap = "raise" THEN Cap + 1 ELSE Cap - 1
     /\ UNCHANGED <<t, sold, lim, act, synced, bs, cdn, read, built, seen,
-                   click, capStripe, capDep>>
+                   click, capStripe>>
 
 Build ==
     /\ Live /\ built = 0 /\ t > 0 /\ capStripe = capFile
     /\ built' = t
-    /\ capDep' = capFile
     /\ UNCHANGED <<t, sold, lim, act, synced, bs, cdn, read, seen, click,
                    capFile, capStripe>>
 
@@ -223,7 +226,7 @@ Load ==
     /\ Live /\ seen = NoBuild
     /\ seen' = built
     /\ UNCHANGED <<t, sold, lim, act, synced, bs, cdn, read, built, click,
-                   capFile, capStripe, capDep>>
+                   capFile, capStripe>>
 
 \* The buy control is a plain link to the tier priceAt chose at build time.
 \* A link that is closed charges nothing. The visit ends here, so the other
@@ -244,7 +247,6 @@ ClickOn(buildTick, fresh) ==
     /\ seen' = NoBuild
     /\ capFile' = Cap
     /\ capStripe' = Cap
-    /\ capDep' = Cap
 
 \* the visitor presses the link on the page they loaded
 ClickLoaded ==
@@ -283,19 +285,20 @@ Perms == Permutations(Buyers)
 
 ShownLine == Line(read, t)
 
-(* S1: the line says Sold out only when Stripe's pool is used up. Count only *)
-(* rises, so a true sold out stays true. A failed read is never sold out.    *)
+(* S1: the line says Sold out only when no active link had a place left when *)
+(* Stripe was read. A failed read is never sold out. The read is at most 30 s *)
+(* old, so a capacity raised in Stripe shows within that time.               *)
 S1_SoldOutIsTrue ==
-    ShownLine.kind = "sold-out" => Pool(sold) >= capStripe
+    ShownLine.kind = "sold-out" => read.kind = "known" /\ read.open = 0
 
 (* S2: the line gives a number only for a known, fresh read, and the number  *)
-(* is the capacity minus the count Stripe held when it was read.             *)
+(* is the places the active links had left when Stripe was read.             *)
 S2_CountIsKnown ==
     ShownLine.kind = "left" =>
         /\ read.kind = "known"
         /\ t - read.fetchedAt <= FRESH
         /\ t - read.readAt <= FRESH
-        /\ ShownLine.n = capStripe - read.truth
+        /\ ShownLine.n = read.open
 
 \* what each text says a visitor pays at most, at tick V
 JsonLdClaim(k) ==
