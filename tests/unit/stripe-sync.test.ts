@@ -506,6 +506,26 @@ describe('a link whose payment methods differ from the file', () => {
   );
 });
 
+describe('a link whose waiver setting differs from the file', () => {
+  it('is replaced by one with the waiver, counting its sales against the pool, and then plans nothing', async () => {
+    const fake = await synced();
+    const old = activeLinkOf(fake, 'early');
+    fake.sell(old.id, 3);
+    old.termsRequired = false;
+    await sync(fake);
+    expect(fake.state.links.get(old.id)?.active).toBe(false);
+    expect(activeLinkOf(fake, 'early')).toMatchObject({
+      termsRequired: true,
+      paymentMethodTypes: ['card', 'cashapp'],
+      count: 0,
+      limit: 46,
+    });
+    expect(committedPlaces(fake)).toBeLessThanOrEqual(CAPACITY);
+    expect(await planFor(fake, desired)).toEqual([]);
+    expect(await writesDuring(fake, () => sync(fake))).toBe(0);
+  });
+});
+
 describe('a price change in the file', () => {
   it('makes new prices that hold the keys and keeps one active price and link per tier', async () => {
     const fake = await synced();

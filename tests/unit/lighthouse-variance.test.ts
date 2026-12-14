@@ -3,6 +3,7 @@ import {
   bootstrapExceedRate,
   median,
   percentile,
+  toRun,
 } from '../../scripts/lighthouse-variance.mjs';
 
 test('median of an odd count is the middle value, of an even count the mean of the middle two', () => {
@@ -26,4 +27,28 @@ test('one slow run in ten sometimes drags a median of five over the budget', () 
   const rate = bootstrapExceedRate(runs, 50, 5, 10_000);
   expect(rate).toBeGreaterThan(0.005);
   expect(rate).toBeLessThan(0.02);
+});
+
+test('a report is read into the transferred bytes of script, media and image, and zero for a type the page lacks', () => {
+  const run = toRun({
+    audits: {
+      'largest-contentful-paint': { numericValue: 600 },
+      'resource-summary': {
+        details: {
+          items: [
+            { resourceType: 'script', size: 900, transferSize: 300 },
+            { resourceType: 'media', size: 5000, transferSize: 4000 },
+          ],
+        },
+      },
+    },
+  });
+  expect(run).toEqual({
+    lcp: 600,
+    cls: 0,
+    tbt: 0,
+    scriptBytes: 300,
+    mediaBytes: 4000,
+    imageBytes: 0,
+  });
 });

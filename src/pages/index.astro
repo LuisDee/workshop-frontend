@@ -38,6 +38,7 @@ const buyHref =
     ? await payments.checkoutUrl(workshop.slug, priceAt(workshop, seo.now).tier)
     : '#motion-sample';
 const availabilityUrl = payments.availabilityUrl(workshop.slug);
+const { hosts } = siteEntry.data.contact;
 ---
 
 <Layout
@@ -84,7 +85,7 @@ const availabilityUrl = payments.availabilityUrl(workshop.slug);
       border: 2px solid #111;
     }
   </style>
-  <WorkshopBlock view={view}>
+  <WorkshopBlock view={view} live>
     <Fragment slot="buy">
       <p>
         <a data-testid="buy-link" href={buyHref}>
@@ -97,6 +98,23 @@ const availabilityUrl = payments.availabilityUrl(workshop.slug);
         data-availability-url={availabilityUrl}
       >
         Limited places
+      </p>
+      <p data-testid="sold-out-follow" hidden>
+        Follow{' '}
+        {hosts.map((host, index) => (
+          <Fragment>
+            {index > 0 && (index === hosts.length - 1 ? ' and ' : ', ')}
+            <a
+              href={host.instagram}
+              aria-label={host.label}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {host.name}
+            </a>
+          </Fragment>
+        ))}{' '}
+        on Instagram for the next workshop.
       </p>
     </Fragment>
   </WorkshopBlock>

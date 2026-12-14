@@ -199,6 +199,52 @@ describe('the places left from the two Payment Links', () => {
   });
 });
 
+describe('a link of ours that nobody can buy from', () => {
+  it.each([
+    ['one link closed by hand with places left', [link({ active: false })]],
+    [
+      'several links closed by hand',
+      [link({ id: 'a', active: false }), link({ id: 'b', active: false })],
+    ],
+    [
+      'a closed link of ours beside a link of another workshop',
+      [
+        link({ active: false }),
+        link({ id: 'o', metadata: { [WORKSHOP_METADATA_KEY]: 'other' } }),
+      ],
+    ],
+  ])('reads as closed for %s', async (_name, links) => {
+    const { lines, options } = harness();
+    expect(await readPlaces(readerOf(...links), WORKSHOP, options)).toEqual({
+      kind: 'closed',
+      readAt: READ_AT_ISO,
+    });
+    expect(lines).toEqual([{ event: 'availability', outcome: 'known' }]);
+  });
+
+  it('still reads the count of a link that Stripe closed at its limit', async () => {
+    const { options } = harness();
+    expect(
+      await readPlaces(
+        readerOf(link({ active: false, count: 50 })),
+        WORKSHOP,
+        options,
+      ),
+    ).toMatchObject({ kind: 'known', soldOut: true });
+  });
+
+  it('prefers the open link over a closed one', async () => {
+    const { options } = harness();
+    expect(
+      await readPlaces(
+        readerOf(link({ id: 'old', active: false }), link({ id: 'new' })),
+        WORKSHOP,
+        options,
+      ),
+    ).toMatchObject({ kind: 'known', soldOut: false });
+  });
+});
+
 describe.each([
   ['no link', [], 'link-missing'],
   [

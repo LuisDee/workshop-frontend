@@ -7,11 +7,11 @@ import {
   readFileSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parse } from 'yaml';
-import { expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { GATES, GATES_DIR, hasWork } from '../../scripts/gates.mjs';
 import { loadRegistry } from '../../scripts/lib/registry.mjs';
 
@@ -48,7 +48,7 @@ function drift(workflow: string, gateScripts: readonly string[]) {
   };
 }
 
-const MATRIX_COMMAND = 'node scripts/gates.mjs matrix';
+const MATRIX_COMMAND = 'node scripts/gates.mjs sized-matrix';
 
 function buildsMatrixFromManifest(workflow: string) {
   const { jobs } = parse(workflow) as {
@@ -89,10 +89,27 @@ test('CI takes its matrix from the manifest', () => {
 
 test('CI builds the matrix by running the manifest', () => {
   expect(buildsMatrixFromManifest(ci)).toBe(true);
-  const printed = execFileSync('node', ['scripts/gates.mjs', 'matrix'], {
-    encoding: 'utf8',
-  });
+  const printed = execFileSync(
+    process.execPath,
+    ['scripts/gates.mjs', 'matrix'],
+    { encoding: 'utf8', env: gatesEnv() },
+  );
   expect(JSON.parse(printed)).toEqual({ include: GATES });
+});
+
+test('the gates job builds the site before it sizes the flake gate', () => {
+  const { jobs } = parse(ci) as {
+    jobs: Record<
+      string,
+      { steps?: { id?: string; run?: string; if?: string }[] }
+    >;
+  };
+  const steps = jobs.gates?.steps ?? [];
+  const build = steps.findIndex((step) => step.run === 'npm run build');
+  const size = steps.findIndex((step) => step.id === 'matrix');
+  expect(build).toBeGreaterThan(-1);
+  expect(build).toBeLessThan(size);
+  expect(steps[build]?.if).toBe("steps.flake.outputs.has_work == 'true'");
 });
 
 test('every gate script exists in package.json', () => {
@@ -141,6 +158,14 @@ jobs:
   expect(buildsMatrixFromManifest(staticMatrix)).toBe(false);
 });
 
+beforeEach(() => {
+  vi.stubEnv('GATES_FULL', '0');
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 const GATE_WITH_CHANGES = { name: 'g', script: 'g', reads: ['src/lib/**'] };
 
 test('a gate with no reads list always has work', () => {
@@ -172,6 +197,7 @@ test('the manifest lists every plan gate', () => {
 });
 
 const root = path.resolve('.');
+const nodeBin = path.dirname(process.execPath);
 
 function git(cwd: string, ...args: string[]) {
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
@@ -180,17 +206,15 @@ function git(cwd: string, ...args: string[]) {
   });
 }
 
+function gatesEnv(env: Record<string, string> = {}) {
+  return { PATH: `${nodeBin}:/usr/bin:/bin`, HOME: homedir(), ...env };
+}
+
 function hasWorkIn(cwd: string, name: string) {
   return execFileSync(
-    'env',
-    [
-      'GATES_BASE=origin/main',
-      'node',
-      path.join(root, 'scripts', 'gates.mjs'),
-      'has-work',
-      name,
-    ],
-    { cwd, encoding: 'utf8' },
+    process.execPath,
+    [path.join(root, 'scripts', 'gates.mjs'), 'has-work', name],
+    { cwd, encoding: 'utf8', env: gatesEnv({ GATES_BASE: 'origin/main' }) },
   ).trim();
 }
 
@@ -233,8 +257,9 @@ test('has-work runs the gate when there is no origin/main to compare with', () =
 
 test('has-work rejects a name that is not in the manifest', () => {
   expect(() =>
-    execFileSync('node', ['scripts/gates.mjs', 'has-work', 'nope'], {
+    execFileSync(process.execPath, ['scripts/gates.mjs', 'has-work', 'nope'], {
       stdio: 'pipe',
+      env: gatesEnv(),
     }),
   ).toThrow();
 });
@@ -287,6 +312,17 @@ test('diff-based gates compare a pull request with its base and a push with the 
   const base = jobs.gate?.env?.GATES_BASE ?? '';
   expect(base).toContain('github.base_ref');
   expect(base).toContain('github.event.before');
+});
+
+test('a pull request runs the gate with the environment a push to main sets', () => {
+  const { jobs } = parse(ci) as {
+    jobs: Record<
+      string,
+      { steps?: { name?: string; env?: Record<string, string> }[] }
+    >;
+  };
+  const step = jobs.gate?.steps?.find((s) => s.name === 'Run the gate');
+  expect(step?.env?.GATES_FULL).toBe('1');
 });
 
 test('no CI job or step may continue on error, or a red gate reads green', () => {
@@ -343,11 +379,10 @@ test('the manifest keeps every gate the pull request flow relies on', () => {
 });
 
 function matrixWith(gatesDir: string) {
-  return spawnSync(
-    'env',
-    [`GATES_DIR=${gatesDir}`, 'node', 'scripts/gates.mjs', 'matrix'],
-    { encoding: 'utf8' },
-  );
+  return spawnSync(process.execPath, ['scripts/gates.mjs', 'matrix'], {
+    encoding: 'utf8',
+    env: gatesEnv({ GATES_DIR: gatesDir }),
+  });
 }
 
 function gatesCopy() {
@@ -384,4 +419,40 @@ test('the matrix fails when a gate file has an unknown key', () => {
   const odd = matrixWith(copy);
   expect(odd.status).not.toBe(0);
   expect(odd.stderr).toContain('15-odd.mjs');
+});
+
+test('the gate job stops at 25 minutes and names its shard', () => {
+  const { jobs } = parse(ci) as {
+    jobs: Record<string, { name?: string; 'timeout-minutes'?: number }>;
+  };
+  expect(jobs.gate?.['timeout-minutes']).toBe(25);
+  expect(jobs.gate?.name).toContain('matrix.shard');
+});
+
+test('the gate step hands the matrix shard to the gate', () => {
+  const { jobs } = parse(ci) as {
+    jobs: Record<
+      string,
+      { steps?: { name?: string; env?: Record<string, string> }[] }
+    >;
+  };
+  const step = jobs.gate?.steps?.find((s) => s.name === 'Run the gate');
+  expect(step?.env?.GATE_SHARD).toBe('${{ matrix.shard }}');
+});
+
+test('the browser install drops the microsoft apt sources first', () => {
+  const { jobs } = parse(ci) as {
+    jobs: Record<string, { steps?: { name?: string; run?: string }[] }>;
+  };
+  const names = (jobs.gate?.steps ?? []).map((step) => step.name ?? '');
+  const drop = names.indexOf('Drop the Microsoft apt sources');
+  expect(drop).toBeGreaterThan(-1);
+  for (const install of [
+    'Install Playwright browsers',
+    'Install Chromium',
+    'Install ffmpeg',
+  ]) {
+    expect(names.indexOf(install)).toBeGreaterThan(drop);
+  }
+  expect(jobs.gate?.steps?.[drop]?.run).toContain('microsoft-prod.list');
 });

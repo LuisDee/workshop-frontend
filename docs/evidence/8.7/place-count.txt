@@ -1,0 +1,23 @@
+Task 8.7 rehearsal 3: does a refund free a place. Run 2026-12-13, sandbox account acct_1UlmcvDGJ9tJxXeB.
+
+Question. The link counts completed Checkout sessions. Does that count fall when a payment is refunded?
+
+Observed before any refund (link plink_1Um2VrDGJ9tJxXeBMfvGvPqI, read through gateway.listLinks and readPlaces):
+{"kind":"known","limit":50,"count":3,"left":47,"soldOut":false,"readAt":"2026-12-13T19:18:43.041Z"}
+Three sessions have status=complete, payment_status=paid (created 18:31:37Z, 18:34:25Z, 18:38:08Z). count equals 3.
+
+Not observed: count after a refund. A refund needs a permission the restricted key does not have (see refund.txt), and the key was not widened.
+
+What the docs say (read 2026-12-13):
+- docs.stripe.com/payment-links/customize: a link is "paid for" when a Checkout Session is complete, that is when checkout.session.completed fires.
+- docs.stripe.com/refunds: a refund acts on the charge. Nothing on the page says it changes the Checkout session or a Payment Link.
+- No Stripe page says a refund lowers restrictions.completed_sessions.count.
+
+Verdict: INFERRED, NOT OBSERVED. A refund does not free a place. The count follows completed sessions, and a refunded session stays complete.
+This confirms the assumption in docs/decisions/capacity.md ("Assume it does not") by docs only. It is not proof.
+
+Owner reads once to settle it, in the sandbox only: refund one of the three payments in the sandbox Dashboard, wait one minute,
+then open /api/availability/beginner-heels-workshop (or run npm run stripe:verify) and read count. count 3 means a refund does not free a place. count 2 means it does.
+
+What frees a place if count stays 3: raise capacity in src/content/workshops/beginner-heels-workshop.json by 1.
+src/stripe/plan.ts sets the link limit to capacity minus carried sales, so the sync raises the limit by 1 on the same link and the count stays.

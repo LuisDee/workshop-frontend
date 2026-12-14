@@ -117,6 +117,42 @@ describe('what the page may promise (docs/decisions/capacity.md)', () => {
   });
 });
 
+describe('a link closed by hand', () => {
+  const closed = (fetchedAt = NOW, readAtMs = fetchedAt) => ({
+    places: {
+      kind: 'closed' as const,
+      readAt: new Date(readAtMs).toISOString(),
+    },
+    fetchedAt,
+  });
+
+  it('reads as sold out when fresh', () => {
+    expect(availabilityLine(closed(), NOW)).toEqual({ kind: 'sold-out' });
+  });
+
+  it('follows the same freshness and skew rules as a known read', () => {
+    expect(availabilityLine(closed(NOW - 30_000), NOW).kind).toBe('sold-out');
+    expect(availabilityLine(closed(NOW - 30_001), NOW)).toEqual({
+      kind: 'limited',
+    });
+    expect(availabilityLine(closed(NOW + 1), NOW)).toEqual({ kind: 'limited' });
+    expect(availabilityLine(closed(NOW, NOW - 30_001), NOW)).toEqual({
+      kind: 'limited',
+    });
+    expect(availabilityLine(closed(NOW, NOW + 5_000), NOW).kind).toBe(
+      'sold-out',
+    );
+    expect(availabilityLine(closed(NOW, NOW + 5_001), NOW)).toEqual({
+      kind: 'limited',
+    });
+  });
+
+  it('goes stale when the server read does, not only the fetch', () => {
+    expect(staleAt(closed(NOW, NOW - 10_000))).toBe(NOW + 20_000);
+    expect(staleAt(closed())).toBe(NOW + 30_000);
+  });
+});
+
 describe('the words the visitor reads', () => {
   it('each line has its text', () => {
     expect(availabilityText({ kind: 'limited' })).toBe('Limited places');

@@ -10,6 +10,10 @@ export const CANCEL_PATH = '/cancelled/';
 export const EARLY_ENDED_MESSAGE =
   'This early-bird link is closed. See the workshop page for the current price and places.';
 
+export function inactiveMessage(workshop: Pick<Workshop, 'title'>): string {
+  return `Sorry, ${workshop.title} is sold out.`;
+}
+
 export function tierLookupKey(workshopKey: string, tier: Tier): string {
   return tier === 'early' ? `${workshopKey}-early` : workshopKey;
 }
@@ -54,9 +58,7 @@ export function desiredFrom(
   if (quote.tier === 'early') {
     tiers.push(spec('early', quote.amount, EARLY_ENDED_MESSAGE));
   }
-  tiers.push(
-    spec('standard', workshop.price, `Sorry, ${workshop.title} is sold out.`),
-  );
+  tiers.push(spec('standard', workshop.price, inactiveMessage(workshop)));
   return {
     product: { id: `workshop-${workshop.slug}`, name: workshop.title },
     workshop: key,

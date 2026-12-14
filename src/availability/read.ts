@@ -49,14 +49,18 @@ function placesOf(
   if (ours.length === 0) throw new Unknown('link-missing');
   let sold = 0;
   let left = 0;
+  let handClosed = false;
   for (const link of ours) {
     if (!isCount(link.count) || !isCount(link.limit)) {
       throw new Unknown('malformed');
     }
     sold += link.count;
-    if (link.active) left += Math.max(0, link.limit - link.count);
+    const open = Math.max(0, link.limit - link.count);
+    if (link.active) left += open;
+    else if (open > 0) handClosed = true;
   }
   if (!Number.isSafeInteger(sold + left)) throw new Unknown('malformed');
+  if (left === 0 && handClosed) return { kind: 'closed', readAt };
   return {
     kind: 'known',
     limit: sold + left,

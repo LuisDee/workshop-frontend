@@ -83,7 +83,7 @@ def evidence(found, playbook, waive=(), has_verify=True, tasklist=True):
                 if re.match(r"\s*cat\s", part) and "|" not in part:
                     full |= set(re.findall(r"/playbooks/([\w-]+)\.md", part))
         if name in AGENT_TOOLS:
-            kind = inp.get("subagent_type")
+            kind = {"gleipnir-agent": "ldbstack-agent"}.get(inp.get("subagent_type"), inp.get("subagent_type"))
             agents.append(kind or "untyped")
             if kind == "comment-sicko":
                 last_sicko = i
@@ -157,7 +157,7 @@ def has_verify(folder):
 
 def agent_fault(inp):
     if not inp.get("subagent_type"):
-        return "an Agent call must name subagent_type: gleipnir-agent for code or helper work, prior-art-scout, comment-sicko"
+        return "an Agent call must name subagent_type: ldbstack-agent for code or helper work, prior-art-scout, comment-sicko"
     if not WORKER.match((inp.get("prompt") or "").lstrip()):
         return "the first line of an agent's kickoff must be: Read ~/.claude/skills/start-task/worker.md before anything else."
     if any(m in str(inp.get("model") or "").lower() for m in COSTLY):

@@ -1,0 +1,12 @@
+Task 8.7 rehearsal 2: refund. NOT RUN. Run 2026-12-13, sandbox account acct_1UlmcvDGJ9tJxXeB.
+
+The restricted key has no refund permission and was not widened.
+GET /v1/refunds  -> 403 more_permissions_required, "Enabling Charges and Refunds Read (charge_read) permission ..."
+GET /v1/charges  -> 403 more_permissions_required, same permission
+A refund is a write (POST /v1/refunds). The key was not asked to make one, so no sandbox payment was refunded.
+
+What was read instead:
+- Three paid sandbox payments exist on plink_1Um2VrDGJ9tJxXeBMfvGvPqI (see who-paid.txt), each 6500 usd, status succeeded.
+  They are the payments the owner refunds once in the sandbox Dashboard (step "Owner does once" in the handover doc).
+- Sandbox payments send no automatic emails (docs/decisions/stripe.md section 6), so what the buyer sees by email cannot be rehearsed here.
+Sources for what the buyer sees and the fee wording are in the Sources list of docs/handover/after-a-sale.md.

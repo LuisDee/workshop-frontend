@@ -6,12 +6,12 @@ import {
   readdirSync,
   rmSync,
   statSync,
-  symlinkSync,
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, test } from 'vitest';
 import { fakeKey } from './fake-keys';
+import { linkNodeModules } from './support/build-copy';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const nodeBin = path.dirname(process.execPath);
@@ -41,7 +41,7 @@ function buildInCopy(variables: Record<string, string>) {
     recursive: true,
     filter: (source) => !SKIPPED.has(path.basename(source)),
   });
-  symlinkSync(path.join(root, 'node_modules'), path.join(dir, 'node_modules'));
+  linkNodeModules(dir);
   const outDir = path.join(dir, 'out');
   const result = spawnSync('npm', ['run', 'build', '--', '--outDir', outDir], {
     cwd: dir,
