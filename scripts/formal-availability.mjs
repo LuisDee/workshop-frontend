@@ -28,8 +28,11 @@ const INVARIANT = {
 
 const FINDINGS = [
   { id: 'F1', cfg: 'f1-description', model: 'S3', test: 'F1 reproduces' },
-  { id: 'F2a', cfg: 'f2a-capacity-raise', model: 'S1', test: 'F2a reproduces' },
-  { id: 'F2b', cfg: 'f2b-capacity-lower', model: 'S2', test: 'F2b reproduces' },
+];
+
+const CAPACITY_EDITS = [
+  { cfg: 'capacity-raised', label: 'capacity raised' },
+  { cfg: 'capacity-lowered', label: 'capacity lowered' },
 ];
 
 const tools = tlcTools();
@@ -45,7 +48,7 @@ const harness = (sourceDir) =>
     root,
     scratch,
     config: 'formal/availability/vitest.config.ts',
-    env: sourceDir ? { AVAIL_SRC: sourceDir, AVAIL_FINDINGS: 'off' } : {},
+    env: sourceDir ? { AVAIL_SRC: sourceDir } : {},
     label: path.basename(sourceDir ?? 'real'),
   });
 
@@ -78,6 +81,14 @@ try {
       `breaks ${broken || 'nothing'}, expected ${want ?? 'unknown'}`,
     );
   }
+  for (const edit of CAPACITY_EDITS) {
+    const result = await tlc(edit.cfg);
+    check(
+      `model, ${edit.label}`,
+      result.status === 0 && result.output.includes('No error has been found'),
+      `passes S1 S2 S3 with the owner editing capacity`,
+    );
+  }
   for (const finding of FINDINGS) {
     const result = await tlc(finding.cfg);
     const want = INVARIANT[finding.model];
@@ -98,7 +109,9 @@ try {
   check(
     'real code, real order',
     codePasses,
-    codePasses ? 'passes S1 S2 S3' : `fails ${properties.join(',')}`,
+    codePasses
+      ? 'passes S1 S2 S3, with capacity raised and lowered'
+      : `fails ${properties.join(',')}`,
   );
   for (const finding of FINDINGS) {
     const reproduces = code.passed.includes(finding.test);

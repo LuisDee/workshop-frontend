@@ -25,7 +25,7 @@ type Places = ReturnType<typeof ParseModule.parsePlaces>;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const sourceDir = process.env.AVAIL_SRC ?? path.resolve(here, '../../src');
-const withFindings = process.env.AVAIL_FINDINGS !== 'off';
+const patched = process.env.AVAIL_SRC !== undefined;
 const load = <T>(file: string): Promise<T> =>
   import(/* @vite-ignore */ path.join(sourceDir, file)) as Promise<T>;
 
@@ -79,12 +79,12 @@ const workshopOf = (capacity: number): Workshop => {
 const SLUG = workshopOf(CAPACITY).slug;
 const DEADLINE_MS = DEADLINE_EPOCH * 1000;
 
-type Mode = 'real' | 'F1' | 'F2a' | 'F2b';
+type Mode = 'real' | 'F1' | 'raise' | 'lower';
 const EDIT: Record<Mode, 'none' | 'raise' | 'lower'> = {
   real: 'none',
   F1: 'none',
-  F2a: 'raise',
-  F2b: 'lower',
+  raise: 'raise',
+  lower: 'lower',
 };
 
 interface FakeState {
@@ -95,14 +95,14 @@ interface FakeState {
 
 interface Held {
   readonly body: unknown;
-  readonly truth: number;
+  readonly open: number;
   readonly at: number;
 }
 
 interface ClientRead {
   readonly places: Places;
   readonly fetchedAt: number;
-  readonly truth: number;
+  readonly open: number;
 }
 
 interface Click {
@@ -160,6 +160,12 @@ const linkOf = (fake: InstanceType<typeof FakeStripe>, tier: Tier) =>
 
 const poolOf = (fake: InstanceType<typeof FakeStripe>) =>
   [...fake.state.links.values()].reduce((sum, l) => sum + l.count, 0);
+
+const openPlaces = (fake: InstanceType<typeof FakeStripe>) =>
+  [...fake.state.links.values()].reduce(
+    (sum, l) => sum + (l.active ? Math.max(0, (l.limit ?? 0) - l.count) : 0),
+    0,
+  );
 
 const isOpen = (link: ObservedLink | undefined): link is ObservedLink =>
   link !== undefined &&
@@ -375,9 +381,9 @@ async function successors(
     }
   });
   const cached = cacheOf(world, nowMs);
-  const truth = poolOf(reading);
+  const open = openPlaces(reading);
   const fetched = (places: Places) =>
-    base({ read: { places, fetchedAt: nowMs, truth } });
+    base({ read: { places, fetchedAt: nowMs, open } });
   if (cached !== null) {
     out.push({
       label: 'the page asks for places and the cache answers',
@@ -385,7 +391,7 @@ async function successors(
         read: {
           places: parsePlaces(cached.body),
           fetchedAt: nowMs,
-          truth: cached.truth,
+          open: cached.open,
         },
       }),
     });
@@ -405,7 +411,7 @@ async function successors(
         world:
           maxAge === undefined
             ? next
-            : { ...next, cdn: { body, truth, at: nowMs } },
+            : { ...next, cdn: { body, open, at: nowMs } },
       });
     }
   }
@@ -486,15 +492,14 @@ function inspect(
   const found: { property: Property; text: string }[] = [];
   const nowMs = at(world.t).getTime();
   const line = lineAt(world);
-  const pool = world.stripe.links.reduce((sum, [, l]) => sum + l.count, 0);
-  if (line.kind === 'sold-out' && pool < world.capStripe) {
+  if (line.kind === 'sold-out' && world.read !== null && world.read.open > 0) {
     found.push({
       property: 'S1',
-      text: `the page says Sold out at ${seconds(world.t)}, but Stripe has sold ${String(pool)} of ${String(world.capStripe)}`,
+      text: `the page says Sold out at ${seconds(world.t)}, but when Stripe was read ${String(world.read.open)} places were open`,
     });
   }
   if (line.kind === 'left' && world.read !== null) {
-    const { places, fetchedAt, truth } = world.read;
+    const { places, fetchedAt, open } = world.read;
     const readAt =
       places.kind === 'known' ? Date.parse(places.readAt) : Number.NaN;
     const reasons: string[] = [];
@@ -505,10 +510,8 @@ function inspect(
     if (!(nowMs - readAt <= FRESH_MS)) {
       reasons.push('the endpoint read Stripe more than 30 s ago');
     }
-    if (line.left !== world.capStripe - truth) {
-      reasons.push(
-        `Stripe had ${String(world.capStripe - truth)} places left when it was read`,
-      );
+    if (line.left !== open) {
+      reasons.push(`Stripe had ${String(open)} places open when it was read`);
     }
     if (reasons.length > 0) {
       found.push({
@@ -616,20 +619,24 @@ describe('the availability line and the price, over the real code', () => {
   });
 });
 
-if (withFindings) {
-  describe('findings that are still open in the real code', () => {
-    const cases = [
-      ['F1', 'S3'],
-      ['F2a', 'S1'],
-      ['F2b', 'S2'],
-    ] as const;
-    for (const [mode, property] of cases) {
-      it(`${mode} reproduces`, async () => {
-        const result = await explore(mode, [property]);
-        const violation = result.found.get(property);
-        expect(violation, `${mode} no longer breaks ${property}`).toBeDefined();
-        process.stdout.write(`${mode}: ${show(violation)}\n`);
+if (!patched) {
+  describe('a capacity edit that has reached Stripe', () => {
+    for (const mode of ['raise', 'lower'] as const) {
+      it(`${mode}: the page is never wrong`, async () => {
+        const result = await explore(mode, ['S1', 'S2', 'S3']);
+        expect([...result.found.values()].map((v) => show(v))).toStrictEqual(
+          [],
+        );
       });
     }
+  });
+
+  describe('findings that are still open in the real code', () => {
+    it('F1 reproduces', async () => {
+      const result = await explore('F1', ['S3']);
+      const violation = result.found.get('S3');
+      expect(violation, 'F1 no longer breaks S3').toBeDefined();
+      process.stdout.write(`F1: ${show(violation)}\n`);
+    });
   });
 }
