@@ -52,6 +52,33 @@ export function shardOfFiles(files, shard) {
 }
 
 /**
+ * @param {string[]} names
+ * @returns {string[]}
+ */
+function testFilesAmong(names) {
+  return names
+    .filter(
+      (name) =>
+        TEST_FILE.test(name) &&
+        !name.startsWith('tests/contract/') &&
+        existsSync(name),
+    )
+    .sort();
+}
+
+/** @returns {string[]} */
+export function allTestFiles() {
+  const result = spawnSync('git', ['ls-files'], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (result.status !== 0) {
+    throw new Error(`git ls-files failed\n${result.stderr}`);
+  }
+  return testFilesAmong(result.stdout.split('\n'));
+}
+
+/**
  * @param {string} base
  * @returns {string[]}
  */
@@ -72,14 +99,7 @@ export function changedTestFiles(base) {
     ...git(['diff', '--name-only', 'HEAD']),
     ...git(['ls-files', '--others', '--exclude-standard']),
   ]);
-  return [...names]
-    .filter(
-      (name) =>
-        TEST_FILE.test(name) &&
-        !name.startsWith('tests/contract/') &&
-        existsSync(name),
-    )
-    .sort();
+  return testFilesAmong([...names]);
 }
 
 /**

@@ -15,6 +15,13 @@ function git(args) {
   return result.stdout;
 }
 
+if (process.env.GATES_NIGHTLY === '1') {
+  const full = spawnSync('node', ['scripts/mutation-gate.mjs'], {
+    stdio: 'inherit',
+  });
+  process.exit(full.status ?? 1);
+}
+
 git(['rev-parse', '--verify', '--quiet', base]);
 
 // git diff skips untracked files: `git add -N` a new file to count it.

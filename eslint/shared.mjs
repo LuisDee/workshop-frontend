@@ -175,6 +175,7 @@ export const appVariableFiles = [
   'scripts/lib/fanout.mjs',
   'scripts/lib/scratch-copy.mjs',
   'scripts/media.mjs',
+  'scripts/mutation-changed.mjs',
   'scripts/scratch-tmp.mjs',
   'scripts/test-flake.mjs',
 ];

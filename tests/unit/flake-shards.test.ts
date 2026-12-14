@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, test } from 'vitest';
-import { GATES, matrixJson } from '../../scripts/gates.mjs';
+import { GATES, NIGHTLY_GATES, matrixJson } from '../../scripts/gates.mjs';
 import {
   MAX_SHARDS,
   RUNS_PER_SHARD,
@@ -57,14 +57,29 @@ describe('the sized matrix', () => {
     expect(entries({})).toEqual(GATES.map((gate) => ({ ...gate })));
   });
 
-  test('prints the plain matrix in a repository where flake has no work', () => {
+  test('the nightly matrix is the plain nightly gates in a repository with no test files', () => {
     const dir = repoWithBase();
-    const printed = execFileSync(
-      process.execPath,
-      [path.join(root, 'scripts', 'gates.mjs'), 'sized-matrix'],
-      { cwd: dir, encoding: 'utf8', env: envFor() },
-    );
-    expect(JSON.parse(printed)).toEqual({ include: GATES });
+    expect(JSON.parse(nightlyMatrix(dir))).toEqual({ include: NIGHTLY_GATES });
+  }, 30_000);
+
+  test('the nightly matrix sizes flake from every test file, not from a diff', () => {
+    const dir = repoWithBase();
+    mkdirSync(path.join(dir, 'tests', 'unit'), { recursive: true });
+    for (let at = 0; at < 12; at += 1) {
+      writeFileSync(
+        path.join(dir, 'tests', 'unit', `a${String(at)}.test.ts`),
+        '',
+      );
+    }
+    git(dir, 'add', '.');
+    git(dir, 'commit', '-q', '-m', 'tests');
+    git(dir, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    const { include } = JSON.parse(nightlyMatrix(dir)) as {
+      include: { name: string; shard?: string }[];
+    };
+    expect(
+      include.filter((gate) => gate.name === 'flake').map((g) => g.shard),
+    ).toEqual(['1/3', '2/3', '3/3']);
   }, 30_000);
 });
 
@@ -99,6 +114,14 @@ describe('shardOfFiles', () => {
     );
   });
 });
+
+function nightlyMatrix(dir: string) {
+  return execFileSync(
+    process.execPath,
+    [path.join(root, 'scripts', 'gates.mjs'), 'nightly-matrix'],
+    { cwd: dir, encoding: 'utf8', env: envFor() },
+  );
+}
 
 function envFor(env: Record<string, string> = {}) {
   return {
