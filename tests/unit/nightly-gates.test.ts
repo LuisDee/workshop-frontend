@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { expect, test } from 'vitest';
 import { GATES, NIGHTLY_GATES, PR_GATES } from '../../scripts/gates.mjs';
+import { phoneUnitCount } from '../../scripts/lib/phone-units.mjs';
 
 const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
 const workflow = parse(ci) as {
@@ -33,10 +34,14 @@ test('the pull request list is every other gate and leaves out the nightly ones'
   expect([...PR_GATES, ...NIGHTLY_GATES].length).toBe(GATES.length);
 });
 
-test('the pull request matrix has no nightly gate', () => {
+test('the pull request matrix has no nightly gate and one row for each phone shard', async () => {
   const names = printed('matrix').map((gate) => gate.name);
   for (const gate of NIGHTLY_GATES) expect(names).not.toContain(gate.name);
-  expect(names).toHaveLength(PR_GATES.length);
+  const phoneShards = await phoneUnitCount();
+  expect(names.filter((name) => name === 'check-the-phones')).toHaveLength(
+    phoneShards,
+  );
+  expect(names).toHaveLength(PR_GATES.length - 1 + phoneShards);
 });
 
 test('every nightly gate script appears in the nightly matrix', () => {
