@@ -327,9 +327,11 @@ html body > footer p {
 .swash {
   position: absolute;
   height: 70px;
+  box-sizing: border-box;
+  border: 35px solid var(--swash, #b79be8);
   border-radius: 999px;
-  background: #b79be8;
   opacity: 0.75;
+  pointer-events: none;
 }
 .s1 {
   width: 120%;
@@ -342,14 +344,14 @@ html body > footer p {
   right: -20%;
   bottom: 10%;
   transform: rotate(7deg);
-  background: #e2d8fa;
+  --swash: #e2d8fa;
 }
 .s3 {
   width: 60%;
   left: -12%;
   bottom: 28%;
   transform: rotate(-4deg);
-  background: #9b7fe0;
+  --swash: #9b7fe0;
   opacity: 0.55;
 }
 .bandin {
