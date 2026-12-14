@@ -386,6 +386,10 @@ html body > footer p {
   display: block;
   background: #000;
 }
+.intro video:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -6px;
+}
 
 .copy {
   background: var(--ink);
