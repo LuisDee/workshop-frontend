@@ -52,6 +52,13 @@ const paymentLink = {
   metadata: { workshop: lookupKey },
 };
 
+const earlyLink = {
+  ...paymentLink,
+  id: 'plink_stub_early',
+  url: 'https://buy.stripe.com/test_stub_early',
+  metadata: { workshop: lookupKey, tier: 'early' },
+};
+
 function answer(route: string): { status: number; body: unknown } {
   if (route === '/v1/account') return { status: 200, body: { id: PINNED } };
   if (route.startsWith('/v1/products/') || route.startsWith('/v1/coupons/')) {
@@ -63,7 +70,7 @@ function answer(route: string): { status: number; body: unknown } {
   if (route === '/v1/payment_links') {
     return {
       status: 200,
-      body: { ...emptyList(route), data: [paymentLink] },
+      body: { ...emptyList(route), data: [paymentLink, earlyLink] },
     };
   }
   return { status: 500, body: { error: { message: `stub: no ${route}` } } };

@@ -42,12 +42,17 @@ function checkFacts() {
     page,
   }) => {
     await page.goto('/');
-    const href = `/offline/checkout/${file.slug}`;
+    const address = new RegExp(
+      `^/offline/checkout/${file.slug}\\?tier=(early|standard)$`,
+    );
+    const hrefs: (string | null)[] = [];
     for (const id of ['buy-link', 'buy-link-band']) {
       const link = page.getByTestId(id);
       await expect(link).toHaveJSProperty('tagName', 'A');
-      await expect(link).toHaveAttribute('href', href);
+      await expect(link).toHaveAttribute('href', address);
+      hrefs.push(await link.getAttribute('href'));
     }
+    expect(hrefs[0]).toBe(hrefs[1]);
   });
 }
 
