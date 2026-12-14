@@ -1,5 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -9,12 +8,15 @@ import {
   makeVariantSrc,
   removeVariantSrc,
 } from '../formal/sync-planner/variants.mjs';
+import {
+  tlc as runTlc,
+  tlcTools,
+  violatedInvariants,
+  vitestRun,
+} from './lib/formal-run.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const folder = path.join(root, 'formal', 'sync-planner');
-const environment = Object.fromEntries(
-  Object.entries(process.env).filter(([name]) => !name.startsWith('STRIPE_')),
-);
 const quick = process.argv.includes('--quick');
 
 /** @type {Record<string, string>} */
@@ -27,104 +29,22 @@ const INVARIANT = {
   P5: 'P5_EarlyDeadAfterCutoff',
 };
 
-/**
- * @param {string} command
- * @param {string[]} args
- * @param {import('node:child_process').SpawnOptions} options
- * @returns {Promise<{ status: number | null, output: string }>}
- */
-function run(command, args, options) {
-  return new Promise((resolve) => {
-    const child = spawn(command, args, {
-      ...options,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let output = '';
-    /** @param {Buffer} chunk */
-    const collect = (chunk) => {
-      output += chunk.toString();
-    };
-    child.stdout.on('data', collect);
-    child.stderr.on('data', collect);
-    child.on('close', (status) => {
-      resolve({ status, output });
-    });
-  });
-}
-
-/** @param {string[]} args */
-function mise(...args) {
-  try {
-    return execFileSync('mise', args, { encoding: 'utf8' }).trim();
-  } catch {
-    throw new Error(
-      `mise could not resolve "${args.join(' ')}". Install with: mise use -g java@temurin-25 http:tla2tools`,
-    );
-  }
-}
-
-const java = path.join(mise('where', 'java'), 'bin', 'java');
-const jar = path.join(mise('where', 'http:tla2tools'), 'tla2tools.jar');
+const tools = tlcTools();
 const scratch = mkdtempSync(path.join(os.tmpdir(), 'formal-sync-'));
 
 /** @param {string} name */
-async function tlc(name) {
-  const meta = mkdtempSync(path.join(scratch, 'meta-'));
-  return run(
-    java,
-    [
-      '-cp',
-      jar,
-      'tlc2.TLC',
-      '-workers',
-      'auto',
-      '-metadir',
-      meta,
-      '-config',
-      `${name}.cfg`,
-      'SyncPlanner.tla',
-    ],
-    { cwd: folder },
-  );
-}
-
-/** @typedef {{ testResults: { assertionResults: { status: string, title: string }[] }[] }} Report */
+const tlc = (name) =>
+  runTlc(tools, { scratch, folder, spec: 'SyncPlanner.tla', name });
 
 /** @param {string | undefined} sourceDir */
-async function harness(sourceDir) {
-  const report = path.join(
+const harness = (sourceDir) =>
+  vitestRun({
+    root,
     scratch,
-    `vitest-${path.basename(sourceDir ?? 'real')}.json`,
-  );
-  const result = await run(
-    path.join(root, 'node_modules', '.bin', 'vitest'),
-    [
-      'run',
-      '-c',
-      'formal/sync-planner/vitest.config.ts',
-      '--reporter=json',
-      `--outputFile=${report}`,
-    ],
-    {
-      cwd: root,
-      env: sourceDir ? { ...environment, SYNC_SRC: sourceDir } : environment,
-    },
-  );
-  /** @type {string[]} */
-  let failed;
-  try {
-    /** @type {unknown} */
-    const parsed = JSON.parse(readFileSync(report, 'utf8'));
-    const json = /** @type {Report} */ (parsed);
-    failed = json.testResults
-      .flatMap((file) => file.assertionResults)
-      .filter((t) => t.status !== 'passed')
-      .map((t) => t.title);
-  } catch {
-    failed = ['harness did not report'];
-  }
-  return { ...result, failed };
-}
+    config: 'formal/sync-planner/vitest.config.ts',
+    env: sourceDir ? { SYNC_SRC: sourceDir } : {},
+    label: path.basename(sourceDir ?? 'real'),
+  });
 
 /** @type {{ name: string, ok: boolean, detail: string }[]} */
 const rows = [];
@@ -147,9 +67,7 @@ try {
   for (const variant of VARIANTS) {
     const result = await tlc(variant.id);
     const want = INVARIANT[variant.model];
-    const broken = [...result.output.matchAll(/Invariant (\w+) is violated/g)]
-      .map((m) => m[1])
-      .join(',');
+    const broken = violatedInvariants(result.output);
     check(
       `model, ${variant.id}`,
       broken === want,
@@ -165,11 +83,7 @@ try {
   );
 
   const unobserved = await tlc('race-no-reobserve');
-  const unobservedBroken = [
-    ...unobserved.output.matchAll(/Invariant (\w+) is violated/g),
-  ]
-    .map((m) => m[1])
-    .join(',');
+  const unobservedBroken = violatedInvariants(unobserved.output);
   check(
     'model, no re-observe',
     unobservedBroken === 'P4_ShareHolds',

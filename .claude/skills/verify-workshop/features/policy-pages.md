@@ -35,6 +35,8 @@ Preconditions:
 
 Evidence: 2026-12-13, `npm run test:e2e -- tests/e2e/policy-pages.spec.ts --project=offline-desktop` exit 0, 27 passed, and the same spec on `phone-iphone-17`, 27 passed. Full `npm run verify` is pending the Overseer train run.
 
+Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.23.4, `OFFLINE=true`: `npm run test:e2e -- tests/e2e/policy-pages.spec.ts --project=offline-desktop --workers=2` exit 0, 27 passed, and `phone-iphone-17` exit 0, 27 passed. `accessibility.spec.ts` fails `target-size` on these four pages, see `accessibility.md`. Table: `docs/evidence/7.8/README.md`.
+
 ## Gotchas
 
 - The owner text check runs inside `environmentGuard` in `src/env/integration.ts` and reports with the environment rules in one error. A separate guard listed first would hide `secret-key-mode` and `account-pinned` from `build-guard.test.ts`, and one listed second would never run, because every production build fails `account-pinned` until the account is pinned.

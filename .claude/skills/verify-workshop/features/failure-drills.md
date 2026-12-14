@@ -29,6 +29,8 @@ Preconditions:
 - **Evidence.** Set `DRILL_EVIDENCE_DIR=<folder>` to write one contact sheet per drill and project, `<drill>-<project>.png`, five scroll positions from top to bottom. Without it nothing is written. Task 7.4 keeps them under `docs/evidence/7.4/main` and `docs/evidence/7.4/front-page` (the run against `task/3.1g-e4-front-page`, 10 passed).
 - **Seeded faults.** `scripts/faults/checks/e2e-buy-link-hidden-*` and `e2e-buy-link-loses-its-address-when-the-network-drops.mjs` each break one drill. Run one with `node scripts/check-the-checks.mjs "<part of the name>"`.
 
+Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.23.4, `OFFLINE=true`: `npm run test:e2e -- tests/e2e/failure-drills.spec.ts --project=offline-desktop --workers=2` exit 0, 5 passed and 1 skipped, and `phone-iphone-17` exit 0, 5 passed and 1 skipped (the slow 3G drill for the other engine). Table: `docs/evidence/7.8/README.md`.
+
 ## Gotchas
 
 - The Content Security Policy allows no inline script and no inline style that Astro did not hash. A seeded fault must use a bundled `<script>` and a `<style>` block, or the fault does nothing.

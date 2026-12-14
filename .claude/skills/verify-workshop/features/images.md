@@ -27,6 +27,8 @@ Preconditions: `OFFLINE=true`. Do all of this in a scratch copy (`makeCopy` in `
 
 Evidence: the scratch render exit 0 on 2026-12-13. The `<img>` carried `width="320" height="200" loading="lazy" decoding="async"`, `alt` and `sizes`, with `image/avif` and `image/webp` sources. `_astro/` held a 976 byte avif, a 726 byte webp, a 1426 byte jpg and the 1849 byte original.
 
+Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.23.4, `OFFLINE=true`: `npx vitest run tests/unit/image-sync.test.ts tests/unit/image-schema.test.ts tests/unit/images-budget.test.ts` exit 0, 3 files, 18 tests. The scratch render was not rerun. Table: `docs/evidence/7.8/README.md`.
+
 ## Gotchas
 
 - The build output is under `.cloudflare/output/v1/workers/default/assets/`, not `dist/client`.

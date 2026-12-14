@@ -31,6 +31,8 @@ Preconditions:
 
 Evidence: the journey ran once on 2026-12-13, 28 page loads, all 200, no overflow, and wrote `evidence/workshop-block-drive.json` and two screenshots. The spec run is in the task report.
 
+Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.23.4, `OFFLINE=true`: `npm run test:e2e -- tests/e2e/workshop-block.spec.ts --project=offline-desktop --workers=2` exit 0, 30 passed, and `phone-iphone-17` exit 0, 30 passed. Table: `docs/evidence/7.8/README.md`.
+
 ## Gotchas
 
 - The `/offline/*` paths need a prerendered page. A server-rendered route there answered 404 on the worker (found by the offline checkout task), so these routes are `prerender: true`.

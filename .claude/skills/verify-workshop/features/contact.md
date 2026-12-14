@@ -32,6 +32,8 @@ Preconditions:
 
 Evidence: the spec run exit 0, 4 passed (re-run 2026-12-13 after the email was dropped, with the E4 page). The earlier journey wrote `evidence/contact-drive.json`; re-run it for the new two-link region.
 
+Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.23.4, `OFFLINE=true`: `npm run test:e2e -- tests/e2e/contact.spec.ts --project=offline-desktop --workers=2` exit 0, 2 passed, and `phone-iphone-17` exit 0, 2 passed. Table: `docs/evidence/7.8/README.md`.
+
 ## Gotchas
 
 - Read the console before the screenshot. WebKit logs a style-src refusal on a screenshot (see `placeholder.md`).
