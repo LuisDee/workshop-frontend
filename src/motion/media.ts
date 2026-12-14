@@ -33,13 +33,22 @@ export function wireIntro(reducedMotion: boolean) {
   const button = frame?.querySelector<HTMLButtonElement>('.playbtn');
   const sound = frame?.querySelector<HTMLButtonElement>('[data-sound]');
   if (!frame || !video || !button) return;
+  video.removeAttribute('controls');
   button.addEventListener('click', () => {
-    video.play().catch(() => undefined);
+    if (video.paused) video.play().catch(() => undefined);
+    else video.pause();
   });
+  const labelButton = () => {
+    button.setAttribute(
+      'aria-label',
+      video.paused ? 'Play the intro video' : 'Pause the intro video',
+    );
+  };
   const showSound = () => {
     if (!sound) return;
     sound.setAttribute('aria-pressed', String(!video.muted));
-    sound.textContent = video.muted ? 'Sound on' : 'Sound off';
+    const text = sound.querySelector('[data-sound-text]');
+    if (text) text.textContent = video.muted ? 'Sound on' : 'Sound off';
   };
   if (sound) sound.hidden = false;
   sound?.addEventListener('click', () => {
@@ -49,9 +58,11 @@ export function wireIntro(reducedMotion: boolean) {
   showSound();
   video.addEventListener('play', () => {
     frame.classList.add('playing');
+    labelButton();
   });
   video.addEventListener('pause', () => {
-    if (video.currentTime === 0) frame.classList.remove('playing');
+    frame.classList.remove('playing');
+    labelButton();
   });
   if (reducedMotion) return;
   video.loop = true;

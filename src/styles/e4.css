@@ -65,14 +65,14 @@ html body > footer p {
 
 .glass {
   position: relative;
-  background:
-    linear-gradient(
-      150deg,
-      rgba(255, 255, 255, 0.26) 0%,
-      rgba(255, 255, 255, 0.07) 46%,
-      rgba(255, 255, 255, 0.16) 100%
-    ),
-    rgba(16, 11, 32, 0.46);
+  isolation: isolate;
+  --sheen: linear-gradient(
+    150deg,
+    rgba(255, 255, 255, 0.26) 0%,
+    rgba(255, 255, 255, 0.07) 46%,
+    rgba(255, 255, 255, 0.16) 100%
+  );
+  background: rgba(16, 11, 32, 0.46);
   -webkit-backdrop-filter: blur(20px) saturate(1.5);
   backdrop-filter: blur(20px) saturate(1.5);
   border: 1px solid rgba(255, 255, 255, 0.38);
@@ -81,6 +81,15 @@ html body > footer p {
     inset 0 -1.5px 0 rgba(255, 255, 255, 0.12),
     inset 0 0 22px rgba(255, 255, 255, 0.06),
     0 14px 34px rgba(5, 3, 14, 0.35);
+}
+.glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--sheen);
 }
 .glass::before {
   content: '';
@@ -94,15 +103,20 @@ html body > footer p {
     rgba(255, 255, 255, 0) 55%
   );
 }
+.glass.light::before,
+.glass.light::after,
+.contact .glass::before,
+.contact .glass::after {
+  content: none;
+}
 .glass.light {
-  background:
-    linear-gradient(
-      150deg,
-      rgba(255, 255, 255, 0.82) 0%,
-      rgba(255, 255, 255, 0.5) 50%,
-      rgba(255, 255, 255, 0.7) 100%
-    ),
-    rgba(205, 188, 245, 0.4);
+  --sheen: linear-gradient(
+    150deg,
+    rgba(255, 255, 255, 0.82) 0%,
+    rgba(255, 255, 255, 0.5) 50%,
+    rgba(255, 255, 255, 0.7) 100%
+  );
+  background: rgba(244, 238, 255, 0.86);
   color: var(--ink);
   border-color: rgba(255, 255, 255, 0.9);
 }
@@ -122,6 +136,9 @@ html body > footer p {
   text-transform: uppercase;
   color: #fff;
 }
+.workshop-block > a.pill {
+  padding: 0;
+}
 .pill__face {
   display: flex;
   align-items: center;
@@ -132,13 +149,12 @@ html body > footer p {
   border-radius: 999px;
 }
 .pill__face.glass {
-  background:
-    linear-gradient(
-      150deg,
-      rgba(255, 255, 255, 0.2),
-      rgba(255, 255, 255, 0.05)
-    ),
-    rgba(12, 8, 26, 0.78);
+  --sheen: linear-gradient(
+    150deg,
+    rgba(255, 255, 255, 0.12),
+    rgba(255, 255, 255, 0.03)
+  );
+  background: rgba(12, 8, 26, 0.9);
 }
 .pill small {
   font: 600 12px/1 var(--text);
@@ -376,33 +392,68 @@ html body > footer p {
   margin: auto;
   width: 84px;
   height: 84px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: block;
   cursor: pointer;
   color: #fff;
   font: inherit;
+  z-index: 2;
+}
+.face {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
 }
 .playbtn svg {
   width: 32px;
   height: 32px;
   margin-left: 5px;
 }
-.js .intro.playing .playbtn {
+.playbtn .i-pause {
   display: none;
+}
+.js .intro.playing .playbtn {
+  inset: auto 14px 14px auto;
+  margin: 0;
+  width: 52px;
+  height: 52px;
+}
+.intro.playing .playbtn svg {
+  width: 22px;
+  height: 22px;
+  margin-left: 0;
+}
+.intro.playing .playbtn .i-play {
+  display: none;
+}
+.intro.playing .playbtn .i-pause {
+  display: inline;
 }
 .soundbtn {
   position: absolute;
   top: 14px;
   right: 14px;
+  z-index: 2;
   min-height: 44px;
-  padding: 0 18px;
-  border-radius: 999px;
+  padding: 0;
+  border: 0;
+  background: none;
   color: #fff;
   font: 600 15px/1 var(--text);
   cursor: pointer;
 }
-.soundbtn:focus-visible {
+.soundbtn .face {
+  background: rgba(12, 8, 26, 0.9);
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+}
+.playbtn:focus-visible .face,
+.soundbtn:focus-visible .face {
   outline: 3px solid #fff;
   outline-offset: 3px;
 }
@@ -519,13 +570,14 @@ html body > footer p {
   will-change: transform;
 }
 .is-pinned .expect .plate {
+  --sheen: none;
   background:
     linear-gradient(
       150deg,
       rgba(255, 255, 255, 0.14),
       rgba(255, 255, 255, 0.03)
     ),
-    rgba(11, 8, 24, 0.84);
+    rgba(11, 8, 24, 0.97);
   height: min(62svh, 520px);
   display: grid;
   grid-template-rows: auto 1fr;
@@ -614,6 +666,22 @@ html body > footer p {
   .cards li {
     min-height: 80px;
     padding: 8px 6px;
+  }
+}
+@media (max-width: 899px) {
+  .scrim {
+    background: radial-gradient(
+      110% 52% at 50% 84%,
+      rgba(8, 5, 18, 0.8),
+      rgba(8, 5, 18, 0.52) 62%,
+      rgba(8, 5, 18, 0) 100%
+    );
+  }
+  .titleblock {
+    place-content: end center;
+  }
+  .titleblock h1 {
+    font-size: min(12.5vw, 9vh);
   }
 }
 @media (min-width: 900px) {

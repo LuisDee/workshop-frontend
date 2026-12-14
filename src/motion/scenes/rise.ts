@@ -4,7 +4,7 @@ function rise(name: string, children: string): Scene {
   return {
     name,
     track: `[data-scene="${name}"]`,
-    start: 'top 82%',
+    start: 'clamp(top 82%)',
     once: true,
     rest: 1,
     build(tl, root) {
