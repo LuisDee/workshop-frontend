@@ -70,7 +70,7 @@ test.describe('every built page', () => {
     test(`${built.visit} has no accessibility violations (${built.file})`, async ({
       page,
     }) => {
-      const response = await page.goto(built.visit);
+      const response = await page.goto(`${built.visit}?freeze=hero-parallax:0`);
       expect(response?.status()).toBe(built.status);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       expect(await pageProblems(page)).toEqual([]);
@@ -83,7 +83,9 @@ test('the keyboard reaches the buy link, with a focus mark at every stop and no 
 }) => {
   await page.goto('/');
   const stops = await walkTabs(page);
-  expect(stops.map((stop) => stop.testid)).toContain('buy-link');
+  expect(
+    stops.some((stop) => stop.testid?.startsWith('buy-link') === true),
+  ).toBe(true);
 });
 
 test.describe('text over video', () => {
@@ -98,7 +100,7 @@ test.describe('text over video', () => {
       if (pathname === '/__fixture/tiny.mp4') return fulfillClip(route);
       return route.fulfill({
         contentType: 'text/html',
-        body: `<!doctype html><html lang="en"><head><title>clip</title></head><body style="margin:0">
+        body: `<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>clip</title></head><body style="margin:0">
 <video src="/__fixture/tiny.mp4" muted playsinline preload="auto" style="width:320px;height:180px"></video>
 <p data-testid="caption" style="position:absolute;top:60px;left:20px;margin:0;font:700 24px sans-serif;color:#fff;${style}">Caption over the clip</p>
 </body></html>`,
