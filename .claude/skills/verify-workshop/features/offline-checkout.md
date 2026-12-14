@@ -30,6 +30,8 @@ Preconditions:
 
 Evidence: `evidence/6.2/drive.json`.
 
+Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.23.4, `OFFLINE=true`: `npm run test:e2e -- tests/e2e/offline-checkout.spec.ts --project=offline-desktop --workers=2` exit 0, 10 passed, and `phone-iphone-17` exit 0, 10 passed. Table: `docs/evidence/7.8/README.md`.
+
 ## Gotchas
 
 - Wait for the redirect before reading the control state.

@@ -32,6 +32,8 @@ Preconditions:
 
 Evidence: the spec run exit 0, 34 passed. The journey ran once on 2026-12-13 on all six page and engine pairs and wrote `evidence/status-pages-drive.json` and six screenshots.
 
+Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.23.4, `OFFLINE=true`: `npm run test:e2e -- tests/e2e/status-pages.spec.ts --project=offline-desktop --workers=2` exit 0, 17 passed, and `phone-iphone-17` exit 0, 17 passed (34 in all). On the sandbox preview `/thanks` and `/cancelled` answer 307 to the slash form, which answers 200. Table: `docs/evidence/7.8/README.md`.
+
 ## Gotchas
 
 - Read the console before the screenshot. WebKit's full-page screenshot logs a style-src refusal on every page, `/` included. The missing path also logs the browser's own `404` resource line.

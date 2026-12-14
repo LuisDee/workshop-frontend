@@ -31,6 +31,8 @@ Preconditions:
 
 Evidence: the spec run exit 0. The journey ran once on 2026-12-13 against an `OFFLINE=true` preview on port 4412. `docs/evidence/6.6/availability-endpoint.txt` holds the sandbox run with the restricted key, a wrong key and the offline run.
 
+Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.23.4, `OFFLINE=true`: `npx vitest run tests/unit/availability.test.ts tests/unit/availability-route.test.ts` exit 0, 2 files, 58 tests. The sandbox preview serves the PR 81 page, which has no `/api/availability/<slug>` (404), so the live route is not driven there. Table: `docs/evidence/7.8/README.md`.
+
 ## Gotchas
 
 - `astro preview --ignore-lock` stays in the foreground. Start it in the background and stop it by its own PID.

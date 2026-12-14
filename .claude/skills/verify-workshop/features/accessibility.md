@@ -23,13 +23,14 @@ Preconditions:
 
 - Nothing to start by hand, the Playwright web server builds and previews the site.
 
-- **Spec.** Run `npx playwright test tests/e2e/accessibility.spec.ts --project=offline-desktop --project=phone-iphone-17`. 54 tests pass. Exit 0.
+- **Spec.** Run `npx playwright test tests/e2e/accessibility.spec.ts --project=offline-desktop --project=phone-iphone-17`. It passed 54 tests when written. On `main` at `f9f5250` (2026-12-13, task 7.8) it exits 1 with 4 failures on each project (`/faq/`, `/privacy/`, `/refund/`, `/terms/`, `target-size`, see Gotchas).
 - **Seeded faults.** `node scripts/check-the-checks.mjs --group=commands "a11y:"` prints `PASS` for a contact link with no name, a text colour that fails contrast and a focus trap on the buy link.
 
-Evidence: both runs above, 2026-12-13.
+Evidence: both runs above, 2026-12-13. Re-driven 2026-12-13 (task 7.8) on `main` (`f9f5250`): `npm run test:e2e -- tests/e2e/accessibility.spec.ts --project=offline-desktop --workers=2` exit 1 (35 passed, 4 failed), and `--project=phone-iphone-17` exit 1 (34 passed, 4 failed, 1 skipped). Table: `docs/evidence/7.8/README.md`.
 
 ## Gotchas
 
 - WebKit on macOS does not Tab to links. The walk presses `Alt+Tab` there, and `Tab` everywhere else.
 - Inline scripts are blocked by the page policy unless Astro hashes them, so a seeded fault that adds a script must use a bundled `<script>`, not `is:inline`.
 - The fixture clip has white and black areas. Light text on it needs a scrim, as a real hero would have.
+- **Open fault, 2026-12-13 (task 7.8).** `/faq/`, `/privacy/`, `/refund/` and `/terms/` fail `a11y-axe` on `offline-desktop` (35 passed, 4 failed) and `phone-iphone-17` (34 passed, 4 failed, 1 skipped). The reported rule is `target-size` on the `mailto:` and `wa.me` links of the contact block, which measure 79x19 and 75x19 px (24 px is the floor) in both desktop Chromium and iPhone 17 WebKit. The file is right and the page is wrong: do not widen the rule. Screenshots in `docs/evidence/7.8/fault-faq-target-size-*.png`.

@@ -30,6 +30,8 @@ Preconditions:
 
 Evidence: `node .claude/skills/verify-workshop/drive.mjs --origin http://127.0.0.1:4321 --target desktop` exit 0, wrote `evidence/drive-desktop-chromium-1440.png`. The same with `--target phones` exit 0, wrote seven `evidence/drive-phone-*.png`. Run 2026-12-13, both write `evidence/drive.json` (the last run owns it).
 
+Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.23.4, `OFFLINE=true`: `node .claude/skills/verify-workshop/drive.mjs --origin http://127.0.0.1:4388 --target all --out <scratch>` exit 0, 8 `PASS` lines (desktop and seven phone profiles). Against the sandbox preview (PR 81 page) the same command exits 1: the `h1` reads `BEGINNER HEELS WORKSHOP` (upper-case text transform) where the title is `Beginner Heels Workshop`, and console errors come from WebKit video controls and a 404 on `/api/availability/beginner-heels-workshop`. That is the PR 81 page, not `main`, and no file here changes for it. Table: `docs/evidence/7.8/README.md`.
+
 ## Gotchas
 
 - The `h1` is the workshop title (`Beginner Heels Workshop` today), not `Workshop`. The check is that it equals the page title, so a content change does not break it.
