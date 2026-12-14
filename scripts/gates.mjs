@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { phoneUnitCount } from './lib/phone-units.mjs';
 import { loadRegistry } from './lib/registry.mjs';
 import { selectGates } from './lib/affected.mjs';
 import { FLAKE_PATHSPEC, MUTATION_PATHSPEC } from './lib/pathspecs.mjs';
@@ -189,7 +190,11 @@ if (
 ) {
   const [command, name] = process.argv.slice(2);
   if (command === 'matrix') {
-    console.log(matrixJson(PR_GATES));
+    console.log(
+      matrixJson(PR_GATES, {
+        'check-the-phones': await phoneUnitCount(),
+      }),
+    );
   } else if (command === 'nightly-matrix') {
     console.log(matrixJson(NIGHTLY_GATES, flakeShards()));
   } else if (command === 'has-work') {

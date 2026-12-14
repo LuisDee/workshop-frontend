@@ -35,7 +35,7 @@ export const PHONE_FAULTS_DIR = path.join(faultsDir, 'phones');
  *   | { content?: undefined; edit: Edit }
  * )} AffectedFault
  * @typedef {MutationFault | PlaywrightFault | CommandFault | SyncFault | TypeFault | FormatFault | LintFault | RuleFault | AffectedFault | ScriptFault | HookFault} CheckFault
- * @typedef {{ name: string; command: string; env?: Record<string, string>; git?: boolean; solo?: true; clean?: (dir: string) => Promise<void> } & (
+ * @typedef {{ name: string; command: string; env?: Record<string, string>; git?: boolean; solo?: true; shards?: number; clean?: (dir: string) => Promise<void> } & (
  *   | { file: string; content: string; edit?: undefined; seed?: undefined }
  *   | { file: string; content?: undefined; edit: Edit; seed?: undefined }
  *   | { file?: undefined; content?: undefined; edit?: undefined; seed: (dir: string) => Promise<void> }
@@ -174,6 +174,12 @@ export function checkGateFault(entry) {
   }
   if (fault.solo !== undefined && fault.solo !== true) {
     throw new Error('solo is true or absent');
+  }
+  if (
+    fault.shards !== undefined &&
+    !(Number.isInteger(fault.shards) && Number(fault.shards) >= 2)
+  ) {
+    throw new Error('shards is an integer of 2 or more, or absent');
   }
   if (fault.seed !== undefined) {
     if (typeof fault.seed !== 'function') {

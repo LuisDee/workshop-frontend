@@ -13,6 +13,8 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { fanout, limiter, runSolo } from './lib/fanout.mjs';
 import { loadGateFaults, loadPhoneFaults } from './lib/fault-registry.mjs';
+import { shardFromEnv, shardOfFiles } from './lib/flake.mjs';
+import { phoneUnits } from './lib/phone-units.mjs';
 import { commitAll, git, put, replaceIn } from './lib/gate-seeds.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -116,7 +118,11 @@ if (load === undefined) {
   process.exit(2);
 }
 
-const faults = await load();
+const loaded = await load();
+const units = group === 'phones' ? phoneUnits(loaded) : loaded;
+const shard = shardFromEnv(process.env.GATE_SHARD);
+const faults =
+  group === 'phones' && shard !== null ? shardOfFiles(units, shard) : units;
 const outcome = { failed: false };
 const started = performance.now();
 const limit = limiter(fanout(4));
@@ -125,11 +131,13 @@ await runSolo(
   (fault) => fault.solo === true,
   limit,
   async (fault) => {
+    const unitStarted = performance.now();
     const { status, ok, note } = await check(fault);
+    const seconds = Math.round((performance.now() - unitStarted) / 1000);
     outcome.failed ||= !ok;
     const suffix = note === '' ? '' : ` (${note})`;
     console.log(
-      `${ok ? 'PASS' : 'FAIL'}  ${fault.name}  npm run ${fault.command}  exit ${String(status)}${suffix}`,
+      `${ok ? 'PASS' : 'FAIL'}  ${fault.name}  npm run ${fault.command}  exit ${String(status)} in ${String(seconds)}s${suffix}`,
     );
   },
 );

@@ -7,6 +7,7 @@ const fault = {
     to: '<main id="main" tabindex="-1">\n      <div style="position:fixed;top:0;left:0;right:0;height:100vh;z-index:9"></div>',
   },
   command: 'test:e2e',
+  shards: 5,
 };
 
 export default fault;
