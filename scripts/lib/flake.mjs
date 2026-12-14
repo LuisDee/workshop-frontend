@@ -43,9 +43,10 @@ export function shardFromEnv(text) {
 }
 
 /**
- * @param {string[]} files
+ * @template T
+ * @param {T[]} files
  * @param {Shard} shard
- * @returns {string[]}
+ * @returns {T[]}
  */
 export function shardOfFiles(files, shard) {
   return files.filter((_, at) => at % shard.total === shard.index - 1);
