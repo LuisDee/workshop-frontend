@@ -13,6 +13,7 @@ A buyer can find the refund, privacy and terms pages and the FAQ from the footer
 - `policy-marker` every placeholder block shows the `OWNER TO CONFIRM` mark. No price, date, venue or capacity from the workshop file appears on these pages.
 - `policy-no-js` with JavaScript off the whole text and every mark are present.
 - `policy-guard` `APP_ENV=production npm run build` exits non-zero with `owner text guard: N placeholder(s) remain` while a placeholder remains. A development build passes.
+- `policy-link-size` the contact links and link blocks on each page are at least 24x24 CSS pixels (WCAG 2.5.8); `tests/e2e/accessibility.spec.ts` fails on axe `target-size` otherwise.
 - `policy-headers` each page carries the five security headers.
 
 ## How to get to it (user POV)
