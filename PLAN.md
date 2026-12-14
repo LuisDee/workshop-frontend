@@ -211,7 +211,7 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 - [ ] **7.5 PARKED until after the first workshop sells (owner, 2026-12-13). Flake audit.** Offline end-to-end suite 20 times. Done when: zero failures.
 - [ ] **7.6 PARKED until after the first workshop sells (owner, 2026-12-13). Raise the bar.** Full mutation and sabotage runs; set thresholds two points under the measured score.
 - [ ] **7.7 PARKED until after the first workshop sells (owner, 2026-12-13). Independent review.** Impeccable finish and motion reviewers on the filmstrips; another vendor's model reviews the test suite.
-- [ ] **7.8 Feature map pass.** Drive every feature in the `verify-workshop` map once and fix drift.
+- [x] **7.8 Feature map pass.** Drive every feature in the `verify-workshop` map once and fix drift.
 
 ### Phase 8: launch (needs the owner)
 
