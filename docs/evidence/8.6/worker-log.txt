@@ -1,0 +1,8 @@
+Task 8.6. Worker output from `astro preview` (workerd) while a browser seeded two failures.
+Server answers to the beacons: 204, 204
+The page URL carried ?utm=private and the error text carried ?token=secret. Neither appears below.
+
+{"event":"client-error","kind":"availability","message":"availability answered 500","path":"/"}
+POST /api/client-error 204 No Content (6ms)
+{"event":"client-error","kind":"script","message":"Uncaught Error: seeded script error","path":"/"}
+POST /api/client-error 204 No Content (1ms)

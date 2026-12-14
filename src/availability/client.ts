@@ -4,20 +4,26 @@ import {
   staleAt,
   type Read,
 } from '../lib/availability-line';
+import { reportError } from '../errors/client';
 import { UNKNOWN, parsePlaces } from './parse';
 import type { Places } from './types';
 
 const TIMEOUT_MS = 3000;
+
+function failed(reason: string): Places {
+  reportError('availability', `availability ${reason}`);
+  return UNKNOWN;
+}
 
 async function fetchPlaces(url: string): Promise<Places> {
   try {
     const response = await fetch(url, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!response.ok) return UNKNOWN;
+    if (!response.ok) return failed(`answered ${String(response.status)}`);
     return parsePlaces(await response.json());
   } catch {
-    return UNKNOWN;
+    return failed('fetch failed');
   }
 }
 
