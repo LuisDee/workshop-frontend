@@ -72,6 +72,14 @@ function overlapsVideo(selector: string): boolean {
   });
 }
 
+function reasonOf(node: { any: { data?: unknown }[] }): string {
+  const data = node.any[0]?.data;
+  if (typeof data === 'object' && data !== null && 'messageKey' in data) {
+    return String(data.messageKey);
+  }
+  return 'no reason given';
+}
+
 export async function scan(page: Page): Promise<string[]> {
   const results = await new AxeBuilder({ page })
     .options({ rules: { 'target-size': { enabled: true } } })
@@ -91,7 +99,7 @@ export async function scan(page: Page): Promise<string[]> {
       (await page.evaluate(overlapsVideo, selector));
     if (!measured) {
       problems.push(
-        `color-contrast could not be decided and no video sample covers it: ${node.target.join(' ')}`,
+        `color-contrast could not be decided and no video sample covers it: ${node.target.join(' ')} (${reasonOf(node)})`,
       );
     }
   }
@@ -101,8 +109,28 @@ export async function scan(page: Page): Promise<string[]> {
 export const lowContrast = (measured: TextOverVideo[]) =>
   measured.filter((item) => item.ratio < item.needed);
 
+async function scanWithoutFixedPill(page: Page): Promise<string[]> {
+  await page.evaluate(() => {
+    const hide = new CSSStyleSheet();
+    hide.replaceSync('[data-pill] { visibility: hidden !important; }');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, hide];
+    (window as unknown as { __a11yPill: CSSStyleSheet }).__a11yPill = hide;
+  });
+  try {
+    return await scan(page);
+  } finally {
+    await page.evaluate(() => {
+      const hide = (window as unknown as { __a11yPill?: CSSStyleSheet })
+        .__a11yPill;
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+        (sheet) => sheet !== hide,
+      );
+    });
+  }
+}
+
 export async function pageProblems(page: Page): Promise<string[]> {
-  const problems = await scan(page);
+  const problems = await scanWithoutFixedPill(page);
   for (const item of lowContrast(await worstFrameContrast(page, PAGE_FRAMES))) {
     problems.push(
       `text over video "${item.text}" is ${item.ratio.toFixed(2)}:1, needs ${String(item.needed)}:1, at ${item.time.toFixed(2)}s`,

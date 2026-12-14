@@ -354,6 +354,7 @@ html body > footer p {
 }
 .bandin {
   position: relative;
+  z-index: 1;
   display: grid;
   justify-items: center;
   gap: 24px;
