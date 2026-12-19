@@ -1,13 +1,14 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'astro/zod';
-import { PINNED_ACCOUNTS, checkEnvironment, scrubKeys } from '../env/guard';
+import { scrubKeys } from '../env/guard';
 import { parseEnvironment } from '../env/parse';
 import { siteSchema } from '../lib/content-schema';
 import { loadWorkshops } from '../lib/workshop-files';
 import { observe, sync } from './apply';
 import { desiredFrom, tierOfLink } from './desired';
 import { driftOf } from './drift';
+import { connectGateway } from './connect';
 import { readOnly, type StripeGateway } from './gateway';
 import { plan } from './plan';
 import { renderBuyLink, renderDrift, renderPlan } from './render';
@@ -109,23 +110,12 @@ async function connect(options: RunOptions) {
   if (environment === 'production' && !flags.live) {
     throw new Error('APP_ENV=production needs --live');
   }
-  const guard = checkEnvironment({ ...config, offline: true });
-  if (!guard.ok) throw new Error(guard.message);
-  if (config.stripeSecretKey === undefined) {
-    throw new Error('STRIPE_SECRET_KEY is missing');
-  }
-  const pinned = PINNED_ACCOUNTS[environment];
   const siteUrl = resolveSiteUrl(flags, options.siteFile);
   const workshops = loadWorkshops(options.workshopsDir);
-
-  const gateway = options.createGateway(config.stripeSecretKey);
-  const writesBefore = gateway.writeCalls;
-  const account = await readOnly(gateway).account();
-  if (account.id !== pinned) {
-    throw new Error(
-      `the key belongs to ${account.id}, but ${environment} is pinned to ${String(pinned)}`,
-    );
-  }
+  const { gateway, writesBefore, account } = await connectGateway(
+    config,
+    options.createGateway,
+  );
   return {
     flags,
     siteUrl,

@@ -1,9 +1,11 @@
-import { bindings, defineConfig } from 'cf/config';
+import { bindings, defineConfig, triggers } from 'cf/config';
 
 export default defineConfig({
   worker: {
     name: 'workshop-frontend',
+    entrypoint: './src/worker.ts',
     compatibilityDate: '2026-12-12',
+    triggers: [triggers.scheduled({ schedule: '* * * * *' })],
     assets: {
       notFoundHandling: '404-page',
       runWorkerFirst: ['/offline/*', '/api/*'],
