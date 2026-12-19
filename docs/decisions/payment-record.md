@@ -23,7 +23,10 @@ An idempotent consumer in front of an insert-only ledger. State is derived by re
 | Who is coming | `src/record/derive.ts` |
 | Handler and route | `src/record/webhook.ts`, `src/pages/api/stripe/webhook.ts` |
 | Table and triggers | `migrations/0001_payment_events.sql` |
-| The endpoint as desired state | `src/stripe/webhook-endpoint.ts` |
+| Mode and workshop label | `migrations/0002_payment_scope.sql` |
+| The endpoint as desired state, plan and sync | `src/stripe/webhook-endpoint.ts` |
+| The secret store (`pass`) | `src/stripe/pass-store.ts` |
+| The `stripe:endpoint` command | `src/stripe/endpoint-cli.ts`, `scripts/stripe-endpoint.mjs` |
 
 ## What differs from the brief
 
@@ -34,20 +37,54 @@ An idempotent consumer in front of an insert-only ledger. State is derived by re
 - **A dispute counts as `disputed` until its latest status is `won` or `warning_closed`.**
 - **An unreadable handled event answers 500.** It is retried and shows in Stripe's delivery log, and the record never drops it silently.
 
-## The endpoint is desired state
+## The endpoint is desired state, apart from the links
 
-`npm run stripe:sync` creates and repairs one webhook endpoint at `<site>/api/stripe/webhook`, tagged `managedBy=workshop-sync`, with exactly `HANDLED_EVENTS` and the API version in `src/stripe/real.ts`. Stripe cannot change an endpoint's API version, so a mismatch is an error that asks for a delete.
+`npm run stripe:endpoint` (`--apply`, `--check`, `--live`, as the link sync) creates and repairs one webhook endpoint at `<site>/api/stripe/webhook`, tagged `managedBy=workshop-sync`, with exactly `HANDLED_EVENTS` and the API version in `src/stripe/real.ts`. It has its own script, plan and exit code (0 in sync, 2 drift, 1 refused or failed). `stripe:sync`, `stripe:verify`, the cut-off cron and the preview deploy never create, replace or delete an endpoint, never read the password store, and cannot fail because of one. Tests run them against a key that is refused on every `webhook_endpoints` call and require zero such calls.
 
-Stripe shows the signing secret once, when it creates the endpoint. The sync gives it to a `SecretSink`. The script's sink runs `pass insert --multiline --force stripe/workshop/sandbox-webhook-secret` and sends the secret on stdin. Live uses `stripe/workshop/live-webhook-secret` and only with `--live`. The secret is never an argument and never printed, and `scrubKeys` hides any `whsec_` value.
+The first design tied the endpoint to the link sync and to whatever `pass` store the running machine had. The adversary (2026-12-19) found five faults with that one root: a runner with no store read "no secret stored" and replaced the endpoint every ten minutes, a stale secret hid a lost one, two runs made two endpoints, a key without endpoint permission turned every link sync red, and a crash between delete and create left none. Decoupling removes the root. Each rule below closes one.
 
-**A crash after the create and before the store.** The secret would be lost, so the endpoint is useless. The safest choice is to replace it: a managed endpoint whose secret the sink does not hold is deleted and created again in the next run, and the new secret is stored. A short gap in deliveries follows, which the reconciliation in 6.17b closes. The other choice, telling the owner to delete it by hand, breaks rule 3.
+**The secret says whose it is.** Stripe shows the signing secret once, when it creates the endpoint. The entry in `pass` (`stripe/workshop/sandbox-webhook-secret`, or `live-` with `--live`) has two lines, sent on stdin: the secret, then `endpoint=<id>`. `pass show <entry> | head -n 1` is the secret and nothing else. The secret is never an argument and never printed, and `scrubKeys` hides any `whsec_` value. After `pass insert` the store runs `pass show` and compares, so a save counts only when it reads back.
+
+**The store is one of five states, and each has one plan.**
+
+| Store | Plan |
+| --- | --- |
+| no password store here (no `pass`, no `.gpg-id`) | refuse, exit 1 |
+| entry exists and cannot be read (locked, or not in this format) | refuse, exit 1 |
+| entry missing, none held by Stripe | create, store |
+| entry missing, or for an id Stripe does not hold | replace |
+| entry names a live endpoint | keep it, repair its fields, delete any other managed endpoint |
+
+A machine that cannot hold the secret never replaces an endpoint. An entry in another format counts as unreadable, not missing, so the command never overwrites what it does not understand.
+
+**Replace is create, store, verify, then delete.** No crash point leaves zero endpoints, and two endpoints for a moment are safe because the record dedupes on the event id. The next run keeps the endpoint the store names and deletes the rest, so a lost race, a failed save or a crash after the store converges to one with no manual delete. Deleting an endpoint that is already gone counts as done, which is what the loser of two concurrent runs meets. Stripe allows only one signing secret per endpoint, so the one choice for a store that names no live endpoint is to replace all of them: the store holds one entry, so "the endpoint whose id matches the record, else the newest with a stored secret" reduces to the record.
+
+**Accepted.** A machine with a working but empty store (a second laptop) replaces the live endpoint when run with `--apply`, and the Worker keeps the old secret until the owner runs the printed `wrangler` command. The dry run shows `is replaced because its signing secret is not stored` first.
+
+**API version.** Stripe cannot change it. A kept endpoint on another version is still an error that asks for a delete, unchanged from the first design.
+
+## Who counts as a place
+
+The record keeps everything Stripe says, and "who is coming" counts only this workshop. `attendees(rows, scope)` in `src/record/derive.ts` counts a checkout only when it is a payment-mode session (`mode = 'payment'`) and either its `payment_link_id` is one of `scope.linkIds` or its `workshop` label equals `scope.workshop`. Other rows stay stored. A refund or dispute that belongs to a checkout left out is left out with it, not shown as "refund without payment".
+
+Chosen test and why:
+
+- **Mode must be `payment`.** A setup-mode session records a card, not a place. The brief's third repro was exactly that.
+- **Own link, or the label.** The link is the strongest proof, and the caller reads the workshop's links from Stripe (`WORKSHOP_METADATA_KEY` in the link metadata) and passes them in, so an old link of the same workshop still counts. The label is what 6.16 puts on every payment: payment-link `metadata.workshop`, which Stripe copies to the checkout session, so it is in the event the webhook already receives. The label (`payment_intent_data.metadata`) also sits on the payment intent, but `payment_intent.*` events are not handled and the session copy is enough. Either one alone is a safe pass, so a link renamed later, or a session made outside the link, still counts when it names the workshop.
+- **No row without a `mode` counts.** A row stored without the column is not proven to be a payment. None exist before 0002 ships.
+- **A 100 % discount payment counts.** The record holds a `payment` row for any session Stripe did not call unpaid, and `no_payment_required` in payment mode is a place the owner chose to give.
+
+Migration `0002_payment_scope.sql` adds the nullable columns `mode` and `workshop`. `0001` is unchanged, `ADD COLUMN` fires no trigger, and the append-only triggers stay. The test fixtures apply every file in `migrations/` in name order.
+
+Tests: `tests/unit/record-scope.test.ts` runs the three repro sessions through the real handler and a real D1, a row-by-row table, and three property tests (a place is exactly the rows that pass the test, arrival order changes nothing, rows of other products never change the answer).
 
 ## What the owner must switch on
 
-1. Create the D1 database `workshop-payments` and put its id in the Cloudflare config, then apply the migration: `npx cf d1 migrations apply <database>` from the repository root. The migration folder is `migrations/`, the default.
-2. Give the sandbox restricted key these permissions, then run `npm run stripe:sync -- --apply`: webhook endpoints write, events read, checkout sessions read. The key lacks them today, and the sync stops with the permission it names.
-3. Put the secret on the Worker. The sync prints the one command, and it reads the secret from `pass` without showing it: `pass show stripe/workshop/sandbox-webhook-secret | npx wrangler secret put STRIPE_WEBHOOK_SECRET`. Checked against the Cloudflare docs on 2026-12-19, not run. `cf workers secrets update` takes the value as `--text`, which would put it in the process list.
-4. Task 6.16 adds an Instagram custom field with the key `instagram`. Until it ships, the Instagram column is empty.
+1. Create the D1 database `workshop-payments` and put its id in the Cloudflare config, then apply the migrations: `npx cf d1 migrations apply <database>` from the repository root. The migration folder is `migrations/`, the default, and both files apply in order.
+2. Give the sandbox restricted key these permissions: webhook endpoints write, events read, checkout sessions read. Until it has them `npm run stripe:endpoint` says which one is missing and exits 1. The link sync does not need them and is not affected.
+3. On the owner's laptop, where `pass` is set up, run `npm run stripe:endpoint -- --apply`. Never run it from CI.
+4. Put the secret on the Worker. The command prints it: `pass show stripe/workshop/sandbox-webhook-secret | head -n 1 | npx wrangler secret put STRIPE_WEBHOOK_SECRET`. Checked against the Cloudflare docs on 2026-12-19, not run. `cf workers secrets update` takes the value as `--text`, which would put it in the process list.
+5. Task 6.16 adds an Instagram custom field with the key `instagram`. Until it ships, the Instagram column is empty.
 
 ## Privacy
 
