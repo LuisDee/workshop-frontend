@@ -22,7 +22,7 @@ export interface ReconcileEnv {
 
 export interface ReconcileOverrides {
   readonly workshopKeys?: readonly string[];
-  readonly makeGateway?: (key: string) => ReadGateway;
+  readonly makeGateway?: (key: string, apiHost?: string) => ReadGateway;
   readonly makeReader?: (key: string, apiHost?: string) => StripeRecordReader;
   readonly log?: (line: Record<string, unknown>) => void;
 }
@@ -89,7 +89,10 @@ export async function runReconcileFromEnv(
   let linkIds: string[] | undefined;
   let failure = 'unknown';
   try {
-    const gateway = (overrides.makeGateway ?? createRealReader)(guard.key);
+    const gateway = (overrides.makeGateway ?? createRealReader)(
+      guard.key,
+      guard.apiHost,
+    );
     calls += 1;
     const account = await checkAccount(gateway, guard.environment);
     if (account.refusal === undefined) {

@@ -59,7 +59,7 @@ describe('nothing in src changes or removes a stored payment', () => {
   });
 });
 
-describe('only the webhook writes the payment record', () => {
+describe('only the webhook and the scheduled reconciliation write the payment record', () => {
   const files = sourceFiles('src');
   const importing = (needle: RegExp) =>
     files.filter((file) => needle.test(read(file))).sort();

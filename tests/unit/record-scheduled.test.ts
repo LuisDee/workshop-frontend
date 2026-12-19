@@ -118,6 +118,31 @@ describe('the scheduled entry the Worker calls', () => {
     expect(await d1RunLog(database).latest()).toEqual(run);
   });
 
+  it('sends the link lookup and the record lists to the same Stripe address', async () => {
+    const hosts: Record<string, string | undefined> = {};
+    const reader = new StrictStripe(emptyWorld());
+    await runReconcileFromEnv(
+      env({ STRIPE_API_HOST: '127.0.0.1:12111' }),
+      NOW_MS,
+      {
+        workshopKeys: [SCOPE.workshop],
+        makeGateway: (_key, apiHost) => {
+          hosts.lookup = apiHost;
+          return gateway([link('plink_early', SCOPE.workshop)]);
+        },
+        makeReader: (_key, apiHost) => {
+          hosts.lists = apiHost;
+          return reader;
+        },
+        log: quiet,
+      },
+    );
+    expect(hosts).toEqual({
+      lookup: '127.0.0.1:12111',
+      lists: '127.0.0.1:12111',
+    });
+  });
+
   it('takes the workshop label from the content folder when none is passed', async () => {
     const dir = path.join(import.meta.dirname, '../../src/content/workshops');
     const files = readdirSync(dir).filter((name) => name.endsWith('.json'));
