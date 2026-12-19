@@ -1,0 +1,61 @@
+// usage: node shoot.mjs <repoRoot> <outDir> [sizes like 1280x640,1512x830]
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdir, writeFile } from 'node:fs/promises';
+import net from 'node:net';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+const [root, outDir, only] = process.argv.slice(2);
+const require = createRequire(path.join(root, 'package.json'));
+const { chromium } = require('@playwright/test');
+const ALL = [[1280, 640], [1366, 660], [1470, 800], [1512, 830], [1440, 900], [1728, 990]];
+const sizes = only ? only.split(',').map((s) => s.split('x').map(Number)) : ALL;
+const free = () => new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+if (!process.env.NO_BUILD) {
+  const b = spawnSync('npm', ['run', 'build'], { cwd: root, stdio: 'ignore' });
+  if (b.status !== 0) throw new Error('build failed');
+}
+const port = await free();
+const srv = spawn('npx', ['astro', 'preview', '--port', String(port), '--host', '127.0.0.1', '--ignore-lock'], { cwd: root, stdio: 'ignore' });
+const origin = `http://127.0.0.1:${port}`;
+for (let i = 0; i < 100; i++) { if ((await fetch(origin).catch(() => null))?.ok) break; await new Promise((r) => setTimeout(r, 150)); }
+await mkdir(outDir, { recursive: true });
+const browser = await chromium.launch();
+const report = [];
+try {
+  for (const [w, h] of sizes) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on('pageerror', (e) => errs.push(String(e).slice(0, 140)));
+    page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text().slice(0, 140)); });
+    await page.goto(origin, { waitUntil: 'load' });
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(1200);
+    const total = await page.evaluate(() => document.documentElement.scrollHeight);
+    const stops = [0, 0.1, 0.18, 0.26, 0.4, 0.55, 0.7, 0.85, 1];
+    const tiles = [];
+    for (const s of stops) {
+      await page.evaluate((y) => window.scrollTo(0, y), Math.round((total - h) * s));
+      await page.waitForTimeout(700);
+      tiles.push((await page.screenshot({ scale: 'css' })).toString('base64'));
+    }
+    const m = await page.evaluate(() => {
+      const r = (sel) => { const e = document.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect(); return { top: Math.round(b.top + scrollY), h: Math.round(b.height), w: Math.round(b.width) }; };
+      return { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, sh: document.documentElement.scrollHeight, band: r('.band'), intro: r('.intro'), expectTrack: r('.expect-track'), plate: r('.plate') };
+    });
+    report.push({ size: `${w}x${h}`, ...m, overflowX: m.sw > m.cw, errors: errs });
+    const cell = 640;
+    const html = `<!doctype html><body style="margin:0;background:#fff"><main style="display:grid;grid-template-columns:repeat(3,${cell}px);gap:6px;padding:6px">${tiles.map((t) => `<img style="width:${cell}px;display:block;border:1px solid #888" src="data:image/png;base64,${t}">`).join('')}</main>`;
+    const sc = await browser.newContext({ viewport: { width: cell * 3 + 30, height: 400 } });
+    const sp = await sc.newPage();
+    await sp.setContent(html);
+    await writeFile(path.join(outDir, `sheet-${w}x${h}.png`), await sp.screenshot({ fullPage: true }));
+    await sc.close();
+    await ctx.close();
+  }
+} finally {
+  await browser.close();
+  srv.kill();
+}
+await writeFile(path.join(outDir, 'report.json'), JSON.stringify(report, null, 2));
+console.log(JSON.stringify(report.map((r) => ({ size: r.size, overflowX: r.overflowX, sh: r.sh, band: r.band?.h, intro: r.intro?.w, track: r.expectTrack?.h, errors: r.errors.length })), null, 0));

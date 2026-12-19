@@ -172,6 +172,18 @@ describe('the early-bird sentences around the deadline', () => {
       expect(view.priceNote).toBe('The checkout shows the final price.');
     },
   );
+
+  vitest.each([
+    ['one second before', -1, '$50.00 USD'],
+    ['at the deadline', 0, '$50.00 USD'],
+    ['one second after', 1, '$65.00 USD'],
+    ['a week after', 7 * 86_400, '$65.00 USD'],
+  ])(
+    '%s the deadline the page leads with what the buyer pays today: %s',
+    (_name, offset, today) => {
+      expect(plain(earlyView(offset).payToday)).toBe(today);
+    },
+  );
 });
 
 describe('the availability wording', () => {
