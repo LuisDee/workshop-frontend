@@ -26,6 +26,7 @@ interface Flags {
   readonly apply: boolean;
   readonly check: boolean;
   readonly live: boolean;
+  readonly recreate: boolean;
   readonly siteUrl: string | undefined;
 }
 
@@ -34,11 +35,13 @@ function parseFlags(argv: readonly string[]): Flags {
   let applyFlag = false;
   let check = false;
   let live = false;
+  let recreate = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--apply') applyFlag = true;
     else if (arg === '--check') check = true;
     else if (arg === '--live') live = true;
+    else if (arg === '--recreate') recreate = true;
     else if (arg === '--site-url') {
       const value = argv[i + 1];
       if (value === undefined) throw new Error('--site-url needs a value');
@@ -56,7 +59,10 @@ function parseFlags(argv: readonly string[]): Flags {
       '--live takes its site url from the site file, not --site-url',
     );
   }
-  return { apply: applyFlag, check, live, siteUrl };
+  if (recreate && !applyFlag) {
+    throw new Error('--recreate only works with --apply');
+  }
+  return { apply: applyFlag, check, live, recreate, siteUrl };
 }
 
 export function resolveSiteUrl(flags: Flags, siteFile: string): string {

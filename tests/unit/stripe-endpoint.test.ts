@@ -81,9 +81,8 @@ describe('what the endpoint command does about the endpoint', () => {
       [managed()],
       missing,
       {
-        kind: 'replace',
-        remove: ['we_1'],
-        reason: 'its signing secret is not stored',
+        kind: 'refuse',
+        message: expect.stringContaining('--recreate') as string,
       },
     ],
     [
@@ -166,9 +165,8 @@ describe('what the endpoint command does about the endpoint', () => {
       [managed(), managed({ id: 'we_2' })],
       missing,
       {
-        kind: 'replace',
-        remove: ['we_1', 'we_2'],
-        reason: 'its signing secret is not stored',
+        kind: 'refuse',
+        message: expect.stringContaining('--recreate') as string,
       },
     ],
     [
@@ -204,6 +202,35 @@ describe('what the endpoint command does about the endpoint', () => {
 
   it.each(table)('when %s', (_name, observed, store, expected) => {
     expect(planEndpoint(desired, observed, store)).toEqual(expected);
+  });
+
+  it('replaces an endpoint whose secret is not stored only when told to recreate it', () => {
+    expect(planEndpoint(desired, [managed()], missing, true)).toEqual({
+      kind: 'replace',
+      remove: ['we_1'],
+      reason: 'its signing secret is not stored',
+    });
+    expect(
+      planEndpoint(
+        desired,
+        [managed(), managed({ id: 'we_2' })],
+        missing,
+        true,
+      ),
+    ).toEqual({
+      kind: 'replace',
+      remove: ['we_1', 'we_2'],
+      reason: 'its signing secret is not stored',
+    });
+  });
+
+  it('never replaces on a missing entry without --recreate, whatever Stripe holds', () => {
+    for (const observed of [
+      [managed()],
+      [managed(), managed({ id: 'we_2' })],
+    ]) {
+      expect(planEndpoint(desired, observed, missing).kind).toBe('refuse');
+    }
   });
 
   it.each([
@@ -306,11 +333,11 @@ describe('the endpoint command makes the endpoint and keeps its secret', () => {
   it('keeps the working endpoint when the new secret cannot be stored, and the next run converges', async () => {
     const { stripe, memory } = seeded(['we_old'], 'none');
     memory.failNextSave = true;
-    await expect(syncEndpoint(stripe, memory, desired)).rejects.toThrow(
+    await expect(syncEndpoint(stripe, memory, desired, true)).rejects.toThrow(
       /created we_2 but could not store its signing secret/,
     );
     expect(stripe.held().map((e) => e.id)).toEqual(['we_old', 'we_2']);
-    await syncEndpoint(stripe, memory, desired);
+    await syncEndpoint(stripe, memory, desired, true);
     expect(stripe.held()).toHaveLength(1);
     expect(memory.record?.secret).toBe(
       stripe.secretOf(memory.record?.endpointId ?? ''),
@@ -353,7 +380,7 @@ const worlds: World[] = [
 ];
 
 async function converges(world: ReturnType<typeof seeded>) {
-  await syncEndpoint(world.stripe, world.memory, desired);
+  await syncEndpoint(world.stripe, world.memory, desired, true);
   const held = world.stripe.held();
   expect(held).toHaveLength(1);
   expect(world.memory.record?.endpointId).toBe(held[0]?.id);
@@ -361,7 +388,7 @@ async function converges(world: ReturnType<typeof seeded>) {
     world.stripe.secretOf(held[0]?.id ?? ''),
   );
   const writes = world.stripe.writeCalls;
-  await syncEndpoint(world.stripe, world.memory, desired);
+  await syncEndpoint(world.stripe, world.memory, desired, true);
   expect(world.stripe.writeCalls).toBe(writes);
 }
 
@@ -369,7 +396,7 @@ describe('no crash point leaves the site with no endpoint', () => {
   for (const world of worlds) {
     it(`from ${world.name}: stopping before any write, and after each one, then running again`, async () => {
       const complete = world.build(new WriteBudget());
-      await syncEndpoint(complete.stripe, complete.memory, desired);
+      await syncEndpoint(complete.stripe, complete.memory, desired, true);
       const writes = complete.budget.spent;
       expect(writes).toBeGreaterThan(0);
       for (let allowed = 0; allowed < writes; allowed += 1) {
@@ -377,7 +404,7 @@ describe('no crash point leaves the site with no endpoint', () => {
         budget.left = allowed;
         const crashed = world.build(budget);
         await expect(
-          syncEndpoint(crashed.stripe, crashed.memory, desired),
+          syncEndpoint(crashed.stripe, crashed.memory, desired, true),
         ).rejects.toThrow();
         expect(
           crashed.stripe.held().length,
@@ -395,8 +422,8 @@ describe('two runs at once converge to one endpoint', () => {
     it(`from ${world.name}`, async () => {
       const w = world.build(new WriteBudget());
       const settled = await Promise.allSettled([
-        syncEndpoint(w.stripe, w.memory, desired),
-        syncEndpoint(w.stripe, w.memory, desired),
+        syncEndpoint(w.stripe, w.memory, desired, true),
+        syncEndpoint(w.stripe, w.memory, desired, true),
       ]);
       expect(settled.every((r) => r.status === 'fulfilled')).toBe(true);
       expect(w.stripe.held().length).toBeGreaterThan(0);
@@ -407,8 +434,8 @@ describe('two runs at once converge to one endpoint', () => {
   it('leaves two endpoints for a moment after two fresh runs, and the next run removes the one with no stored secret', async () => {
     const w = seeded([], 'none');
     await Promise.all([
-      syncEndpoint(w.stripe, w.memory, desired),
-      syncEndpoint(w.stripe, w.memory, desired),
+      syncEndpoint(w.stripe, w.memory, desired, true),
+      syncEndpoint(w.stripe, w.memory, desired, true),
     ]);
     expect(w.stripe.held().map((e) => e.id)).toEqual(['we_1', 'we_2']);
     await converges(w);

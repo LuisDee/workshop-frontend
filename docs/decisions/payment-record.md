@@ -52,14 +52,15 @@ The first design tied the endpoint to the link sync and to whatever `pass` store
 | no password store here (no `pass`, no `.gpg-id`) | refuse, exit 1 |
 | entry exists and cannot be read (locked, or not in this format) | refuse, exit 1 |
 | entry missing, none held by Stripe | create, store |
-| entry missing, or for an id Stripe does not hold | replace |
+| entry missing, Stripe holds an endpoint | refuse, unless run with `--apply --recreate`, then replace |
+| entry for an id Stripe does not hold | replace |
 | entry names a live endpoint | keep it, repair its fields, delete any other managed endpoint |
 
 A machine that cannot hold the secret never replaces an endpoint. An entry in another format counts as unreadable, not missing, so the command never overwrites what it does not understand.
 
 **Replace is create, store, verify, then delete.** No crash point leaves zero endpoints, and two endpoints for a moment are safe because the record dedupes on the event id. The next run keeps the endpoint the store names and deletes the rest, so a lost race, a failed save or a crash after the store converges to one with no manual delete. Deleting an endpoint that is already gone counts as done, which is what the loser of two concurrent runs meets. Stripe allows only one signing secret per endpoint, so the one choice for a store that names no live endpoint is to replace all of them: the store holds one entry, so "the endpoint whose id matches the record, else the newest with a stored secret" reduces to the record.
 
-**Accepted.** A machine with a working but empty store (a second laptop) replaces the live endpoint when run with `--apply`, and the Worker keeps the old secret until the owner runs the printed `wrangler` command. The dry run shows `is replaced because its signing secret is not stored` first.
+**Recovery.** A missing entry never replaces an endpoint on its own, so a second laptop with an empty store cannot swap the live endpoint by accident. When a save failed after the endpoint was created, the owner runs `stripe:endpoint --apply --recreate` on the machine that holds the store. That creates a new endpoint, stores its secret, and only then deletes the old ones. The Worker keeps the old secret until the owner runs the printed command.
 
 **API version.** Stripe cannot change it. A kept endpoint on another version is still an error that asks for a delete, unchanged from the first design.
 

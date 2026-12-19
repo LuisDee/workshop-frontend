@@ -99,6 +99,7 @@ export function planEndpoint(
   desired: DesiredEndpoint,
   observed: readonly ObservedEndpoint[],
   store: StoreState,
+  recreate = false,
 ): EndpointAction {
   const refused = refusal(store);
   if (refused !== undefined) return refused;
@@ -118,6 +119,12 @@ export function planEndpoint(
       ? managed.find((endpoint) => endpoint.id === store.endpointId)
       : undefined;
   if (holder === undefined) {
+    if (store.kind === 'entry-missing' && !recreate) {
+      return {
+        kind: 'refuse',
+        message: `Stripe holds ${managed.map((endpoint) => endpoint.id).join(', ')} but this machine has no stored secret for it. Run stripe:endpoint --apply --recreate to replace it, which makes a new endpoint and secret and then deletes the old one`,
+      };
+    }
     return {
       kind: 'replace',
       remove: managed.map((endpoint) => endpoint.id),
@@ -175,11 +182,12 @@ export async function syncEndpoint(
   gateway: EndpointGateway,
   store: SecretStore,
   desired: DesiredEndpoint,
+  recreate = false,
 ): Promise<EndpointResult> {
   const state = await store.read();
   const action =
     refusal(state) ??
-    planEndpoint(desired, await gateway.listEndpoints(), state);
+    planEndpoint(desired, await gateway.listEndpoints(), state, recreate);
   switch (action.kind) {
     case 'none':
       return { action, secretSaved: false };

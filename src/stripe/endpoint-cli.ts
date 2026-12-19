@@ -43,7 +43,7 @@ async function runUnscrubbed(options: EndpointRunOptions): Promise<Outcome> {
 
   const state = await store.read();
   const observed = refusal(state) ? [] : await gateway.listEndpoints();
-  const action = planEndpoint(wanted, observed, state);
+  const action = planEndpoint(wanted, observed, state, flags.recreate);
   out(`\n${renderEndpoint(action, wanted)}`);
   if (action.kind === 'refuse' || action.kind === 'error') {
     throw new Error(action.message);
@@ -56,7 +56,7 @@ async function runUnscrubbed(options: EndpointRunOptions): Promise<Outcome> {
     return { writeCalls: 0, drifted: lines.length };
   }
   if (flags.apply) {
-    const result = await syncEndpoint(gateway, store, wanted);
+    const result = await syncEndpoint(gateway, store, wanted, flags.recreate);
     if (result.secretSaved) {
       out(`  signing secret stored in pass at ${store.entry}`);
       out('  put it on the Worker with this command, which prints nothing:');
