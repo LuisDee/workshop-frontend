@@ -116,10 +116,25 @@ export function refusal(store: StoreState): EndpointAction | undefined {
  * parser normalises them, and the path without a trailing slash. A query and a
  * fragment do not change the route. An address that does not parse reaches nothing.
  */
+function decodedPath(pathname: string): string {
+  let path = pathname;
+  for (let round = 0; round < 8; round += 1) {
+    let next: string;
+    try {
+      next = decodeURIComponent(path);
+    } catch {
+      return path;
+    }
+    if (next === path) return path;
+    path = next;
+  }
+  return path;
+}
+
 function routeOf(address: string): string | undefined {
   try {
     const url = new URL(address);
-    return `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, '')}`;
+    return `${url.protocol}//${url.host}${decodedPath(url.pathname).replace(/\/+$/, '')}`;
   } catch {
     return undefined;
   }
@@ -177,7 +192,7 @@ function planManaged(
       ? { kind: 'create' }
       : {
           kind: 'refuse',
-          message: `the sync has no endpoint of its own and ${reports.map((endpoint) => endpoint.id).join(', ')} already delivers to ${desired.url}, so it will not make a second one`,
+          message: `the sync has no endpoint of its own and ${reports.map((endpoint) => endpoint.id).join(', ')} is at ${desired.url} and the sync did not create it, so it will not make a second one. Delete it in the Dashboard, then run this again`,
         };
   }
   const holder =

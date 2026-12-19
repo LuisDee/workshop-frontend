@@ -317,6 +317,8 @@ describe('what the endpoint command does about the endpoint', () => {
       ['an explicit default port', desired.url.replace(HOST, `${HOST}:443`)],
       ['a query string', `${desired.url}?from=dashboard`],
       ['a fragment', `${desired.url}#x`],
+      ['a percent-encoded letter', desired.url.replace('webhook', '%77ebhook')],
+      ['a double-encoded letter', desired.url.replace('stripe', '%2573tripe')],
       ['a query string after a trailing slash', `${desired.url}/?a=1#b`],
     ])('counts %s as the site address', (_name, url) => {
       const plan = planEndpoint(
