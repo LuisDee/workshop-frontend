@@ -30,8 +30,10 @@ export function playLoops() {
 export function keepFocusedControlsInView() {
   document.addEventListener('focusin', (event) => {
     const target = event.target;
-    if (target instanceof HTMLVideoElement && target.hasAttribute('controls')) {
-      target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-    }
+    if (!(target instanceof HTMLVideoElement)) return;
+    if (!target.hasAttribute('controls')) return;
+    const box = target.getBoundingClientRect();
+    if (box.top >= 0 && box.bottom <= window.innerHeight) return;
+    target.scrollIntoView({ block: 'center', behavior: 'instant' });
   });
 }
