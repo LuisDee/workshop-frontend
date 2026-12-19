@@ -1,9 +1,6 @@
-// Early bird: expected comes from priceAt(now), so after the cut-off the
-// standard price is expected. This is the only early-link check until task
-// 6.15 adds the second link; the early price is also accepted on the checkout
-// page because the early discount is a coupon on the standard-price link.
 import type { Workshop } from '../lib/content-schema';
 import { formatPrice, priceAt } from '../lib/price';
+import { isSelling, saleStateOf } from '../lib/sale-state';
 import { inactiveMessage } from '../stripe/desired';
 
 export const FETCH_TIMEOUT_MS = 10_000;
@@ -40,15 +37,11 @@ export interface CanaryInput {
 
 export function expectedFor(workshop: Workshop, now: Date): Expected {
   const quote = priceAt(workshop, now);
-  const prices = [formatPrice(quote.amount, quote.currency)];
-  if (quote.tier === 'early') {
-    prices.push(formatPrice(workshop.price, workshop.currency));
-  }
   return {
     title: workshop.title,
     slug: workshop.slug,
     tier: quote.tier,
-    prices,
+    prices: [formatPrice(quote.amount, quote.currency)],
     inactive: inactiveMessage(workshop),
   };
 }
@@ -110,6 +103,8 @@ export async function runCanary(input: CanaryInput): Promise<string[]> {
   const checkoutMs = input.checkoutTimeoutMs ?? CHECKOUT_TIMEOUT_MS;
   const want = expectedFor(workshop, now);
   const failures: string[] = [];
+  const sale = saleStateOf(workshop, now);
+  const selling = isSelling(sale);
 
   const pageUrl = joinUrl(input.siteUrl, '/');
   const page = await attempt(() => input.fetch(pageUrl), timeoutMs);
@@ -122,7 +117,14 @@ export async function runCanary(input: CanaryInput): Promise<string[]> {
     );
   } else {
     href = findBuyHref(page.value.text);
-    if (href === null) {
+    if (!selling) {
+      if (href !== null) {
+        failures.push(
+          `buy link: expected none while the workshop is ${sale}, found ${href}`,
+        );
+      }
+      href = null;
+    } else if (href === null) {
       failures.push(
         'buy link: expected an anchor with data-testid="buy-link", found none',
       );
@@ -187,7 +189,13 @@ export async function runCanary(input: CanaryInput): Promise<string[]> {
     );
   } else {
     const kind = availabilityKind(availability.value.text);
-    if (kind === 'unknown') {
+    if (!selling) {
+      if (kind !== 'closed') {
+        failures.push(
+          `availability: expected kind "closed" while the workshop is ${sale}, got ${kind === undefined ? 'an unreadable answer' : `"${kind}"`}`,
+        );
+      }
+    } else if (kind === 'unknown') {
       failures.push(
         'availability: expected kind "known", got "unknown" (the server cannot read Stripe)',
       );

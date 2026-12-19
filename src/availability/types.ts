@@ -16,6 +16,7 @@ export type LinkReader = Pick<StripeGateway, 'listLinks'>;
 
 export type Failure =
   | 'no-key'
+  | 'refused'
   | 'timeout'
   | 'permission'
   | 'stripe'
