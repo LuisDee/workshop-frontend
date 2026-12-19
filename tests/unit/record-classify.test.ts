@@ -38,6 +38,8 @@ describe('which Stripe events become a row', () => {
       chargeId: null,
       customerId: null,
       paymentLinkId: 'plink_early',
+      mode: 'payment',
+      workshop: 'wk-test',
       amount: 6500,
       currency: 'usd',
       status: 'paid',
@@ -47,6 +49,20 @@ describe('which Stripe events become a row', () => {
       eventCreated: 1234,
       storedAt: NOW_MS,
     });
+  });
+
+  it('keeps the mode and the workshop label as Stripe gave them, and null when Stripe gave none', () => {
+    expect(
+      record(sessionEvent({ mode: 'setup', workshop: 'wk-other' })),
+    ).toMatchObject({ mode: 'setup', workshop: 'wk-other' });
+    expect(record(sessionEvent({ workshop: null }))).toMatchObject({
+      mode: 'payment',
+      workshop: null,
+    });
+    const bare = sessionEvent();
+    delete (bare.data.object as Record<string, unknown>).mode;
+    delete (bare.data.object as Record<string, unknown>).metadata;
+    expect(record(bare)).toMatchObject({ mode: null, workshop: null });
   });
 
   it('ignores an unpaid checkout, because the async payment event records it later', () => {

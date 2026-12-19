@@ -1,5 +1,5 @@
 import { EVENT_RANK } from './events';
-import type { Row } from './row';
+import type { PaymentFailedRow, PaymentRow, Row } from './row';
 
 export type AttendeeState =
   | 'paid'
@@ -19,6 +19,30 @@ export interface Attendee {
   readonly currency: string;
   readonly link: string | null;
   readonly state: AttendeeState;
+}
+
+/** What makes a checkout one of this workshop's places. */
+export interface WorkshopScope {
+  /** Every payment link the workshop owns, read from Stripe by the caller. */
+  readonly linkIds: readonly string[];
+  /** The `workshop` label on every payment, the workshop's lookup key. */
+  readonly workshop: string;
+}
+
+/**
+ * A place is a payment-mode checkout that came from one of the workshop's own
+ * links or carries its label. Every other row stays in the record and is not
+ * counted: a lesson bought on the same account, a dashboard invoice, a card
+ * saved in setup mode.
+ */
+export function inScope(
+  row: PaymentRow | PaymentFailedRow,
+  scope: WorkshopScope,
+): boolean {
+  if (row.mode !== 'payment') return false;
+  const ownLink =
+    row.paymentLinkId !== null && scope.linkIds.includes(row.paymentLinkId);
+  return ownLink || row.workshop === scope.workshop;
 }
 
 export function compareRows(a: Row, b: Row): number {
@@ -97,13 +121,22 @@ function stateOf(paid: number, money: Money): AttendeeState {
   return money.refunded >= paid ? 'refunded' : 'part_refunded';
 }
 
-export function attendees(rows: readonly Row[]): Attendee[] {
+export function attendees(
+  rows: readonly Row[],
+  scope: WorkshopScope,
+): Attendee[] {
   const groupOf = groupResolver(rows);
   const sorted = [...rows].sort(compareRows);
 
-  const payments = new Map<string, Extract<Row, { kind: 'payment' }>>();
-  const failures = new Map<string, Extract<Row, { kind: 'payment_failed' }>>();
+  const payments = new Map<string, PaymentRow>();
+  const failures = new Map<string, PaymentFailedRow>();
+  const elsewhere = new Set<string>();
   for (const row of sorted) {
+    if (row.kind !== 'payment' && row.kind !== 'payment_failed') continue;
+    if (!inScope(row, scope)) {
+      if (row.paymentIntent !== null) elsewhere.add(row.paymentIntent);
+      continue;
+    }
     if (row.kind === 'payment' && !payments.has(row.sessionId)) {
       payments.set(row.sessionId, row);
     }
@@ -121,7 +154,7 @@ export function attendees(rows: readonly Row[]): Attendee[] {
   }
 
   const out: { order: string; attendee: Attendee }[] = [];
-  const claimed = new Set<string>();
+  const claimed = new Set<string>(elsewhere);
   for (const payment of payments.values()) {
     const intent = payment.paymentIntent;
     const mine = intent === null ? [] : (moneyRows.get(intent) ?? []);

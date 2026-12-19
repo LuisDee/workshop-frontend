@@ -22,6 +22,8 @@ const COLUMNS = [
   'instagram',
   'event_created',
   'stored_at',
+  'mode',
+  'workshop',
 ] as const;
 
 const placeholders = COLUMNS.map((_, i) => `?${String(i + 1)}`).join(', ');
@@ -65,6 +67,8 @@ const stored = z.object({
   instagram: nullable,
   event_created: z.number(),
   stored_at: z.number(),
+  mode: nullable,
+  workshop: nullable,
 });
 
 function bindings(row: Row): (string | number | null)[] {
@@ -88,6 +92,8 @@ function bindings(row: Row): (string | number | null)[] {
     session ? row.instagram : null,
     row.eventCreated,
     row.storedAt,
+    session ? row.mode : null,
+    session ? row.workshop : null,
   ];
 }
 
@@ -112,6 +118,8 @@ function toRow(record: z.output<typeof stored>): Row {
       kind: record.kind,
       sessionId: record.session_id ?? record.object_id,
       paymentLinkId: record.payment_link_id,
+      mode: record.mode,
+      workshop: record.workshop,
       buyerName: record.buyer_name,
       buyerEmail: record.buyer_email,
       instagram: record.instagram,

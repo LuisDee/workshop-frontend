@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import Stripe from 'stripe';
@@ -7,6 +7,7 @@ import { classify, type StripeEventLike } from '../../../src/record/classify';
 import { createD1Ledger } from '../../../src/record/d1-ledger';
 import type { Ledger } from '../../../src/record/ledger';
 import type { Row } from '../../../src/record/row';
+import { attendees, type WorkshopScope } from '../../../src/record/derive';
 import { createWebhookHandler } from '../../../src/record/webhook';
 import { fakeKey } from '../fake-keys';
 
@@ -15,10 +16,7 @@ export const OTHER_SECRET = fakeKey('whsec_', 'someOtherEndpointSecret5678');
 export const NOW_MS = Date.UTC(2026, 11, 19, 12, 0, 0);
 export const NOW_S = NOW_MS / 1000;
 
-const MIGRATION = path.join(
-  import.meta.dirname,
-  '../../../migrations/0001_payment_events.sql',
-);
+const MIGRATIONS = path.join(import.meta.dirname, '../../../migrations');
 
 export function blockNetwork(): void {
   vi.stubGlobal('fetch', () => {
@@ -42,7 +40,13 @@ export function statementsOf(sql: string): string[] {
   return statements;
 }
 
-export const migrationSql = (): string => readFileSync(MIGRATION, 'utf8');
+export const migrationFiles = (): string[] =>
+  readdirSync(MIGRATIONS)
+    .filter((name) => name.endsWith('.sql'))
+    .sort();
+
+export const migrationSql = (file: string): string =>
+  readFileSync(path.join(MIGRATIONS, file), 'utf8');
 
 interface Statement {
   bind(...values: (string | number | null)[]): Statement;
@@ -69,8 +73,10 @@ export async function openDatabase(): Promise<TestDatabase> {
   const db = (await mf.getD1Database('DB')) as unknown as TestDatabase['db'];
   const reset = async () => {
     await db.prepare('DROP TABLE IF EXISTS payment_events').run();
-    for (const statement of statementsOf(migrationSql())) {
-      await db.prepare(statement).run();
+    for (const file of migrationFiles()) {
+      for (const statement of statementsOf(migrationSql(file))) {
+        await db.prepare(statement).run();
+      }
     }
   };
   await reset();
@@ -78,6 +84,13 @@ export async function openDatabase(): Promise<TestDatabase> {
 }
 
 const stripe = new Stripe(fakeKey('sk_test_', 'unitOnlyNeverUsed'));
+
+export const SCOPE: WorkshopScope = {
+  linkIds: ['plink_early'],
+  workshop: 'wk-test',
+};
+
+export const attendeesIn = (rows: readonly Row[]) => attendees(rows, SCOPE);
 
 export interface Signing {
   readonly secret?: string;
@@ -154,6 +167,9 @@ export function sessionEvent(
     email?: string | null;
     instagram?: string | null;
     amount?: number;
+    paymentLink?: string | null;
+    mode?: string;
+    workshop?: string | null;
   } = {},
 ) {
   const sessionId = options.sessionId ?? `cs_test_${next()}`;
@@ -172,7 +188,15 @@ export function sessionEvent(
             ? `pi_${sessionId}`
             : options.paymentIntent,
         customer: null,
-        payment_link: 'plink_early',
+        payment_link:
+          options.paymentLink === undefined
+            ? 'plink_early'
+            : options.paymentLink,
+        mode: options.mode ?? 'payment',
+        metadata:
+          options.workshop === null
+            ? {}
+            : { workshop: options.workshop ?? SCOPE.workshop },
         amount_total: options.amount ?? 6500,
         currency: 'usd',
         customer_details: {

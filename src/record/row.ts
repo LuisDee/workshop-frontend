@@ -18,6 +18,8 @@ interface Common {
 interface Buyer {
   readonly sessionId: string;
   readonly paymentLinkId: string | null;
+  readonly mode: string | null;
+  readonly workshop: string | null;
   readonly buyerName: string | null;
   readonly buyerEmail: string | null;
   readonly instagram: string | null;

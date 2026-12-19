@@ -1,10 +1,11 @@
 import { fc, test } from '@fast-check/vitest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { attendees, compareRows } from '../../src/record/derive';
+import { compareRows } from '../../src/record/derive';
 import type { Ledger } from '../../src/record/ledger';
 import type { Row } from '../../src/record/row';
 import {
   NOW_S,
+  attendeesIn as attendees,
   blockNetwork,
   chargeRefundedEvent,
   d1Ledger,

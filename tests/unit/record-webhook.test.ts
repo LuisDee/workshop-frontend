@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { attendees } from '../../src/record/derive';
 import type { Ledger } from '../../src/record/ledger';
 import {
   NOW_S,
+  attendeesIn as attendees,
   OTHER_SECRET,
   blockNetwork,
   chargeRefundedEvent,

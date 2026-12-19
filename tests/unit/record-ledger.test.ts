@@ -2,6 +2,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   blockNetwork,
   d1Ledger,
+  migrationFiles,
+  migrationSql,
+  statementsOf,
   openDatabase,
   rowOf,
   sessionEvent,
@@ -34,6 +37,35 @@ describe('the network is off', () => {
     expect(() => fetch('https://api.stripe.com/v1/events')).toThrow(
       /network is off/,
     );
+  });
+});
+
+describe('the migrations', () => {
+  it('are applied in order, and the second only adds the two columns', () => {
+    expect(migrationFiles()).toEqual([
+      '0001_payment_events.sql',
+      '0002_payment_scope.sql',
+    ]);
+    expect(statementsOf(migrationSql('0002_payment_scope.sql'))).toEqual([
+      'ALTER TABLE payment_events ADD COLUMN mode TEXT;',
+      'ALTER TABLE payment_events ADD COLUMN workshop TEXT;',
+    ]);
+  });
+
+  it('leave a row for another product stored, with the mode and label as Stripe gave them', async () => {
+    const ledger = d1Ledger(database);
+    const row = rowOf(
+      sessionEvent({ sessionId: 'cs_x', mode: 'setup', workshop: null }),
+    );
+    expect(await ledger.append(row)).toBe('inserted');
+    expect(await ledger.all()).toMatchObject([
+      { mode: 'setup', workshop: null },
+    ]);
+    await expect(
+      database.db
+        .prepare("UPDATE payment_events SET workshop = 'wk-test'")
+        .run(),
+    ).rejects.toThrow(/append-only/);
   });
 });
 

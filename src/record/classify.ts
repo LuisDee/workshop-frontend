@@ -40,6 +40,11 @@ const session = z.object({
   payment_intent: optionalId,
   customer: optionalId,
   payment_link: optionalId,
+  mode: text,
+  metadata: z
+    .record(z.string(), z.string())
+    .nullish()
+    .transform((value) => value ?? {}),
   amount_total: z
     .number()
     .int()
@@ -91,6 +96,7 @@ const dispute = z.object({
 });
 
 const INSTAGRAM_FIELD = 'instagram';
+const WORKSHOP_LABEL = 'workshop';
 
 function parse<T extends z.ZodType>(
   schema: T,
@@ -121,6 +127,8 @@ function recordSession(
     storedAt,
     sessionId: object.id,
     paymentLinkId: object.payment_link,
+    mode: object.mode,
+    workshop: object.metadata[WORKSHOP_LABEL] ?? null,
     buyerName: object.customer_details.name,
     buyerEmail: object.customer_details.email,
     instagram:
