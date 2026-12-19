@@ -20,6 +20,8 @@ The page at `/` is the owner's stand-in design (task 3.1g). The contract is `DES
 - `e4-hero-faces` at 402 wide (`devices['iPhone 17']`) the title block sits in the lower half and both dancers' faces stay clear of the title and the dark scrim.
 - `e4-contact-tall` on a tall viewport the Contact block still finishes its rise, because the rise start is clamped to the end of the page.
 - `e4-contrast` the text over the hero video, the pill and the What to expect plate pass contrast on a frozen page (`?freeze=hero-parallax:0`), measured on the text's own line boxes (`tests/e2e/accessibility.spec.ts`, text over video).
+- `e4-laptop` at 1280x640 and 1512x830 (and 1366x660, 1470x800, 1440x900, 1728x990 by eye) nothing scrolls sideways; the band is a two-column composition (today's price in big type, date, Buy now on the left, a fact list on the right); the intro video and "The workshop" copy sit side by side; What to expect shows all six headings in one plate with the active row lit; the footer is one row with policy links left and Contact us right (`tests/e2e/laptop-layout.spec.ts`, `tests/e2e/motion.spec.ts`, `tests/e2e/expect-cards.spec.ts`).
+- `e4-price-today` the band opens with the price the buyer pays today (`price-today`), equal to the price in the pill and to the checkout tier; the standard price and early-bird sentence are secondary lines (`tests/e2e/front-page.spec.ts`).
 - `e4-phone` on `devices['iPhone 17']` (WebKit) the title, the pill and the hero are fully on screen at load and nothing scrolls sideways.
 
 ## How to get to it (user POV)
@@ -38,6 +40,11 @@ Preconditions:
 - **Seeded fault.** `node scripts/sabotage.mjs --only hidden-until-script` prints `CAUGHT`.
 
 Evidence: the specs exit 0 on 2026-12-13 (158 passed for the whole e2e suite on both projects). Screenshots in `docs/evidence/3.1g/`.
+
+## Laptop journey
+
+- Open `/` at 1280x640. Scroll: price and Buy now are in the first two screens; the video sits left of "The workshop"; What to expect holds for about 1.2 window heights and lights one row at a time; the footer is a single row.
+- Repeat at 1512x830. `node scripts/filmstrip.mjs` writes a 1280-wide sheet next to the 402 and 1440 ones.
 
 ## Gotchas
 

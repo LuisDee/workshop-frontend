@@ -11,6 +11,7 @@ const PROGRESS = [0, 0.25, 0.5, 0.75, 1];
 const SIZES = [
   { ...devices['iPhone 17'].viewport },
   { width: 1440, height: 900 },
+  { width: 1280, height: 640 },
 ];
 const COLUMNS = PROGRESS.length;
 const TILE_WIDTH = 300;
