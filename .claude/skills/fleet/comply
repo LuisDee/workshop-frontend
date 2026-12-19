@@ -95,7 +95,7 @@ def evidence(found, playbook, waive=(), has_verify=True, tasklist=True):
             last_edit = i
         if name == "Bash":
             cmd = str(inp.get("command"))
-            seat += bool(re.search(r"\b(codex exec|agy --print)\b", cmd))
+            seat += bool(re.search(r"\b(codex exec|agy --print)\b|\bclaude\b(?=.*\s-p\b)(?=.*--model[ =]opus\b)", cmd, re.S))
             if re.search(r"\bnpm run verify\b", cmd):
                 last_verify = i
     printed = {"unslop"}  # the /start-task hub carries it
@@ -131,7 +131,7 @@ def evidence(found, playbook, waive=(), has_verify=True, tasklist=True):
     if "comment-sicko" not in agents and "no-comments" not in waive:
         hard.append("comment-sicko never ran (no-comments step)")
     if not seat and "cross-review" not in waive:
-        hard.append("no reviewer seat ran (codex exec or agy --print)")
+        hard.append("no reviewer seat ran (codex exec, agy --print, or claude -p --model opus; order in .claude/skills/fleet/SKILL.md)")
     if has_verify and last_verify < last_edit and "verify" not in waive:
         hard.append("`npm run verify` has not run since the last edit")
     return dict(missing=list(dict.fromkeys(missing)), hard=hard, agents=agents, bad_agents=bad_agents, opened=sorted(opened),

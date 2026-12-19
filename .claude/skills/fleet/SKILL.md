@@ -66,8 +66,9 @@ Run `fleet` from the overseer's own pane; new panes split inside that window. Gl
 - An Agent call with no `subagent_type`, without the `worker.md` first line, or on a model above Sonnet.
 - `gh pr create` until: the task's playbook and Opening a PR were read to the last line; a task list file
   exists in `state/tasklists/`; every skill and agent the playbook's steps name was opened or started;
-  `comment-sicko` ran; a reviewer seat (`codex exec` or `agy --print`) ran; `npm run verify` ran after the last
+  `comment-sicko` ran; a reviewer seat (`codex exec`, `agy --print`, or `claude -p ... --model opus`) ran; `npm run verify` ran after the last
   edit (once the script exists); the title is `type(scope): subject`; the body has only the worker.md headings.
+- Seat order is Codex, then agy, then claude. Claude on Opus is the third seat, used only when Codex and agy both refuse, and the PR body says so (`Cross-review: claude (Opus), ...`).
 - Draft pull requests, `gh pr merge`, a push to `main`, a force-push without a lease, and credit lines.
 - The fifth field of an assignment (`fleet assign ... <a,+b>`) holds waivers and requirements. A bare name waives
   that skill. `+name` requires it: the pane must open that skill in full, and a conditional step naming it binds.
