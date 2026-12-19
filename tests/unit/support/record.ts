@@ -1,0 +1,290 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+import Stripe from 'stripe';
+import { vi } from 'vitest';
+import { classify, type StripeEventLike } from '../../../src/record/classify';
+import { createD1Ledger } from '../../../src/record/d1-ledger';
+import type { Ledger } from '../../../src/record/ledger';
+import type { Row } from '../../../src/record/row';
+import { createWebhookHandler } from '../../../src/record/webhook';
+import { fakeKey } from '../fake-keys';
+
+export const WEBHOOK_SECRET = fakeKey('whsec_', 'unitTestSigningSecret1234');
+export const OTHER_SECRET = fakeKey('whsec_', 'someOtherEndpointSecret5678');
+export const NOW_MS = Date.UTC(2026, 11, 19, 12, 0, 0);
+export const NOW_S = NOW_MS / 1000;
+
+const MIGRATION = path.join(
+  import.meta.dirname,
+  '../../../migrations/0001_payment_events.sql',
+);
+
+/** Every call to the network throws, so a test that passes did not need it. */
+export function blockNetwork(): void {
+  vi.stubGlobal('fetch', () => {
+    throw new Error('the network is off in this test');
+  });
+}
+
+/** Splits a migration file into statements. A trigger body ends at its own END. */
+export function statementsOf(sql: string): string[] {
+  const statements: string[] = [];
+  let buffer: string[] = [];
+  for (const line of sql.split('\n')) {
+    if (line.trim().startsWith('--') || line.trim() === '') continue;
+    buffer.push(line);
+    const inTrigger = /^\s*CREATE TRIGGER/i.test(buffer[0] ?? '');
+    const done = inTrigger ? line.trim() === 'END;' : line.trim().endsWith(';');
+    if (done) {
+      statements.push(buffer.join('\n'));
+      buffer = [];
+    }
+  }
+  return statements;
+}
+
+export const migrationSql = (): string => readFileSync(MIGRATION, 'utf8');
+
+interface Statement {
+  bind(...values: (string | number | null)[]): Statement;
+  run(): Promise<{ meta: { changes: number } }>;
+  all(): Promise<{ results: unknown[] }>;
+  first<T = unknown>(): Promise<T | null>;
+}
+
+export interface TestDatabase {
+  readonly db: { prepare(sql: string): Statement };
+  reset(): Promise<void>;
+  dispose(): Promise<void>;
+}
+
+export async function openDatabase(): Promise<TestDatabase> {
+  const mf = new Miniflare(
+    convertV4MiniflareOptions({
+      modules: true,
+      script: 'export default { fetch() { return new Response(""); } }',
+      compatibilityDate: '2026-12-12',
+      d1Databases: { DB: 'payment-record-test' },
+    }),
+  );
+  const db = (await mf.getD1Database('DB')) as unknown as TestDatabase['db'];
+  const reset = async () => {
+    await db.prepare('DROP TABLE IF EXISTS payment_events').run();
+    for (const statement of statementsOf(migrationSql())) {
+      await db.prepare(statement).run();
+    }
+  };
+  await reset();
+  return { db, reset, dispose: () => mf.dispose() };
+}
+
+const stripe = new Stripe(fakeKey('sk_test_', 'unitOnlyNeverUsed'));
+
+export interface Signing {
+  readonly secret?: string;
+  readonly timestamp?: number;
+}
+
+/** A request signed the way Stripe signs it, and verified by the SDK's own check, so the fake is as strict as Stripe. */
+export async function signedRequest(
+  event: unknown,
+  signing: Signing = {},
+  body?: string,
+): Promise<Request> {
+  const payload = JSON.stringify(event);
+  const header = await stripe.webhooks.generateTestHeaderStringAsync({
+    payload,
+    secret: signing.secret ?? WEBHOOK_SECRET,
+    timestamp: signing.timestamp ?? NOW_S,
+  });
+  return new Request('https://example.test/api/stripe/webhook', {
+    method: 'POST',
+    headers: { 'stripe-signature': header },
+    body: body ?? payload,
+  });
+}
+
+export interface Harness {
+  readonly handler: (request: Request) => Promise<Response>;
+  readonly logs: Record<string, unknown>[];
+  deliver(event: unknown, signing?: Signing): Promise<Response>;
+}
+
+export function harness(
+  ledger: Ledger,
+  overrides: { secret?: string | undefined } = {},
+): Harness {
+  const logs: Record<string, unknown>[] = [];
+  const handler = createWebhookHandler({
+    secret: 'secret' in overrides ? overrides.secret : WEBHOOK_SECRET,
+    ledger,
+    now: () => NOW_MS,
+    log: (line) => logs.push(line),
+  });
+  return {
+    handler,
+    logs,
+    deliver: async (event, signing) =>
+      handler(await signedRequest(event, signing)),
+  };
+}
+
+export const d1Ledger = (database: TestDatabase): Ledger =>
+  createD1Ledger(database.db);
+
+export const rowOf = (event: StripeEventLike): Row => {
+  const result = classify(event, NOW_MS);
+  if (result.action !== 'record') throw new Error('expected a row');
+  return result.row;
+};
+
+let counter = 0;
+const next = () => {
+  counter += 1;
+  return String(counter).padStart(6, '0');
+};
+
+export function sessionEvent(
+  options: {
+    type?: string;
+    eventId?: string;
+    sessionId?: string;
+    paymentStatus?: string;
+    created?: number;
+    paymentIntent?: string | null;
+    name?: string | null;
+    email?: string | null;
+    instagram?: string | null;
+    amount?: number;
+  } = {},
+) {
+  const sessionId = options.sessionId ?? `cs_test_${next()}`;
+  return {
+    id: options.eventId ?? `evt_${next()}`,
+    object: 'event',
+    type: options.type ?? 'checkout.session.completed',
+    created: options.created ?? NOW_S - 10,
+    data: {
+      object: {
+        id: sessionId,
+        object: 'checkout.session',
+        payment_status: options.paymentStatus ?? 'paid',
+        payment_intent:
+          options.paymentIntent === undefined
+            ? `pi_${sessionId}`
+            : options.paymentIntent,
+        customer: null,
+        payment_link: 'plink_early',
+        amount_total: options.amount ?? 6500,
+        currency: 'usd',
+        customer_details: {
+          name: options.name === undefined ? 'Ana Dancer' : options.name,
+          email:
+            options.email === undefined ? 'ana@example.test' : options.email,
+        },
+        custom_fields:
+          options.instagram === null
+            ? []
+            : [
+                {
+                  key: 'instagram',
+                  type: 'text',
+                  text: { value: options.instagram ?? '@ana.dances' },
+                },
+              ],
+      },
+    },
+  };
+}
+
+export function refundEvent(
+  options: {
+    type?: string;
+    eventId?: string;
+    refundId?: string;
+    status?: string;
+    amount?: number;
+    paymentIntent?: string | null;
+    charge?: string | null;
+    created?: number;
+  } = {},
+) {
+  return {
+    id: options.eventId ?? `evt_${next()}`,
+    object: 'event',
+    type: options.type ?? 'refund.created',
+    created: options.created ?? NOW_S - 5,
+    data: {
+      object: {
+        id: options.refundId ?? `re_${next()}`,
+        object: 'refund',
+        amount: options.amount ?? 6500,
+        currency: 'usd',
+        status: options.status ?? 'succeeded',
+        payment_intent:
+          options.paymentIntent === undefined ? null : options.paymentIntent,
+        charge: options.charge === undefined ? null : options.charge,
+      },
+    },
+  };
+}
+
+export function chargeRefundedEvent(
+  options: {
+    eventId?: string;
+    chargeId?: string;
+    amountRefunded?: number;
+    paymentIntent?: string | null;
+    created?: number;
+  } = {},
+) {
+  return {
+    id: options.eventId ?? `evt_${next()}`,
+    object: 'event',
+    type: 'charge.refunded',
+    created: options.created ?? NOW_S - 4,
+    data: {
+      object: {
+        id: options.chargeId ?? `ch_${next()}`,
+        object: 'charge',
+        amount_refunded: options.amountRefunded ?? 6500,
+        currency: 'usd',
+        payment_intent:
+          options.paymentIntent === undefined ? null : options.paymentIntent,
+        customer: null,
+      },
+    },
+  };
+}
+
+export function disputeEvent(
+  options: {
+    type?: string;
+    eventId?: string;
+    disputeId?: string;
+    status?: string;
+    paymentIntent?: string | null;
+    charge?: string | null;
+    created?: number;
+  } = {},
+) {
+  return {
+    id: options.eventId ?? `evt_${next()}`,
+    object: 'event',
+    type: options.type ?? 'charge.dispute.created',
+    created: options.created ?? NOW_S - 3,
+    data: {
+      object: {
+        id: options.disputeId ?? `dp_${next()}`,
+        object: 'dispute',
+        amount: 6500,
+        currency: 'usd',
+        status: options.status ?? 'needs_response',
+        payment_intent:
+          options.paymentIntent === undefined ? null : options.paymentIntent,
+        charge: options.charge === undefined ? null : options.charge,
+      },
+    },
+  };
+}
