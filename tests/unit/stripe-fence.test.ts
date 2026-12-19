@@ -86,6 +86,30 @@ describe('the Worker holds a generation stamp', () => {
     expect(early.active).toBe(false);
   });
 
+  it('writes only the places move of a mixed update and leaves the Dashboard redirect', async () => {
+    const world = await createWorld(workshop, SITE, LAST_EARLY_MOMENT);
+    const standard = activeLinkOf(world.stripe, 'standard');
+    const early = activeLinkOf(world.stripe, 'early');
+    standard.redirectUrl = 'https://dashboard.example/edited';
+    const limitBefore = standard.limit;
+    const result = await tick(world.stripe, FIRST_LATE_MOMENT);
+    expect(early.active).toBe(false);
+    expect(standard.limit).toBe(50);
+    expect(standard.limit).not.toBe(limitBefore);
+    expect(standard.redirectUrl).toBe('https://dashboard.example/edited');
+    expect(result.skipped).toBeGreaterThan(0);
+  });
+
+  it('a plan of only forbidden drift writes nothing and settles', async () => {
+    const world = await createWorld(workshop, SITE, LAST_EARLY_MOMENT);
+    activeLinkOf(world.stripe, 'standard').redirectUrl = 'https://x.example/';
+    const writes = world.stripe.writeCalls;
+    const result = await tick(world.stripe, LAST_EARLY_MOMENT);
+    expect(world.stripe.writeCalls).toBe(writes);
+    expect(result.writeCalls).toBe(0);
+    expect(result.skipped).toBeGreaterThan(0);
+  });
+
   it('does not loop on a refused action and reports it once settled', async () => {
     const world = await createWorld(workshop, SITE, LAST_EARLY_MOMENT);
     activeLinkOf(world.stripe, 'standard').redirectUrl = 'https://x.example/';
@@ -125,7 +149,7 @@ describe('the Worker holds a generation stamp', () => {
     await expect(
       sync(world.stripe, want, undefined, {
         generation,
-        allow: clockOnly(want),
+        restrict: clockOnly(want),
       }),
     ).rejects.toBeInstanceOf(StaleBundle);
     expect(world.stripe.writeCalls - writesBefore).toBe(1);
@@ -134,7 +158,7 @@ describe('the Worker holds a generation stamp', () => {
 
 describe('clockOnly', () => {
   const want = desiredFrom(workshop, SITE, LAST_EARLY_MOMENT);
-  const allow = clockOnly(want);
+  const restrict = clockOnly(want);
   const link: ObservedLink = {
     id: 'plink_1',
     active: true,
@@ -167,17 +191,17 @@ describe('clockOnly', () => {
     active: true,
   };
 
-  it.each<[string, Action, boolean]>([
-    ['closing any link', { kind: 'deactivateLink', link }, true],
+  it.each<[string, Action, Action | 'whole' | undefined]>([
+    ['closing any link', { kind: 'deactivateLink', link }, 'whole'],
     [
       'moving places',
       { kind: 'updateLink', id: 'l', changes: { limit: 3 } },
-      true,
+      'whole',
     ],
     [
       'switching a link on with its limit',
       { kind: 'updateLink', id: 'l', changes: { limit: 3, active: true } },
-      true,
+      'whole',
     ],
     [
       'marking the early link ended',
@@ -186,31 +210,44 @@ describe('clockOnly', () => {
         id: 'l',
         changes: { metadata: { early_ended: '1' } },
       },
-      true,
+      'whole',
     ],
     [
       'other metadata',
       { kind: 'updateLink', id: 'l', changes: { metadata: { tier: 'early' } } },
-      false,
+      undefined,
     ],
     [
       'redirect',
       { kind: 'updateLink', id: 'l', changes: { redirectUrl: 'x' } },
-      false,
+      undefined,
     ],
     [
-      'a limit with a drifted message',
+      'a limit with a drifted message (kept: the limit)',
       {
         kind: 'updateLink',
         id: 'l',
         changes: { limit: 3, inactiveMessage: 'x' },
       },
-      false,
+      { kind: 'updateLink', id: 'l', changes: { limit: 3 } },
+    ],
+    [
+      'early metadata beside other metadata',
+      {
+        kind: 'updateLink',
+        id: 'l',
+        changes: { metadata: { early_ended: '1', tier: 'x' } },
+      },
+      {
+        kind: 'updateLink',
+        id: 'l',
+        changes: { metadata: { early_ended: '1' } },
+      },
     ],
     [
       'fixing the line item',
       { kind: 'updateLink', id: 'l', changes: { fixLineItem: 'li' } },
-      false,
+      undefined,
     ],
     [
       'retiring the early price',
@@ -218,7 +255,7 @@ describe('clockOnly', () => {
         kind: 'deactivatePrice',
         price: { ...price, lookupKey: `${want.workshop}-early` },
       },
-      true,
+      'whole',
     ],
     [
       'retiring the standard price',
@@ -226,7 +263,7 @@ describe('clockOnly', () => {
         kind: 'deactivatePrice',
         price: { ...price, lookupKey: want.workshop },
       },
-      false,
+      undefined,
     ],
     [
       'creating a price',
@@ -238,17 +275,17 @@ describe('clockOnly', () => {
         lookupKey: 'k',
         transferLookupKey: false,
       },
-      false,
+      undefined,
     ],
     [
       'creating a product',
       { kind: 'createProduct', id: 'p', name: 'n' },
-      false,
+      undefined,
     ],
     [
       'updating a product',
       { kind: 'updateProduct', id: 'p', from: 'a', name: 'b' },
-      false,
+      undefined,
     ],
     [
       'a promo code',
@@ -263,9 +300,9 @@ describe('clockOnly', () => {
           workshop: null,
         },
       },
-      false,
+      undefined,
     ],
-  ])('%s: %s', (_name, action, allowed) => {
-    expect(allow(action)).toBe(allowed);
+  ])('%s: %s', (_name, action, kept) => {
+    expect(restrict(action)).toEqual(kept === 'whole' ? action : kept);
   });
 });

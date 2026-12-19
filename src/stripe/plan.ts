@@ -324,31 +324,41 @@ export function plan(desired: Desired, observed: Observed): Action[] {
   return actions;
 }
 
-const CLOCK_LINK_KEYS = new Set(['limit', 'active', 'metadata']);
-
 /**
  * What the clock alone causes: closing a link, moving places between the
  * links, and retiring the early price. Anything that follows from a different
- * workshop file is refused, because a Worker holding a different file is
- * fenced before it plans.
+ * workshop file is dropped, because a Worker holding a different file is
+ * fenced before it plans. An update that mixes both keeps only its clock part,
+ * so a Dashboard edit to one field never strands the places move beside it.
  */
-export function clockOnly(desired: Desired): (action: Action) => boolean {
+export function clockOnly(
+  desired: Desired,
+): (action: Action) => Action | undefined {
   const earlyKey = tierLookupKey(desired.workshop, 'early');
   return (action) => {
     switch (action.kind) {
       case 'deactivateLink':
-        return true;
-      case 'updateLink':
-        return (
-          Object.keys(action.changes).every((k) => CLOCK_LINK_KEYS.has(k)) &&
-          Object.keys(action.changes.metadata ?? {}).every((k) =>
+        return action;
+      case 'updateLink': {
+        const { limit, active, metadata } = action.changes;
+        const early = Object.fromEntries(
+          Object.entries(metadata ?? {}).filter(([k]) =>
             k.startsWith('early_'),
-          )
+          ),
         );
+        const changes: LinkChanges = {
+          ...(limit === undefined ? {} : { limit }),
+          ...(active === undefined ? {} : { active }),
+          ...(Object.keys(early).length === 0 ? {} : { metadata: early }),
+        };
+        return Object.keys(changes).length === 0
+          ? undefined
+          : { ...action, changes };
+      }
       case 'deactivatePrice':
-        return action.price.lookupKey === earlyKey;
+        return action.price.lookupKey === earlyKey ? action : undefined;
       default:
-        return false;
+        return undefined;
     }
   };
 }

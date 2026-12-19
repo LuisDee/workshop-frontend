@@ -147,7 +147,7 @@ export class StaleBundle extends Error {
 
 export interface Fence {
   readonly generation: string;
-  readonly allow: (action: Action) => boolean;
+  readonly restrict: (action: Action) => Action | undefined;
 }
 
 export type FencedDone = Done[] & { readonly skipped: number };
@@ -184,7 +184,9 @@ export async function sync(
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
     const wanted = plan(desired, seen);
     const actions =
-      fence === undefined ? wanted : wanted.filter((a) => fence.allow(a));
+      fence === undefined
+        ? wanted
+        : wanted.flatMap((a) => fence.restrict(a) ?? []);
     if (actions.length === 0) {
       return fence === undefined
         ? done
