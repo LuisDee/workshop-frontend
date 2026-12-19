@@ -4,7 +4,7 @@ import {
   availabilityLine,
   availabilityText,
 } from '../../src/lib/availability-line';
-import { sync } from '../../src/stripe/apply';
+import { observe, sync } from '../../src/stripe/apply';
 import { desiredFrom } from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
 import {
@@ -129,5 +129,26 @@ describe('the early link, once retired', () => {
     expect(earlyActive()).toBe(false);
     await sync(fake, desiredFrom(past, SITE, AFTER));
     expect(earlyActive()).toBe(false);
+  });
+});
+
+describe('a sale that lands between the read and the first write of the cut-off run', () => {
+  it('never puts more places on sale than the capacity after any write', async () => {
+    const fake = await started(0);
+    const seen = await observe(fake, after);
+    const early = [...fake.state.links.values()].find(
+      (l) => l.metadata.tier === 'early',
+    );
+    expect(early?.metadata.tier).toBe('early');
+    fake.sell(early?.id ?? '', 20);
+    let peak = 0;
+    const write = fake.updateLink.bind(fake);
+    fake.updateLink = async (...args: Parameters<FakeStripe['updateLink']>) => {
+      await write(...args);
+      peak = Math.max(peak, committedPlaces(fake));
+    };
+    await sync(fake, after, seen);
+    expect(peak).toBeLessThanOrEqual(CAPACITY);
+    expect(await pageText(fake)).toBe(`${String(CAPACITY - 20)} places left`);
   });
 });

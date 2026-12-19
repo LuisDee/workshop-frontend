@@ -572,3 +572,27 @@ describe('a Payment Link as Stripe returns it', () => {
     ]);
   });
 });
+
+describe('a settled early link with open places and a sold out standard link', () => {
+  it('reads as sold out, not as closed by hand', async () => {
+    const settled = tiered('early', {
+      active: false,
+      limit: 9,
+      count: 5,
+      metadata: {
+        [WORKSHOP_METADATA_KEY]: KEY,
+        [TIER_METADATA_KEY]: 'early',
+        early_ended: 'D1',
+        early_settled: 'D1',
+      },
+    });
+    const standardFull = tiered('standard', { limit: 3, count: 3 });
+    expect(
+      await readPlaces(
+        readerOf(settled, standardFull),
+        WORKSHOP,
+        harness().options,
+      ),
+    ).toEqual(known(8, 0));
+  });
+});
