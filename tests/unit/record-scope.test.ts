@@ -375,3 +375,39 @@ describe('money that belongs to no place of ours', () => {
     },
   );
 });
+
+describe('a refund of another product is listed once, at its latest status', () => {
+  it('lists a lesson refund that went pending and then succeeded as one entry, whatever the arrival order', () => {
+    const pending = rowOf(
+      refundEvent({
+        refundId: 're_lesson',
+        paymentIntent: 'pi_lesson',
+        amount: 4000,
+        status: 'pending',
+        type: 'refund.created',
+        created: 100,
+      }),
+    );
+    const done = rowOf(
+      refundEvent({
+        refundId: 're_lesson',
+        paymentIntent: 'pi_lesson',
+        amount: 4000,
+        status: 'succeeded',
+        type: 'refund.updated',
+        created: 101,
+      }),
+    );
+    const place = rowOf(
+      sessionEvent({ sessionId: 'cs_g1', paymentIntent: 'pi_g1' }),
+    );
+    for (const rows of [
+      [place, pending, done],
+      [done, pending, place],
+    ]) {
+      expect(ledgerView(rows, SCOPE).unmatched).toMatchObject([
+        { kind: 'refund', objectId: 're_lesson', status: 'succeeded' },
+      ]);
+    }
+  });
+});

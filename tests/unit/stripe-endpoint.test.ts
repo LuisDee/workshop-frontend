@@ -267,6 +267,21 @@ describe('what the endpoint command does about the endpoint', () => {
       );
     });
 
+    it('lists every one of them as drift, not only the first', () => {
+      expect(
+        driftOfEndpoint(
+          desired,
+          [managed(), hand('we_a'), hand('we_b'), hand('we_c')],
+          holds('we_1'),
+        ),
+      ).toEqual(
+        ['we_a', 'we_b', 'we_c'].map(
+          (id) =>
+            `webhook endpoint ${id} also delivers to ${desired.url} and the sync did not create it`,
+        ),
+      );
+    });
+
     it('stops a second endpoint from being made when the sync has none', () => {
       const plan = planEndpoint(desired, [hand('we_hand')], {
         kind: 'entry-missing',

@@ -12,15 +12,53 @@ import {
 const PAID = 6500;
 const T0 = 1000;
 
-type Outcome = 'succeeded' | 'failed' | 'canceled' | 'pending';
+/**
+ * Every status path a refund can take. Stripe documents five statuses: pending,
+ * requires_action, succeeded, failed and canceled. A bank refund can succeed
+ * and then fail. `mystery` stands for a status this code has never heard of: a
+ * later API version may add one, and it must read as the newest word on the
+ * refund, never as an older one.
+ */
+const PATHS: readonly (readonly string[])[] = [
+  ['pending'],
+  ['succeeded'],
+  ['failed'],
+  ['pending', 'requires_action'],
+  ['pending', 'succeeded'],
+  ['pending', 'failed'],
+  ['pending', 'canceled'],
+  ['pending', 'requires_action', 'succeeded'],
+  ['pending', 'requires_action', 'failed'],
+  ['pending', 'requires_action', 'canceled'],
+  ['pending', 'requires_action', 'pending'],
+  ['pending', 'requires_action', 'pending', 'succeeded'],
+  ['pending', 'succeeded', 'failed'],
+  ['pending', 'requires_action', 'succeeded', 'failed'],
+  ['mystery'],
+  ['pending', 'mystery'],
+  ['pending', 'succeeded', 'mystery'],
+  ['pending', 'failed', 'mystery'],
+];
+
+const LEVEL: Readonly<Record<string, number>> = {
+  pending: 0,
+  requires_action: 1,
+  succeeded: 2,
+  failed: 3,
+  canceled: 3,
+  mystery: 4,
+};
+
+interface Step {
+  readonly status: string;
+  readonly at: number;
+  readonly type: string;
+}
 
 interface Refund {
   readonly id: string;
   readonly amount: number;
-  readonly outcome: Outcome;
-  readonly startedAt: number;
-  readonly settledAt: number;
-  readonly failureEvent: 'refund.failed' | 'refund.updated';
+  readonly steps: readonly Step[];
 }
 
 interface Story {
@@ -28,16 +66,51 @@ interface Story {
   readonly snapshotTimes: readonly number[];
 }
 
+const isVoid = (status: string) => status === 'failed' || status === 'canceled';
+
+/**
+ * Stripe gives a refund's events no order inside one second, so a path whose
+ * next word is older than the last, or follows a `refund.failed` event, waits
+ * at least a second. Every other step may land in the same second.
+ */
+function stepsOf(
+  path: readonly string[],
+  start: number,
+  gaps: readonly number[],
+  failureEvent: string,
+): Step[] {
+  const steps: Step[] = [];
+  let at = T0 + start;
+  path.forEach((status, i) => {
+    const previous = steps[i - 1];
+    if (previous !== undefined) {
+      const mustWait =
+        previous.type === 'refund.failed' ||
+        (LEVEL[status] ?? 0) < (LEVEL[previous.status] ?? 0);
+      at += Math.max(gaps[i - 1] ?? 0, mustWait ? 1 : 0);
+    }
+    steps.push({
+      status,
+      at,
+      type:
+        i === 0
+          ? 'refund.created'
+          : isVoid(status)
+            ? failureEvent
+            : 'refund.updated',
+    });
+  });
+  return steps;
+}
+
 const refundSpec = fc.record({
   amount: fc.constantFrom(500, 1000, 2000, 6500),
-  outcome: fc.constantFrom<Outcome>(
-    'succeeded',
-    'failed',
-    'canceled',
-    'pending',
-  ),
-  startedAt: fc.integer({ min: 0, max: 3 }),
-  settledAfter: fc.integer({ min: 0, max: 2 }),
+  path: fc.constantFrom(...PATHS),
+  start: fc.integer({ min: 0, max: 3 }),
+  gaps: fc.array(fc.integer({ min: 0, max: 2 }), {
+    minLength: 3,
+    maxLength: 3,
+  }),
   failureEvent: fc.constantFrom('refund.failed', 'refund.updated'),
 });
 
@@ -46,24 +119,22 @@ const story: fc.Arbitrary<Story> = fc.record({
     specs.map((s, i): Refund => ({
       id: `re_${String(i)}`,
       amount: s.amount,
-      outcome: s.outcome,
-      startedAt: T0 + s.startedAt,
-      settledAt: T0 + s.startedAt + s.settledAfter,
-      failureEvent: s.failureEvent,
+      steps: stepsOf(s.path, s.start, s.gaps, s.failureEvent),
     })),
   ),
   snapshotTimes: fc.array(fc.integer({ min: 0, max: 5 }), { maxLength: 3 }),
 });
 
-const isVoid = (outcome: Outcome) =>
-  outcome === 'failed' || outcome === 'canceled';
+const finalStatus = (r: Refund): string => r.steps.at(-1)?.status ?? 'pending';
 
 /** What Stripe's charge reports at second `at`: every refund that exists and is not void by then. */
 function chargeTotalAt(refunds: readonly Refund[], at: number): number {
   return refunds
-    .filter(
-      (r) => r.startedAt <= at && !(isVoid(r.outcome) && r.settledAt <= at),
-    )
+    .filter((r) => (r.steps[0]?.at ?? Infinity) <= at)
+    .filter((r) => {
+      const known = r.steps.filter((step) => step.at <= at).at(-1);
+      return known !== undefined && !isVoid(known.status);
+    })
     .reduce((total, r) => total + r.amount, 0);
 }
 
@@ -71,30 +142,20 @@ function eventsOf(s: Story): unknown[] {
   const events: unknown[] = [];
   let n = 0;
   const id = () => `evt_${String((n += 1))}`;
-  const common = (r: Refund) => ({ refundId: r.id, paymentIntent: 'pi_cs_1' });
   for (const r of s.refunds) {
-    const settles = r.outcome !== 'pending';
-    events.push(
-      refundEvent({
-        ...common(r),
-        eventId: id(),
-        amount: r.amount,
-        type: 'refund.created',
-        status: 'pending',
-        created: r.startedAt,
-      }),
-    );
-    if (!settles) continue;
-    events.push(
-      refundEvent({
-        ...common(r),
-        eventId: id(),
-        amount: r.amount,
-        type: isVoid(r.outcome) ? r.failureEvent : 'refund.updated',
-        status: r.outcome,
-        created: r.settledAt,
-      }),
-    );
+    for (const step of r.steps) {
+      events.push(
+        refundEvent({
+          refundId: r.id,
+          paymentIntent: 'pi_cs_1',
+          eventId: id(),
+          amount: r.amount,
+          type: step.type,
+          status: step.status,
+          created: step.at,
+        }),
+      );
+    }
   }
   s.snapshotTimes.forEach((offset, i) => {
     const at = T0 + offset;
@@ -111,11 +172,21 @@ function eventsOf(s: Story): unknown[] {
   return events;
 }
 
+/** Small enough to try every arrival order: at most six events, so at most 720 orders. */
+const smallStory = story.filter((s) => eventsOf(s).length <= 6);
+
+/**
+ * Measured at about a second on the author's machine and several times that
+ * under load; hosted CI is slower again. A property test must fail on a wrong
+ * answer, never on the clock, so this is far above any run it will see.
+ */
+const SLOW_TEST_BUDGET_MS = 120_000;
+
 const referenceRefunded = (s: Story): number =>
   Math.min(
     PAID,
     s.refunds
-      .filter((r) => !isVoid(r.outcome))
+      .filter((r) => !isVoid(finalStatus(r)))
       .reduce((total, r) => total + r.amount, 0),
   );
 
@@ -295,6 +366,56 @@ describe('what a buyer got back is the sum of their refunds, in every order', ()
     }
   });
 
+  it.each([
+    [
+      'a bank refund that succeeded and then failed',
+      'succeeded',
+      'failed',
+      'paid',
+      0,
+    ],
+    [
+      'a refund that failed and then took a status Stripe added later',
+      'failed',
+      'mystery',
+      'refunded',
+      6500,
+    ],
+  ] as const)(
+    'reads %s in one second the way its last word says, in every order',
+    (_name, first, second, state, refunded) => {
+      const events = [
+        refundEvent({
+          eventId: 'evt_e1',
+          refundId: 're_x',
+          paymentIntent: 'pi_cs_1',
+          type: 'refund.created',
+          status: 'pending',
+          created: 1000,
+        }),
+        refundEvent({
+          eventId: 'evt_e2',
+          refundId: 're_x',
+          paymentIntent: 'pi_cs_1',
+          type: 'refund.updated',
+          status: first,
+          created: 1001,
+        }),
+        refundEvent({
+          eventId: 'evt_e3',
+          refundId: 're_x',
+          paymentIntent: 'pi_cs_1',
+          type: 'refund.updated',
+          status: second,
+          created: 1001,
+        }),
+      ];
+      for (const arrival of permutations(events.map((_, i) => i))) {
+        expect(readBack(stored(events, arrival))).toEqual({ state, refunded });
+      }
+    },
+  );
+
   it('counts the same refund once however many of its events repeat', () => {
     const events = [
       refundEvent({
@@ -312,7 +433,7 @@ describe('what a buyer got back is the sum of their refunds, in every order', ()
 
   test.prop(
     [story, fc.array(fc.nat(), { minLength: 0, maxLength: 12 }), fc.integer()],
-    { numRuns: 400 },
+    { numRuns: 800 },
   )(
     'once every event is in, any order and any repetition equals the plain sum of the refunds that did not fail',
     (s, repeats, seed) => {
@@ -335,18 +456,20 @@ describe('what a buyer got back is the sum of their refunds, in every order', ()
     },
   );
 
-  test.prop([story.map((s) => ({ ...s, refunds: s.refunds.slice(0, 3) }))], {
-    numRuns: 120,
-  })('every permutation of a small story ends the same', (s) => {
-    const events = eventsOf(s);
-    const expected = referenceRefunded(s);
-    for (const arrival of permutations(events.map((_, i) => i)).slice(0, 720)) {
-      expect(readBack(stored(events, arrival))).toEqual({
-        state: stateOf(expected),
-        refunded: expected,
-      });
-    }
-  });
+  test.prop([smallStory], { numRuns: 300 })(
+    'every permutation of a small story ends the same',
+    (s) => {
+      const events = eventsOf(s);
+      const expected = referenceRefunded(s);
+      for (const arrival of permutations(events.map((_, i) => i))) {
+        expect(readBack(stored(events, arrival))).toEqual({
+          state: stateOf(expected),
+          refunded: expected,
+        });
+      }
+    },
+    SLOW_TEST_BUDGET_MS,
+  );
 
   test.prop(
     [
