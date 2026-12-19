@@ -26,9 +26,7 @@ async function watch(page: Page) {
     Object.defineProperty(window, '__beaconBodies', { value: bodies });
     const original = navigator.sendBeacon.bind(navigator);
     navigator.sendBeacon = (url, data) => {
-      if (data instanceof Blob) {
-        void data.text().then((text) => bodies.push(text));
-      }
+      if (typeof data === 'string') bodies.push(data);
       return original(url, data);
     };
   });

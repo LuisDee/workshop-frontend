@@ -8,10 +8,7 @@ let sent = 0;
 function send(body: string): void {
   if (
     typeof navigator.sendBeacon === 'function' &&
-    navigator.sendBeacon(
-      ENDPOINT,
-      new Blob([body], { type: 'application/json' }),
-    )
+    navigator.sendBeacon(ENDPOINT, body)
   ) {
     return;
   }
