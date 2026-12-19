@@ -1,0 +1,10 @@
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+stripe:sync dry run  env=development  account=acct_1UlmcvDGJ9tJxXeB
+
+workshop beginner-heels-workshop
+  ~ link  plink_1UmXp4DGJ9tJxXeBgwHvQlJQ  nameRequired=true customerCreation="always" paymentMetadata={"workshop":"beginner-heels-2027-01-23"} customFields=[{"key":"instagram","label":"Instagram handle","type":"text","optional":true}]
+  ~ link  plink_1Um2VrDGJ9tJxXeBMfvGvPqI  nameRequired=true customerCreation="always" paymentMetadata={"workshop":"beginner-heels-2027-01-23"} customFields=[{"key":"instagram","label":"Instagram handle","type":"text","optional":true}]
+  buy link early: https://buy.stripe.com/test_3cIfZh3j3gef45j9tU6c01A
+  buy link standard: https://buy.stripe.com/test_6oU8wP06R8LNdFT5dE6c009
+
+write calls: 0

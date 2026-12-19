@@ -1,0 +1,35 @@
+import { chromium } from '/Users/luisdeburnay/dev/workshop-wt/Mambo/node_modules/playwright/index.mjs';
+const b = await chromium.launch();
+const runs = [
+  { email: 'ada.lovelace+t616a@example.com', name: 'Ada Lovelace', ig: '@ada_dances' },
+  { email: 'grace.hopper+t616b@example.com', name: 'Grace Hopper', ig: '' },
+];
+for (const r of runs) {
+  const page = await (await b.newContext()).newPage();
+  await page.goto('http://localhost:4417/');
+  const buy = page.getByTestId('buy-link');
+  await buy.scrollIntoViewIfNeeded();
+  await buy.click();
+  await page.waitForURL(/buy\.stripe\.com/);
+  await page.locator('input[name=email]').waitFor();
+  await page.locator('input[name=email]').fill(r.email);
+  await page.fill('input[name=cardNumber]', '4242424242424242');
+  await page.fill('input[name=cardExpiry]', '12 / 34');
+  await page.fill('input[name=cardCvc]', '123');
+  await page.fill('input[name=billingName]', 'Test Buyer');
+  const pc = page.locator('input[name=billingPostalCode]');
+  if (await pc.count()) await pc.fill('90210');
+  const pay = page.locator('[data-testid="hosted-payment-submit-button"]');
+  await pay.click();
+  await page.waitForTimeout(4000);
+  const blocked = !page.url().includes('/thanks/');
+  const errs = (await page.locator('body').innerText()).split('\n').filter(l=>/required|enter|name/i.test(l)).slice(0,5);
+  console.log('name field aria-invalid =', await page.locator('#individualName').getAttribute('aria-invalid'));
+  console.log(r.email, 'WITHOUT NAME: still on checkout =', blocked, JSON.stringify(errs));
+  await page.fill('#individualName', r.name);
+  if (r.ig) await page.fill('input[name=instagram]', r.ig);
+  await pay.click();
+  await page.waitForURL(/\/thanks\/\?session_id=/, { timeout: 60000 });
+  console.log(r.email, 'PAID', new URL(page.url()).searchParams.get('session_id'));
+}
+await b.close();

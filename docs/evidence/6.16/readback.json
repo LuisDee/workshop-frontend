@@ -1,0 +1,80 @@
+{
+ "id": "plink_1UmXp4DGJ9tJxXeBgwHvQlJQ",
+ "active": true,
+ "name_collection": {
+  "individual": {
+   "enabled": true,
+   "optional": false
+  }
+ },
+ "customer_creation": "always",
+ "pi_metadata": {
+  "workshop": "beginner-heels-2027-01-23"
+ },
+ "custom_fields": [
+  {
+   "key": "instagram",
+   "label": {
+    "custom": "Instagram handle",
+    "type": "custom"
+   },
+   "optional": true,
+   "text": {
+    "default_value": null,
+    "maximum_length": null,
+    "minimum_length": null
+   },
+   "type": "text"
+  }
+ ],
+ "restrictions": {
+  "completed_sessions": {
+   "count": 1,
+   "limit": 46
+  }
+ },
+ "methods": [
+  "card",
+  "cashapp"
+ ]
+}
+{
+ "id": "plink_1Um2VrDGJ9tJxXeBMfvGvPqI",
+ "active": true,
+ "name_collection": {
+  "individual": {
+   "enabled": true,
+   "optional": false
+  }
+ },
+ "customer_creation": "always",
+ "pi_metadata": {
+  "workshop": "beginner-heels-2027-01-23"
+ },
+ "custom_fields": [
+  {
+   "key": "instagram",
+   "label": {
+    "custom": "Instagram handle",
+    "type": "custom"
+   },
+   "optional": true,
+   "text": {
+    "default_value": null,
+    "maximum_length": null,
+    "minimum_length": null
+   },
+   "type": "text"
+  }
+ ],
+ "restrictions": {
+  "completed_sessions": {
+   "count": 3,
+   "limit": 4
+  }
+ },
+ "methods": [
+  "card",
+  "cashapp"
+ ]
+}

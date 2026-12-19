@@ -49,6 +49,7 @@ const paymentLink = {
   inactive_message: null,
   allow_promotion_codes: true,
   automatic_tax: { enabled: false },
+  custom_fields: [],
   metadata: { workshop: lookupKey },
 };
 
