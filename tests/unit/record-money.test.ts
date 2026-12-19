@@ -416,6 +416,24 @@ describe('what a buyer got back is the sum of their refunds, in every order', ()
     },
   );
 
+  it('reads the larger of two charge totals reported in the same second, in every order', () => {
+    const events = [500, 2000, 1000].map((amountRefunded, i) =>
+      chargeRefundedEvent({
+        eventId: `evt_f${String(i)}`,
+        chargeId: 'ch_1',
+        paymentIntent: 'pi_cs_1',
+        amountRefunded,
+        created: 1000,
+      }),
+    );
+    for (const arrival of permutations(events.map((_, i) => i))) {
+      expect(readBack(stored(events, arrival))).toEqual({
+        state: 'part_refunded',
+        refunded: 2000,
+      });
+    }
+  });
+
   it('counts the same refund once however many of its events repeat', () => {
     const events = [
       refundEvent({
