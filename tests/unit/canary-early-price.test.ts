@@ -48,3 +48,44 @@ describe('the canary and the early price', () => {
     expect(await run('$50.00')).toEqual([]);
   });
 });
+
+describe('the canary on a workshop that is not selling', () => {
+  const cancelled = workshopWith({ status: 'cancelled' });
+  const input = (page: string, availability: string) => ({
+    siteUrl: 'https://workshop.example',
+    workshop: cancelled,
+    now: BEFORE,
+    fetch: (url: string) =>
+      Promise.resolve(
+        url === 'https://workshop.example/'
+          ? { status: 200, text: page }
+          : url.includes('/api/availability/')
+            ? { status: 200, text: availability }
+            : { status: 200, text: cancelled.title },
+      ),
+    readCheckout: () => Promise.reject(new Error('checkout must not be read')),
+  });
+
+  it('is red when the page still carries a buy link', async () => {
+    const failures = await runCanary(
+      input(
+        `<a data-testid="buy-link" href="${HREF}">Buy</a>`,
+        '{"kind":"closed"}',
+      ),
+    );
+    expect(failures.join('\n')).toContain('expected none');
+  });
+
+  it('is green with no buy link and a closed availability answer', async () => {
+    expect(
+      await runCanary(input('<p>Cancelled</p>', '{"kind":"closed"}')),
+    ).toEqual([]);
+  });
+
+  it('is red when the endpoint still offers places', async () => {
+    const failures = await runCanary(
+      input('<p>Cancelled</p>', '{"kind":"known"}'),
+    );
+    expect(failures.join('\n')).toContain('"closed"');
+  });
+});
