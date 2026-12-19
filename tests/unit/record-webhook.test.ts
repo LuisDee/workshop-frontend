@@ -3,6 +3,7 @@ import type { Ledger } from '../../src/record/ledger';
 import {
   NOW_S,
   attendeesIn as attendees,
+  viewIn,
   OTHER_SECRET,
   blockNetwork,
   chargeRefundedEvent,
@@ -129,12 +130,13 @@ describe('Stripe calls the webhook', () => {
     ]);
   });
 
-  it('shows a refund that arrives before its payment as an orphan, then folds it in when the payment lands', async () => {
+  it('shows a refund that arrives before its payment as unmatched money, then folds it in when the payment lands', async () => {
     const h = harness(d1Ledger(database));
     await h.deliver(refundEvent({ paymentIntent: 'pi_cs_1', amount: 6500 }));
-    expect(attendees(await rows())).toMatchObject([
-      { sessionId: null, state: 'refund_without_payment' },
-    ]);
+    expect(viewIn(await rows())).toMatchObject({
+      attendees: [],
+      unmatched: [{ kind: 'refund', paymentIntent: 'pi_cs_1', amount: 6500 }],
+    });
     await h.deliver(sessionEvent({ sessionId: 'cs_1' }));
     expect(attendees(await rows())).toMatchObject([
       { sessionId: 'cs_1', state: 'refunded', refundedAmount: 6500 },

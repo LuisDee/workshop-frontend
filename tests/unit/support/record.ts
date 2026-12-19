@@ -7,7 +7,7 @@ import { classify, type StripeEventLike } from '../../../src/record/classify';
 import { createD1Ledger } from '../../../src/record/d1-ledger';
 import type { Ledger } from '../../../src/record/ledger';
 import type { Row } from '../../../src/record/row';
-import { attendees, type WorkshopScope } from '../../../src/record/derive';
+import { ledgerView, type WorkshopScope } from '../../../src/record/derive';
 import { createWebhookHandler } from '../../../src/record/webhook';
 import { fakeKey } from '../fake-keys';
 
@@ -90,7 +90,8 @@ export const SCOPE: WorkshopScope = {
   workshop: 'wk-test',
 };
 
-export const attendeesIn = (rows: readonly Row[]) => attendees(rows, SCOPE);
+export const viewIn = (rows: readonly Row[]) => ledgerView(rows, SCOPE);
+export const attendeesIn = (rows: readonly Row[]) => viewIn(rows).attendees;
 
 export interface Signing {
   readonly secret?: string;

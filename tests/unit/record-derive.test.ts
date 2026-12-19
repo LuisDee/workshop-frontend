@@ -6,6 +6,7 @@ import type { Row } from '../../src/record/row';
 import {
   NOW_S,
   attendeesIn as attendees,
+  viewIn,
   blockNetwork,
   chargeRefundedEvent,
   d1Ledger,
@@ -77,7 +78,7 @@ describe('who is coming, read from the rows', () => {
     ]);
   });
 
-  it('counts the charge-level total when a newer charge event names more than the refund objects seen so far', () => {
+  it('reads the sum of the refund objects, not a charge-level total, once a refund object is known', () => {
     const rows = [
       pay,
       rowOf(
@@ -97,7 +98,30 @@ describe('who is coming, read from the rows', () => {
       ),
     ];
     expect(attendees(rows)).toMatchObject([
-      { state: 'part_refunded', refundedAmount: 3000 },
+      { state: 'part_refunded', refundedAmount: 1000 },
+    ]);
+  });
+
+  it('reads the newest charge-level total, not the largest, when no refund object is known', () => {
+    const rows = [
+      pay,
+      rowOf(
+        chargeRefundedEvent({
+          paymentIntent: 'pi_cs_1',
+          amountRefunded: 6500,
+          created: NOW_S - 6,
+        }),
+      ),
+      rowOf(
+        chargeRefundedEvent({
+          paymentIntent: 'pi_cs_1',
+          amountRefunded: 1000,
+          created: NOW_S - 4,
+        }),
+      ),
+    ];
+    expect(attendees(rows)).toMatchObject([
+      { state: 'part_refunded', refundedAmount: 1000 },
     ]);
   });
 
@@ -206,24 +230,32 @@ describe('how refunds and disputes find their payment', () => {
   const refundOf = (options: Parameters<typeof refundEvent>[0]) =>
     rowOf(refundEvent(options));
 
-  it('groups refunds that name only the same charge into one refund without payment', () => {
+  it('keeps refunds that name only a charge out of the list, as unmatched money', () => {
     const rows = [
       refundOf({ refundId: 're_1', charge: 'ch_1', amount: 1000 }),
       refundOf({ refundId: 're_2', charge: 'ch_1', amount: 500 }),
     ];
-    expect(attendees(rows)).toEqual([
-      {
-        sessionId: null,
-        name: null,
-        email: null,
-        instagram: null,
-        paidAmount: 0,
-        refundedAmount: 1500,
-        currency: 'usd',
-        link: null,
-        state: 'refund_without_payment',
-      },
-    ]);
+    expect(viewIn(rows)).toEqual({
+      attendees: [],
+      unmatched: [
+        {
+          kind: 'refund',
+          objectId: 're_1',
+          paymentIntent: null,
+          chargeId: 'ch_1',
+          amount: 1000,
+          status: 'succeeded',
+        },
+        {
+          kind: 'refund',
+          objectId: 're_2',
+          paymentIntent: null,
+          chargeId: 'ch_1',
+          amount: 500,
+          status: 'succeeded',
+        },
+      ],
+    });
   });
 
   it('keeps refunds that name nothing but themselves apart', () => {
@@ -231,7 +263,7 @@ describe('how refunds and disputes find their payment', () => {
       refundOf({ refundId: 're_1', amount: 1000 }),
       refundOf({ refundId: 're_2', amount: 500 }),
     ];
-    expect(attendees(rows).map((a) => a.refundedAmount)).toEqual([1000, 500]);
+    expect(viewIn(rows).unmatched.map((u) => u.amount)).toEqual([1000, 500]);
   });
 
   it('finds the payment for a refund that names a charge, through a dispute that names both', () => {
@@ -275,9 +307,10 @@ describe('how refunds and disputes find their payment', () => {
       ),
       refundOf({ refundId: 're_1', charge: 'ch_1', amount: 6500 }),
     ];
-    expect(
-      attendees(rows).map((a) => `${String(a.sessionId)} ${a.state}`),
-    ).toEqual(['cs_a refunded', 'cs_b part_refunded']);
+    expect(attendees(rows).map((a) => `${a.sessionId} ${a.state}`)).toEqual([
+      'cs_a refunded',
+      'cs_b part_refunded',
+    ]);
   });
 
   it('lists a payment with no payment intent once, with nothing joined to it', () => {
@@ -289,19 +322,52 @@ describe('how refunds and disputes find their payment', () => {
     ]);
   });
 
-  it('lists payments by session id, then refunds without a payment', () => {
+  it('lists payments by session id and puts refunds with no payment in unmatched, never in the list', () => {
     const rows = [
       refundOf({ refundId: 're_z', paymentIntent: 'pi_orphan' }),
       rowOf(sessionEvent({ sessionId: 'cs_b' })),
       refundOf({ refundId: 're_a', paymentIntent: 'pi_aaa' }),
       rowOf(sessionEvent({ sessionId: 'cs_a' })),
     ];
-    expect(attendees(rows).map((a) => a.sessionId)).toEqual([
-      'cs_a',
-      'cs_b',
-      null,
-      null,
-    ]);
+    const view = viewIn(rows);
+    expect(view.attendees.map((a) => a.sessionId)).toEqual(['cs_a', 'cs_b']);
+    expect(view.unmatched.map((u) => u.objectId)).toEqual(['re_a', 're_z']);
+  });
+
+  it('ties a refund that arrived before its payment to it once the payment arrives', () => {
+    const early = refundOf({ refundId: 're_1', paymentIntent: 'pi_cs_1' });
+    const payment = rowOf(sessionEvent({ sessionId: 'cs_1' }));
+    expect(viewIn([early]).unmatched).toHaveLength(1);
+    expect(viewIn([early, payment])).toMatchObject({
+      attendees: [{ sessionId: 'cs_1', state: 'refunded' }],
+      unmatched: [],
+    });
+    expect(viewIn([payment, early])).toEqual(viewIn([early, payment]));
+  });
+
+  it('puts a dispute with no payment in unmatched with its status', () => {
+    const rows = [
+      rowOf(
+        disputeEvent({
+          disputeId: 'dp_9',
+          paymentIntent: 'pi_dash',
+          status: 'needs_response',
+        }),
+      ),
+    ];
+    expect(viewIn(rows)).toEqual({
+      attendees: [],
+      unmatched: [
+        {
+          kind: 'dispute',
+          objectId: 'dp_9',
+          paymentIntent: 'pi_dash',
+          chargeId: null,
+          amount: 6500,
+          status: 'needs_response',
+        },
+      ],
+    });
   });
 
   it('keeps a payment as paid when its dispute was closed as warning_closed', () => {

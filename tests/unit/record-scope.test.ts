@@ -1,11 +1,13 @@
 import { fc, test } from '@fast-check/vitest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { attendees, inScope } from '../../src/record/derive';
+import { inScope, ledgerView, type Unmatched } from '../../src/record/derive';
 import type { PaymentRow, Row } from '../../src/record/row';
 import {
   SCOPE,
   blockNetwork,
+  chargeRefundedEvent,
   d1Ledger,
+  disputeEvent,
   harness,
   openDatabase,
   refundEvent,
@@ -13,6 +15,9 @@ import {
   sessionEvent,
   type TestDatabase,
 } from './support/record';
+
+const attendees = (rows: readonly Row[], scope = SCOPE) =>
+  ledgerView(rows, scope).attendees;
 
 describe('who counts as a place, against the real database', () => {
   let database: TestDatabase;
@@ -71,7 +76,7 @@ describe('who counts as a place, against the real database', () => {
       }),
     );
     const who = attendees(await d1Ledger(database).all(), SCOPE);
-    expect(who.map((a) => `${String(a.sessionId)} ${a.state}`)).toEqual([
+    expect(who.map((a) => `${a.sessionId} ${a.state}`)).toEqual([
       'cs_label paid',
       'cs_link paid',
     ]);
@@ -228,6 +233,130 @@ describe('the scope holds for any mix of products', () => {
       expect(attendees(together, SCOPE)).toEqual(
         attendees(rowsOf(mine), SCOPE),
       );
+    },
+  );
+});
+
+type Bare =
+  'refund_by_intent' | 'refund_by_charge' | 'dispute' | 'charge_total';
+
+const bare = fc.constantFrom<Bare>(
+  'refund_by_intent',
+  'refund_by_charge',
+  'dispute',
+  'charge_total',
+);
+
+/** Money on the same account that no checkout of ours ever carried. */
+function bareRows(kinds: readonly Bare[]): {
+  rows: Row[];
+  expected: Unmatched[];
+} {
+  const rows: Row[] = [];
+  const expected: Unmatched[] = [];
+  kinds.forEach((kind, i) => {
+    const id = `dash_${String(i)}`;
+    if (kind === 'refund_by_intent' || kind === 'refund_by_charge') {
+      const byIntent = kind === 'refund_by_intent';
+      rows.push(
+        rowOf(
+          refundEvent({
+            refundId: `re_${id}`,
+            paymentIntent: byIntent ? `pi_${id}` : null,
+            charge: byIntent ? null : `ch_${id}`,
+          }),
+        ),
+      );
+      expected.push({
+        kind: 'refund',
+        objectId: `re_${id}`,
+        paymentIntent: byIntent ? `pi_${id}` : null,
+        chargeId: byIntent ? null : `ch_${id}`,
+        amount: 6500,
+        status: 'succeeded',
+      });
+    } else if (kind === 'dispute') {
+      rows.push(
+        rowOf(
+          disputeEvent({ disputeId: `dp_${id}`, paymentIntent: `pi_${id}` }),
+        ),
+      );
+      expected.push({
+        kind: 'dispute',
+        objectId: `dp_${id}`,
+        paymentIntent: `pi_${id}`,
+        chargeId: null,
+        amount: 6500,
+        status: 'needs_response',
+      });
+    } else {
+      rows.push(rowOf(chargeRefundedEvent({ chargeId: `ch_${id}` })));
+      expected.push({
+        kind: 'charge_refunded',
+        objectId: `ch_${id}`,
+        paymentIntent: null,
+        chargeId: `ch_${id}`,
+        amount: 6500,
+        status: 'refunded',
+      });
+    }
+  });
+  return { rows, expected };
+}
+
+const strayRefunds = (specs: readonly Spec[], from = 0): Unmatched[] =>
+  specs.flatMap((s, i) => (s.refunded && !counted(s) ? [stray(from + i)] : []));
+
+const stray = (n: number): Unmatched => ({
+  kind: 'refund',
+  objectId: `re_cs_${String(n)}`,
+  paymentIntent: `pi_cs_${String(n)}`,
+  chargeId: null,
+  amount: 6500,
+  status: 'succeeded',
+});
+
+const byKeys = (list: readonly Unmatched[]) =>
+  [...list].sort((a, b) =>
+    `${a.kind}|${a.objectId}` < `${b.kind}|${b.objectId}` ? -1 : 1,
+  );
+
+describe('money that belongs to no place of ours', () => {
+  test.prop(
+    [
+      fc.array(spec, { maxLength: 5 }),
+      fc.array(spec, { maxLength: 5 }),
+      fc.array(bare, { maxLength: 6 }),
+      fc.array(fc.nat(), { minLength: 1, maxLength: 30 }),
+    ],
+    { numRuns: 300 },
+  )(
+    'bare payment intents, refunds and disputes never change who is coming, and all of them are unmatched',
+    (mine, rest, kinds, picks) => {
+      const other = foreign(rest);
+      const extra = bareRows(kinds);
+      const together = reorder(
+        [...rowsOf(mine), ...rowsOf(other, 100), ...extra.rows],
+        picks,
+      );
+      const view = ledgerView(together, SCOPE);
+      expect(view.attendees).toEqual(attendees(rowsOf(mine)));
+      expect(byKeys(view.unmatched)).toEqual(
+        byKeys([
+          ...strayRefunds(mine),
+          ...strayRefunds(other, 100),
+          ...extra.expected,
+        ]),
+      );
+    },
+  );
+
+  test.prop([fc.array(bare, { maxLength: 6 })], { numRuns: 100 })(
+    'bare money alone leaves the list empty',
+    (kinds) => {
+      const view = ledgerView(bareRows(kinds).rows, SCOPE);
+      expect(view.attendees).toEqual([]);
+      expect(view.unmatched).toHaveLength(kinds.length);
     },
   );
 });

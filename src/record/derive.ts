@@ -2,15 +2,10 @@ import { EVENT_RANK } from './events';
 import type { PaymentFailedRow, PaymentRow, Row } from './row';
 
 export type AttendeeState =
-  | 'paid'
-  | 'refunded'
-  | 'part_refunded'
-  | 'disputed'
-  | 'failed'
-  | 'refund_without_payment';
+  'paid' | 'refunded' | 'part_refunded' | 'disputed' | 'failed';
 
 export interface Attendee {
-  readonly sessionId: string | null;
+  readonly sessionId: string;
   readonly name: string | null;
   readonly email: string | null;
   readonly instagram: string | null;
@@ -45,17 +40,18 @@ export function inScope(
   return ownLink || row.workshop === scope.workshop;
 }
 
+const compareText = (a: string, b: string): number =>
+  a < b ? -1 : a > b ? 1 : 0;
+
 export function compareRows(a: Row, b: Row): number {
   return (
     a.eventCreated - b.eventCreated ||
     EVENT_RANK[a.eventType] - EVENT_RANK[b.eventType] ||
     compareText(a.status, b.status) ||
+    a.amount - b.amount ||
     compareText(a.eventId, b.eventId)
   );
 }
-
-const compareText = (a: string, b: string): number =>
-  a < b ? -1 : a > b ? 1 : 0;
 
 const DISPUTE_RESOLVED = new Set(['won', 'warning_closed', 'prevented']);
 const REFUND_VOID = new Set(['failed', 'canceled']);
@@ -75,26 +71,27 @@ interface Money {
   readonly disputed: boolean;
 }
 
+/**
+ * `rows` are in the total order of `compareRows`. What was refunded is the sum
+ * over refund objects whose latest status is not void. The charge total is a
+ * snapshot of one moment, so it speaks only when no refund object has arrived
+ * for the payment, and then only its newest value counts.
+ */
 function moneyBack(rows: readonly Row[]): Money {
-  const refundObjects = latestPerObject(
-    rows.filter((row) => row.kind === 'refund'),
-  );
-  const refunds = refundObjects.filter((row) => !REFUND_VOID.has(row.status));
-  const chargeRows = rows.filter((row) => row.kind === 'charge_refunded');
-  const chargeLevel = chargeRows.map((row) => row.amount);
-  const newest = (list: readonly Row[]) =>
-    Math.max(...list.map((row) => row.eventCreated), -Infinity);
-  const chargeTotalIsNewer =
-    chargeRows.length > 0 &&
-    newest(chargeRows) > newest(rows.filter((row) => row.kind === 'refund'));
+  const refunds = latestPerObject(rows.filter((row) => row.kind === 'refund'));
+  const snapshot = rows.findLast((row) => row.kind === 'charge_refunded');
   const disputes = latestPerObject(
     rows.filter((row) => row.kind === 'dispute'),
   );
   return {
-    refunded: Math.max(
-      sum(refunds.map((row) => row.amount)),
-      chargeTotalIsNewer ? Math.max(...chargeLevel, 0) : 0,
-    ),
+    refunded:
+      refunds.length > 0
+        ? sum(
+            refunds
+              .filter((row) => !REFUND_VOID.has(row.status))
+              .map((row) => row.amount),
+          )
+        : (snapshot?.amount ?? 0),
     disputed: disputes.some((row) => !DISPUTE_RESOLVED.has(row.status)),
   };
 }
@@ -125,22 +122,37 @@ function stateOf(paid: number, money: Money): AttendeeState {
   return money.refunded >= paid ? 'refunded' : 'part_refunded';
 }
 
-export function attendees(
+export type UnmatchedKind = 'refund' | 'charge_refunded' | 'dispute';
+
+/** Money Stripe reported that the record cannot tie to a place of this workshop. */
+export interface Unmatched {
+  readonly kind: UnmatchedKind;
+  readonly objectId: string;
+  readonly paymentIntent: string | null;
+  readonly chargeId: string | null;
+  readonly amount: number;
+  readonly status: string;
+}
+
+export interface LedgerView {
+  /** Only paid checkouts of this workshop, with their refund and dispute state. */
+  readonly attendees: Attendee[];
+  /** Refunds and disputes tied to no such checkout. Never a place. */
+  readonly unmatched: Unmatched[];
+}
+
+export function ledgerView(
   rows: readonly Row[],
   scope: WorkshopScope,
-): Attendee[] {
+): LedgerView {
   const groupOf = groupResolver(rows);
   const sorted = [...rows].sort(compareRows);
 
   const payments = new Map<string, PaymentRow>();
   const failures = new Map<string, PaymentFailedRow>();
-  const elsewhere = new Set<string>();
   for (const row of sorted) {
     if (row.kind !== 'payment' && row.kind !== 'payment_failed') continue;
-    if (!inScope(row, scope)) {
-      if (row.paymentIntent !== null) elsewhere.add(row.paymentIntent);
-      continue;
-    }
+    if (!inScope(row, scope)) continue;
     if (row.kind === 'payment' && !payments.has(row.sessionId)) {
       payments.set(row.sessionId, row);
     }
@@ -149,23 +161,22 @@ export function attendees(
     }
   }
 
-  const moneyRows = new Map<string, [Row, ...Row[]]>();
+  const moneyRows = new Map<string, Row[]>();
   for (const row of sorted) {
     if (row.kind === 'payment' || row.kind === 'payment_failed') continue;
     const key = groupOf(row);
-    const earlier = moneyRows.get(key);
-    moneyRows.set(key, earlier === undefined ? [row] : [...earlier, row]);
+    moneyRows.set(key, [...(moneyRows.get(key) ?? []), row]);
   }
 
   const out: { order: string; attendee: Attendee }[] = [];
-  const claimed = new Set<string>(elsewhere);
+  const claimed = new Set<string>();
   for (const payment of payments.values()) {
     const intent = payment.paymentIntent;
     const mine = intent === null ? [] : (moneyRows.get(intent) ?? []);
     if (intent !== null) claimed.add(intent);
     const money = moneyBack(mine);
     out.push({
-      order: `1|${payment.sessionId}`,
+      order: payment.sessionId,
       attendee: {
         sessionId: payment.sessionId,
         name: payment.buyerName,
@@ -182,7 +193,7 @@ export function attendees(
   for (const row of failures.values()) {
     if (payments.has(row.sessionId)) continue;
     out.push({
-      order: `1|${row.sessionId}`,
+      order: row.sessionId,
       attendee: {
         sessionId: row.sessionId,
         name: row.buyerName,
@@ -196,25 +207,29 @@ export function attendees(
       },
     });
   }
+
+  const unmatched: Unmatched[] = [];
   for (const [key, group] of moneyRows) {
     if (claimed.has(key)) continue;
-    const money = moneyBack(group);
-    out.push({
-      order: `2|${key}`,
-      attendee: {
-        sessionId: null,
-        name: null,
-        email: null,
-        instagram: null,
-        paidAmount: 0,
-        refundedAmount: money.refunded,
-        currency: group[0].currency,
-        link: null,
-        state: 'refund_without_payment',
-      },
-    });
+    for (const row of latestPerObject(group)) {
+      if (row.kind === 'payment' || row.kind === 'payment_failed') continue;
+      unmatched.push({
+        kind: row.kind,
+        objectId: row.objectId,
+        paymentIntent: row.paymentIntent,
+        chargeId: row.chargeId,
+        amount: row.amount,
+        status: row.status,
+      });
+    }
   }
-  return out
-    .sort((a, b) => (a.order < b.order ? -1 : a.order > b.order ? 1 : 0))
-    .map((entry) => entry.attendee);
+  return {
+    attendees: out
+      .sort((a, b) => compareText(a.order, b.order))
+      .map((entry) => entry.attendee),
+    unmatched: unmatched.sort(
+      (a, b) =>
+        compareText(a.kind, b.kind) || compareText(a.objectId, b.objectId),
+    ),
+  };
 }
