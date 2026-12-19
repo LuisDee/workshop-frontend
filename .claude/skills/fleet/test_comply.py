@@ -85,16 +85,16 @@ class GateTest(unittest.TestCase):
         self.assertIsNone(self.gate("Bash", command=PR))
 
     def test_each_reviewer_seat_counts(self):
-        for seat in ("codex exec --sandbox read-only -", 'agy --print "x" --sandbox', 'claude -p "x" --model opus'):
+        for seat in ("codex exec --sandbox read-only -", 'agy --print "x" --sandbox', 'claude -p "x" --model opus', 'cd /w && env -u A /opt/homebrew/bin/claude -p "$(cat b)" --model opus --allowedTools "Read" > o'):
             self.transcript(everything_the_playbook_names("feature", seat))
             self.assertIsNone(self.gate("Bash", command=PR), seat)
 
     def test_a_bare_claude_call_or_no_seat_is_refused_and_the_reason_names_all_three_seats(self):
-        for seat in ('claude -p "x"', None):
+        for seat in ('claude -p "x"', 'claude -p "x" --model sonnet', None):
             self.transcript(everything_the_playbook_names("feature", seat))
             why = self.gate("Bash", command=PR)
             self.assertIn("reviewer seat", why)
-            for name in ("agy --print", "codex exec", "claude -p"):
+            for name in ("agy --print", "codex exec", "claude -p --model opus"):
                 self.assertIn(name, why)
 
     def test_each_single_gap_is_caught(self):

@@ -95,7 +95,7 @@ def evidence(found, playbook, waive=(), has_verify=True, tasklist=True):
             last_edit = i
         if name == "Bash":
             cmd = str(inp.get("command"))
-            seat += bool(re.search(r"\b(codex exec|agy --print)\b|\bclaude -p\b.*--model opus\b", cmd))
+            seat += bool(re.search(r"\b(codex exec|agy --print)\b|\bclaude\b(?=.*\s-p\b)(?=.*--model[ =]opus\b)", cmd, re.S))
             if re.search(r"\bnpm run verify\b", cmd):
                 last_verify = i
     printed = {"unslop"}  # the /start-task hub carries it
