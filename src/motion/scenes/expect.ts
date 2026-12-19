@@ -34,15 +34,11 @@ export const whatToExpect: Scene = {
       String(root.querySelectorAll('[data-step]').length),
     );
     root.classList.add('is-pinned');
-    const laptop = window.matchMedia(LAPTOP);
-    if (laptop.matches) root.classList.add('is-rail');
-    laptop.addEventListener(
-      'change',
-      () => {
-        window.location.reload();
-      },
-      { once: true },
-    );
+    if (window.matchMedia(LAPTOP).matches) root.classList.add('is-rail');
+  },
+  cleanup(root) {
+    root.classList.remove('is-pinned', 'is-rail');
+    root.style.removeProperty('--steps');
   },
   build(tl, root) {
     if (root.classList.contains('is-rail')) {

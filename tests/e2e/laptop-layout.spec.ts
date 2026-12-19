@@ -12,6 +12,7 @@ const { whatToExpect: steps } = JSON.parse(
 const LAPTOPS = [
   { width: 1280, height: 640 },
   { width: 1512, height: 830 },
+  { width: 1024, height: 768 },
 ];
 
 for (const size of LAPTOPS) {
@@ -97,13 +98,46 @@ for (const size of LAPTOPS) {
   });
 }
 
-test('narrowing a laptop window below 1024px drops the rail treatment', async ({
+test('crossing 1024px both ways swaps the treatment without reloading the page', async ({
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'offline-desktop', 'checked once');
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
   await page.goto('/');
   await page.waitForFunction(() => window.__motion !== undefined);
-  await expect(page.getByTestId('expect-track')).toHaveClass(/is-rail/);
+  await page.evaluate(() => {
+    (window as unknown as { marker: string }).marker = 'same page';
+  });
+  const track = page.getByTestId('expect-track');
+  const litSteps = () =>
+    page.evaluate(
+      () =>
+        [...document.querySelectorAll('[data-step]')].filter(
+          (step) => Number(getComputedStyle(step).opacity) >= 0.99,
+        ).length,
+    );
+  const shownSteps = () =>
+    page.evaluate(
+      () =>
+        [...document.querySelectorAll('[data-step]')].filter(
+          (step) => getComputedStyle(step).visibility === 'visible',
+        ).length,
+    );
+  await expect(track).toHaveClass(/is-rail/);
+
   await page.setViewportSize({ width: 800, height: 900 });
-  await expect(page.getByTestId('expect-track')).not.toHaveClass(/is-rail/);
+  await expect(track).not.toHaveClass(/is-rail/);
+  await expect(track).toHaveClass(/is-pinned/);
+  await expect.poll(litSteps, { message: 'one step, as on a phone' }).toBe(1);
+  await expect.poll(shownSteps).toBe(1);
+
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await expect(track).toHaveClass(/is-rail/);
+  await expect.poll(shownSteps, { message: 'rail shows all six' }).toBe(6);
+  expect(
+    await page.evaluate(() => (window as unknown as { marker: string }).marker),
+    'the page was not reloaded',
+  ).toBe('same page');
+  expect(problems).toEqual([]);
 });

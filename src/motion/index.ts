@@ -69,7 +69,12 @@ function runFrozen(held: { name: string; progress: number }) {
 
 function runLive() {
   const mm = gsap.matchMedia();
-  mm.add('(prefers-reduced-motion: no-preference)', () => {
+  const conditions = {
+    motion: '(prefers-reduced-motion: no-preference)',
+    laptop: '(min-width: 1024px)',
+  };
+  mm.add(conditions, (context) => {
+    if (context.conditions?.motion !== true) return;
     const lenis = new Lenis({ lerp: 0.12 });
     lenis.on('scroll', () => {
       ScrollTrigger.update();
@@ -81,12 +86,17 @@ function runLive() {
     gsap.ticker.lagSmoothing(0);
     const found = present();
     for (const { scene, root } of found) scene.prepare?.(root);
+    const unfocus: (() => void)[] = [];
     for (const { scene, root } of found) {
       const animation = timelineOf(scene, root);
       const start = scene.start ?? 'top top';
       if (scene.once === true) {
-        root.addEventListener('focusin', () => {
+        const finish = () => {
           animation.progress(1);
+        };
+        root.addEventListener('focusin', finish);
+        unfocus.push(() => {
+          root.removeEventListener('focusin', finish);
         });
       }
       ScrollTrigger.create(
@@ -105,6 +115,10 @@ function runLive() {
     return () => {
       gsap.ticker.remove(tick);
       lenis.destroy();
+      unfocus.forEach((undo) => {
+        undo();
+      });
+      for (const { scene, root } of found) scene.cleanup?.(root);
     };
   });
 }
