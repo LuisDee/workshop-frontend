@@ -1,5 +1,6 @@
 import type { Workshop } from '../lib/content-schema';
 import { priceAt } from '../lib/price';
+import { isSelling, saleStateOf } from '../lib/sale-state';
 import type {
   CustomField,
   Desired,
@@ -95,10 +96,12 @@ export function desiredFrom(
     },
   });
   const tiers: TierSpec[] = [];
-  if (quote.tier === 'early') {
-    tiers.push(spec('early', quote.amount, EARLY_ENDED_MESSAGE));
+  if (isSelling(saleStateOf(workshop, now))) {
+    if (quote.tier === 'early') {
+      tiers.push(spec('early', quote.amount, EARLY_ENDED_MESSAGE));
+    }
+    tiers.push(spec('standard', workshop.price, inactiveMessage(workshop)));
   }
-  tiers.push(spec('standard', workshop.price, inactiveMessage(workshop)));
   return {
     product: { id: `workshop-${workshop.slug}`, name: workshop.title },
     workshop: key,

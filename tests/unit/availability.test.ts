@@ -482,6 +482,7 @@ describe('offline', () => {
     const reader = await createLinkReader({
       offline: true,
       key: undefined,
+      env: {},
       workshop: file,
     });
     const links = await reader?.listLinks();
@@ -497,6 +498,7 @@ describe('the real reader', () => {
       await createLinkReader({
         offline: false,
         key: undefined,
+        env: {},
         workshop: workshopWith({}),
       }),
     ).toBeUndefined();
@@ -507,15 +509,22 @@ describe('the real reader', () => {
       await createLinkReader({
         offline: false,
         key: '',
+        env: {},
         workshop: workshopWith({}),
       }),
     ).toBeUndefined();
   });
 
   it('is built with a key, without calling Stripe', async () => {
+    const key = fakeKey('rk_test_', 'ABCDEFGHIJKLMNOP');
     const reader = await createLinkReader({
       offline: false,
-      key: fakeKey('rk_test_', 'ABCDEFGHIJKLMNOP'),
+      key,
+      env: {
+        APP_ENV: 'preview',
+        STRIPE_SECRET_KEY: key,
+        STRIPE_ACCOUNT_ID: 'acct_1UlmcvDGJ9tJxXeB',
+      },
       workshop: workshopWith({}),
     });
     expect(typeof reader?.listLinks).toBe('function');

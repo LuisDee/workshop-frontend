@@ -4,6 +4,7 @@ import {
   WORKSHOP_METADATA_KEY,
 } from '../stripe/desired';
 import { StripePermissionDenied } from '../stripe/gateway';
+import { KeyRefused } from '../stripe/guarded';
 import type { ObservedLink } from '../stripe/model';
 import type { Failure, LinkReader, Places } from './types';
 
@@ -109,6 +110,7 @@ export async function readPlaces(
     options.log({ event: 'availability', outcome: 'known' });
     return places;
   } catch (error) {
+    if (error instanceof KeyRefused) throw error;
     options.log({
       event: 'availability',
       outcome: 'unknown',

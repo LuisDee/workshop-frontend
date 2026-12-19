@@ -5,14 +5,35 @@ import path from 'node:path';
 const root = path.resolve(import.meta.dirname, '../../..');
 export const PINNED = 'acct_1UlmcvDGJ9tJxXeB';
 
-const lookupKey = (
-  JSON.parse(
-    readFileSync(
-      path.join(root, 'src/content/workshops/beginner-heels-workshop.json'),
-      'utf8',
-    ),
-  ) as { stripeLookupKey: string }
-).stripeLookupKey;
+const content = JSON.parse(
+  readFileSync(
+    path.join(root, 'src/content/workshops/beginner-heels-workshop.json'),
+    'utf8',
+  ),
+) as {
+  stripeLookupKey: string;
+  slug: string;
+  title: string;
+  price: number;
+  currency: string;
+  earlyBird?: { price: number };
+};
+const lookupKey = content.stripeLookupKey;
+const product = {
+  id: `workshop-${content.slug}`,
+  object: 'product',
+  name: content.title,
+  active: true,
+};
+const priceOf = (id: string, amount: number) => ({
+  id,
+  object: 'price',
+  product: product.id,
+  unit_amount: amount,
+  currency: content.currency.toLowerCase(),
+  lookup_key: null,
+  active: true,
+});
 
 const notFound = {
   error: { type: 'invalid_request_error', code: 'resource_missing' },
@@ -57,15 +78,42 @@ const earlyLink = {
   ...paymentLink,
   id: 'plink_stub_early',
   url: 'https://buy.stripe.com/test_stub_early',
+  line_items: {
+    ...paymentLink.line_items,
+    data: [
+      {
+        ...paymentLink.line_items.data[0],
+        price: { id: 'price_stub_early' },
+      },
+    ],
+  },
   metadata: { workshop: lookupKey, tier: 'early' },
 };
 
 function answer(route: string): { status: number; body: unknown } {
   if (route === '/v1/account') return { status: 200, body: { id: PINNED } };
+  if (route === `/v1/products/${product.id}`) {
+    return { status: 200, body: product };
+  }
   if (route.startsWith('/v1/products/') || route.startsWith('/v1/coupons/')) {
     return { status: 404, body: notFound };
   }
-  if (route === '/v1/prices' || route === '/v1/promotion_codes') {
+  if (route === '/v1/prices') {
+    return {
+      status: 200,
+      body: {
+        ...emptyList(route),
+        data: [
+          priceOf('price_stub', content.price),
+          priceOf(
+            'price_stub_early',
+            content.earlyBird?.price ?? content.price,
+          ),
+        ],
+      },
+    };
+  }
+  if (route === '/v1/promotion_codes') {
     return { status: 200, body: emptyList(route) };
   }
   if (route === '/v1/payment_links') {

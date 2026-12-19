@@ -177,6 +177,9 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
       }
     }
     const { links } = await observe(gateway, desired);
+    if (desired.tiers.length === 0) {
+      out('  not on sale: every buy link is closed');
+    }
     for (const { tier } of desired.tiers) {
       const link = links
         .filter((l) => l.active && tierOfLink(l) === tier)
