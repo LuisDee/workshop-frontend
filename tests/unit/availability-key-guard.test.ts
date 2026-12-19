@@ -53,6 +53,7 @@ describe('a key for another account', () => {
   it('is refused before any link is read, and the account is asked once', async () => {
     const other = new FakeStripe('acct_SOMEONE_ELSE');
     await sync(other, desired);
+    const setup = other.calls.length;
     const reader = await createLinkReader({
       offline: false,
       key,
@@ -62,8 +63,9 @@ describe('a key for another account', () => {
     });
     await expect(reader?.listLinks()).rejects.toThrow(/acct_SOMEONE_ELSE/);
     await expect(reader?.listLinks()).rejects.toThrow(/acct_SOMEONE_ELSE/);
-    expect(other.calls.filter((c) => c === 'account')).toHaveLength(1);
-    expect(other.calls.filter((c) => c === 'listLinks')).toHaveLength(0);
+    const reads = other.calls.slice(setup);
+    expect(reads.filter((c) => c === 'account')).toHaveLength(1);
+    expect(reads.filter((c) => c === 'listLinks')).toHaveLength(0);
   });
 
   it('answers unknown with the reason through the handler', async () => {

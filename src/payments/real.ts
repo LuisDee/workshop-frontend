@@ -1,10 +1,10 @@
-import { PINNED_ACCOUNTS, checkEnvironment, scrubKeys } from '../env/guard';
-import { parseEnvironment } from '../env/parse';
+import { scrubKeys } from '../env/guard';
 import type { Workshop } from '../lib/content-schema';
 import { formatPrice } from '../lib/price';
 import { observe } from '../stripe/apply';
 import { readTargetFrom, tierOfLink } from '../stripe/desired';
 import type { ReadGateway } from '../stripe/gateway';
+import { checkAccount, guardKey } from '../stripe/guarded';
 import type { Tier } from '../stripe/model';
 import type { Payments } from './types';
 
@@ -23,20 +23,12 @@ async function lookUp(
   if (workshop === undefined) {
     throw new Error(`payments: no workshop "${slug}" in src/content/workshops`);
   }
-  const config = parseEnvironment(deps.env);
-  const verdict = checkEnvironment({ ...config, offline: false });
-  if (!verdict.ok) throw new Error(verdict.message);
-  const { stripeSecretKey, environment } = config;
-  if (stripeSecretKey === undefined) {
-    throw new Error('payments: STRIPE_SECRET_KEY is missing');
-  }
-  const gateway = deps.createGateway(stripeSecretKey, config.stripeApiHost);
-  const account = await gateway.account();
-  const pinned = PINNED_ACCOUNTS[environment];
-  if (account.id !== pinned) {
-    throw new Error(
-      `payments: the key belongs to ${account.id}, but ${environment} is pinned to ${String(pinned)}`,
-    );
+  const guard = guardKey(deps.env);
+  if (!guard.ok) throw new Error(guard.message);
+  const gateway = deps.createGateway(guard.key, guard.apiHost);
+  const account = await checkAccount(gateway, guard.environment);
+  if (account.refusal !== undefined) {
+    throw new Error(`payments: ${account.refusal}`);
   }
   const want = readTargetFrom(workshop);
   const { links, activePrices } = await observe(gateway, want);
