@@ -60,12 +60,21 @@ export async function apply(
     switch (action.kind) {
       case 'createProduct':
         return (
-          await gateway.createProduct({ id: action.id, name: action.name })
+          await gateway.createProduct({
+            id: action.id,
+            name: action.name,
+            ...(action.generation === undefined
+              ? {}
+              : { generation: action.generation }),
+          })
         ).id;
       case 'updateProduct':
         await gateway.updateProduct(action.id, {
           name: action.name,
           active: true,
+          ...(action.generation === undefined
+            ? {}
+            : { generation: action.generation }),
         });
         return action.id;
       case 'createPrice': {
@@ -124,21 +133,68 @@ const MAX_ROUNDS = 10;
  * The run ends only when a plan made after its own last write is empty, so a
  * run never leaves what another run's writes made stale.
  */
+export class StaleBundle extends Error {
+  constructor(
+    readonly accountGeneration: string | undefined,
+    readonly bundleGeneration: string,
+  ) {
+    super(
+      `stale bundle: this Worker was built from a different workshop file than the one the account was last synced from (account generation ${accountGeneration ?? 'none'}, this Worker ${bundleGeneration}); it wrote nothing more. Deploy again.`,
+    );
+    this.name = 'StaleBundle';
+  }
+}
+
+export interface Fence {
+  readonly generation: string;
+  readonly allow: (action: Action) => boolean;
+}
+
+export type FencedDone = Done[] & { readonly skipped: number };
+
+export function sync(
+  gateway: StripeGateway,
+  desired: Desired,
+  observed: Observed | undefined,
+  fence: Fence,
+): Promise<FencedDone>;
+export function sync(
+  gateway: StripeGateway,
+  desired: Desired,
+  observed?: Observed,
+): Promise<Done[]>;
 export async function sync(
   gateway: StripeGateway,
   desired: Desired,
   observed?: Observed,
+  fence?: Fence,
 ): Promise<Done[]> {
   const done: Done[] = [];
-  let seen = observed ?? (await observe(gateway, desired));
+  const read = async (): Promise<Observed> => {
+    const seen = await observe(gateway, desired);
+    return checked(seen);
+  };
+  const checked = (seen: Observed): Observed => {
+    if (fence !== undefined && seen.product?.generation !== fence.generation) {
+      throw new StaleBundle(seen.product?.generation, fence.generation);
+    }
+    return seen;
+  };
+  let seen = observed === undefined ? await read() : checked(observed);
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
-    const actions = plan(desired, seen);
-    if (actions.length === 0) return done;
+    const wanted = plan(desired, seen);
+    const actions =
+      fence === undefined ? wanted : wanted.filter((a) => fence.allow(a));
+    if (actions.length === 0) {
+      return fence === undefined
+        ? done
+        : Object.assign(done, { skipped: wanted.length });
+    }
     const closing = closingSteps(actions, seen, desired.capacity);
     done.push(
       ...(await apply(gateway, closing.length > 0 ? closing : actions)),
     );
-    seen = await observe(gateway, desired);
+    seen = await read();
   }
   throw new Error('sync did not settle: the account kept changing');
 }

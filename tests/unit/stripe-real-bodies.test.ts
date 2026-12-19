@@ -396,4 +396,25 @@ describe('the request bodies the real gateway sends', () => {
     ]);
     expect(gateway.writeCalls).toBe(1);
   });
+
+  it('writes the generation stamp to the product metadata, only when there is one', async () => {
+    const { calls, gateway } = setup();
+    await gateway.createProduct({ id: 'p', name: 'n', generation: 'g1' });
+    await gateway.updateProduct('p', {
+      name: 'n',
+      active: true,
+      generation: 'g2',
+    });
+    expect(calls).toEqual([
+      [
+        'products.create',
+        { id: 'p', name: 'n', metadata: { generation: 'g1' } },
+      ],
+      [
+        'products.update',
+        'p',
+        { name: 'n', active: true, metadata: { generation: 'g2' } },
+      ],
+    ]);
+  });
 });

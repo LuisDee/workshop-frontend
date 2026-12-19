@@ -3,10 +3,11 @@ import path from 'node:path';
 import { z } from 'astro/zod';
 import { scrubKeys } from '../env/guard';
 import { parseEnvironment } from '../env/parse';
-import { siteSchema } from '../lib/content-schema';
+import { siteSchema, type Workshop } from '../lib/content-schema';
 import { loadWorkshops } from '../lib/workshop-files';
 import { observe, sync } from './apply';
 import { desiredFrom, tierOfLink } from './desired';
+import { generationOf } from './generation';
 import { driftOf } from './drift';
 import { connectGateway } from './connect';
 import { readOnly, type StripeGateway } from './gateway';
@@ -127,6 +128,13 @@ async function connect(options: RunOptions) {
   };
 }
 
+async function stamped(workshop: Workshop, siteUrl: string, now: Date) {
+  return {
+    ...desiredFrom(workshop, siteUrl, now),
+    generation: await generationOf(workshop, siteUrl),
+  };
+}
+
 async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   const { out } = options;
   const now = options.now ?? new Date();
@@ -145,7 +153,7 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
     out(`stripe:verify  env=${environment}  account=${account.id}`);
     let drifted = 0;
     for (const workshop of workshops) {
-      const desired = desiredFrom(workshop, siteUrl, now);
+      const desired = await stamped(workshop, siteUrl, now);
       out(`\nworkshop ${workshop.slug}`);
       const observed = await observe(reader, desired);
       const drifts = driftOf(plan(desired, observed), observed, desired);
@@ -166,7 +174,7 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   );
 
   for (const workshop of workshops) {
-    const desired = desiredFrom(workshop, siteUrl, now);
+    const desired = await stamped(workshop, siteUrl, now);
     out(`\nworkshop ${workshop.slug}`);
     const observed = await observe(gateway, desired);
     const actions = plan(desired, observed);

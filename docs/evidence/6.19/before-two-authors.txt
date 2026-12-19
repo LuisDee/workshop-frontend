@@ -1,0 +1,47 @@
+5:price 6500 to 7000 | stale tick writes 4 | fresh tick writes 4 | next tick writes 0
+6:  baked into the page { standard: 'plink_8', early: 'plink_3' } still active [ false, true ]
+7:  live in Stripe      { standard: 'plink_14', early: 'plink_3' } | links ever made 5
+10:capacity 50 to 40 | stale tick writes 1 | fresh tick writes 1 | next tick writes 0
+11:  baked into the page { standard: 'plink_5', early: 'plink_3' } still active [ true, true ]
+12:  live in Stripe      { standard: 'plink_5', early: 'plink_3' } | links ever made 2
+15:   × laptop syncs a new file (price 6500 to 7000), the Worker still holds the old one for one tick, then the deploy lands 7ms
+16:   × laptop syncs a new file (capacity 50 to 40), the Worker still holds the old one for one tick, then the deploy lands 1ms
+18:⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+20: FAIL  interrogate/two-authors.test.ts > laptop syncs a new file (price 6500 to 7000), the Worker still holds the old one for one tick, then the deploy lands
+30:     35|     console.log('  baked into the page', baked, 'still active', bakedA…
+31:     36|     console.log('  live in Stripe     ', live, '| links ever made', li…
+39: FAIL  interrogate/two-authors.test.ts > laptop syncs a new file (capacity 50 to 40), the Worker still holds the old one for one tick, then the deploy lands
+49:     35|     console.log('  baked into the page', baked, 'still active', bakedA…
+50:     36|     console.log('  live in Stripe     ', live, '| links ever made', li…
+59: Test Files  1 failed (1)
+60:      Tests  2 failed (2)
+64:== overseer repro on 552ff1b (above). Below: tests/unit/stripe-two-authors.test.ts with the Worker's fence switched off (sync called without generation or allow list)
+68: ✓ tests/unit/stripe-two-authors.test.ts > price 6500 to 7000 > leaves the links the page was built with live, however the Worker ticks fall 26ms
+69: × tests/unit/stripe-two-authors.test.ts > price 6500 to 7000 > a Worker holding the old file writes nothing, before or after the stamp 13ms
+71: × tests/unit/stripe-two-authors.test.ts > price 6500 to 7000 > a Worker never creates a product, price or link, with either file 5ms
+73: × tests/unit/stripe-two-authors.test.ts > price 6500 to 7000 > ends where a fresh laptop sync of the new file ends 12ms
+75: ✓ tests/unit/stripe-two-authors.test.ts > capacity 50 to 40 > leaves the links the page was built with live, however the Worker ticks fall 5ms
+76: × tests/unit/stripe-two-authors.test.ts > capacity 50 to 40 > a Worker holding the old file writes nothing, before or after the stamp 3ms
+78: ✓ tests/unit/stripe-two-authors.test.ts > capacity 50 to 40 > a Worker never creates a product, price or link, with either file 3ms
+79: ✓ tests/unit/stripe-two-authors.test.ts > capacity 50 to 40 > ends where a fresh laptop sync of the new file ends 5ms
+80: ✓ tests/unit/stripe-two-authors.test.ts > early deadline moved to 2026-12-21, syn… > leaves the links the page was built with live, however the Worker ticks fall 4ms
+81: × tests/unit/stripe-two-authors.test.ts > early deadline moved to 2026-12-21, syn… > a Worker holding the old file writes nothing, before or after the stamp 4ms
+83: × tests/unit/stripe-two-authors.test.ts > early deadline moved to 2026-12-21, syn… > a Worker never creates a product, price or link, with either file 4ms
+85: × tests/unit/stripe-two-authors.test.ts > early deadline moved to 2026-12-21, syn… > ends where a fresh laptop sync of the new file ends 6ms
+87: ✓ tests/unit/stripe-two-authors.test.ts > workshop cancelled > leaves the links the page was built with live, however the Worker ticks fall 6ms
+88: × tests/unit/stripe-two-authors.test.ts > workshop cancelled > a Worker holding the old file writes nothing, before or after the stamp 7ms
+90: × tests/unit/stripe-two-authors.test.ts > workshop cancelled > a Worker never creates a product, price or link, with either file 4ms
+92: × tests/unit/stripe-two-authors.test.ts > workshop cancelled > ends where a fresh laptop sync of the new file ends 116ms
+95:⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+97: FAIL  tests/unit/stripe-two-authors.test.ts > price 6500 to 7000 > a Worker holding the old file writes nothing, before or after the stamp
+121: FAIL  tests/unit/stripe-two-authors.test.ts > price 6500 to 7000 > a Worker never creates a product, price or link, with either file
+147: FAIL  tests/unit/stripe-two-authors.test.ts > price 6500 to 7000 > ends where a fresh laptop sync of the new file ends
+298: FAIL  tests/unit/stripe-two-authors.test.ts > capacity 50 to 40 > a Worker holding the old file writes nothing, before or after the stamp
+319: FAIL  tests/unit/stripe-two-authors.test.ts > early deadline moved to 2026-12-21, syn… > a Worker holding the old file writes nothing, before or after the stamp
+342: FAIL  tests/unit/stripe-two-authors.test.ts > early deadline moved to 2026-12-21, syn… > a Worker never creates a product, price or link, with either file
+343: FAIL  tests/unit/stripe-two-authors.test.ts > workshop cancelled > a Worker never creates a product, price or link, with either file
+365: FAIL  tests/unit/stripe-two-authors.test.ts > early deadline moved to 2026-12-21, syn… > ends where a fresh laptop sync of the new file ends
+458: FAIL  tests/unit/stripe-two-authors.test.ts > workshop cancelled > a Worker holding the old file writes nothing, before or after the stamp
+480: FAIL  tests/unit/stripe-two-authors.test.ts > workshop cancelled > ends where a fresh laptop sync of the new file ends
+566: Test Files  1 failed (1)
+567:      Tests  10 failed | 6 passed (16)

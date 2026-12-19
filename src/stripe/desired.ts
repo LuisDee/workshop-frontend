@@ -14,6 +14,7 @@ export const WORKSHOP_METADATA_KEY = 'workshop';
 export const TIER_METADATA_KEY = 'tier';
 export const EARLY_ENDED_KEY = 'early_ended';
 export const EARLY_SETTLED_KEY = 'early_settled';
+export const GENERATION_KEY = 'generation';
 export const SUCCESS_PATH = '/thanks/';
 export const CANCEL_PATH = '/cancelled/';
 

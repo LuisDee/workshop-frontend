@@ -1,0 +1,271 @@
+import { describe, expect, it } from 'vitest';
+import { createWorld } from '../../src/payments/fake-checkout/core';
+import { StaleBundle, sync } from '../../src/stripe/apply';
+import { desiredFrom } from '../../src/stripe/desired';
+import { FakeStripe } from '../../src/stripe/fake';
+import { generationOf } from '../../src/stripe/generation';
+import type { Action, ObservedLink } from '../../src/stripe/model';
+import { clockOnly } from '../../src/stripe/plan';
+import { runCutoffSync } from '../../src/stripe/scheduled';
+import {
+  FIRST_LATE_MOMENT,
+  LAST_EARLY_MOMENT,
+  SITE,
+  activeLinkOf,
+  stateOf,
+  workshopWith,
+} from './stripe-support';
+
+const KEY = ['sk', 'test', 'fencetick0001'].join('_');
+const workshop = workshopWith({});
+
+const tick = (fake: FakeStripe, now: Date, file = workshop) =>
+  runCutoffSync({
+    key: KEY,
+    environment: 'development',
+    now,
+    workshops: [file],
+    siteUrl: SITE,
+    createGateway: () => fake,
+  });
+
+const theProduct = (fake: FakeStripe) => {
+  const [product] = fake.state.products.values();
+  if (product === undefined) throw new Error('no product');
+  return product;
+};
+
+describe('the Worker holds a generation stamp', () => {
+  it.each([
+    ['no stamp', (f: FakeStripe) => delete theProduct(f).generation],
+    ['another stamp', (f: FakeStripe) => (theProduct(f).generation = 'other')],
+  ])(
+    'writes nothing and fails visibly when the account has %s',
+    async (_name, damage) => {
+      const world = await createWorld(workshop, SITE, LAST_EARLY_MOMENT);
+      damage(world.stripe);
+      const before = stateOf(world.stripe);
+      const writes = world.stripe.writeCalls;
+      await expect(tick(world.stripe, FIRST_LATE_MOMENT)).rejects.toThrow(
+        /cut-off sync failed for: beginner-heels-workshop \(stale bundle/,
+      );
+      expect(world.stripe.writeCalls).toBe(writes);
+      expect(stateOf(world.stripe)).toEqual(before);
+    },
+  );
+
+  it('names both generations in the error', async () => {
+    const world = await createWorld(workshop, SITE, LAST_EARLY_MOMENT);
+    theProduct(world.stripe).generation = 'other';
+    const mine = await generationOf(workshop, SITE);
+    await expect(tick(world.stripe, FIRST_LATE_MOMENT)).rejects.toThrow(
+      new RegExp(`account generation other, this Worker ${mine}`),
+    );
+  });
+
+  it('with a matching stamp closes the early link and moves its places', async () => {
+    const world = await createWorld(workshop, SITE, LAST_EARLY_MOMENT);
+    const result = await tick(world.stripe, FIRST_LATE_MOMENT);
+    expect(result.writeCalls).toBeGreaterThan(0);
+    expect(
+      [...world.stripe.state.links.values()].filter(
+        (l) => l.metadata.tier === 'early' && l.active,
+      ),
+    ).toEqual([]);
+    expect(activeLinkOf(world.stripe, 'standard').limit).toBe(50);
+  });
+
+  it('skips a drifted field it may not fix and still closes the early link', async () => {
+    const world = await createWorld(workshop, SITE, LAST_EARLY_MOMENT);
+    const early = activeLinkOf(world.stripe, 'early');
+    const standard = activeLinkOf(world.stripe, 'standard');
+    standard.redirectUrl = 'https://dashboard.example/edited';
+    const result = await tick(world.stripe, FIRST_LATE_MOMENT);
+    expect(result.skipped).toBeGreaterThan(0);
+    expect(standard.redirectUrl).toBe('https://dashboard.example/edited');
+    expect(early.active).toBe(false);
+  });
+
+  it('does not loop on a refused action and reports it once settled', async () => {
+    const world = await createWorld(workshop, SITE, LAST_EARLY_MOMENT);
+    activeLinkOf(world.stripe, 'standard').redirectUrl = 'https://x.example/';
+    const first = await tick(world.stripe, LAST_EARLY_MOMENT);
+    expect(first.skipped).toBeGreaterThan(0);
+    const writes = world.stripe.writeCalls;
+    await tick(world.stripe, LAST_EARLY_MOMENT);
+    expect(world.stripe.writeCalls).toBe(writes);
+  });
+
+  it('a laptop sync without a fence is unchanged', async () => {
+    const fake = new FakeStripe();
+    const want = desiredFrom(workshop, SITE, LAST_EARLY_MOMENT);
+    await sync(fake, want);
+    expect(await sync(fake, want)).toEqual([]);
+    expect(theProduct(fake).generation).toBeUndefined();
+  });
+
+  it('throws StaleBundle from sync when a re-observe finds another stamp', async () => {
+    const world = await createWorld(workshop, SITE, LAST_EARLY_MOMENT);
+    const generation = await generationOf(workshop, SITE);
+    const want = {
+      ...desiredFrom(workshop, SITE, FIRST_LATE_MOMENT),
+      generation,
+    };
+    world.stripe.sellAfterWrite(
+      0,
+      activeLinkOf(world.stripe, 'standard').id,
+      0,
+    );
+    const original = world.stripe.updateLink.bind(world.stripe);
+    world.stripe.updateLink = async (...args) => {
+      await original(...args);
+      theProduct(world.stripe).generation = 'laptop-won';
+    };
+    const writesBefore = world.stripe.writeCalls;
+    await expect(
+      sync(world.stripe, want, undefined, {
+        generation,
+        allow: clockOnly(want),
+      }),
+    ).rejects.toBeInstanceOf(StaleBundle);
+    expect(world.stripe.writeCalls - writesBefore).toBe(1);
+  });
+});
+
+describe('clockOnly', () => {
+  const want = desiredFrom(workshop, SITE, LAST_EARLY_MOMENT);
+  const allow = clockOnly(want);
+  const link: ObservedLink = {
+    id: 'plink_1',
+    active: true,
+    url: 'https://buy.stripe.com/x',
+    created: 1,
+    priceId: 'price_1',
+    lineItemId: 'li_1',
+    quantity: 1,
+    adjustableQuantityEnabled: false,
+    limit: 1,
+    count: 0,
+    redirectUrl: null,
+    inactiveMessage: null,
+    allowPromotionCodes: false,
+    automaticTax: false,
+    termsRequired: false,
+    paymentMethodTypes: null,
+    metadata: {},
+    nameRequired: true,
+    customerCreation: 'always',
+    paymentMetadata: {},
+    customFields: [],
+  };
+  const price = {
+    id: 'price_1',
+    productId: 'p',
+    amount: 1,
+    currency: 'usd',
+    lookupKey: null,
+    active: true,
+  };
+
+  it.each<[string, Action, boolean]>([
+    ['closing any link', { kind: 'deactivateLink', link }, true],
+    [
+      'moving places',
+      { kind: 'updateLink', id: 'l', changes: { limit: 3 } },
+      true,
+    ],
+    [
+      'switching a link on with its limit',
+      { kind: 'updateLink', id: 'l', changes: { limit: 3, active: true } },
+      true,
+    ],
+    [
+      'marking the early link ended',
+      {
+        kind: 'updateLink',
+        id: 'l',
+        changes: { metadata: { early_ended: '1' } },
+      },
+      true,
+    ],
+    [
+      'other metadata',
+      { kind: 'updateLink', id: 'l', changes: { metadata: { tier: 'early' } } },
+      false,
+    ],
+    [
+      'redirect',
+      { kind: 'updateLink', id: 'l', changes: { redirectUrl: 'x' } },
+      false,
+    ],
+    [
+      'a limit with a drifted message',
+      {
+        kind: 'updateLink',
+        id: 'l',
+        changes: { limit: 3, inactiveMessage: 'x' },
+      },
+      false,
+    ],
+    [
+      'fixing the line item',
+      { kind: 'updateLink', id: 'l', changes: { fixLineItem: 'li' } },
+      false,
+    ],
+    [
+      'retiring the early price',
+      {
+        kind: 'deactivatePrice',
+        price: { ...price, lookupKey: `${want.workshop}-early` },
+      },
+      true,
+    ],
+    [
+      'retiring the standard price',
+      {
+        kind: 'deactivatePrice',
+        price: { ...price, lookupKey: want.workshop },
+      },
+      false,
+    ],
+    [
+      'creating a price',
+      {
+        kind: 'createPrice',
+        productId: 'p',
+        amount: 1,
+        currency: 'usd',
+        lookupKey: 'k',
+        transferLookupKey: false,
+      },
+      false,
+    ],
+    [
+      'creating a product',
+      { kind: 'createProduct', id: 'p', name: 'n' },
+      false,
+    ],
+    [
+      'updating a product',
+      { kind: 'updateProduct', id: 'p', from: 'a', name: 'b' },
+      false,
+    ],
+    [
+      'a promo code',
+      {
+        kind: 'deactivatePromo',
+        promo: {
+          id: 'x',
+          code: 'c',
+          active: true,
+          couponId: 'k',
+          expiresAt: null,
+          workshop: null,
+        },
+      },
+      false,
+    ],
+  ])('%s: %s', (_name, action, allowed) => {
+    expect(allow(action)).toBe(allowed);
+  });
+});

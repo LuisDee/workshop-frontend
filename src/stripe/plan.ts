@@ -166,11 +166,15 @@ export function plan(desired: Desired, observed: Observed): Action[] {
   const actions: Action[] = [];
   const { product, capacity } = desired;
 
+  const stamp =
+    desired.generation === undefined ? {} : { generation: desired.generation };
   if (observed.product === undefined) {
-    actions.push({ kind: 'createProduct', ...product });
+    actions.push({ kind: 'createProduct', ...product, ...stamp });
   } else if (
     observed.product.name !== product.name ||
-    !observed.product.active
+    !observed.product.active ||
+    (desired.generation !== undefined &&
+      observed.product.generation !== desired.generation)
   ) {
     actions.push({
       kind: 'updateProduct',
@@ -178,6 +182,10 @@ export function plan(desired: Desired, observed: Observed): Action[] {
       from: observed.product.name,
       name: product.name,
       ...(observed.product.active ? {} : { reactivate: true as const }),
+      ...stamp,
+      ...(observed.product.generation === undefined
+        ? {}
+        : { fromGeneration: observed.product.generation }),
     });
   }
 
@@ -314,4 +322,33 @@ export function plan(desired: Desired, observed: Observed): Action[] {
     }
   }
   return actions;
+}
+
+const CLOCK_LINK_KEYS = new Set(['limit', 'active', 'metadata']);
+
+/**
+ * What the clock alone causes: closing a link, moving places between the
+ * links, and retiring the early price. Anything that follows from a different
+ * workshop file is refused, because a Worker holding a different file is
+ * fenced before it plans.
+ */
+export function clockOnly(desired: Desired): (action: Action) => boolean {
+  const earlyKey = tierLookupKey(desired.workshop, 'early');
+  return (action) => {
+    switch (action.kind) {
+      case 'deactivateLink':
+        return true;
+      case 'updateLink':
+        return (
+          Object.keys(action.changes).every((k) => CLOCK_LINK_KEYS.has(k)) &&
+          Object.keys(action.changes.metadata ?? {}).every((k) =>
+            k.startsWith('early_'),
+          )
+        );
+      case 'deactivatePrice':
+        return action.price.lookupKey === earlyKey;
+      default:
+        return false;
+    }
+  };
 }

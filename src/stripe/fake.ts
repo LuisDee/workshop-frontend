@@ -86,7 +86,7 @@ export class FakeStripe implements StripeGateway {
     return Promise.resolve(this.state.products.get(id));
   }
 
-  createProduct(input: { id: string; name: string }) {
+  createProduct(input: { id: string; name: string; generation?: string }) {
     this.write('createProduct');
     if (this.state.products.has(input.id)) {
       throw new Error(`fake: product ${input.id} already exists`);
@@ -95,12 +95,16 @@ export class FakeStripe implements StripeGateway {
     return Promise.resolve({ id: input.id });
   }
 
-  updateProduct(id: string, input: { name: string; active: boolean }) {
+  updateProduct(
+    id: string,
+    input: { name: string; active: boolean; generation?: string },
+  ) {
     this.write('updateProduct');
     const product = this.state.products.get(id);
     if (product === undefined) throw new Error(`fake: no product ${id}`);
     product.name = input.name;
     product.active = input.active;
+    if (input.generation !== undefined) product.generation = input.generation;
     return Promise.resolve();
   }
 

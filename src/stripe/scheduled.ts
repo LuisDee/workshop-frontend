@@ -2,6 +2,8 @@ import { scrubKeys, type AppEnvironment } from '../env/guard';
 import { parseEnvironment } from '../env/parse';
 import type { Workshop } from '../lib/content-schema';
 import { sync } from './apply';
+import { generationOf } from './generation';
+import { clockOnly } from './plan';
 import { connectGateway } from './connect';
 import { desiredFrom } from './desired';
 import type { StripeGateway } from './gateway';
@@ -18,6 +20,7 @@ export interface CutoffSyncInput {
 export interface CutoffSyncResult {
   readonly writeCalls: number;
   readonly workshops: number;
+  readonly skipped: number;
 }
 
 export function runCutoffSync(
@@ -44,9 +47,19 @@ async function tick(input: CutoffSyncInput): Promise<CutoffSyncResult> {
     input.createGateway,
   );
   const failed: string[] = [];
+  let skipped = 0;
   for (const workshop of input.workshops) {
     try {
-      await sync(gateway, desiredFrom(workshop, input.siteUrl, input.now));
+      const generation = await generationOf(workshop, input.siteUrl);
+      const desired = {
+        ...desiredFrom(workshop, input.siteUrl, input.now),
+        generation,
+      };
+      const result = await sync(gateway, desired, undefined, {
+        generation,
+        allow: clockOnly(desired),
+      });
+      skipped += result.skipped;
     } catch (error) {
       failed.push(
         `${workshop.slug} (${error instanceof Error ? error.message : String(error)})`,
@@ -59,5 +72,6 @@ async function tick(input: CutoffSyncInput): Promise<CutoffSyncResult> {
   return {
     writeCalls: gateway.writeCalls - writesBefore,
     workshops: input.workshops.length,
+    skipped,
   };
 }
