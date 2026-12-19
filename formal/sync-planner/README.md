@@ -77,7 +77,7 @@ Line numbers are not kept here. Search for the name.
 
 | Action in `SyncPlanner.tla` | Code it mirrors |
 | --- | --- |
-| `Observe(r)` (take the run's clock, pin check, then read and plan) | clock in `desiredFrom`, taken once when the run starts, so it can be old by the first read. pin in `cli.ts` `connect`. read in `apply.ts` `observe`. plan in `plan.ts` `plan` |
+| `Observe(r)` (take the run's clock, pin check, then read and plan) | clock in `desiredFrom`, taken once when the run starts, so it can be old by the first read. pin in `connect.ts` `connectGateway`. read in `apply.ts` `observe`. plan in `plan.ts` `plan` |
 | `PlanFor`, `PriceStepsFor` | `kept` and `createPrice` per tier in `plan.ts`; the clock decides which tiers `desiredFrom` returns |
 | `ShareOf`, `StdShare` | `shares` in `plan.ts` |
 | `LinkStepsFor` | the per tier loop in `plan.ts`: close links of a tier with no share, close superseded links, update, reopen or create the primary link, close extras |

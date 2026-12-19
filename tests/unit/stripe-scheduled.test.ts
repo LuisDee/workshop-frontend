@@ -52,6 +52,13 @@ describe('the scheduled cut-off sync, one tick a minute', () => {
     expect(open(world, 'success', 'standard').kind).toBe('pay');
   });
 
+  it('the first tick past the deadline reports the writes that close the early link', async () => {
+    const world = await createWorld(workshopWith({}), SITE, LAST_EARLY_MOMENT);
+    const first = await tick(world, FIRST_LATE_MOMENT);
+    expect(first.writeCalls).toBeGreaterThan(0);
+    expect(open(world, 'success', 'early').kind).not.toBe('pay');
+  });
+
   it('a second tick at the same minute writes nothing', async () => {
     const world = await createWorld(workshopWith({}), SITE, FIRST_LATE_MOMENT);
     await tick(world, FIRST_LATE_MOMENT);
