@@ -1,0 +1,36 @@
+name: Filmstrip proof
+
+on:
+  push:
+    branches: [task/2.25-filmstrip-stability]
+    paths: ['.github/workflows/filmstrip-proof.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  repeat:
+    name: ${{ matrix.variant }} ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [before, after]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Restore the code from main for the before runs
+        if: matrix.variant == 'before'
+        run: git checkout origin/main -- scripts/filmstrip.mjs src/availability/client.ts tests/filmstrip/stability.spec.ts
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/dotnetdev.list
+      - run: npx playwright install --with-deps chromium
+      - name: Run the stability test three times
+        run: npx playwright test --project=filmstrip --retries=0 --repeat-each=3 --reporter=list tests/filmstrip/stability.spec.ts
