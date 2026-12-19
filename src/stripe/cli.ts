@@ -26,6 +26,7 @@ interface Flags {
   readonly apply: boolean;
   readonly check: boolean;
   readonly live: boolean;
+  readonly recreate: boolean;
   readonly siteUrl: string | undefined;
 }
 
@@ -34,11 +35,13 @@ function parseFlags(argv: readonly string[]): Flags {
   let applyFlag = false;
   let check = false;
   let live = false;
+  let recreate = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--apply') applyFlag = true;
     else if (arg === '--check') check = true;
     else if (arg === '--live') live = true;
+    else if (arg === '--recreate') recreate = true;
     else if (arg === '--site-url') {
       const value = argv[i + 1];
       if (value === undefined) throw new Error('--site-url needs a value');
@@ -56,7 +59,10 @@ function parseFlags(argv: readonly string[]): Flags {
       '--live takes its site url from the site file, not --site-url',
     );
   }
-  return { apply: applyFlag, check, live, siteUrl };
+  if (recreate && !applyFlag) {
+    throw new Error('--recreate only works with --apply');
+  }
+  return { apply: applyFlag, check, live, recreate, siteUrl };
 }
 
 export function resolveSiteUrl(flags: Flags, siteFile: string): string {
@@ -84,14 +90,19 @@ export interface Outcome {
 }
 
 /** The only way out of a run: every line and every error passes through scrubKeys. */
-export function run(options: RunOptions): Promise<Outcome> {
+export function scrubbed<
+  O extends {
+    readonly env: Readonly<Record<string, string | undefined>>;
+    readonly out: (line: string) => void;
+  },
+>(options: O, body: (options: O) => Promise<Outcome>): Promise<Outcome> {
   const secret = options.env.STRIPE_SECRET_KEY;
   const refuse = (error: unknown): never => {
     throw new Error(
       scrubKeys(error instanceof Error ? error.message : String(error), secret),
     );
   };
-  return runUnscrubbed({
+  return body({
     ...options,
     out: (line) => {
       options.out(scrubKeys(line, secret));
@@ -99,7 +110,14 @@ export function run(options: RunOptions): Promise<Outcome> {
   }).catch(refuse);
 }
 
-async function connect(options: RunOptions) {
+export function run(options: RunOptions): Promise<Outcome> {
+  return scrubbed(options, runUnscrubbed);
+}
+
+/** Flags, environment and site address, before any call to Stripe. */
+export function prepare(
+  options: Pick<RunOptions, 'argv' | 'env' | 'siteFile'>,
+) {
   const flags = parseFlags(options.argv);
   const config = parseEnvironment(options.env);
   const { environment } = config;
@@ -114,26 +132,38 @@ async function connect(options: RunOptions) {
   if (config.stripeSecretKey === undefined) {
     throw new Error('STRIPE_SECRET_KEY is missing');
   }
-  const pinned = PINNED_ACCOUNTS[environment];
-  const siteUrl = resolveSiteUrl(flags, options.siteFile);
-  const workshops = loadWorkshops(options.workshopsDir);
-
-  const gateway = options.createGateway(config.stripeSecretKey);
-  const writesBefore = gateway.writeCalls;
-  const account = await readOnly(gateway).account();
-  if (account.id !== pinned) {
-    throw new Error(
-      `the key belongs to ${account.id}, but ${environment} is pinned to ${String(pinned)}`,
-    );
-  }
   return {
     flags,
-    siteUrl,
     environment,
+    key: config.stripeSecretKey,
+    siteUrl: resolveSiteUrl(flags, options.siteFile),
+  };
+}
+
+/** Refuses a key that belongs to another account than the one pinned. */
+export async function pinAccount(
+  options: Pick<RunOptions, 'createGateway'>,
+  prepared: Pick<ReturnType<typeof prepare>, 'environment' | 'key'>,
+) {
+  const gateway = options.createGateway(prepared.key);
+  const writesBefore = gateway.writeCalls;
+  const account = await readOnly(gateway).account();
+  const pinned = PINNED_ACCOUNTS[prepared.environment];
+  if (account.id !== pinned) {
+    throw new Error(
+      `the key belongs to ${account.id}, but ${prepared.environment} is pinned to ${String(pinned)}`,
+    );
+  }
+  return { gateway, writesBefore, account };
+}
+
+async function connect(options: RunOptions) {
+  const prepared = prepare(options);
+  const workshops = loadWorkshops(options.workshopsDir);
+  return {
+    ...prepared,
     workshops,
-    gateway,
-    writesBefore,
-    account,
+    ...(await pinAccount(options, prepared)),
   };
 }
 
