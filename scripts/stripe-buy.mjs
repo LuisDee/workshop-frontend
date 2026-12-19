@@ -61,6 +61,8 @@ async function fillCheckout(page, card, email) {
   await page.fill('input[name=cardExpiry]', '12 / 34');
   await page.fill('input[name=cardCvc]', '123');
   await page.fill('input[name=billingName]', 'Test Buyer');
+  const fullName = page.locator('#individualName');
+  if ((await fullName.count()) > 0) await fullName.fill('Test Buyer');
   const postcode = page.locator('input[name=billingPostalCode]');
   if ((await postcode.count()) > 0) await postcode.fill('90210');
   await page.locator('[data-testid="hosted-payment-submit-button"]').click();

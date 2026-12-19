@@ -176,3 +176,16 @@ Run with the sandbox key `workshop-dev` against `acct_1UlmcvDGJ9tJxXeB`. Output 
 - Exit code 0 means in sync, 2 means drift (one line per field: object, field, file value, Stripe value), 1 means the
   run failed. `npm run stripe:sync -- --apply` puts every drifted field back. A coupon cannot be edited, so the sync
   deactivates its promotion codes, deletes the coupon and makes it again.
+
+## What checkout collects (task 6.16, 2026-12-19)
+
+Both links (early bird and standard) carry four desired fields, built once in `checkoutCollection` in `src/stripe/desired.ts`:
+
+- `name_collection.individual` enabled and not optional: the buyer cannot pay without a name.
+- `customer_creation=always`: every buyer becomes a Customer, so Steph can export attendees from the Customers list.
+- `payment_intent_data.metadata.workshop` set to the workshop lookup key (the same key as the link metadata), so Payments can be told apart by workshop. Stripe replaces the whole metadata object on update, so the sync always sends all of it.
+- `custom_fields`: one optional text field, key `instagram`, label "Instagram handle". The whole array is sent on update.
+
+All four are updatable on an existing Payment Link (stripe 23.3.0 `PaymentLinkUpdateParams`). A link that lacks them gets one in-place update, so no link is replaced, the buy address stays, and the paid count and the 50-place limit are untouched. Matching and replacement still use only the price and the waiver setting.
+
+Email stays required without any setting: a Payment Link always collects an email. Tests pin that no create or update body sets `customer_email`, `customer`, `customer_update` or `payment_method_collection`, and that no custom field is keyed `email`.

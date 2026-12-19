@@ -1,0 +1,9 @@
+<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
+stripe:sync dry run  env=development  account=acct_1UlmcvDGJ9tJxXeB
+
+workshop beginner-heels-workshop
+  no changes
+  buy link early: https://buy.stripe.com/test_3cIfZh3j3gef45j9tU6c01A
+  buy link standard: https://buy.stripe.com/test_6oU8wP06R8LNdFT5dE6c009
+
+write calls: 0

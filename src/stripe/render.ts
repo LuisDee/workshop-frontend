@@ -33,7 +33,13 @@ export function renderAction(action: Action): string {
     case 'deactivatePromo':
       return `- promo code  ${action.promo.code}  ${action.promo.id}  deactivate`;
     case 'createLink':
-      return `+ link ${action.tier}  limit=${String(action.limit)}  waiver=${action.settings.termsRequired ? 'required' : 'none'}  payment_methods=${action.settings.paymentMethodTypes.join(',')}  redirect=${action.settings.redirectUrl}`;
+      return `+ link ${action.tier}  limit=${String(action.limit)}  waiver=${action.settings.termsRequired ? 'required' : 'none'}  payment_methods=${action.settings.paymentMethodTypes.join(',')}  name=required  customer=${action.settings.customerCreation}  payment_label=${Object.entries(
+        action.settings.paymentMetadata,
+      )
+        .map(([k, v]) => `${k}=${v}`)
+        .join(
+          ',',
+        )}  custom_fields=${action.settings.customFields.map((f) => f.key).join(',')}  redirect=${action.settings.redirectUrl}`;
     case 'updateLink':
       return `~ link  ${action.id}  ${describeChanges({ ...action.changes })}`;
     case 'deactivateLink':
