@@ -1,4 +1,5 @@
 import type { Workshop } from './content-schema';
+import { saleStateOf } from './sale-state';
 
 export const FEW_LEFT_THRESHOLD = 10;
 
@@ -26,23 +27,27 @@ export type Availability =
   | { kind: 'on-sale'; places: 'plenty' | 'unknown' };
 
 export function availability(
-  state: { workshop: Pick<Workshop, 'status' | 'start'>; places: Places },
+  state: {
+    workshop: Pick<
+      Workshop,
+      'status' | 'start' | 'earlyBird' | 'price' | 'currency'
+    >;
+    places: Places;
+  },
   now: Date,
 ): Availability {
   const { workshop, places } = state;
   if (workshop.status === 'draft') {
     return { kind: 'draft' };
   }
-  if (workshop.status === 'cancelled') {
+  const sale = saleStateOf(workshop, now);
+  if (sale === 'cancelled') {
     return { kind: 'cancelled' };
   }
-  if (
-    workshop.status === 'past' ||
-    now.getTime() >= workshop.start.epoch * 1000
-  ) {
+  if (sale === 'over') {
     return { kind: 'closed' };
   }
-  if (workshop.status === 'sold-out') {
+  if (sale === 'sold-out') {
     return { kind: 'sold-out' };
   }
   if (places.kind === 'unknown') {
