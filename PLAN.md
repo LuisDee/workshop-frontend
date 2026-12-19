@@ -206,6 +206,7 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 - [x] **6.14 Sandbox payment matrix.** `npm run buy:matrix` drives every card outcome and every payment method the account shows through real hosted Checkout, plus abandon, reload, waiver, early bird and sold out. Evidence: `docs/evidence/6.14/matrix.md` with PASS, FAIL or CANNOT per case, and a phone checklist for Apple Pay, Google Pay and Instagram's browser.
 - [x] **6.15 Early bird as a second payment link (owner, 2026-12-13).** No code box at checkout; a second link at the early price, shown until the cut-off and deactivated in Stripe after it; one shared capacity. Replaces the promo-code design. Brief: fleet `briefs/6.15.md`. Needs: 6.14.
 - [x] **6.16 Every payment names a person and a workshop (owner, 2026-12-19).** Both links ask for a required name, an email and an optional Instagram handle, make a Customer, and label the payment with the workshop. Set by the sync, updated in place, paid counts kept. Evidence: `docs/evidence/6.16/`. Brief: fleet `briefs/6.16.md`. Needs: 6.15.
+- [x] **6.18 A closed workshop takes no payment (overseer, 2026-12-19).** Found by an adversary. A cancelled or past workshop has no active link and the build refuses to publish one. The build and the canary check each link's price against the workshop file. The availability reader refuses a live key on the preview and a key from another account. PR 100.
 
 ### Phase 7: whole-site verification
 
