@@ -9,6 +9,7 @@ A workshop that cannot take money shows no buy control. `saleStateOf` in `src/li
 ## Sub-features
 
 - `sale-no-buy-link` with status `cancelled`, `sold-out` or `past`, or with the start instant passed, `/` has no `buy-link`, no `buy-link-band` and no `availability` element. The page does not ask Stripe for a link.
+- `sale-sold-out-follow` with status `sold-out`, the `sold-out-follow` line (follow the hosts on Instagram) is visible without JavaScript. With `cancelled`, `past` or a started workshop it stays hidden.
 - `sale-state-words` the block's `workshop-state` reads `This workshop is cancelled`, `Sold out` or `Ticket sales have closed`. It never reads `Limited places` or a count.
 - `sale-endpoint-closed` `/api/availability/<slug>` answers `{"kind":"closed","readAt":...}` without reading Stripe, cached 30 seconds.
 - `sale-links-closed` `npm run stripe:sync -- --apply` closes both links and prints `not on sale: every buy link is closed`. A second run plans nothing.

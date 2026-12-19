@@ -37,7 +37,8 @@ const seo = {
 };
 const head = headTags(seo);
 const view = workshopBlockView(workshop, unknownPlaces, seo.now);
-const selling = isSelling(saleStateOf(workshop, seo.now));
+const sale = saleStateOf(workshop, seo.now);
+const selling = isSelling(sale);
 const buyHref = selling
   ? await payments.checkoutUrl(workshop.slug, priceAt(workshop, seo.now).tier)
   : undefined;
@@ -194,26 +195,30 @@ const cards = [
               >
                 Limited places
               </p>
-              <p class="fine" data-testid="sold-out-follow" hidden>
-                Follow{' '}
-                {contactHosts.map((host, index) => (
-                  <Fragment>
-                    {index > 0 &&
-                      (index === contactHosts.length - 1 ? ' and ' : ', ')}
-                    <a
-                      href={host.instagram}
-                      aria-label={host.label}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {host.name}
-                    </a>
-                  </Fragment>
-                ))}{' '}
-                on Instagram for the next workshop.
-              </p>
             </Fragment>
           )}
+          <p
+            class="fine"
+            data-testid="sold-out-follow"
+            hidden={sale !== 'sold-out'}
+          >
+            Follow{' '}
+            {contactHosts.map((host, index) => (
+              <Fragment>
+                {index > 0 &&
+                  (index === contactHosts.length - 1 ? ' and ' : ', ')}
+                <a
+                  href={host.instagram}
+                  aria-label={host.label}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {host.name}
+                </a>
+              </Fragment>
+            ))}{' '}
+            on Instagram for the next workshop.
+          </p>
         </Fragment>
       </WorkshopBlock>
     </div>
