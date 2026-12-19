@@ -40,6 +40,20 @@ async function watch(page: Page) {
   page.on('response', (response) => {
     if (response.url().endsWith('/api/client-error')) {
       answers.push(response.status());
+      if (response.status() !== 204) {
+        const req = response.request();
+        console.log(
+          '[2.26]',
+          JSON.stringify({
+            status: response.status(),
+            method: req.method(),
+            headers: req.headers(),
+            post: req.postData(),
+            size: req.postDataBuffer()?.length,
+            resHeaders: response.headers(),
+          }),
+        );
+      }
     }
   });
   const reports = () =>
