@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { homedir } from 'node:os';
+import { chmodSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -11,6 +12,11 @@ const root = path.resolve(import.meta.dirname, '../..');
 const nodeBin = path.dirname(process.execPath);
 const PINNED = 'acct_1UlmcvDGJ9tJxXeB';
 const KEY = fakeKey('sk_test_', 'FAKEFAKEFAKE1234');
+
+// The sync asks `pass` whether a webhook secret is stored. This one says no.
+const passDir = mkdtempSync(path.join(tmpdir(), 'no-pass-'));
+writeFileSync(path.join(passDir, 'pass'), '#!/bin/sh\nexit 1\n');
+chmodSync(path.join(passDir, 'pass'), 0o755);
 
 const notFound = {
   error: {
@@ -58,7 +64,7 @@ function run(args: string[], key: string) {
       {
         cwd: root,
         env: {
-          PATH: `${nodeBin}:/usr/bin:/bin`,
+          PATH: `${passDir}:${nodeBin}:/usr/bin:/bin`,
           HOME: homedir(),
           STRIPE_SECRET_KEY: key,
         },
@@ -77,6 +83,7 @@ describe('the exit code of npm run stripe:verify', () => {
   test('is 2 and names the drift when Stripe holds nothing the workshop file describes', async () => {
     const result = await run(['--check'], KEY);
     expect(result.output).toContain('drift:');
+    expect(result.output).toContain('webhook endpoint https://');
     expect(result.status).toBe(2);
   });
 

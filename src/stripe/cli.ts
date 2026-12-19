@@ -11,6 +11,16 @@ import { driftOf } from './drift';
 import { readOnly, type StripeGateway } from './gateway';
 import { plan } from './plan';
 import { renderBuyLink, renderDrift, renderPlan } from './render';
+import {
+  desiredEndpoint,
+  driftOfEndpoint,
+  planEndpoint,
+  renderEndpoint,
+  syncEndpoint,
+  workerSecretCommand,
+  type EndpointGateway,
+  type SecretSink,
+} from './webhook-endpoint';
 
 export interface RunOptions {
   readonly argv: readonly string[];
@@ -18,6 +28,11 @@ export interface RunOptions {
   readonly workshopsDir: string;
   readonly siteFile: string;
   readonly createGateway: (secretKey: string) => StripeGateway;
+  /** The webhook endpoint the Worker's record depends on. Left out, the run only syncs the links. */
+  readonly endpoint?: {
+    readonly createGateway: (secretKey: string) => EndpointGateway;
+    readonly sink: SecretSink;
+  };
   readonly out: (line: string) => void;
   readonly now?: Date;
 }
@@ -126,6 +141,9 @@ async function connect(options: RunOptions) {
       `the key belongs to ${account.id}, but ${environment} is pinned to ${String(pinned)}`,
     );
   }
+  const endpointGateway = options.endpoint?.createGateway(
+    config.stripeSecretKey,
+  );
   return {
     flags,
     siteUrl,
@@ -134,6 +152,14 @@ async function connect(options: RunOptions) {
     gateway,
     writesBefore,
     account,
+    endpoint:
+      options.endpoint === undefined || endpointGateway === undefined
+        ? undefined
+        : {
+            gateway: endpointGateway,
+            sink: options.endpoint.sink,
+            writesBefore: endpointGateway.writeCalls,
+          },
   };
 }
 
@@ -148,7 +174,14 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
     gateway,
     writesBefore,
     account,
+    endpoint,
   } = await connect(options);
+  const writesMade = () =>
+    gateway.writeCalls -
+    writesBefore +
+    (endpoint === undefined
+      ? 0
+      : endpoint.gateway.writeCalls - endpoint.writesBefore);
 
   if (flags.check) {
     const reader = readOnly(gateway);
@@ -163,12 +196,23 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
       for (const line of drifts) out(`  ${renderDrift(line)}`);
       drifted += drifts.length;
     }
+    if (endpoint !== undefined) {
+      out('\nwebhook endpoint');
+      const lines = driftOfEndpoint(
+        desiredEndpoint(siteUrl),
+        await endpoint.gateway.listEndpoints(),
+        await endpoint.sink.has(),
+      );
+      if (lines.length === 0) out('  in sync');
+      for (const line of lines) out(`  ${line}`);
+      drifted += lines.length;
+    }
     out(
       drifted === 0
         ? '\nin sync'
         : `\ndrift: ${String(drifted)} ${drifted === 1 ? 'field differs' : 'fields differ'} from the workshop file`,
     );
-    return { writeCalls: gateway.writeCalls - writesBefore, drifted };
+    return { writeCalls: writesMade(), drifted };
   }
 
   out(
@@ -197,7 +241,26 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
       out(`  ${renderBuyLink(tier, link?.url)}`);
     }
   }
-  const writeCalls = gateway.writeCalls - writesBefore;
+  if (endpoint !== undefined) {
+    out('\nwebhook endpoint');
+    const wanted = desiredEndpoint(siteUrl);
+    const observed = await endpoint.gateway.listEndpoints();
+    const action = planEndpoint(wanted, observed, await endpoint.sink.has());
+    out(`  ${renderEndpoint(action, wanted)}`);
+    if (flags.apply) {
+      const result = await syncEndpoint(
+        endpoint.gateway,
+        endpoint.sink,
+        wanted,
+      );
+      if (result.secretSaved) {
+        out(`  signing secret stored in pass at ${endpoint.sink.entry}`);
+        out('  put it on the Worker with this command, which prints nothing:');
+        out(`    ${workerSecretCommand(endpoint.sink.entry)}`);
+      }
+    }
+  }
+  const writeCalls = writesMade();
   out(`\nwrite calls: ${String(writeCalls)}`);
   return { writeCalls, drifted: 0 };
 }
