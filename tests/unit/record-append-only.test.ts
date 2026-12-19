@@ -78,8 +78,8 @@ describe('only the webhook writes the payment record', () => {
     ]);
   });
 
-  it('calls append only inside the webhook handler', () => {
-    expect(importing(/\.append\(/)).toEqual(['src/record/webhook.ts']);
+  it('calls append only inside the one ingest function', () => {
+    expect(importing(/\.append\(/)).toEqual(['src/record/ingest.ts']);
   });
 });
 
