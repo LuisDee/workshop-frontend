@@ -35,11 +35,7 @@ export const emptyWorld = (): StripeWorld => ({
   disputes: [],
 });
 
-/**
- * A Stripe that refuses what Stripe refuses. A request the real API would
- * answer 400 for is recorded in `violations` and thrown; a test that ends with
- * one fails, even when the code under test swallowed the error.
- */
+/** A request the real API would answer 400 for is recorded in `violations` and thrown. */
 export class StrictStripe implements StripeRecordReader {
   readonly calls: ListName[] = [];
   readonly violations: string[] = [];
@@ -173,13 +169,7 @@ type SessionOptions = Parameters<typeof sessionEvent>[0];
 type RefundOptions = Parameters<typeof refundEvent>[0];
 type DisputeOptions = Parameters<typeof disputeEvent>[0];
 
-/**
- * Each helper adds the fact to Stripe's world as Stripe holds it (the object
- * in its list, the event in the event list) and returns the event, so a test
- * can also deliver it through the webhook or leave it undelivered.
- * `listedEvent: false` leaves the event out of the list, as an event older
- * than the 30 days Stripe keeps would be.
- */
+/** `listedEvent: false` leaves the event out of the list, as an event older than the 30 days Stripe keeps would be. */
 export function stripeHas(world: StripeWorld) {
   return {
     payment(options: SessionOptions & { listedEvent?: boolean } = {}) {

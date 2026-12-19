@@ -364,7 +364,11 @@ describe('a state that moved on after the webhook last heard of it', () => {
       created: T + 40,
       listedEvent: false,
     });
-    for (const refund of world.refunds) refund.created = T + 10;
+    world.refunds.splice(
+      0,
+      world.refunds.length,
+      ...world.refunds.map((refund) => ({ ...refund, created: T + 10 })),
+    );
     const hook = harness(d1Ledger(database));
     for (const event of [payment, pending]) await hook.deliver(event);
     expect((await viewNow()).attendees).toMatchObject([{ state: 'refunded' }]);

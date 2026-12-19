@@ -317,7 +317,6 @@ export function disputeEvent(
   };
 }
 
-/** The ledger's guard in memory, for tests that run it hundreds of times. */
 export function memoryLedger(): Ledger & { readonly rows: Row[] } {
   const rows: Row[] = [];
   return {

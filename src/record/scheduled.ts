@@ -10,11 +10,6 @@ import { createD1RunLog } from './d1-run-log';
 import { runReconcile, type StripeRecordReader } from './reconcile';
 import type { Run, RunLog } from './run-log';
 
-/**
- * Twice an hour, at :11 and :41, each its own invocation with its own
- * limits. The cut-off sync owns the minute tick; this one stays off it.
- * `worker.ts` branches on `controller.cron` and calls `runReconcileFromEnv`.
- */
 export const RECONCILE_CRON = '11,41 * * * *';
 
 export interface ReconcileEnv {
@@ -26,7 +21,6 @@ export interface ReconcileEnv {
 }
 
 export interface ReconcileOverrides {
-  /** The `workshop` label of each workshop in the content folder. */
   readonly workshopKeys?: readonly string[];
   readonly makeGateway?: (key: string) => ReadGateway;
   readonly makeReader?: (key: string, apiHost?: string) => StripeRecordReader;
@@ -43,12 +37,6 @@ const keyOf = z.object({ stripeLookupKey: z.string().min(1) });
 const contentKeys = (): string[] =>
   Object.values(contentFiles).map((file) => keyOf.parse(file).stripeLookupKey);
 
-/**
- * One run from the Worker's bindings. The key is checked against the
- * environment first, as every other Stripe call is. A run that cannot start
- * still writes a run row that says nothing was healed, so the status shows
- * drift within one period and not only stale after three.
- */
 export async function runReconcileFromEnv(
   env: ReconcileEnv,
   controllerTimeMs: number,

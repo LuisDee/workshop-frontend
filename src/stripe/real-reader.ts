@@ -18,10 +18,7 @@ type RecordClient = Pick<
 const plain = (items: readonly object[]): ListedObject[] =>
   items.map((item) => ({ ...item }) as ListedObject);
 
-/**
- * Reads only: four list calls and nothing that writes. Each needs one
- * permission on a restricted key (see `docs/decisions/payment-record.md`).
- */
+/** Each list needs one permission on a restricted key (see `docs/decisions/payment-record.md`). */
 export function createRecordReader(
   client: RecordClient,
   key: string,

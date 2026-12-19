@@ -3,7 +3,6 @@ import { judge } from './status';
 
 export interface StatusDeps {
   readonly runLog: RunLog;
-  /** Unix seconds. */
   readonly now: () => number;
   readonly log: (line: Record<string, unknown>) => void;
 }

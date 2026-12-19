@@ -1,11 +1,8 @@
 import { z } from 'astro/zod';
 import type { Run } from './run-log';
 
-/** The reconciliation runs at :11 and :41, so every 30 minutes. */
 export const RECONCILE_PERIOD_SECONDS = 1800;
-/** Time allowed for a run to start late and finish. */
 export const RECONCILE_GRACE_SECONDS = 900;
-/** Two missed runs and the grace on top: older than this is stale. */
 export const STALE_AFTER_SECONDS =
   2 * RECONCILE_PERIOD_SECONDS + RECONCILE_GRACE_SECONDS;
 
@@ -38,11 +35,6 @@ export const STATUS_KEYS = [
   'complete',
 ] as const satisfies readonly (keyof RecordStatus)[];
 
-/**
- * The one judgement of the record, used by the route and, through the route's
- * answer, by the canary. Stale outranks drift: a run from long ago says
- * nothing about now. `now` and `ranAt` are unix seconds.
- */
 export function judge(input: {
   readonly latest: Run | null;
   readonly now: number;
@@ -92,7 +84,6 @@ const statusSchema = z.object({
   complete: z.boolean().nullable(),
 });
 
-/** Reads the route's answer. `undefined` when it is not one. */
 export function parseStatus(text: string): RecordStatus | undefined {
   let json: unknown;
   try {

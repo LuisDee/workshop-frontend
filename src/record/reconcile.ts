@@ -26,7 +26,6 @@ export const PAGE_SIZE = 100;
 /** Stripe keeps events 30 days (https://docs.stripe.com/api/events). */
 export const EVENT_WINDOW_SECONDS = 30 * 24 * 60 * 60;
 
-/** A Stripe object as a list returns it: an id, a creation time, the rest. */
 export interface ListedObject {
   readonly id: string;
   readonly created: number;
@@ -38,10 +37,7 @@ export interface Page<T> {
   readonly hasMore: boolean;
 }
 
-/**
- * The reads reconciliation needs, and no write. `after` is the id of the last
- * item of the previous page (Stripe's `starting_after`).
- */
+/** `after` is the id of the last item of the previous page (Stripe's `starting_after`). */
 export interface StripeRecordReader {
   events(query: {
     types: readonly string[];
@@ -49,7 +45,6 @@ export interface StripeRecordReader {
     limit: number;
     after?: string | undefined;
   }): Promise<Page<StripeEventLike>>;
-  /** Checkout sessions of one payment link with `status=complete`. */
   sessions(query: {
     paymentLinkId: string;
     limit: number;
@@ -72,7 +67,6 @@ export interface Observation {
   readonly sessions: readonly ListedObject[];
   readonly refunds: readonly ListedObject[];
   readonly disputes: readonly ListedObject[];
-  /** Lists that stopped before their end: failed, over a cap, or never started. */
   readonly incompleteLists: number;
   readonly stripeCalls: number;
 }
@@ -126,12 +120,10 @@ export interface ObserveInput {
   readonly reader: StripeRecordReader;
   readonly scope: WorkshopScope;
   readonly observedAt: number;
-  /** Stripe calls this invocation already made before the run. */
   readonly baseCalls: number;
   readonly log: Log;
 }
 
-/** Reads Stripe within `BUDGET`. Never throws: a failed list is an incomplete list. */
 export async function observe(input: ObserveInput): Promise<Observation> {
   const { reader, scope, observedAt, baseCalls, log } = input;
   const meter: Meter = { calls: 0 };
@@ -209,20 +201,15 @@ export async function observe(input: ObserveInput): Promise<Observation> {
   };
 }
 
-/** One fact to add: the event to replay, and what it will classify to. */
 export interface Candidate {
   readonly event: StripeEventLike;
   readonly row: Row;
 }
 
 export interface Plan {
-  /** In the fixed order they are inserted, at most `limit`. */
   readonly toInsert: readonly Candidate[];
-  /** Facts beyond the cap that are not a place; places show as missing instead. */
   readonly deferred: number;
-  /** Objects Stripe sent that the record cannot read. */
   readonly unreadable: number;
-  /** Sessions Stripe lists as paid, the places by Stripe's own count. */
   readonly stripePlaceIds: ReadonlySet<string>;
 }
 
@@ -234,12 +221,6 @@ const KIND_ORDER: Readonly<Record<Row['kind'], number>> = {
   charge_refunded: 4,
 };
 
-/**
- * A state read directly is wrapped as an event stamped with the moment of the
- * read. A state read at T is newer than anything stored before T and older
- * than anything that happens after, so a real event that arrives late still
- * sorts on the right side of it.
- */
 function synthetic(
   type: string,
   object: ListedObject,
@@ -366,9 +347,7 @@ export interface ReconcileDeps {
   readonly ledger: Ledger;
   readonly runLog: RunLog;
   readonly scope: WorkshopScope;
-  /** Unix seconds: the moment the run looks at Stripe. */
   readonly observedAt: number;
-  /** Stripe calls this invocation made before the run, such as the link lookup. */
   readonly baseCalls?: number;
   readonly log?: Log;
 }
