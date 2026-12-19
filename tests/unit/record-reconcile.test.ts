@@ -303,6 +303,69 @@ describe('a payment, refund and dispute the webhook never delivered', () => {
   });
 });
 
+describe('a state that moved on after the webhook last heard of it', () => {
+  it('shows a refund that failed after it was last heard as pending as not refunded', async () => {
+    const world = emptyWorld();
+    const has = stripeHas(world);
+    const payment = has.payment({
+      sessionId: 'cs_m',
+      paymentIntent: 'pi_m',
+      created: T,
+    });
+    const pending = has.refund({
+      refundId: 're_m',
+      paymentIntent: 'pi_m',
+      amount: 6500,
+      status: 'pending',
+      created: T + 10,
+    });
+    has.refund({
+      type: 'refund.failed',
+      refundId: 're_m',
+      paymentIntent: 'pi_m',
+      amount: 6500,
+      status: 'failed',
+      created: T + 20,
+      listedEvent: false,
+    });
+    const hook = harness(d1Ledger(database));
+    for (const event of [payment, pending]) await hook.deliver(event);
+    expect((await viewNow()).attendees).toMatchObject([{ state: 'refunded' }]);
+    await reconcile(strict(world));
+    expect((await viewNow()).attendees).toMatchObject([
+      { state: 'paid', refundedAmount: 0 },
+    ]);
+  });
+
+  it('shows a dispute won after the webhook last heard it open as paid', async () => {
+    const world = emptyWorld();
+    const has = stripeHas(world);
+    const payment = has.payment({
+      sessionId: 'cs_w',
+      paymentIntent: 'pi_w',
+      created: T,
+    });
+    const opened = has.dispute({
+      disputeId: 'dp_w',
+      paymentIntent: 'pi_w',
+      created: T + 10,
+    });
+    has.dispute({
+      type: 'charge.dispute.closed',
+      disputeId: 'dp_w',
+      paymentIntent: 'pi_w',
+      status: 'won',
+      created: T + 20,
+      listedEvent: false,
+    });
+    const hook = harness(d1Ledger(database));
+    for (const event of [payment, opened]) await hook.deliver(event);
+    expect((await viewNow()).attendees).toMatchObject([{ state: 'disputed' }]);
+    await reconcile(strict(world));
+    expect((await viewNow()).attendees).toMatchObject([{ state: 'paid' }]);
+  });
+});
+
 describe('a real event that arrives after reconciliation, or before', () => {
   it('is a duplicate when reconciliation stored the same session, and the view does not move', async () => {
     const world = emptyWorld();
@@ -700,6 +763,77 @@ describe('what one run may spend', () => {
       });
     },
   );
+
+  it('makes no write and reads the ledger once when the record is already whole', async () => {
+    const world = emptyWorld();
+    const has = stripeHas(world);
+    const hook = harness(d1Ledger(database));
+    for (const event of [
+      has.payment({
+        sessionId: 'cs_whole',
+        paymentIntent: 'pi_whole',
+        created: T,
+      }),
+      has.refund({
+        refundId: 're_whole',
+        paymentIntent: 'pi_whole',
+        created: T + 5,
+      }),
+      has.dispute({
+        disputeId: 'dp_whole',
+        paymentIntent: 'pi_whole',
+        created: T + 6,
+      }),
+    ]) {
+      await hook.deliver(event);
+    }
+    const reader = strict(world);
+    const spy = counted(reader, d1Ledger(database), d1RunLog(database));
+    await runReconcile({
+      reader,
+      ledger: spy.ledger,
+      runLog: spy.runLog,
+      scope: SCOPE,
+      observedAt: NOW_S,
+    });
+    expect(spy.d1).toEqual(['all', 'run-log']);
+  });
+
+  it('reads no list past its page cap, and says the facts left over are not healed', async () => {
+    const world = emptyWorld();
+    const over = BUDGET.pagesPerList * MAX_PAGE + 5;
+    for (let n = 0; n < over; n += 1) {
+      stripeHas(world).refund({
+        refundId: `re_big_${String(n)}`,
+        created: T + n,
+      });
+    }
+    stripeHas(world).payment({ sessionId: 'cs_one', created: T });
+    const reader = strict(world);
+    const run = await reconcile(reader);
+    const calls = (list: string) =>
+      reader.calls.filter((name) => name === list).length;
+    expect(calls('refunds')).toBe(BUDGET.pagesPerList);
+    expect(run).toMatchObject({ complete: false, inserted: BUDGET.inserts });
+    expect(run.unhealed).toBeGreaterThanOrEqual(BUDGET.inserts);
+  });
+
+  it('counts a refund it could not store yet as not healed, though no place is missing', async () => {
+    const world = emptyWorld();
+    stripeHas(world).payment({ sessionId: 'cs_p', created: T });
+    for (let n = 0; n < BUDGET.inserts + 3; n += 1) {
+      stripeHas(world).refund({
+        refundId: `re_extra_${String(n)}`,
+        created: T + 1 + n,
+        listedEvent: false,
+      });
+    }
+    const first = await reconcile(strict(world));
+    expect(first).toMatchObject({ complete: true, recordPlaces: 1 });
+    expect(first.unhealed).toBe(4);
+    const second = await reconcile(strict(world));
+    expect(second).toMatchObject({ inserted: 4, unhealed: 0 });
+  });
 
   it('counts the calls the invocation made before the run against the same limit', async () => {
     const run = await runReconcile({
