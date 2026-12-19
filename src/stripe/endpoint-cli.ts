@@ -48,7 +48,8 @@ async function runUnscrubbed(options: EndpointRunOptions): Promise<Outcome> {
   const blocksCheck = refusal(state) !== undefined;
   if (
     action.kind === 'error' ||
-    (action.kind === 'refuse' && (blocksCheck || !flags.check))
+    ((action.kind === 'refuse' || action.kind === 'unmanaged') &&
+      (blocksCheck || !flags.check))
   ) {
     throw new Error(action.message);
   }

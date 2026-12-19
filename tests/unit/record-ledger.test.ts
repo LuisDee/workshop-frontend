@@ -9,6 +9,7 @@ import {
   rowOf,
   sessionEvent,
   refundEvent,
+  viewIn,
   type TestDatabase,
 } from './support/record';
 
@@ -66,6 +67,16 @@ describe('the migrations', () => {
         .prepare("UPDATE payment_events SET workshop = 'wk-test'")
         .run(),
     ).rejects.toThrow(/append-only/);
+  });
+});
+
+describe('a row stored without a mode', () => {
+  it('reads back without one, so it is never taken for a payment', async () => {
+    const ledger = d1Ledger(database);
+    const row = { ...rowOf(sessionEvent({ sessionId: 'cs_old' })), mode: null };
+    expect(await ledger.append(row)).toBe('inserted');
+    expect(await ledger.all()).toMatchObject([{ mode: null }]);
+    expect(viewIn(await ledger.all()).attendees).toEqual([]);
   });
 });
 

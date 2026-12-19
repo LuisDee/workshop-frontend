@@ -76,6 +76,11 @@ export type EndpointAction =
       readonly reason: string;
     }
   | { readonly kind: 'refuse'; readonly message: string }
+  | {
+      readonly kind: 'unmanaged';
+      readonly ids: readonly string[];
+      readonly message: string;
+    }
   | { readonly kind: 'error'; readonly message: string };
 
 const sameSet = (a: readonly string[], b: readonly string[]) =>
@@ -95,6 +100,16 @@ export function refusal(store: StoreState): EndpointAction | undefined {
     : undefined;
 }
 
+/** Endpoints the sync did not create that already deliver to the site's address. */
+function unmanagedAt(
+  desired: DesiredEndpoint,
+  observed: readonly ObservedEndpoint[],
+): ObservedEndpoint[] {
+  return observed.filter(
+    (endpoint) => !endpoint.managed && endpoint.url === desired.url,
+  );
+}
+
 export function planEndpoint(
   desired: DesiredEndpoint,
   observed: readonly ObservedEndpoint[],
@@ -103,17 +118,17 @@ export function planEndpoint(
 ): EndpointAction {
   const refused = refusal(store);
   if (refused !== undefined) return refused;
-  const managed = observed.filter((endpoint) => endpoint.managed);
-  if (managed.length === 0) {
-    const squatter = observed.find((other) => other.url === desired.url);
-    if (squatter !== undefined) {
-      return {
-        kind: 'error',
-        message: `${squatter.id} already points at ${desired.url} and the sync did not create it`,
-      };
-    }
-    return { kind: 'create' };
+  const squatters = unmanagedAt(desired, observed);
+  if (squatters.length > 0) {
+    const ids = squatters.map((endpoint) => endpoint.id);
+    return {
+      kind: 'unmanaged',
+      ids,
+      message: `${ids.join(', ')} already points at ${desired.url} and the sync did not create it, so it will not delete it`,
+    };
   }
+  const managed = observed.filter((endpoint) => endpoint.managed);
+  if (managed.length === 0) return { kind: 'create' };
   const holder =
     store.kind === 'entry-for'
       ? managed.find((endpoint) => endpoint.id === store.endpointId)
@@ -194,6 +209,7 @@ export async function syncEndpoint(
     case 'none':
       return { action, secretSaved: false };
     case 'refuse':
+    case 'unmanaged':
     case 'error':
       throw new Error(action.message);
     case 'update':
@@ -241,6 +257,21 @@ export function driftOfEndpoint(
   observed: readonly ObservedEndpoint[],
   store: StoreState,
 ): string[] {
+  const squatters = unmanagedAt(desired, observed).map(
+    (endpoint) =>
+      `webhook endpoint ${endpoint.id} also delivers to ${desired.url} and the sync did not create it`,
+  );
+  const rest = observed.filter(
+    (endpoint) => endpoint.managed || endpoint.url !== desired.url,
+  );
+  return [...squatters, ...driftOfManaged(desired, rest, store)];
+}
+
+function driftOfManaged(
+  desired: DesiredEndpoint,
+  observed: readonly ObservedEndpoint[],
+  store: StoreState,
+): string[] {
   const action = planEndpoint(desired, observed, store, true);
   switch (action.kind) {
     case 'none':
@@ -252,6 +283,7 @@ export function driftOfEndpoint(
     case 'prune':
       return [`webhook endpoint ${action.remove.join(', ')} is a duplicate`];
     case 'refuse':
+    case 'unmanaged':
     case 'error':
       return [`webhook endpoint: ${action.message}`];
     case 'update':
@@ -287,6 +319,7 @@ export function renderEndpoint(
     case 'update':
       return `~ webhook endpoint  ${action.id}  ${Object.keys(action.changes).join(', ')}${action.remove.length === 0 ? '' : `; removes duplicate ${action.remove.join(', ')}`}`;
     case 'refuse':
+    case 'unmanaged':
     case 'error':
       return `! webhook endpoint  ${action.message}`;
   }

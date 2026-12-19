@@ -114,6 +114,21 @@ describe('what the endpoint command does about the endpoint', () => {
       },
     ],
     [
+      'it lists as many events but one is swapped for another',
+      [
+        managed({
+          enabledEvents: [...HANDLED_EVENTS.slice(1), 'customer.created'],
+        }),
+      ],
+      holds('we_1'),
+      {
+        kind: 'update',
+        id: 'we_1',
+        changes: { enabledEvents: HANDLED_EVENTS },
+        remove: [],
+      },
+    ],
+    [
       'it lists the events in another order',
       [managed({ enabledEvents: [...HANDLED_EVENTS].reverse() })],
       holds('we_1'),
@@ -180,8 +195,33 @@ describe('what the endpoint command does about the endpoint', () => {
       [managed({ id: 'we_hand', managed: false })],
       holds('we_hand'),
       {
-        kind: 'error',
-        message: `we_hand already points at ${desired.url} and the sync did not create it`,
+        kind: 'unmanaged',
+        ids: ['we_hand'],
+        message: `we_hand already points at ${desired.url} and the sync did not create it, so it will not delete it`,
+      },
+    ],
+    [
+      'one made by hand takes the address beside the managed one',
+      [managed(), managed({ id: 'we_hand', managed: false })],
+      holds('we_1'),
+      {
+        kind: 'unmanaged',
+        ids: ['we_hand'],
+        message: expect.stringContaining('we_hand') as string,
+      },
+    ],
+    [
+      'another is unmanaged and also at the address, beside a managed one that drifted',
+      [
+        managed({ enabled: false }),
+        managed({ id: 'we_a', managed: false }),
+        managed({ id: 'we_b', managed: false }),
+      ],
+      holds('we_1'),
+      {
+        kind: 'unmanaged',
+        ids: ['we_a', 'we_b'],
+        message: expect.stringContaining('we_a, we_b') as string,
       },
     ],
     [
@@ -517,6 +557,7 @@ describe('the pass store', () => {
       'whsec_justTheSecret',
       `${secret}\nendpoint=\n`,
       `${secret}\nendpoint=we_1\nextra\n`,
+      '\nendpoint=we_1\n',
       '',
     ]) {
       const { run } = fakePass({ shows: [shown] });
@@ -743,7 +784,46 @@ describe('npm run stripe:endpoint', () => {
     }
   });
 
-  it('refuses a key from another account before any endpoint call', async () => {
+  it('reports an endpoint it did not create at the site address beside the managed one, and deletes nothing', async () => {
+    const make = () => {
+      const endpoints = new FakeEndpoints();
+      endpoints.seed({ ...managed(), id: 'we_1' });
+      endpoints.seed({ ...managed({ managed: false }), id: 'we_hand' });
+      const store = new MemoryStore();
+      store.record = { endpointId: 'we_1', secret: endpoints.secretOf('we_1') };
+      return { endpoints, store };
+    };
+    const checked = await endpoint(['--check'], make());
+    expect(checked.result.drifted).toBe(1);
+    expect(checked.text).toContain(
+      `webhook endpoint we_hand also delivers to ${desired.url} and the sync did not create it`,
+    );
+    for (const flag of [[], ['--apply']]) {
+      const parts = make();
+      await expect(endpoint(flag, parts)).rejects.toThrow(
+        /we_hand already points at .* did not create it, so it will not delete it/,
+      );
+      expect(parts.endpoints.writeCalls).toBe(0);
+      expect(parts.endpoints.held().map((e) => e.id)).toEqual([
+        'we_1',
+        'we_hand',
+      ]);
+    }
+  });
+
+  it('reports the drift of the managed endpoint and the unmanaged one together', async () => {
+    const endpoints = new FakeEndpoints();
+    endpoints.seed({ ...managed({ enabled: false }), id: 'we_1' });
+    endpoints.seed({ ...managed({ managed: false }), id: 'we_hand' });
+    const store = new MemoryStore();
+    store.record = { endpointId: 'we_1', secret: endpoints.secretOf('we_1') };
+    const { text, result } = await endpoint(['--check'], { endpoints, store });
+    expect(result.drifted).toBe(2);
+    expect(text).toContain('we_hand also delivers');
+    expect(text).toContain('we_1 differs in enabled');
+  });
+
+  it('refuses a key from another account before any endpoint cal', async () => {
     const endpoints = new FakeEndpoints();
     await expect(
       endpoint(['--apply'], {

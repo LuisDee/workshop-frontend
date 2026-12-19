@@ -110,6 +110,21 @@ describe('the scope test, row by row', () => {
       false,
     ],
     ['no link and no label', { paymentLink: null, workshop: null }, false],
+    [
+      'a label that differs only in case',
+      { paymentLink: null, workshop: 'WK-TEST' },
+      false,
+    ],
+    [
+      'a label that starts with its label',
+      { paymentLink: null, workshop: 'wk-test-2' },
+      false,
+    ],
+    [
+      'a label that its label starts with',
+      { paymentLink: null, workshop: 'wk' },
+      false,
+    ],
     ['its own link in setup mode', { mode: 'setup' }, false],
     ['its label in subscription mode', { mode: 'subscription' }, false],
   ])('%s', (_name, options, expected) => {
