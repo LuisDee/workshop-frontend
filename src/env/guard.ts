@@ -46,10 +46,13 @@ export function redactKey(key: string): string {
 }
 
 const KEY_SHAPE = /\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]+/g;
+const WEBHOOK_SECRET_SHAPE = /\bwhsec_[A-Za-z0-9]+/g;
 
-/** Redacts every key-shaped string, and the exact secret when it has another shape. */
+/** Redacts every key-shaped string and webhook signing secret, and the exact secret when it has another shape. */
 export function scrubKeys(text: string, secret?: string): string {
-  const scrubbed = text.replace(KEY_SHAPE, (match) => redactKey(match));
+  const scrubbed = text
+    .replace(KEY_SHAPE, (match) => redactKey(match))
+    .replace(WEBHOOK_SECRET_SHAPE, 'whsec_...');
   if (secret === undefined || secret === '') return scrubbed;
   return scrubbed.replaceAll(secret, redactKey(secret));
 }
