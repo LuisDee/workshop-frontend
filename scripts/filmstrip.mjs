@@ -106,6 +106,9 @@ async function photograph(context, origin, name, progress) {
   const page = await context.newPage();
   await page.goto(`${origin}/?freeze=${name}:${String(progress)}`);
   await page.waitForFunction(() => window.__motion?.frozen !== undefined);
+  await page.waitForSelector('[data-testid="availability"][data-read]', {
+    state: 'attached',
+  });
   await page.evaluate(() => document.fonts.ready);
   await page.evaluate(
     ({ trackSelector, p }) => {
@@ -117,6 +120,7 @@ async function photograph(context, origin, name, progress) {
     },
     { trackSelector: `[data-scene="${name}"]`, p: progress },
   );
+  await page.evaluate(() => document.fonts.ready);
   await page.evaluate(
     () =>
       new Promise((resolve) => {
