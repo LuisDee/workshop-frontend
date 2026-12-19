@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 
 export const RUNS = 20;
 export const RUNS_PER_SHARD = 3000;
-export const MAX_SHARDS = 8;
+export const MAX_SHARDS = 16;
 export const VITEST_FILE_RUN_WEIGHT = 28;
 
 export const TEST_FILE = /^tests\/.+\.(spec|test)\.ts$/;

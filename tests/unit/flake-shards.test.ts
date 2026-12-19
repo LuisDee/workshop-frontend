@@ -24,6 +24,9 @@ describe('shardCount', () => {
     [RUNS_PER_SHARD, 1],
     [RUNS_PER_SHARD + 1, 2],
     [12_000, 4],
+    [RUNS_PER_SHARD * MAX_SHARDS, MAX_SHARDS],
+    [RUNS_PER_SHARD * MAX_SHARDS + 1, MAX_SHARDS],
+    [RUNS_PER_SHARD * (MAX_SHARDS - 1) + 1, MAX_SHARDS],
     [Number.MAX_SAFE_INTEGER, MAX_SHARDS],
   ])('%i runs need %i shards', (runs, shards) => {
     expect(shardCount(runs)).toBe(shards);
