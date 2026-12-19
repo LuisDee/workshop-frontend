@@ -77,6 +77,30 @@ describe('who is coming, read from the rows', () => {
     ]);
   });
 
+  it('counts the charge-level total when a newer charge event names more than the refund objects seen so far', () => {
+    const rows = [
+      pay,
+      rowOf(
+        refundEvent({
+          refundId: 're_1',
+          paymentIntent: 'pi_cs_1',
+          amount: 1000,
+          created: NOW_S - 6,
+        }),
+      ),
+      rowOf(
+        chargeRefundedEvent({
+          paymentIntent: 'pi_cs_1',
+          amountRefunded: 3000,
+          created: NOW_S - 4,
+        }),
+      ),
+    ];
+    expect(attendees(rows)).toMatchObject([
+      { state: 'part_refunded', refundedAmount: 3000 },
+    ]);
+  });
+
   it('does not report more refunded than was paid', () => {
     const rows = [
       pay,

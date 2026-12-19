@@ -89,12 +89,7 @@ describe('what the endpoint command does about the endpoint', () => {
       'it matches but the stored secret belongs to another endpoint',
       [managed()],
       holds('we_gone'),
-      {
-        kind: 'replace',
-        remove: ['we_1'],
-        reason:
-          'the stored signing secret belongs to we_gone, which Stripe does not hold',
-      },
+      { kind: 'refuse', message: expect.stringContaining('we_gone') as string },
     ],
     [
       'it lists an event too few',
@@ -222,6 +217,12 @@ describe('what the endpoint command does about the endpoint', () => {
       remove: ['we_1', 'we_2'],
       reason: 'its signing secret is not stored',
     });
+  });
+
+  it('replaces an endpoint whose stored secret belongs to another one only when told to recreate it', () => {
+    expect(
+      planEndpoint(desired, [managed()], holds('we_gone'), true),
+    ).toMatchObject({ kind: 'replace', remove: ['we_1'] });
   });
 
   it('never replaces on a missing entry without --recreate, whatever Stripe holds', () => {
@@ -540,8 +541,15 @@ describe('the pass store', () => {
   });
 
   it('prints one command that pipes the secret to the Worker', () => {
-    expect(workerSecretCommand('stripe/workshop/sandbox-webhook-secret')).toBe(
-      'pass show stripe/workshop/sandbox-webhook-secret | head -n 1 | npx wrangler secret put STRIPE_WEBHOOK_SECRET',
+    expect(
+      workerSecretCommand('stripe/workshop/sandbox-webhook-secret', false),
+    ).toBe(
+      'pass show stripe/workshop/sandbox-webhook-secret | head -n 1 | npx wrangler preview base-config secret put STRIPE_WEBHOOK_SECRET',
+    );
+    expect(
+      workerSecretCommand('stripe/workshop/live-webhook-secret', true),
+    ).toBe(
+      'pass show stripe/workshop/live-webhook-secret | head -n 1 | npx wrangler secret put STRIPE_WEBHOOK_SECRET',
     );
   });
 });
@@ -684,7 +692,7 @@ describe('npm run stripe:endpoint', () => {
     expect(endpoints.held()).toHaveLength(1);
     expect(store.record?.secret).toBe(endpoints.secretOf('we_1'));
     expect(text).toContain(
-      'pass show memory/webhook-secret | head -n 1 | npx wrangler secret put STRIPE_WEBHOOK_SECRET',
+      'pass show memory/webhook-secret | head -n 1 | npx wrangler preview base-config secret put STRIPE_WEBHOOK_SECRET',
     );
     expect(text).not.toContain(store.record?.secret ?? 'missing');
     expect(text).not.toMatch(/whsec_/);

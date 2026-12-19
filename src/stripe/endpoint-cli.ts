@@ -45,7 +45,11 @@ async function runUnscrubbed(options: EndpointRunOptions): Promise<Outcome> {
   const observed = refusal(state) ? [] : await gateway.listEndpoints();
   const action = planEndpoint(wanted, observed, state, flags.recreate);
   out(`\n${renderEndpoint(action, wanted)}`);
-  if (action.kind === 'refuse' || action.kind === 'error') {
+  const blocksCheck = refusal(state) !== undefined;
+  if (
+    action.kind === 'error' ||
+    (action.kind === 'refuse' && (blocksCheck || !flags.check))
+  ) {
     throw new Error(action.message);
   }
 
@@ -60,7 +64,7 @@ async function runUnscrubbed(options: EndpointRunOptions): Promise<Outcome> {
     if (result.secretSaved) {
       out(`  signing secret stored in pass at ${store.entry}`);
       out('  put it on the Worker with this command, which prints nothing:');
-      out(`    ${workerSecretCommand(store.entry)}`);
+      out(`    ${workerSecretCommand(store.entry, flags.live)}`);
     }
   }
   const writeCalls = gateway.writeCalls - writesBefore;

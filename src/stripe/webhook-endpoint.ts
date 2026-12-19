@@ -119,19 +119,21 @@ export function planEndpoint(
       ? managed.find((endpoint) => endpoint.id === store.endpointId)
       : undefined;
   if (holder === undefined) {
-    if (store.kind === 'entry-missing' && !recreate) {
+    const held = managed.map((endpoint) => endpoint.id).join(', ');
+    const reason =
+      store.kind === 'entry-for'
+        ? `the stored signing secret belongs to ${store.endpointId}, which Stripe does not hold`
+        : 'its signing secret is not stored';
+    if (!recreate) {
       return {
         kind: 'refuse',
-        message: `Stripe holds ${managed.map((endpoint) => endpoint.id).join(', ')} but this machine has no stored secret for it. Run stripe:endpoint --apply --recreate to replace it, which makes a new endpoint and secret and then deletes the old one`,
+        message: `Stripe holds ${held} but ${reason}. This machine may be behind another one, so it will not replace the endpoint the Worker verifies against. Run stripe:endpoint --apply --recreate to make a new endpoint and secret and then delete the old one`,
       };
     }
     return {
       kind: 'replace',
       remove: managed.map((endpoint) => endpoint.id),
-      reason:
-        store.kind === 'entry-for'
-          ? `the stored signing secret belongs to ${store.endpointId}, which Stripe does not hold`
-          : 'its signing secret is not stored',
+      reason,
     };
   }
   if (holder.apiVersion !== null && holder.apiVersion !== desired.apiVersion) {
@@ -239,7 +241,7 @@ export function driftOfEndpoint(
   observed: readonly ObservedEndpoint[],
   store: StoreState,
 ): string[] {
-  const action = planEndpoint(desired, observed, store);
+  const action = planEndpoint(desired, observed, store, true);
   switch (action.kind) {
     case 'none':
       return [];
@@ -262,8 +264,11 @@ export function driftOfEndpoint(
   }
 }
 
-export function workerSecretCommand(entry: string): string {
-  return `pass show ${entry} | head -n 1 | npx wrangler secret put STRIPE_WEBHOOK_SECRET`;
+export function workerSecretCommand(entry: string, live: boolean): string {
+  const put = live
+    ? 'npx wrangler secret put'
+    : 'npx wrangler preview base-config secret put';
+  return `pass show ${entry} | head -n 1 | ${put} STRIPE_WEBHOOK_SECRET`;
 }
 
 export function renderEndpoint(

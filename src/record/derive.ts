@@ -80,17 +80,21 @@ function moneyBack(rows: readonly Row[]): Money {
     rows.filter((row) => row.kind === 'refund'),
   );
   const refunds = refundObjects.filter((row) => !REFUND_VOID.has(row.status));
-  const chargeLevel = rows
-    .filter((row) => row.kind === 'charge_refunded')
-    .map((row) => row.amount);
+  const chargeRows = rows.filter((row) => row.kind === 'charge_refunded');
+  const chargeLevel = chargeRows.map((row) => row.amount);
+  const newest = (list: readonly Row[]) =>
+    Math.max(...list.map((row) => row.eventCreated), -Infinity);
+  const chargeTotalIsNewer =
+    chargeRows.length > 0 &&
+    newest(chargeRows) > newest(rows.filter((row) => row.kind === 'refund'));
   const disputes = latestPerObject(
     rows.filter((row) => row.kind === 'dispute'),
   );
   return {
-    refunded:
-      refundObjects.length > 0
-        ? sum(refunds.map((row) => row.amount))
-        : Math.max(...chargeLevel, 0),
+    refunded: Math.max(
+      sum(refunds.map((row) => row.amount)),
+      chargeTotalIsNewer ? Math.max(...chargeLevel, 0) : 0,
+    ),
     disputed: disputes.some((row) => !DISPUTE_RESOLVED.has(row.status)),
   };
 }

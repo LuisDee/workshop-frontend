@@ -53,7 +53,7 @@ The first design tied the endpoint to the link sync and to whatever `pass` store
 | entry exists and cannot be read (locked, or not in this format) | refuse, exit 1 |
 | entry missing, none held by Stripe | create, store |
 | entry missing, Stripe holds an endpoint | refuse, unless run with `--apply --recreate`, then replace |
-| entry for an id Stripe does not hold | replace |
+| entry for an id Stripe does not hold | refuse, unless `--recreate`, then replace |
 | entry names a live endpoint | keep it, repair its fields, delete any other managed endpoint |
 
 A machine that cannot hold the secret never replaces an endpoint. An entry in another format counts as unreadable, not missing, so the command never overwrites what it does not understand.
@@ -84,7 +84,7 @@ Tests: `tests/unit/record-scope.test.ts` runs the three repro sessions through t
 1. Create the D1 database `workshop-payments` and put its id in the Cloudflare config, then apply the migrations: `npx cf d1 migrations apply <database>` from the repository root. The migration folder is `migrations/`, the default, and both files apply in order.
 2. Give the sandbox restricted key these permissions: webhook endpoints write, events read, checkout sessions read. Until it has them `npm run stripe:endpoint` says which one is missing and exits 1. The link sync does not need them and is not affected.
 3. On the owner's laptop, where `pass` is set up, run `npm run stripe:endpoint -- --apply`. Never run it from CI.
-4. Put the secret on the Worker. The command prints it: `pass show stripe/workshop/sandbox-webhook-secret | head -n 1 | npx wrangler secret put STRIPE_WEBHOOK_SECRET`. Checked against the Cloudflare docs on 2026-12-19, not run. `cf workers secrets update` takes the value as `--text`, which would put it in the process list.
+4. Put the secret on the Worker. The command prints it: `pass show stripe/workshop/sandbox-webhook-secret | head -n 1 | npx wrangler preview base-config secret put STRIPE_WEBHOOK_SECRET` for the sandbox, which the Preview reads, and `... | npx wrangler secret put STRIPE_WEBHOOK_SECRET` for live. The preview form comes from `owner-editing.md` and is not run. Checked against the Cloudflare docs on 2026-12-19, not run. `cf workers secrets update` takes the value as `--text`, which would put it in the process list.
 5. Task 6.16 adds an Instagram custom field with the key `instagram`. Until it ships, the Instagram column is empty.
 
 ## Privacy
