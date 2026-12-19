@@ -15,6 +15,9 @@ const SPOTS: [number, number][] = [
   [10, -8],
 ];
 const DIM = 'rgba(255,255,255,.28)';
+const LAPTOP = '(min-width: 1024px)';
+const ROW_DIM = 0.62;
+const ROW_SHIFT = 14;
 
 function need(root: Element, selector: string): Element {
   const found = root.querySelector(selector);
@@ -31,8 +34,17 @@ export const whatToExpect: Scene = {
       String(root.querySelectorAll('[data-step]').length),
     );
     root.classList.add('is-pinned');
+    if (window.matchMedia(LAPTOP).matches) root.classList.add('is-rail');
+  },
+  cleanup(root) {
+    root.classList.remove('is-pinned', 'is-rail');
+    root.style.removeProperty('--steps');
   },
   build(tl, root) {
+    if (root.classList.contains('is-rail')) {
+      buildRail(tl, root);
+      return;
+    }
     const items = [...root.querySelectorAll<HTMLElement>('[data-step]')];
     const dots = [...root.querySelectorAll('[data-dot]')];
     const glow = need(root, '[data-glow]');
@@ -97,3 +109,38 @@ export const whatToExpect: Scene = {
     tl.to({}, { duration: TAIL_SECONDS });
   },
 };
+
+function buildRail(tl: gsap.core.Timeline, root: HTMLElement) {
+  const items = [...root.querySelectorAll<HTMLElement>('[data-step]')];
+  const dots = [...root.querySelectorAll('[data-dot]')];
+  const glow = need(root, '[data-glow]');
+  if (dots.length !== items.length) {
+    throw new Error('expect scene needs one rail dot for each step');
+  }
+  items.forEach((_item, i) => {
+    const at = i * STEP_SECONDS;
+    const [x, y] = SPOTS[i % SPOTS.length] ?? [0, 0];
+    items.forEach((row, j) => {
+      const lit = j === i;
+      const state = { opacity: lit ? 1 : ROW_DIM, x: lit ? ROW_SHIFT : 0 };
+      if (i === 0) tl.set(row, state, 0);
+      else tl.to(row, { ...state, duration: 0.5, ease: 'power2.out' }, at);
+    });
+    tl.set(dots, { backgroundColor: DIM, immediateRender: false }, at);
+    const dot = dots[i];
+    if (dot) {
+      tl.set(dot, { backgroundColor: '#fff', immediateRender: false }, at);
+    }
+    tl.to(
+      glow,
+      {
+        xPercent: x,
+        yPercent: y,
+        scale: 0.9 + (i % 3) * 0.2,
+        duration: GLOW_SECONDS,
+      },
+      at,
+    );
+  });
+  tl.to({}, { duration: TAIL_SECONDS });
+}

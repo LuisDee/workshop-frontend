@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
+import { expectDuration, STEP_SECONDS } from '../../src/lib/expect-timing';
 import { test, expect } from './fixtures';
 
 interface WorkshopFile {
@@ -109,7 +110,9 @@ test.describe('the page content without motion', () => {
 
 test('a frozen what-to-expect scene shows one step and stays put when scrolled', async ({
   page,
+  viewport,
 }) => {
+  test.skip((viewport?.width ?? 0) >= 1024, 'laptop windows show the rail');
   await page.goto('/?freeze=expect:0.5');
   await page.waitForFunction(() => window.__motion !== undefined);
   await expect(page.getByTestId('expect-track')).toHaveClass(/is-pinned/);
@@ -126,7 +129,9 @@ test('a frozen what-to-expect scene shows one step and stays put when scrolled',
 
 test('a frozen what-to-expect scene starts on the first step and ends on the last', async ({
   page,
+  viewport,
 }) => {
+  test.skip((viewport?.width ?? 0) >= 1024, 'laptop windows show the rail');
   await page.goto('/?freeze=expect:0');
   await page.waitForFunction(() => window.__motion?.frozen === 'expect');
   expect((await shownSteps(page)).map((step) => step.trim())).toEqual([
@@ -137,6 +142,87 @@ test('a frozen what-to-expect scene starts on the first step and ends on the las
   expect((await shownSteps(page)).map((step) => step.trim())).toEqual([
     steps.at(-1),
   ]);
+});
+
+function litSteps(page: Page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('[data-step]')]
+      .filter((step) => Number(getComputedStyle(step).opacity) >= 0.99)
+      .map((step) => step.querySelector('[data-title]')?.textContent ?? ''),
+  );
+}
+
+test.describe('what to expect as a rail on a laptop window', () => {
+  test.beforeEach(({ viewport }) => {
+    test.skip((viewport?.width ?? 0) < 1024, 'the rail is for laptop windows');
+  });
+
+  test('a frozen scene shows every step and lights only the one for that point, and stays put when scrolled', async ({
+    page,
+  }) => {
+    await page.goto('/?freeze=expect:0.5');
+    await page.waitForFunction(() => window.__motion !== undefined);
+    await expect(page.getByTestId('expect-track')).toHaveClass(/is-rail/);
+    expect((await shownSteps(page)).map((step) => step.trim())).toEqual(steps);
+    const lit = await litSteps(page);
+    expect(lit).toHaveLength(1);
+    const due = Math.min(
+      steps.length - 1,
+      Math.floor((0.5 * expectDuration(steps.length)) / STEP_SECONDS),
+    );
+    expect(lit[0]?.trim(), 'the row the timeline lights at 0.5').toBe(
+      steps[due],
+    );
+    await page.evaluate(() => {
+      window.scrollBy(0, 400);
+    });
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(400);
+    await settle(page);
+    expect(await litSteps(page)).toEqual(lit);
+  });
+
+  test('at every point of the run a heading is on screen in the plate', async ({
+    page,
+  }) => {
+    for (let tenth = 0; tenth <= 20; tenth += 1) {
+      await page.goto(`/?freeze=expect:${String(tenth / 20)}`);
+      await page.waitForFunction(() => window.__motion?.frozen === 'expect');
+      const seen = await page.evaluate(() => {
+        const plate = document
+          .querySelector('[data-testid="expect-plate"]')
+          ?.getBoundingClientRect();
+        if (!plate) return 0;
+        return [...document.querySelectorAll('[data-step]')].filter((step) => {
+          const box = step.getBoundingClientRect();
+          return (
+            getComputedStyle(step).visibility === 'visible' &&
+            Number(getComputedStyle(step).opacity) > 0.3 &&
+            box.top >= plate.top &&
+            box.bottom <= plate.bottom
+          );
+        }).length;
+      });
+      expect(seen, `headings on screen at ${String(tenth / 20)}`).toBe(
+        steps.length,
+      );
+    }
+  });
+
+  test('a frozen scene starts lit on the first step and ends lit on the last', async ({
+    page,
+  }) => {
+    for (const [progress, step] of [
+      [0, steps[0]],
+      [1, steps.at(-1)],
+    ] as const) {
+      await page.goto(`/?freeze=expect:${String(progress)}`);
+      await page.waitForFunction(() => window.__motion?.frozen === 'expect');
+      expect((await shownSteps(page)).map((item) => item.trim())).toEqual(
+        steps,
+      );
+      expect((await litSteps(page)).map((item) => item.trim())).toEqual([step]);
+    }
+  });
 });
 
 test('a frozen buy pill is hidden at the middle and shown at the ends', async ({

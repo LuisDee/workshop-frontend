@@ -38,6 +38,28 @@ function checkFacts() {
     await expect(main).toContainText(file.venue.name);
   });
 
+  test('the buy band leads with what the buyer pays today, the same as the pill and the checkout tier', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const today = page.getByTestId('price-today');
+    await expect(today).toBeVisible();
+    expect(
+      await today.evaluate(
+        (element) => element.parentElement?.firstElementChild === element,
+      ),
+      'the first thing in the band',
+    ).toBe(true);
+    const href = await page.getByTestId('buy-link-band').getAttribute('href');
+    const tier = /tier=(early|standard)$/.exec(href ?? '')?.[1];
+    const paid = dollars(tier === 'early' ? earlyPrice : file.price);
+    await expect(today).toContainText(paid);
+    await expect(page.getByTestId('buy-link')).toContainText(paid);
+    await expect(page.getByTestId('workshop-price')).toBeVisible({
+      visible: tier === 'early',
+    });
+  });
+
   test('both buy controls are plain links to the checkout', async ({
     page,
   }) => {
