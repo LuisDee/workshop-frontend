@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
+import { expectDuration, STEP_SECONDS } from '../../src/lib/expect-timing';
 import { test, expect } from './fixtures';
 
 interface WorkshopFile {
@@ -165,7 +166,13 @@ test.describe('what to expect as a rail on a laptop window', () => {
     expect((await shownSteps(page)).map((step) => step.trim())).toEqual(steps);
     const lit = await litSteps(page);
     expect(lit).toHaveLength(1);
-    expect(steps).toContain(lit[0]?.trim());
+    const due = Math.min(
+      steps.length - 1,
+      Math.floor((0.5 * expectDuration(steps.length)) / STEP_SECONDS),
+    );
+    expect(lit[0]?.trim(), 'the row the timeline lights at 0.5').toBe(
+      steps[due],
+    );
     await page.evaluate(() => {
       window.scrollBy(0, 400);
     });

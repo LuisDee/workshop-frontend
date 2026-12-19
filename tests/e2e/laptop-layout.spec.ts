@@ -93,6 +93,24 @@ for (const size of LAPTOPS) {
           )
           .toBe(true);
       }
+      for (const y of [
+        top + room / 2,
+        top + room,
+        await page.evaluate(() => document.documentElement.scrollHeight),
+      ]) {
+        await page.evaluate((to) => {
+          window.scrollTo(0, to);
+        }, y);
+        const wide = await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth -
+            document.documentElement.clientWidth,
+        );
+        expect(
+          wide,
+          `horizontal overflow at scroll ${String(y)}`,
+        ).toBeLessThanOrEqual(0);
+      }
       expect(problems).toEqual([]);
     });
   });
@@ -104,6 +122,14 @@ test('crossing 1024px both ways swaps the treatment without reloading the page',
   test.skip(testInfo.project.name !== 'offline-desktop', 'checked once');
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
+  page.on('console', (message) => {
+    if (
+      message.type() === 'error' &&
+      !message.text().includes('Failed to load resource')
+    ) {
+      problems.push(message.text());
+    }
+  });
   await page.goto('/');
   await page.waitForFunction(() => window.__motion !== undefined);
   await page.evaluate(() => {
@@ -135,6 +161,15 @@ test('crossing 1024px both ways swaps the treatment without reloading the page',
   await page.setViewportSize({ width: 1280, height: 640 });
   await expect(track).toHaveClass(/is-rail/);
   await expect.poll(shownSteps, { message: 'rail shows all six' }).toBe(6);
+  const opacities = await page.evaluate(() =>
+    [...document.querySelectorAll('[data-step]')].map((step) =>
+      Number(getComputedStyle(step).opacity),
+    ),
+  );
+  expect(opacities.filter((value) => value >= 0.99)).toHaveLength(1);
+  expect(opacities.filter((value) => value < 0.9)).toHaveLength(
+    opacities.length - 1,
+  );
   expect(
     await page.evaluate(() => (window as unknown as { marker: string }).marker),
     'the page was not reloaded',
