@@ -601,6 +601,53 @@ describe('an append that fails in the middle of a run', () => {
   });
 });
 
+describe('a refund that cannot be stored', () => {
+  it('is reported as not healed, and the next run stores it', async () => {
+    const world = emptyWorld();
+    const has = stripeHas(world);
+    has.payment({ sessionId: 'cs_r', paymentIntent: 'pi_r', created: T });
+    has.refund({
+      type: 'refund.created',
+      refundId: 're_r',
+      paymentIntent: 'pi_r',
+      amount: 1000,
+      status: 'succeeded',
+      created: T + 10,
+      listedEvent: false,
+    });
+    const real = d1Ledger(database);
+    const flaky: Ledger = {
+      all: () => real.all(),
+      append: (row: Row) =>
+        row.kind === 'refund'
+          ? Promise.reject(new Error('D1 went away'))
+          : real.append(row),
+    };
+    const first = await reconcile(strict(world), flaky);
+    expect(first.unhealed).toBeGreaterThan(0);
+    const second = await reconcile(strict(world));
+    expect(second).toMatchObject({ unhealed: 0 });
+    expect((await viewNow()).attendees).toMatchObject([
+      { state: 'part_refunded', refundedAmount: 1000 },
+    ]);
+  });
+});
+
+describe('the window of events it asks for', () => {
+  it('starts 30 days before the moment of the run', async () => {
+    const world = emptyWorld();
+    const reader = new StrictStripe(world);
+    const asked: number[] = [];
+    const events = reader.events.bind(reader);
+    reader.events = (query) => {
+      asked.push(query.createdGte);
+      return events(query);
+    };
+    await reconcile(reader);
+    expect(asked).toEqual([NOW_S - 30 * 24 * 60 * 60]);
+  });
+});
+
 describe('a key that cannot read one list', () => {
   it.each([['events'], ['sessions'], ['refunds'], ['disputes']] as const)(
     'reports the run incomplete and not healed when %s is refused, and still heals what it can read',

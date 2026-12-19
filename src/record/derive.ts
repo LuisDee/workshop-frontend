@@ -17,6 +17,7 @@ export interface Attendee {
 }
 
 export interface WorkshopScope {
+  /** Every payment link the workshop owns, read from Stripe by the caller. */
   readonly linkIds: readonly string[];
   readonly workshop: string;
 }
@@ -79,7 +80,12 @@ interface Money {
   readonly disputed: boolean;
 }
 
-/** charge.refunded carries Stripe's running amount_refunded: a snapshot, not a delta. */
+/**
+ * `rows` are in `compareRows` order. Refunded is the sum over refund objects
+ * whose latest status is not failed or canceled. `charge.refunded` carries
+ * Stripe's running `amount_refunded`, a snapshot and not a delta, so it speaks
+ * only when no refund object has arrived, and then only its newest value.
+ */
 function moneyBack(rows: readonly Row[]): Money {
   const refunds = latestPerObject(rows.filter((row) => row.kind === 'refund'));
   const snapshot = rows.findLast((row) => row.kind === 'charge_refunded');
