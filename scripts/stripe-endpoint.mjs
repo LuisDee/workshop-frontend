@@ -1,0 +1,57 @@
+import path from 'node:path';
+import process from 'node:process';
+import { fileURLToPath } from 'node:url';
+import { createServer, loadEnv } from 'vite';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const env = loadEnv('development', root, '');
+const argv = process.argv.slice(2);
+
+const server = await createServer({
+  root,
+  appType: 'custom',
+  server: { middlewareMode: true },
+  logLevel: 'error',
+  optimizeDeps: { noDiscovery: true },
+});
+let failed = false;
+let drifted = 0;
+try {
+  /** @type {typeof import('../src/stripe/endpoint-cli')} */
+  const cli = await server.ssrLoadModule('/src/stripe/endpoint-cli.ts');
+  /** @type {typeof import('../src/stripe/real')} */
+  const real = await server.ssrLoadModule('/src/stripe/real.ts');
+  /** @type {typeof import('../src/stripe/webhook-endpoint')} */
+  const endpoints = await server.ssrLoadModule(
+    '/src/stripe/webhook-endpoint.ts',
+  );
+  /** @type {typeof import('../src/stripe/pass-store')} */
+  const pass = await server.ssrLoadModule('/src/stripe/pass-store.ts');
+  const outcome = await cli.runEndpoint({
+    argv,
+    env,
+    siteFile: path.join(root, 'src/content/site.json'),
+    createGateway: (key) => real.createRealGateway(key),
+    createEndpointGateway: (key) =>
+      endpoints.createRealEndpointGateway(key, real.createStripeClient(key)),
+    store: pass.createPassStore(
+      argv.includes('--live')
+        ? pass.LIVE_SECRET_ENTRY
+        : pass.SANDBOX_SECRET_ENTRY,
+      undefined,
+      env.PASSWORD_STORE_DIR,
+    ),
+    out: (line) => {
+      console.log(line);
+    },
+  });
+  drifted = outcome.drifted;
+} catch (error) {
+  failed = true;
+  console.error(
+    `stripe:endpoint failed: ${error instanceof Error ? error.message : String(error)}`,
+  );
+} finally {
+  await server.close();
+}
+process.exitCode = failed ? 1 : drifted > 0 ? 2 : 0;

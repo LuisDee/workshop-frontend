@@ -4,8 +4,22 @@ import type {
   EndpointChanges,
   EndpointGateway,
   ObservedEndpoint,
-  SecretSink,
+  SecretStore,
+  StoredSecret,
+  StoreState,
 } from './webhook-endpoint';
+
+/** Every write at Stripe and at the store spends one; at zero the process "crashes". */
+export class WriteBudget {
+  left = Infinity;
+  spent = 0;
+
+  spend(): void {
+    if (this.left <= 0) throw new Error('fake: the process crashed');
+    this.left -= 1;
+    this.spent += 1;
+  }
+}
 
 interface Stored extends ObservedEndpoint {
   readonly secret: string;
@@ -16,12 +30,9 @@ export class FakeEndpoints implements EndpointGateway {
   readonly calls: string[] = [];
   private readonly endpoints = new Map<string, Stored>();
   private serial = 0;
-  private writesLeft = Infinity;
   private denied = false;
 
-  crashAfter(writes: number): void {
-    this.writesLeft = writes;
-  }
+  constructor(private readonly budget: WriteBudget = new WriteBudget()) {}
 
   denyWrites(): void {
     this.denied = true;
@@ -56,8 +67,7 @@ export class FakeEndpoints implements EndpointGateway {
     if (this.denied) {
       throw new StripePermissionDenied(name, 'webhook_endpoint_write');
     }
-    if (this.writesLeft <= 0) throw new Error('fake: the process crashed');
-    this.writesLeft -= 1;
+    this.budget.spend();
     this.writeCalls += 1;
   }
 
@@ -108,30 +118,37 @@ export class FakeEndpoints implements EndpointGateway {
 
   deleteEndpoint(id: string): Promise<void> {
     this.write('delete');
-    if (!this.endpoints.delete(id)) {
-      return Promise.reject(new Error(`fake: no endpoint ${id}`));
-    }
+    this.endpoints.delete(id);
     return Promise.resolve();
   }
 }
 
-export class MemorySink implements SecretSink {
+export class MemoryStore implements SecretStore {
   readonly entry = 'memory/webhook-secret';
-  secret: string | undefined;
+  record: StoredSecret | undefined;
+  mode: 'ok' | 'no-store' | 'locked' = 'ok';
   failNextSave = false;
   saves = 0;
 
-  has(): Promise<boolean> {
-    return Promise.resolve(this.secret !== undefined);
+  constructor(private readonly budget: WriteBudget = new WriteBudget()) {}
+
+  read(): Promise<StoreState> {
+    if (this.mode !== 'ok') return Promise.resolve({ kind: this.mode });
+    return Promise.resolve(
+      this.record === undefined
+        ? { kind: 'entry-missing' }
+        : { kind: 'entry-for', endpointId: this.record.endpointId },
+    );
   }
 
-  save(secret: string): Promise<void> {
+  save(record: StoredSecret): Promise<void> {
+    this.budget.spend();
     if (this.failNextSave) {
       this.failNextSave = false;
       return Promise.reject(new Error('the password store is locked'));
     }
     this.saves += 1;
-    this.secret = secret;
+    this.record = record;
     return Promise.resolve();
   }
 }

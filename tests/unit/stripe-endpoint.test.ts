@@ -1,13 +1,23 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import Stripe from 'stripe';
 import { describe, expect, it } from 'vitest';
 import { run } from '../../src/stripe/cli';
+import { runEndpoint } from '../../src/stripe/endpoint-cli';
 import { FakeStripe } from '../../src/stripe/fake';
-import { FakeEndpoints, MemorySink } from '../../src/stripe/fake-endpoint';
+import {
+  FakeEndpoints,
+  MemoryStore,
+  WriteBudget,
+} from '../../src/stripe/fake-endpoint';
 import { StripePermissionDenied } from '../../src/stripe/gateway';
-import { createPassSink } from '../../src/stripe/pass-sink';
+import {
+  PassNotInstalled,
+  createPassStore,
+  entryText,
+  type PassRun,
+} from '../../src/stripe/pass-store';
 import { HANDLED_EVENTS } from '../../src/record/events';
 import { API_VERSION } from '../../src/stripe/real';
 import {
@@ -18,6 +28,7 @@ import {
   workerSecretCommand,
   type EndpointAction,
   type ObservedEndpoint,
+  type StoreState,
   type StripeEndpointClient,
 } from '../../src/stripe/webhook-endpoint';
 import { BEFORE, siteFileWith, workshopInput } from './stripe-support';
@@ -53,58 +64,83 @@ describe('the webhook endpoint Stripe should hold', () => {
   });
 });
 
-describe('what the sync does about the endpoint', () => {
+const holds = (endpointId: string): StoreState => ({
+  kind: 'entry-for',
+  endpointId,
+});
+const missing: StoreState = { kind: 'entry-missing' };
+
+describe('what the endpoint command does about the endpoint', () => {
   const none: EndpointAction = { kind: 'none' };
-  const table: [string, ObservedEndpoint[], boolean, EndpointAction][] = [
-    ['there is none', [], true, { kind: 'create' }],
-    ['it matches and its secret is stored', [managed()], true, none],
+  const table: [string, ObservedEndpoint[], StoreState, EndpointAction][] = [
+    ['there is none', [], holds('we_1'), { kind: 'create' }],
+    ['there is none and the store is empty', [], missing, { kind: 'create' }],
+    ['it matches and its secret is stored', [managed()], holds('we_1'), none],
     [
       'it matches but no secret is stored',
       [managed()],
-      false,
+      missing,
       {
-        kind: 'recreate',
-        id: 'we_1',
+        kind: 'replace',
+        remove: ['we_1'],
         reason: 'its signing secret is not stored',
+      },
+    ],
+    [
+      'it matches but the stored secret belongs to another endpoint',
+      [managed()],
+      holds('we_gone'),
+      {
+        kind: 'replace',
+        remove: ['we_1'],
+        reason:
+          'the stored signing secret belongs to we_gone, which Stripe does not hold',
       },
     ],
     [
       'it lists an event too few',
       [managed({ enabledEvents: HANDLED_EVENTS.slice(1) })],
-      true,
+      holds('we_1'),
       {
         kind: 'update',
         id: 'we_1',
         changes: { enabledEvents: HANDLED_EVENTS },
+        remove: [],
       },
     ],
     [
       'it lists an extra event',
       [managed({ enabledEvents: [...HANDLED_EVENTS, 'customer.created'] })],
-      true,
+      holds('we_1'),
       {
         kind: 'update',
         id: 'we_1',
         changes: { enabledEvents: HANDLED_EVENTS },
+        remove: [],
       },
     ],
     [
       'it lists the events in another order',
       [managed({ enabledEvents: [...HANDLED_EVENTS].reverse() })],
-      true,
+      holds('we_1'),
       none,
     ],
     [
       'it points at an old address',
       [managed({ url: 'https://old.example/api/stripe/webhook' })],
-      true,
-      { kind: 'update', id: 'we_1', changes: { url: desired.url } },
+      holds('we_1'),
+      {
+        kind: 'update',
+        id: 'we_1',
+        changes: { url: desired.url },
+        remove: [],
+      },
     ],
     [
       'it is disabled',
       [managed({ enabled: false })],
-      true,
-      { kind: 'update', id: 'we_1', changes: { enabled: true } },
+      holds('we_1'),
+      { kind: 'update', id: 'we_1', changes: { enabled: true }, remove: [] },
     ],
     [
       'an endpoint made by hand sits beside it',
@@ -116,19 +152,40 @@ describe('what the sync does about the endpoint', () => {
           url: 'https://elsewhere.example/hook',
         }),
       ],
-      true,
+      holds('we_1'),
       none,
     ],
     [
-      'two are managed',
+      'two are managed and the record names the second',
       [managed(), managed({ id: 'we_2' })],
-      true,
-      { kind: 'error', message: 'more than one managed endpoint' },
+      holds('we_2'),
+      { kind: 'prune', keep: 'we_2', remove: ['we_1'] },
+    ],
+    [
+      'two are managed and the record names neither',
+      [managed(), managed({ id: 'we_2' })],
+      missing,
+      {
+        kind: 'replace',
+        remove: ['we_1', 'we_2'],
+        reason: 'its signing secret is not stored',
+      },
+    ],
+    [
+      'two are managed, the kept one drifted',
+      [managed({ enabled: false }), managed({ id: 'we_2' })],
+      holds('we_1'),
+      {
+        kind: 'update',
+        id: 'we_1',
+        changes: { enabled: true },
+        remove: ['we_2'],
+      },
     ],
     [
       'one made by hand already takes the address',
       [managed({ id: 'we_hand', managed: false })],
-      true,
+      holds('we_hand'),
       {
         kind: 'error',
         message: `we_hand already points at ${desired.url} and the sync did not create it`,
@@ -137,7 +194,7 @@ describe('what the sync does about the endpoint', () => {
     [
       'it uses another API version',
       [managed({ apiVersion: '2020-01-01' })],
-      true,
+      holds('we_1'),
       {
         kind: 'error',
         message: `we_1 uses API version 2020-01-01, which Stripe cannot change; delete it and run the sync again`,
@@ -145,23 +202,64 @@ describe('what the sync does about the endpoint', () => {
     ],
   ];
 
-  it.each(table)('when %s', (_name, observed, stored, expected) => {
-    expect(planEndpoint(desired, observed, stored)).toEqual(expected);
+  it.each(table)('when %s', (_name, observed, store, expected) => {
+    expect(planEndpoint(desired, observed, store)).toEqual(expected);
   });
+
+  it.each([
+    ['there is no password store', { kind: 'no-store' }],
+    ['the entry cannot be read', { kind: 'locked' }],
+  ] as const)(
+    'refuses, and never replaces, when %s, whatever Stripe holds',
+    (_name, store) => {
+      for (const observed of [
+        [],
+        [managed()],
+        [managed({ id: 'we_a' }), managed({ id: 'we_b' })],
+        [managed({ enabled: false })],
+      ]) {
+        expect(planEndpoint(desired, observed, store)).toMatchObject({
+          kind: 'refuse',
+        });
+      }
+    },
+  );
 });
 
-describe('the sync makes the endpoint and keeps its secret', () => {
-  it('creates it, stores the secret Stripe returned, and a second run writes nothing', async () => {
+function seeded(
+  ids: readonly string[],
+  store: StoreState | 'none',
+  budget = new WriteBudget(),
+) {
+  const stripe = new FakeEndpoints(budget);
+  const memory = new MemoryStore(budget);
+  for (const id of ids) stripe.seed({ ...managed(), id });
+  if (store !== 'none' && store.kind === 'entry-for') {
+    memory.record = {
+      endpointId: store.endpointId,
+      secret: ids.includes(store.endpointId)
+        ? stripe.secretOf(store.endpointId)
+        : 'whsec_gone',
+    };
+  }
+  return { stripe, memory, budget };
+}
+
+describe('the endpoint command makes the endpoint and keeps its secret', () => {
+  it('creates it, stores the secret with the endpoint it belongs to, and a second run writes nothing', async () => {
     const stripe = new FakeEndpoints();
-    const sink = new MemorySink();
-    const first = await syncEndpoint(stripe, sink, desired);
+    const store = new MemoryStore();
+    const first = await syncEndpoint(stripe, store, desired);
     expect(first).toMatchObject({
       action: { kind: 'create' },
       secretSaved: true,
     });
-    expect(sink.secret).toBe(stripe.secretOf('we_1'));
+    expect(store.record).toEqual({
+      endpointId: 'we_1',
+      secret: stripe.secretOf('we_1'),
+    });
     const writes = stripe.writeCalls;
-    const second = await syncEndpoint(stripe, sink, desired);
+    const second = await syncEndpoint(stripe, store, desired);
     expect(second).toEqual({ action: { kind: 'none' }, secretSaved: false });
     expect(stripe.writeCalls).toBe(writes);
     expect(stripe.held()).toHaveLength(1);
@@ -169,112 +267,254 @@ describe('the sync makes the endpoint and keeps its secret', () => {
 
   it('repairs a drifted event list in place, and the secret stays', async () => {
     const stripe = new FakeEndpoints();
-    const sink = new MemorySink();
-    await syncEndpoint(stripe, sink, desired);
-    const before = sink.secret;
+    const store = new MemoryStore();
+    await syncEndpoint(stripe, store, desired);
+    const before = store.record;
     await stripe.updateEndpoint('we_1', { enabledEvents: ['refund.created'] });
-    const result = await syncEndpoint(stripe, sink, desired);
+    const result = await syncEndpoint(stripe, store, desired);
     expect(result.action.kind).toBe('update');
     expect(stripe.held()[0]?.enabledEvents).toEqual(HANDLED_EVENTS);
-    expect(sink.secret).toBe(before);
+    expect(store.record).toEqual(before);
   });
 
   it('turns a disabled endpoint back on', async () => {
-    const stripe = new FakeEndpoints();
-    const sink = new MemorySink();
-    sink.secret = 'kept';
+    const { stripe, memory } = seeded(['we_off'], holds('we_off'));
     stripe.seed({ ...managed({ enabled: false }), id: 'we_off' });
-    await syncEndpoint(stripe, sink, desired);
+    await syncEndpoint(stripe, memory, desired);
     expect(stripe.held()[0]?.enabled).toBe(true);
   });
 
-  it('crash after create, before the secret is stored: the next run replaces the endpoint and the secret is not lost', async () => {
-    const stripe = new FakeEndpoints();
-    const sink = new MemorySink();
-    sink.failNextSave = true;
-    await expect(syncEndpoint(stripe, sink, desired)).rejects.toThrow(
-      /created we_1 but could not store its signing secret/,
-    );
-    expect(sink.secret).toBeUndefined();
-    const again = await syncEndpoint(stripe, sink, desired);
-    expect(again.action).toMatchObject({ kind: 'recreate', id: 'we_1' });
-    expect(stripe.held().map((e) => e.id)).toEqual(['we_2']);
-    expect(sink.secret).toBe(stripe.secretOf('we_2'));
+  it('removes the duplicate endpoint a race left, keeping the one whose secret is stored', async () => {
+    const { stripe, memory } = seeded(['we_a', 'we_b'], holds('we_b'));
+    await syncEndpoint(stripe, memory, desired);
+    expect(stripe.held().map((e) => e.id)).toEqual(['we_b']);
+    expect(memory.record?.endpointId).toBe('we_b');
   });
 
-  it('crash between the delete and the create of a replacement: the next run creates it', async () => {
-    const stripe = new FakeEndpoints();
-    const sink = new MemorySink();
-    stripe.seed({ ...managed(), id: 'we_old' });
-    stripe.crashAfter(1);
-    await expect(syncEndpoint(stripe, sink, desired)).rejects.toThrow(
-      /crashed/,
+  it('writes nothing when the machine cannot hold the secret', async () => {
+    for (const mode of ['no-store', 'locked'] as const) {
+      const { stripe, memory } = seeded(['we_1'], holds('we_1'));
+      memory.mode = mode;
+      await expect(syncEndpoint(stripe, memory, desired)).rejects.toThrow(
+        /will not touch the endpoint/,
+      );
+      expect(stripe.writeCalls).toBe(0);
+      expect(stripe.held().map((e) => e.id)).toEqual(['we_1']);
+    }
+  });
+
+  it('keeps the working endpoint when the new secret cannot be stored, and the next run converges', async () => {
+    const { stripe, memory } = seeded(['we_old'], 'none');
+    memory.failNextSave = true;
+    await expect(syncEndpoint(stripe, memory, desired)).rejects.toThrow(
+      /created we_2 but could not store its signing secret/,
     );
-    expect(stripe.held()).toEqual([]);
-    stripe.crashAfter(Infinity);
-    await syncEndpoint(stripe, sink, desired);
+    expect(stripe.held().map((e) => e.id)).toEqual(['we_old', 'we_2']);
+    await syncEndpoint(stripe, memory, desired);
     expect(stripe.held()).toHaveLength(1);
-    expect(sink.secret).toBe(stripe.secretOf('we_2'));
-  });
-
-  it('refuses two managed endpoints without writing', async () => {
-    const stripe = new FakeEndpoints();
-    stripe.seed({ ...managed(), id: 'we_a' });
-    stripe.seed({ ...managed(), id: 'we_b' });
-    await expect(
-      syncEndpoint(stripe, new MemorySink(), desired),
-    ).rejects.toThrow('more than one managed endpoint');
-    expect(stripe.writeCalls).toBe(0);
+    expect(memory.record?.secret).toBe(
+      stripe.secretOf(memory.record?.endpointId ?? ''),
+    );
   });
 });
 
-describe('the pass sink', () => {
-  it('puts the secret on stdin and never in an argument', async () => {
-    const calls: { args: readonly string[]; stdin: string | undefined }[] = [];
-    const secret = fakeKey('whsec_', 'neverInArgv12345');
-    const sink = createPassSink('stripe/workshop/test', (args, stdin) => {
-      calls.push({ args, stdin });
-      return Promise.resolve(0);
+interface World {
+  readonly name: string;
+  readonly build: (budget: WriteBudget) => ReturnType<typeof seeded>;
+  readonly before: number;
+}
+
+const worlds: World[] = [
+  {
+    name: 'no endpoint at all',
+    build: (budget) => seeded([], 'none', budget),
+    before: 0,
+  },
+  {
+    name: 'an endpoint whose secret was never stored',
+    build: (budget) => seeded(['we_old'], 'none', budget),
+    before: 1,
+  },
+  {
+    name: 'a stored secret for an endpoint Stripe no longer holds',
+    build: (budget) => seeded(['we_old'], holds('we_gone'), budget),
+    before: 1,
+  },
+  {
+    name: 'two endpoints and a record that names the first',
+    build: (budget) => seeded(['we_a', 'we_b'], holds('we_a'), budget),
+    before: 2,
+  },
+  {
+    name: 'two endpoints and no record',
+    build: (budget) => seeded(['we_a', 'we_b'], 'none', budget),
+    before: 2,
+  },
+];
+
+async function converges(world: ReturnType<typeof seeded>) {
+  await syncEndpoint(world.stripe, world.memory, desired);
+  const held = world.stripe.held();
+  expect(held).toHaveLength(1);
+  expect(world.memory.record?.endpointId).toBe(held[0]?.id);
+  expect(world.memory.record?.secret).toBe(
+    world.stripe.secretOf(held[0]?.id ?? ''),
+  );
+  const writes = world.stripe.writeCalls;
+  await syncEndpoint(world.stripe, world.memory, desired);
+  expect(world.stripe.writeCalls).toBe(writes);
+}
+
+describe('no crash point leaves the site with no endpoint', () => {
+  for (const world of worlds) {
+    it(`from ${world.name}: stopping before any write, and after each one, then running again`, async () => {
+      const complete = world.build(new WriteBudget());
+      await syncEndpoint(complete.stripe, complete.memory, desired);
+      const writes = complete.budget.spent;
+      expect(writes).toBeGreaterThan(0);
+      for (let allowed = 0; allowed < writes; allowed += 1) {
+        const budget = new WriteBudget();
+        budget.left = allowed;
+        const crashed = world.build(budget);
+        await expect(
+          syncEndpoint(crashed.stripe, crashed.memory, desired),
+        ).rejects.toThrow();
+        expect(
+          crashed.stripe.held().length,
+          `${world.name}, crash after ${String(allowed)} writes`,
+        ).toBeGreaterThanOrEqual(Math.min(world.before, 1));
+        budget.left = Infinity;
+        await converges(crashed);
+      }
     });
-    await sink.save(secret);
-    expect(calls).toEqual([
-      {
-        args: ['insert', '--multiline', '--force', 'stripe/workshop/test'],
-        stdin: secret,
-      },
+  }
+});
+
+describe('two runs at once converge to one endpoint', () => {
+  for (const world of worlds) {
+    it(`from ${world.name}`, async () => {
+      const w = world.build(new WriteBudget());
+      const settled = await Promise.allSettled([
+        syncEndpoint(w.stripe, w.memory, desired),
+        syncEndpoint(w.stripe, w.memory, desired),
+      ]);
+      expect(settled.every((r) => r.status === 'fulfilled')).toBe(true);
+      expect(w.stripe.held().length).toBeGreaterThan(0);
+      await converges(w);
+    });
+  }
+
+  it('leaves two endpoints for a moment after two fresh runs, and the next run removes the one with no stored secret', async () => {
+    const w = seeded([], 'none');
+    await Promise.all([
+      syncEndpoint(w.stripe, w.memory, desired),
+      syncEndpoint(w.stripe, w.memory, desired),
     ]);
+    expect(w.stripe.held().map((e) => e.id)).toEqual(['we_1', 'we_2']);
+    await converges(w);
+  });
+});
+
+describe('the pass store', () => {
+  const secret = fakeKey('whsec_', 'neverInArgv12345');
+  const dir = mkdtempSync(path.join(tmpdir(), 'pass-store-'));
+  writeFileSync(path.join(dir, '.gpg-id'), 'key');
+  mkdirSync(path.join(dir, 'stripe'));
+
+  const fakePass = (
+    options: { showStatus?: number; shows?: string[] } = {},
+  ) => {
+    const calls: { args: readonly string[]; stdin: string | undefined }[] = [];
+    let saved: string | undefined;
+    const run: PassRun = (args, stdin) => {
+      calls.push({ args, stdin });
+      if (args[0] === 'insert') {
+        saved = stdin;
+        return Promise.resolve({ status: 0, stdout: '' });
+      }
+      const stdout = options.shows?.shift() ?? saved ?? '';
+      return Promise.resolve({
+        status: options.showStatus ?? 0,
+        stdout,
+      });
+    };
+    return { run, calls };
+  };
+
+  it('puts the record on stdin and never in an argument', async () => {
+    const { run, calls } = fakePass();
+    const store = createPassStore('stripe/test', run, dir);
+    await store.save({ endpointId: 'we_1', secret });
+    expect(calls[0]).toEqual({
+      args: ['insert', '--multiline', '--force', 'stripe/test'],
+      stdin: entryText({ endpointId: 'we_1', secret }),
+    });
     expect(JSON.stringify(calls.map((c) => c.args))).not.toContain(secret);
   });
 
-  it('reports a stored secret only when the entry exists and decrypts', async () => {
-    const has = (status: number, exists: boolean) =>
-      createPassSink(
-        'e',
-        () => Promise.resolve(status),
-        () => exists,
-      ).has();
-    expect(await has(0, true)).toBe(true);
-    expect(await has(1, false)).toBe(false);
+  it('reads back which endpoint the entry belongs to and never gives the secret out', async () => {
+    const { run } = fakePass();
+    const store = createPassStore('stripe/test', run, dir);
+    await store.save({ endpointId: 'we_9', secret });
+    const state = await store.read();
+    expect(state).toEqual({ kind: 'entry-for', endpointId: 'we_9' });
+    expect(JSON.stringify(state)).not.toContain(secret);
   });
 
-  it('refuses to call a secret missing when pass has it but cannot decrypt it', async () => {
-    const sink = createPassSink(
-      'e',
-      () => Promise.resolve(2),
-      () => true,
-    );
-    await expect(sink.has()).rejects.toThrow('could not decrypt');
+  it('says no-store when pass is not installed or the store was never initialised', async () => {
+    const absent: PassRun = () => Promise.reject(new PassNotInstalled());
+    expect(await createPassStore('e', absent, dir).read()).toEqual({
+      kind: 'no-store',
+    });
+    const empty = mkdtempSync(path.join(tmpdir(), 'pass-empty-'));
+    expect(await createPassStore('e', fakePass().run, empty).read()).toEqual({
+      kind: 'no-store',
+    });
   });
 
-  it('fails when pass cannot store the secret', async () => {
+  it('says entry-missing when pass does not have the entry, and locked when it has it and cannot read it', async () => {
+    const failing = fakePass({ showStatus: 1 });
+    expect(
+      await createPassStore('stripe/nope', failing.run, dir).read(),
+    ).toEqual({ kind: 'entry-missing' });
+    writeFileSync(path.join(dir, 'stripe', 'there.gpg'), 'x');
+    expect(
+      await createPassStore('stripe/there', failing.run, dir).read(),
+    ).toEqual({ kind: 'locked' });
+  });
+
+  it('says locked for an entry in another format, never entry-missing, so it is not overwritten', async () => {
+    writeFileSync(path.join(dir, 'stripe', 'old.gpg'), 'x');
+    for (const shown of [
+      'whsec_justTheSecret',
+      `${secret}\nendpoint=\n`,
+      `${secret}\nendpoint=we_1\nextra\n`,
+      '',
+    ]) {
+      const { run } = fakePass({ shows: [shown] });
+      expect(await createPassStore('stripe/old', run, dir).read()).toEqual({
+        kind: 'locked',
+      });
+    }
+  });
+
+  it('fails when pass cannot store the secret or gives back something else', async () => {
+    const refuses: PassRun = () => Promise.resolve({ status: 1, stdout: '' });
     await expect(
-      createPassSink('e', () => Promise.resolve(1)).save('x'),
+      createPassStore('e', refuses, dir).save({ endpointId: 'we_1', secret }),
     ).rejects.toThrow('pass insert exited 1');
+    const garbled = fakePass({ shows: ['other'] });
+    await expect(
+      createPassStore('e', garbled.run, dir).save({
+        endpointId: 'we_1',
+        secret,
+      }),
+    ).rejects.toThrow('did not give back');
   });
 
   it('prints one command that pipes the secret to the Worker', () => {
     expect(workerSecretCommand('stripe/workshop/sandbox-webhook-secret')).toBe(
-      'pass show stripe/workshop/sandbox-webhook-secret | npx wrangler secret put STRIPE_WEBHOOK_SECRET',
+      'pass show stripe/workshop/sandbox-webhook-secret | head -n 1 | npx wrangler secret put STRIPE_WEBHOOK_SECRET',
     );
   });
 });
@@ -354,6 +594,20 @@ describe('the real endpoint gateway', () => {
     expect(seen.map((e) => e.managed)).toEqual([true, false]);
     expect(gateway.writeCalls).toBe(0);
   });
+
+  it('treats deleting an endpoint that is already gone as done, and any other failure as one', async () => {
+    const gone = Object.assign(new Error('No such webhook endpoint'), {
+      code: 'resource_missing',
+    });
+    const failing = (error: Error) =>
+      createRealEndpointGateway(key, {
+        webhookEndpoints: { del: () => Promise.reject(error) },
+      } as unknown as StripeEndpointClient);
+    await expect(failing(gone).deleteEndpoint('we_1')).resolves.toBeUndefined();
+    await expect(
+      failing(new Error('boom')).deleteEndpoint('we_1'),
+    ).rejects.toThrow('Stripe delete a webhook endpoint failed: boom');
+  });
 });
 
 const workshopsDir = mkdtempSync(path.join(tmpdir(), 'endpoint-workshops-'));
@@ -366,95 +620,98 @@ const sandbox = {
   STRIPE_SECRET_KEY: fakeKey('rk_test_', 'ENDPOINTRUN1234567890'),
 };
 
-async function sync(
+async function endpoint(
   argv: string[],
   parts: {
     stripe?: FakeStripe;
     endpoints?: FakeEndpoints;
-    sink?: MemorySink;
+    store?: MemoryStore;
   } = {},
 ) {
   const stripe = parts.stripe ?? new FakeStripe();
   const endpoints = parts.endpoints ?? new FakeEndpoints();
-  const sink = parts.sink ?? new MemorySink();
+  const store = parts.store ?? new MemoryStore();
   const lines: string[] = [];
-  const result = await run({
+  const result = await runEndpoint({
     argv,
     env: sandbox,
-    workshopsDir,
     siteFile,
-    now: BEFORE,
     createGateway: () => stripe,
-    endpoint: { createGateway: () => endpoints, sink },
+    createEndpointGateway: () => endpoints,
+    store,
     out: (line) => lines.push(line),
   });
-  return { text: lines.join('\n'), stripe, endpoints, sink, result };
+  return { text: lines.join('\n'), stripe, endpoints, store, result };
 }
 
-describe('stripe:sync with the webhook endpoint', () => {
-  it('a dry run shows the plan and writes nothing at Stripe', async () => {
-    const { text, endpoints, sink } = await sync([]);
+describe('npm run stripe:endpoint', () => {
+  it('a dry run shows the plan and writes nothing at Stripe or in the store', async () => {
+    const { text, endpoints, store } = await endpoint([]);
     expect(text).toContain(`+ webhook endpoint  ${desired.url}  (12 events)`);
     expect(endpoints.writeCalls).toBe(0);
-    expect(sink.secret).toBeUndefined();
+    expect(store.record).toBeUndefined();
   });
 
   it('apply creates the endpoint, stores the secret, prints the one command, and never prints the secret', async () => {
-    const { text, endpoints, sink } = await sync(['--apply']);
+    const { text, endpoints, store } = await endpoint(['--apply']);
     expect(endpoints.held()).toHaveLength(1);
-    expect(sink.secret).toBe(endpoints.secretOf('we_1'));
+    expect(store.record?.secret).toBe(endpoints.secretOf('we_1'));
     expect(text).toContain(
-      'pass show memory/webhook-secret | npx wrangler secret put STRIPE_WEBHOOK_SECRET',
+      'pass show memory/webhook-secret | head -n 1 | npx wrangler secret put STRIPE_WEBHOOK_SECRET',
     );
-    expect(text).not.toContain(sink.secret);
+    expect(text).not.toContain(store.record?.secret ?? 'missing');
     expect(text).not.toMatch(/whsec_/);
   });
 
-  it('a second apply makes zero writes at Stripe, links and endpoint alike', async () => {
-    const parts = {
-      stripe: new FakeStripe(),
-      endpoints: new FakeEndpoints(),
-      sink: new MemorySink(),
-    };
-    await sync(['--apply'], parts);
-    const again = await sync(['--apply'], parts);
+  it('a second apply makes zero writes', async () => {
+    const parts = { endpoints: new FakeEndpoints(), store: new MemoryStore() };
+    await endpoint(['--apply'], parts);
+    const again = await endpoint(['--apply'], parts);
     expect(again.result.writeCalls).toBe(0);
     expect(again.text).toContain('webhook endpoint in sync');
   });
 
-  it('verify reports a missing endpoint as drift, and an in-sync one as none', async () => {
-    const parts = {
-      stripe: new FakeStripe(),
-      endpoints: new FakeEndpoints(),
-      sink: new MemorySink(),
-    };
-    await sync(['--apply'], parts);
-    const clean = await sync(['--check'], parts);
+  it('check reports a missing endpoint as drift, an in-sync one as none, and writes nothing', async () => {
+    const parts = { endpoints: new FakeEndpoints(), store: new MemoryStore() };
+    await endpoint(['--apply'], parts);
+    const clean = await endpoint(['--check'], parts);
     expect(clean.result.drifted).toBe(0);
-    const empty = await sync(['--check'], {
-      stripe: parts.stripe,
-      sink: new MemorySink(),
-    });
-    expect(empty.result.drifted).toBeGreaterThan(0);
+    const empty = await endpoint(['--check']);
+    expect(empty.result.drifted).toBe(1);
     expect(empty.text).toContain(`webhook endpoint ${desired.url} is missing`);
     expect(empty.endpoints.writeCalls).toBe(0);
   });
 
-  it('verify reports an endpoint whose secret was never stored', async () => {
+  it('check reports an endpoint whose stored secret belongs to another one', async () => {
     const endpoints = new FakeEndpoints();
     endpoints.seed({ ...managed(), id: 'we_x' });
-    const { text, result } = await sync(['--check'], {
-      stripe: await applied(),
-      endpoints,
-    });
-    expect(text).toContain('we_x its signing secret is not stored');
+    const store = new MemoryStore();
+    store.record = { endpointId: 'we_gone', secret: 'whsec_old' };
+    const { text, result } = await endpoint(['--check'], { endpoints, store });
+    expect(text).toContain('we_x the stored signing secret belongs to we_gone');
     expect(result.drifted).toBe(1);
+  });
+
+  it('refuses on a machine with no store or a locked one, names why, and leaves Stripe alone', async () => {
+    for (const mode of ['no-store', 'locked'] as const) {
+      for (const flag of [[], ['--apply'], ['--check']]) {
+        const endpoints = new FakeEndpoints();
+        endpoints.seed({ ...managed(), id: 'we_live' });
+        const store = new MemoryStore();
+        store.mode = mode;
+        await expect(endpoint(flag, { endpoints, store })).rejects.toThrow(
+          /will not touch the endpoint/,
+        );
+        expect(endpoints.writeCalls).toBe(0);
+        expect(endpoints.held().map((e) => e.id)).toEqual(['we_live']);
+      }
+    }
   });
 
   it('refuses a key from another account before any endpoint call', async () => {
     const endpoints = new FakeEndpoints();
     await expect(
-      sync(['--apply'], {
+      endpoint(['--apply'], {
         stripe: new FakeStripe('acct_someoneelse'),
         endpoints,
       }),
@@ -462,31 +719,41 @@ describe('stripe:sync with the webhook endpoint', () => {
     expect(endpoints.calls).toEqual([]);
   });
 
-  it('stops with the permission Stripe says is missing', async () => {
-    const endpoints = new FakeEndpoints();
-    endpoints.denyWrites();
-    await expect(sync(['--apply'], { endpoints })).rejects.toThrow(
+  it('exits with the permission Stripe says is missing, for a read and for a write', async () => {
+    const reader = new FakeEndpoints();
+    reader.listEndpoints = () =>
+      Promise.reject(
+        new StripePermissionDenied(
+          'list webhook endpoints',
+          'webhook_endpoint_read',
+        ),
+      );
+    await expect(endpoint([], { endpoints: reader })).rejects.toThrow(
+      /webhook_endpoint_read/,
+    );
+    const writer = new FakeEndpoints();
+    writer.denyWrites();
+    await expect(endpoint(['--apply'], { endpoints: writer })).rejects.toThrow(
       /webhook_endpoint_write/,
     );
   });
-
-  it('runs without an endpoint when none is given, as before', async () => {
-    const lines: string[] = [];
-    await run({
-      argv: [],
-      env: sandbox,
-      workshopsDir,
-      siteFile,
-      now: BEFORE,
-      createGateway: () => new FakeStripe(),
-      out: (line) => lines.push(line),
-    });
-    expect(lines.join('\n')).not.toContain('webhook endpoint');
-  });
 });
 
-async function applied(): Promise<FakeStripe> {
-  const stripe = new FakeStripe();
-  await sync(['--apply'], { stripe });
-  return stripe;
-}
+describe('npm run stripe:sync and stripe:verify have nothing to do with the endpoint', () => {
+  it('never mention it and never ask a store about it', async () => {
+    const lines: string[] = [];
+    const stripe = new FakeStripe();
+    for (const argv of [[], ['--apply'], ['--check']]) {
+      await run({
+        argv,
+        env: sandbox,
+        workshopsDir,
+        siteFile,
+        now: BEFORE,
+        createGateway: () => stripe,
+        out: (line) => lines.push(line),
+      });
+    }
+    expect(lines.join('\n')).not.toMatch(/endpoint/i);
+  });
+});

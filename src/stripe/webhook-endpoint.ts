@@ -38,6 +38,24 @@ export interface EndpointChanges {
   readonly enabled?: true;
 }
 
+export type StoreState =
+  | { readonly kind: 'no-store' }
+  | { readonly kind: 'locked' }
+  | { readonly kind: 'entry-missing' }
+  | { readonly kind: 'entry-for'; readonly endpointId: string };
+
+export interface StoredSecret {
+  readonly endpointId: string;
+  readonly secret: string;
+}
+
+export interface SecretStore {
+  readonly entry: string;
+  read(): Promise<StoreState>;
+  /** Resolves only once the record reads back exactly as it was given. */
+  save(record: StoredSecret): Promise<void>;
+}
+
 export type EndpointAction =
   | { readonly kind: 'none' }
   | { readonly kind: 'create' }
@@ -45,24 +63,47 @@ export type EndpointAction =
       readonly kind: 'update';
       readonly id: string;
       readonly changes: EndpointChanges;
+      readonly remove: readonly string[];
     }
-  | { readonly kind: 'recreate'; readonly id: string; readonly reason: string }
+  | {
+      readonly kind: 'prune';
+      readonly keep: string;
+      readonly remove: readonly string[];
+    }
+  | {
+      readonly kind: 'replace';
+      readonly remove: readonly string[];
+      readonly reason: string;
+    }
+  | { readonly kind: 'refuse'; readonly message: string }
   | { readonly kind: 'error'; readonly message: string };
 
 const sameSet = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((item) => b.includes(item));
 
+const REFUSAL = {
+  'no-store':
+    'this machine has no password store, so it cannot hold a signing secret and will not touch the endpoint',
+  locked:
+    'the password store entry cannot be read here (locked, or not in the format the sync writes), so the sync will not touch the endpoint',
+} as const;
+
+/** A machine that cannot hold the secret refuses, whatever Stripe holds. */
+export function refusal(store: StoreState): EndpointAction | undefined {
+  return store.kind === 'no-store' || store.kind === 'locked'
+    ? { kind: 'refuse', message: REFUSAL[store.kind] }
+    : undefined;
+}
+
 export function planEndpoint(
   desired: DesiredEndpoint,
   observed: readonly ObservedEndpoint[],
-  secretStored: boolean,
+  store: StoreState,
 ): EndpointAction {
+  const refused = refusal(store);
+  if (refused !== undefined) return refused;
   const managed = observed.filter((endpoint) => endpoint.managed);
-  if (managed.length > 1) {
-    return { kind: 'error', message: 'more than one managed endpoint' };
-  }
-  const [endpoint] = managed;
-  if (endpoint === undefined) {
+  if (managed.length === 0) {
     const squatter = observed.find((other) => other.url === desired.url);
     if (squatter !== undefined) {
       return {
@@ -72,35 +113,45 @@ export function planEndpoint(
     }
     return { kind: 'create' };
   }
-  if (
-    endpoint.apiVersion !== null &&
-    endpoint.apiVersion !== desired.apiVersion
-  ) {
+  const holder =
+    store.kind === 'entry-for'
+      ? managed.find((endpoint) => endpoint.id === store.endpointId)
+      : undefined;
+  if (holder === undefined) {
+    return {
+      kind: 'replace',
+      remove: managed.map((endpoint) => endpoint.id),
+      reason:
+        store.kind === 'entry-for'
+          ? `the stored signing secret belongs to ${store.endpointId}, which Stripe does not hold`
+          : 'its signing secret is not stored',
+    };
+  }
+  if (holder.apiVersion !== null && holder.apiVersion !== desired.apiVersion) {
     return {
       kind: 'error',
-      message: `${endpoint.id} uses API version ${endpoint.apiVersion}, which Stripe cannot change; delete it and run the sync again`,
+      message: `${holder.id} uses API version ${holder.apiVersion}, which Stripe cannot change; delete it and run the sync again`,
     };
   }
-  if (!secretStored) {
-    return {
-      kind: 'recreate',
-      id: endpoint.id,
-      reason: 'its signing secret is not stored',
-    };
-  }
+  const remove = managed
+    .filter((endpoint) => endpoint.id !== holder.id)
+    .map((endpoint) => endpoint.id);
   const changes: {
     url?: string;
     enabledEvents?: readonly string[];
     enabled?: true;
   } = {};
-  if (endpoint.url !== desired.url) changes.url = desired.url;
-  if (!sameSet(endpoint.enabledEvents, desired.enabledEvents)) {
+  if (holder.url !== desired.url) changes.url = desired.url;
+  if (!sameSet(holder.enabledEvents, desired.enabledEvents)) {
     changes.enabledEvents = desired.enabledEvents;
   }
-  if (!endpoint.enabled) changes.enabled = true;
-  return Object.keys(changes).length === 0
+  if (!holder.enabled) changes.enabled = true;
+  if (Object.keys(changes).length > 0) {
+    return { kind: 'update', id: holder.id, changes, remove };
+  }
+  return remove.length === 0
     ? { kind: 'none' }
-    : { kind: 'update', id: endpoint.id, changes };
+    : { kind: 'prune', keep: holder.id, remove };
 }
 
 export interface EndpointGateway {
@@ -111,13 +162,8 @@ export interface EndpointGateway {
     desired: DesiredEndpoint,
   ): Promise<{ id: string; secret: string }>;
   updateEndpoint(id: string, changes: EndpointChanges): Promise<void>;
+  /** Deleting an endpoint that is already gone succeeds. */
   deleteEndpoint(id: string): Promise<void>;
-}
-
-export interface SecretSink {
-  readonly entry: string;
-  has(): Promise<boolean>;
-  save(secret: string): Promise<void>;
 }
 
 export interface EndpointResult {
@@ -127,43 +173,54 @@ export interface EndpointResult {
 
 export async function syncEndpoint(
   gateway: EndpointGateway,
-  sink: SecretSink,
+  store: SecretStore,
   desired: DesiredEndpoint,
 ): Promise<EndpointResult> {
-  const action = planEndpoint(
-    desired,
-    await gateway.listEndpoints(),
-    await sink.has(),
-  );
+  const state = await store.read();
+  const action =
+    refusal(state) ??
+    planEndpoint(desired, await gateway.listEndpoints(), state);
   switch (action.kind) {
     case 'none':
       return { action, secretSaved: false };
+    case 'refuse':
     case 'error':
       throw new Error(action.message);
     case 'update':
       await gateway.updateEndpoint(action.id, action.changes);
+      await deleteAll(gateway, action.remove);
       return { action, secretSaved: false };
-    case 'recreate':
-      await gateway.deleteEndpoint(action.id);
-      await createAndStore(gateway, sink, desired);
-      return { action, secretSaved: true };
+    case 'prune':
+      await deleteAll(gateway, action.remove);
+      return { action, secretSaved: false };
     case 'create':
-      await createAndStore(gateway, sink, desired);
+      await createAndStore(gateway, store, desired);
+      return { action, secretSaved: true };
+    case 'replace':
+      await createAndStore(gateway, store, desired);
+      await deleteAll(gateway, action.remove);
       return { action, secretSaved: true };
   }
 }
 
+async function deleteAll(
+  gateway: EndpointGateway,
+  ids: readonly string[],
+): Promise<void> {
+  for (const id of ids) await gateway.deleteEndpoint(id);
+}
+
 async function createAndStore(
   gateway: EndpointGateway,
-  sink: SecretSink,
+  store: SecretStore,
   desired: DesiredEndpoint,
 ): Promise<void> {
   const { id, secret } = await gateway.createEndpoint(desired);
   try {
-    await sink.save(secret);
+    await store.save({ endpointId: id, secret });
   } catch (error) {
     throw new Error(
-      `created ${id} but could not store its signing secret; run the sync again and it will replace ${id}`,
+      `created ${id} but could not store its signing secret; no other endpoint was touched, so run stripe:endpoint again`,
       { cause: error },
     );
   }
@@ -172,27 +229,33 @@ async function createAndStore(
 export function driftOfEndpoint(
   desired: DesiredEndpoint,
   observed: readonly ObservedEndpoint[],
-  secretStored: boolean,
+  store: StoreState,
 ): string[] {
-  const action = planEndpoint(desired, observed, secretStored);
+  const action = planEndpoint(desired, observed, store);
   switch (action.kind) {
     case 'none':
       return [];
     case 'create':
       return [`webhook endpoint ${desired.url} is missing`];
-    case 'recreate':
-      return [`webhook endpoint ${action.id} ${action.reason}`];
+    case 'replace':
+      return [`webhook endpoint ${action.remove.join(', ')} ${action.reason}`];
+    case 'prune':
+      return [`webhook endpoint ${action.remove.join(', ')} is a duplicate`];
+    case 'refuse':
     case 'error':
       return [`webhook endpoint: ${action.message}`];
     case 'update':
-      return Object.keys(action.changes).map(
-        (field) => `webhook endpoint ${action.id} differs in ${field}`,
-      );
+      return [
+        ...Object.keys(action.changes).map(
+          (field) => `webhook endpoint ${action.id} differs in ${field}`,
+        ),
+        ...action.remove.map((id) => `webhook endpoint ${id} is a duplicate`),
+      ];
   }
 }
 
 export function workerSecretCommand(entry: string): string {
-  return `pass show ${entry} | npx wrangler secret put STRIPE_WEBHOOK_SECRET`;
+  return `pass show ${entry} | head -n 1 | npx wrangler secret put STRIPE_WEBHOOK_SECRET`;
 }
 
 export function renderEndpoint(
@@ -204,10 +267,13 @@ export function renderEndpoint(
       return `webhook endpoint in sync  ${desired.url}`;
     case 'create':
       return `+ webhook endpoint  ${desired.url}  (${String(desired.enabledEvents.length)} events)`;
-    case 'recreate':
-      return `~ webhook endpoint  ${action.id} is replaced because ${action.reason}`;
+    case 'replace':
+      return `~ webhook endpoint  ${action.remove.join(', ')} is replaced because ${action.reason}`;
+    case 'prune':
+      return `- webhook endpoint  ${action.remove.join(', ')} (a duplicate; ${action.keep} is kept)`;
     case 'update':
-      return `~ webhook endpoint  ${action.id}  ${Object.keys(action.changes).join(', ')}`;
+      return `~ webhook endpoint  ${action.id}  ${Object.keys(action.changes).join(', ')}${action.remove.length === 0 ? '' : `; removes duplicate ${action.remove.join(', ')}`}`;
+    case 'refuse':
     case 'error':
       return `! webhook endpoint  ${action.message}`;
   }
@@ -298,7 +364,11 @@ export function createRealEndpointGateway(
     deleteEndpoint: (id: string) =>
       call('delete a webhook endpoint', async () => {
         gateway.writeCalls += 1;
-        await client.webhookEndpoints.del(id);
+        try {
+          await client.webhookEndpoints.del(id);
+        } catch (error) {
+          if (errorCode(error) !== 'resource_missing') throw error;
+        }
       }),
   };
   return gateway;

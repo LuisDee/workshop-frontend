@@ -33,29 +33,12 @@ try {
   const cli = await server.ssrLoadModule('/src/stripe/cli.ts');
   /** @type {typeof import('../src/stripe/real')} */
   const real = await server.ssrLoadModule('/src/stripe/real.ts');
-  /** @type {typeof import('../src/stripe/webhook-endpoint')} */
-  const endpoints = await server.ssrLoadModule(
-    '/src/stripe/webhook-endpoint.ts',
-  );
-  /** @type {typeof import('../src/stripe/pass-sink')} */
-  const pass = await server.ssrLoadModule('/src/stripe/pass-sink.ts');
   const outcome = await cli.run({
     argv,
     env,
     workshopsDir,
     siteFile: path.join(root, 'src/content/site.json'),
     createGateway: (key) => real.createRealGateway(key),
-    endpoint: {
-      createGateway: (key) =>
-        endpoints.createRealEndpointGateway(key, real.createStripeClient(key)),
-      sink: pass.createPassSink(
-        argv.includes('--live')
-          ? pass.LIVE_SECRET_ENTRY
-          : pass.SANDBOX_SECRET_ENTRY,
-        undefined,
-        pass.entryExistsIn(env.PASSWORD_STORE_DIR),
-      ),
-    },
     out: (line) => {
       console.log(line);
     },
