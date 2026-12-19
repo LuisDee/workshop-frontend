@@ -1,6 +1,6 @@
 import type { Workshop } from './content-schema';
 import { availability, type Availability, type Places } from './availability';
-import { formatPrice } from './price';
+import { formatPrice, priceAt } from './price';
 import { formatInstant, formatWhen } from './when';
 import { venuePlace } from './workshop-when';
 
@@ -33,6 +33,7 @@ export interface WorkshopBlockView {
   when: string;
   zone: string;
   venue: string;
+  payToday: string;
   price: string;
   earlyBird: string | undefined;
   priceNote: string;
@@ -55,6 +56,7 @@ export function workshopBlockView(
     when: formatWhen(workshop.start, workshop.end),
     zone: workshop.start.zone,
     venue: venuePlace(workshop.venue),
+    payToday: money(priceAt(workshop, now).amount),
     price: money(workshop.price),
     earlyBird:
       workshop.earlyBird === undefined

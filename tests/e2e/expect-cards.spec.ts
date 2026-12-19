@@ -50,6 +50,10 @@ for (const [index, step] of steps.entries()) {
       .getByRole('listitem')
       .filter({ hasText: step });
     await expect(item).toBeVisible();
+    await expect(item, 'the row for this point is lit').toHaveCSS(
+      'opacity',
+      '1',
+    );
     const plate = await boxOf(page.getByTestId('expect-plate'));
     const rail = await boxOf(page.getByTestId('expect-rail'));
     const text = await textBoxOf(page, step);
