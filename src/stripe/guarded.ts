@@ -1,5 +1,3 @@
-// The one guard for a Stripe key, used by the build (payments/real.ts) and by
-// the availability endpoint at run time, so the two cannot drift.
 import {
   PINNED_ACCOUNTS,
   checkEnvironment,
@@ -21,7 +19,6 @@ export type KeyCheck =
     }
   | { readonly ok: false; readonly message: string };
 
-/** Mode per APP_ENV, account id given, key present. No network. */
 export function guardKey(env: RawEnv): KeyCheck {
   try {
     const config = parseEnvironment(env);
@@ -44,7 +41,6 @@ export function guardKey(env: RawEnv): KeyCheck {
   }
 }
 
-/** The key's account, and the refusal when it is not the pinned one. */
 export async function checkAccount(
   gateway: Pick<ReadGateway, 'account'>,
   environment: AppEnvironment,

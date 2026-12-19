@@ -57,8 +57,6 @@ try {
     STRIPE_ACCOUNT_ID: account.id,
   };
 
-  // The build embeds the link Stripe holds, so Stripe must match the content
-  // file first. A failed sync stops the deploy.
   const synced = spawnSync('node', ['scripts/stripe-sync.mjs', '--apply'], {
     cwd: root,
     encoding: 'utf8',

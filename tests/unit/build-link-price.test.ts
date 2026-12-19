@@ -1,5 +1,3 @@
-// The build prints priceAt(content) and embeds an active link of that tier.
-// A link whose price differs from the printed price must fail the build.
 import { describe, expect, it } from 'vitest';
 import { formatPrice, priceAt } from '../../src/lib/price';
 import { createPayments } from '../../src/payments';

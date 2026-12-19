@@ -1,6 +1,3 @@
-// The availability endpoint reads STRIPE_SECRET_KEY at run time. It must
-// refuse what the build guard refuses: a key of the wrong mode and a key of
-// another account.
 import { describe, expect, it } from 'vitest';
 import { createLinkReader } from '../../src/availability';
 import { createAvailabilityHandler } from '../../src/availability/handler';

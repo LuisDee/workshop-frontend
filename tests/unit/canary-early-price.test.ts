@@ -1,6 +1,3 @@
-// Before the cut-off the page prints the early price and the buy link must
-// charge it. A checkout that charges the standard price is a buyer charged
-// more than the page showed.
 import { describe, expect, it } from 'vitest';
 import { runCanary } from '../../src/canary/canary';
 import { BEFORE, workshopWith } from './stripe-support';

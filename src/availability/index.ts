@@ -21,22 +21,20 @@ export interface ReaderSource {
   readonly gateway?: ((key: string) => ReadGateway) | undefined;
 }
 
-// One account check per key and mode for the life of the isolate, so a
-// visitor request costs no extra Stripe call. A failed call is not kept.
-const verdicts = new Map<string, Promise<string | undefined>>();
+const accountVerdictPerIsolate = new Map<string, Promise<string | undefined>>();
 
 function verdictFor(
   gateway: ReadGateway,
   check: { key: string; environment: AppEnvironment },
 ): Promise<string | undefined> {
   const id = `${check.environment}|${check.key}`;
-  const known = verdicts.get(id);
+  const known = accountVerdictPerIsolate.get(id);
   if (known !== undefined) return known;
   const fresh = checkAccount(gateway, check.environment).then(
     (account) => account.refusal,
   );
-  verdicts.set(id, fresh);
-  fresh.catch(() => verdicts.delete(id));
+  accountVerdictPerIsolate.set(id, fresh);
+  fresh.catch(() => accountVerdictPerIsolate.delete(id));
   return fresh;
 }
 

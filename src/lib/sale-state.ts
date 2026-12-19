@@ -1,7 +1,3 @@
-// The one model of whether a workshop can take money. Sync, page and
-// availability endpoint all derive from it, so they cannot disagree.
-// Draft stays selling on purpose: the real content file is a draft and the
-// buy flow runs on it. A draft whose start has passed is over.
 import type { Workshop } from './content-schema';
 import { priceAt } from './price';
 
@@ -23,6 +19,13 @@ export function saleStateOf(
   return priceAt(workshop, now).tier === 'early' ? 'early' : 'on-sale';
 }
 
-export function isSelling(state: SaleState): boolean {
-  return state === 'early' || state === 'on-sale' || state === 'draft';
-}
+const SELLS: Record<SaleState, boolean> = {
+  draft: true,
+  early: true,
+  'on-sale': true,
+  'sold-out': false,
+  cancelled: false,
+  over: false,
+};
+
+export const isSelling = (state: SaleState): boolean => SELLS[state];
