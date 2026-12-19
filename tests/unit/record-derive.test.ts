@@ -125,6 +125,46 @@ describe('who is coming, read from the rows', () => {
     ]);
   });
 
+  it('reads a refund that went requires_action then canceled in one second as not refunded', () => {
+    const rows = [
+      pay,
+      rowOf(
+        refundEvent({
+          refundId: 're_c',
+          paymentIntent: 'pi_cs_1',
+          amount: 6500,
+          status: 'pending',
+          created: NOW_S - 3,
+        }),
+      ),
+      rowOf(
+        refundEvent({
+          refundId: 're_c',
+          paymentIntent: 'pi_cs_1',
+          amount: 6500,
+          type: 'refund.updated',
+          status: 'requires_action',
+          created: NOW_S - 2,
+        }),
+      ),
+      rowOf(
+        refundEvent({
+          refundId: 're_c',
+          paymentIntent: 'pi_cs_1',
+          amount: 6500,
+          type: 'refund.updated',
+          status: 'canceled',
+          created: NOW_S - 2,
+        }),
+      ),
+    ];
+    for (const order of [rows, [...rows].reverse()]) {
+      expect(attendees(order)).toMatchObject([
+        { state: 'paid', refundedAmount: 0 },
+      ]);
+    }
+  });
+
   it('does not report more refunded than was paid', () => {
     const rows = [
       pay,

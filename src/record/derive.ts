@@ -43,10 +43,21 @@ export function inScope(
 const compareText = (a: string, b: string): number =>
   a < b ? -1 : a > b ? 1 : 0;
 
+const STATUS_RANK: Readonly<Record<string, number>> = {
+  pending: 0,
+  requires_action: 1,
+  succeeded: 2,
+  failed: 3,
+  canceled: 3,
+};
+const UNRANKED = 100;
+const statusRank = (status: string): number => STATUS_RANK[status] ?? UNRANKED;
+
 export function compareRows(a: Row, b: Row): number {
   return (
     a.eventCreated - b.eventCreated ||
     EVENT_RANK[a.eventType] - EVENT_RANK[b.eventType] ||
+    statusRank(a.status) - statusRank(b.status) ||
     compareText(a.status, b.status) ||
     a.amount - b.amount ||
     compareText(a.eventId, b.eventId)
