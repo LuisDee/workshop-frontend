@@ -245,6 +245,7 @@ describe('desiredFrom', () => {
       product: { id: PRODUCT, name: 'Beginner Heels Workshop' },
       workshop: KEY,
       capacity: 50,
+      earlyEnds: '1798790399',
       tiers: [
         {
           tier: 'early',
@@ -880,7 +881,11 @@ describe('plan at the cut-off', () => {
     });
     const actions = plan(desiredAfter, observed);
     expect(actions).toEqual([
-      { kind: 'deactivateLink', link: early({ count: 10 }) },
+      {
+        kind: 'deactivateLink',
+        link: early({ count: 10 }),
+        retire: '1798790399',
+      },
       { kind: 'updateLink', id: 'plink_s', changes: { limit: 40 } },
       { kind: 'deactivatePrice', price: earlyPrice() },
     ]);
@@ -889,7 +894,15 @@ describe('plan at the cut-off', () => {
   it('plans nothing once the early link and price are already off', () => {
     const observed = settledWith({
       activePrices: [price()],
-      links: [early({ active: false, count: 10 }), standard({ limit: 40 })],
+      links: [
+        early({
+          active: false,
+          count: 10,
+          limit: 10,
+          metadata: { workshop: KEY, tier: 'early', early_ended: '1798790399' },
+        }),
+        standard({ limit: 40 }),
+      ],
     });
     expect(plan(desiredAfter, observed)).toEqual([]);
   });
@@ -900,7 +913,11 @@ describe('plan at the cut-off', () => {
       links: [early(), standard({ limit: 50 })],
     });
     const actions = plan(desiredAfter, observed);
-    expect(actions).toContainEqual({ kind: 'deactivateLink', link: early() });
+    expect(actions).toContainEqual({
+      kind: 'deactivateLink',
+      link: early(),
+      retire: '1798790399',
+    });
   });
 
   it('never leaves the early link alive when the file has no early bird', () => {

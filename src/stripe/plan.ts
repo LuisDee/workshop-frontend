@@ -1,4 +1,9 @@
-import { tierLookupKey, tierOfLink, WORKSHOP_METADATA_KEY } from './desired';
+import {
+  EARLY_ENDED_KEY,
+  tierLookupKey,
+  tierOfLink,
+  WORKSHOP_METADATA_KEY,
+} from './desired';
 import {
   TIERS,
   type Action,
@@ -175,9 +180,20 @@ export function plan(desired: Desired, observed: Observed): Action[] {
     });
   }
 
-  const wanted = new Set(desired.tiers.map((t) => t.tier));
+  const ours = observed.links.filter(
+    (l) => l.metadata[WORKSHOP_METADATA_KEY] === desired.workshop,
+  );
+  const isRetired = (l: ObservedLink) =>
+    desired.earlyEnds !== undefined &&
+    tierOfLink(l) === 'early' &&
+    l.metadata[EARLY_ENDED_KEY] === desired.earlyEnds;
+  // One run that closed the early tier closes it for every run that reads it.
+  const tiers = ours.some(isRetired)
+    ? desired.tiers.filter((t) => t.tier !== 'early')
+    : desired.tiers;
+  const wanted = new Set(tiers.map((t) => t.tier));
   const kept = new Map<Tier, string>();
-  for (const spec of desired.tiers) {
+  for (const spec of tiers) {
     const { amount, currency, lookupKey } = spec.price;
     const found = observed.activePrices.find(
       (p) =>
@@ -205,16 +221,41 @@ export function plan(desired: Desired, observed: Observed): Action[] {
     actions.push({ kind: 'deactivatePromo', promo });
   }
 
-  const ours = observed.links.filter(
-    (l) => l.metadata[WORKSHOP_METADATA_KEY] === desired.workshop,
-  );
   const sold = ours.reduce((sum, l) => sum + l.count, 0);
   const share = shares(wanted, Math.max(0, capacity - sold));
 
   const linkActions: Action[] = [];
+  const afterRaises: Action[] = [];
   for (const tier of TIERS) {
-    const spec = desired.tiers.find((t) => t.tier === tier);
+    const spec = tiers.find((t) => t.tier === tier);
     const mine = ours.filter((l) => tierOfLink(l) === tier);
+    if (spec === undefined && tier === 'early' && desired.earlyEnds) {
+      const retire = desired.earlyEnds;
+      for (const link of mine) {
+        if (link.active) {
+          linkActions.push({ kind: 'deactivateLink', link, retire });
+        } else if (link.metadata[EARLY_ENDED_KEY] !== retire) {
+          linkActions.push({
+            kind: 'updateLink',
+            id: link.id,
+            changes: { metadata: { [EARLY_ENDED_KEY]: retire } },
+          });
+        }
+        // Closed, it frees nothing; this only makes the state say 0 open.
+        if (
+          !link.active &&
+          link.metadata[EARLY_ENDED_KEY] === retire &&
+          (link.limit ?? link.count) > link.count
+        ) {
+          afterRaises.push({
+            kind: 'updateLink',
+            id: link.id,
+            changes: { limit: link.count },
+          });
+        }
+      }
+      continue;
+    }
     if (spec === undefined || share[tier] === 0) {
       for (const link of mine.filter((l) => l.active)) {
         linkActions.push({ kind: 'deactivateLink', link });
@@ -265,7 +306,7 @@ export function plan(desired: Desired, observed: Observed): Action[] {
       linkActions.push({ kind: 'deactivateLink', link });
     }
   }
-  actions.push(...lowerFirst(linkActions, ours, capacity));
+  actions.push(...lowerFirst(linkActions, ours, capacity), ...afterRaises);
 
   const keptIds = new Set(kept.values());
   for (const stale of observed.activePrices) {

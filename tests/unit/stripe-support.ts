@@ -62,9 +62,15 @@ export async function planFor(fake: FakeStripe, want: Desired) {
   return plan(want, await observe(fake, want));
 }
 
+/** One plan applied, then plans applied until one is empty, as `sync` ends. */
 export async function sync(fake: FakeStripe, want: Desired = desired) {
   const actions = await planFor(fake, want);
   await apply(fake, actions);
+  for (let more = 0; more < 10; more += 1) {
+    const next = await planFor(fake, want);
+    if (next.length === 0) break;
+    await apply(fake, next);
+  }
   return actions;
 }
 

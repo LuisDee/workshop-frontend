@@ -1,5 +1,6 @@
 import { closingSteps, plan } from './plan';
 import {
+  EARLY_ENDED_KEY,
   tierLookupKey,
   WORKSHOP_METADATA_KEY,
   type ReadTarget,
@@ -102,7 +103,12 @@ export async function apply(
         await gateway.updateLink(action.id, action.changes);
         return action.id;
       case 'deactivateLink':
-        await gateway.updateLink(action.link.id, { active: false });
+        await gateway.updateLink(action.link.id, {
+          active: false,
+          ...(action.retire === undefined
+            ? {}
+            : { metadata: { [EARLY_ENDED_KEY]: action.retire } }),
+        });
         return action.link.id;
     }
   }
@@ -115,6 +121,8 @@ const MAX_ROUNDS = 10;
  * plus a share only uses up open places. So the steps that close or lower run
  * first, then the account is read again and planned again, and the places that
  * the next round raises or creates come from counts that can no longer move.
+ * The run ends only when a plan made after its own last write is empty, so a
+ * run never leaves what another run's writes made stale.
  */
 export async function sync(
   gateway: StripeGateway,
@@ -125,12 +133,11 @@ export async function sync(
   let seen = observed ?? (await observe(gateway, desired));
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
     const actions = plan(desired, seen);
+    if (actions.length === 0) return done;
     const closing = closingSteps(actions, seen, desired.capacity);
-    if (closing.length === 0) {
-      done.push(...(await apply(gateway, actions)));
-      return done;
-    }
-    done.push(...(await apply(gateway, closing)));
+    done.push(
+      ...(await apply(gateway, closing.length > 0 ? closing : actions)),
+    );
     seen = await observe(gateway, desired);
   }
   throw new Error('sync did not settle: the account kept changing');

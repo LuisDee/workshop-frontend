@@ -11,6 +11,7 @@ import type {
 
 export const WORKSHOP_METADATA_KEY = 'workshop';
 export const TIER_METADATA_KEY = 'tier';
+export const EARLY_ENDED_KEY = 'early_ended';
 export const SUCCESS_PATH = '/thanks/';
 export const CANCEL_PATH = '/cancelled/';
 
@@ -102,5 +103,8 @@ export function desiredFrom(
     workshop: key,
     capacity: workshop.capacity,
     tiers,
+    ...(workshop.earlyBird === undefined
+      ? {}
+      : { earlyEnds: String(workshop.earlyBird.deadline.epoch) }),
   };
 }

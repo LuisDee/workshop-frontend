@@ -21,5 +21,6 @@ export type Failure =
   | 'stripe'
   | 'link-missing'
   | 'malformed'
+  | 'settling'
   | 'unknown-workshop'
   | 'internal';

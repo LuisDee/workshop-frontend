@@ -284,7 +284,11 @@ describe('the request bodies the real gateway sends', () => {
     };
     await apply(gateway, plan(desiredAfter, observed));
     expect(calls).toEqual([
-      ['paymentLinks.update', 'plink_early', { active: false }],
+      [
+        'paymentLinks.update',
+        'plink_early',
+        { active: false, metadata: { early_ended: '1798790399' } },
+      ],
       [
         'paymentLinks.update',
         'plink_standard',
