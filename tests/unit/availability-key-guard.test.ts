@@ -29,18 +29,25 @@ describe('a preview Worker and a live key', () => {
     expect(reader).toBeUndefined();
   });
 
-  it('answers unknown, says why, and never shows the key', async () => {
+  it('answers refused by the mode rule with no key characters, and logs the detail', async () => {
+    const lines: Record<string, unknown>[] = [];
     const handle = createAvailabilityHandler({
       findWorkshop: () => Promise.resolve(workshop),
       offline: false,
       key: LIVE,
       env: envFor(LIVE),
-      log: () => undefined,
+      log: (line) => lines.push(line),
     });
     const body = JSON.stringify(await (await ask(handle)).json());
-    expect(body).toContain('"kind":"unknown"');
-    expect(body).toContain('secret-key-mode');
-    expect(body).not.toContain(LIVE);
+    expect(JSON.parse(body)).toEqual({
+      kind: 'unknown',
+      reason: 'refused',
+      rule: 'mode',
+    });
+    expect(body).not.toContain(LIVE.slice(0, 8));
+    expect(body).not.toContain(LIVE.slice(-4));
+    expect(JSON.stringify(lines)).toContain('secret-key-mode');
+    expect(JSON.stringify(lines)).not.toContain(LIVE);
   });
 });
 
@@ -65,22 +72,28 @@ describe('a key for another account', () => {
     expect(reads.filter((c) => c === 'listLinks')).toHaveLength(0);
   });
 
-  it('answers unknown with the reason through the handler', async () => {
+  it('answers refused by the account rule with no key characters, and logs the detail', async () => {
     const other = new FakeStripe('acct_SOMEONE_ELSE');
     await sync(other, desired);
+    const lines: Record<string, unknown>[] = [];
     const handle = createAvailabilityHandler({
       findWorkshop: () => Promise.resolve(workshop),
       offline: false,
       key,
       env: envFor(key),
-      log: () => undefined,
+      log: (line) => lines.push(line),
       makeReader: (source) =>
         createLinkReader({ ...source, gateway: () => other }),
     });
     const body = JSON.stringify(await (await ask(handle)).json());
-    expect(body).toContain('"kind":"unknown"');
-    expect(body).toContain('acct_SOMEONE_ELSE');
-    expect(body).not.toContain(key);
+    expect(JSON.parse(body)).toEqual({
+      kind: 'unknown',
+      reason: 'refused',
+      rule: 'account',
+    });
+    expect(body).not.toContain(key.slice(0, 8));
+    expect(body).not.toContain(key.slice(-4));
+    expect(JSON.stringify(lines)).toContain('acct_SOMEONE_ELSE');
   });
 });
 

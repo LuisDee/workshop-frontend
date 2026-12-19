@@ -8,7 +8,11 @@ import type { ReadGateway } from './gateway';
 
 export type RawEnv = Readonly<Record<string, string | undefined>>;
 
-export class KeyRefused extends Error {}
+export type RefusedRule = 'mode' | 'account';
+
+export class KeyRefused extends Error {
+  readonly rule: RefusedRule = 'account';
+}
 
 export type KeyCheck =
   | {
@@ -17,15 +21,29 @@ export type KeyCheck =
       readonly environment: AppEnvironment;
       readonly apiHost: string | undefined;
     }
-  | { readonly ok: false; readonly message: string };
+  | {
+      readonly ok: false;
+      readonly message: string;
+      readonly rule: RefusedRule;
+    };
 
 export function guardKey(env: RawEnv): KeyCheck {
   try {
     const config = parseEnvironment(env);
     const verdict = checkEnvironment({ ...config, offline: false });
-    if (!verdict.ok) return { ok: false, message: verdict.message };
+    if (!verdict.ok) {
+      return {
+        ok: false,
+        message: verdict.message,
+        rule: verdict.rule === 'account-pinned' ? 'account' : 'mode',
+      };
+    }
     if (config.stripeSecretKey === undefined) {
-      return { ok: false, message: 'STRIPE_SECRET_KEY is missing' };
+      return {
+        ok: false,
+        message: 'STRIPE_SECRET_KEY is missing',
+        rule: 'mode',
+      };
     }
     return {
       ok: true,
@@ -37,6 +55,7 @@ export function guardKey(env: RawEnv): KeyCheck {
     return {
       ok: false,
       message: error instanceof Error ? error.message : String(error),
+      rule: 'mode',
     };
   }
 }

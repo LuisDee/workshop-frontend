@@ -1,7 +1,12 @@
 import { scrubKeys } from '../env/guard';
 import type { Workshop } from '../lib/content-schema';
 import { isSelling, saleStateOf } from '../lib/sale-state';
-import { KeyRefused, guardKey, type RawEnv } from '../stripe/guarded';
+import {
+  KeyRefused,
+  guardKey,
+  type RawEnv,
+  type RefusedRule,
+} from '../stripe/guarded';
 import { createLinkReader } from './index';
 import { readPlaces } from './read';
 import { TIMEOUT_MS } from './real';
@@ -34,16 +39,21 @@ export function createAvailabilityHandler(deps: HandlerDeps) {
     return Response.json({ kind: 'unknown' } satisfies Places);
   };
 
-  const refused = (context: HandlerContext, message: string): Response => {
+  const refused = (
+    context: HandlerContext,
+    message: string,
+    rule: RefusedRule,
+  ): Response => {
     const why = scrubKeys(message, deps.key);
     context.cache.set(false);
     deps.log({
       event: 'availability',
       outcome: 'unknown',
       reason: 'refused',
+      rule,
       message: why,
     });
-    return Response.json({ kind: 'unknown', reason: 'refused', message: why });
+    return Response.json({ kind: 'unknown', reason: 'refused', rule });
   };
 
   return async (context: HandlerContext): Promise<Response> => {
@@ -70,7 +80,7 @@ export function createAvailabilityHandler(deps: HandlerDeps) {
             ? undefined
             : guardKey({ ...deps.env, STRIPE_SECRET_KEY: deps.key });
         return guard !== undefined && !guard.ok
-          ? refused(context, guard.message)
+          ? refused(context, guard.message, guard.rule)
           : unknown(context, 'no-key');
       }
       const places = await readPlaces(
@@ -89,7 +99,8 @@ export function createAvailabilityHandler(deps: HandlerDeps) {
       }
       return Response.json(places);
     } catch (error) {
-      if (error instanceof KeyRefused) return refused(context, error.message);
+      if (error instanceof KeyRefused)
+        return refused(context, error.message, error.rule);
       return unknown(context, 'internal');
     }
   };
