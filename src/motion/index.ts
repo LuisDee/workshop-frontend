@@ -3,7 +3,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { SplitText } from 'gsap/SplitText';
 import Lenis from 'lenis';
 import { parseFreeze } from './freeze';
-import { playLoops } from './media';
+import { keepFocusedControlsInView, playLoops } from './media';
 import type { Scene } from './registry';
 import { createSceneRegistry } from './scenes';
 
@@ -25,6 +25,7 @@ if (freeze !== null && !scenes.some((scene) => scene.name === freeze.name)) {
 }
 
 document.documentElement.classList.add('js');
+keepFocusedControlsInView();
 
 function trackOf(scene: Scene): HTMLElement | null {
   return document.querySelector<HTMLElement>(scene.track);

@@ -26,3 +26,12 @@ export function playLoops() {
       ).observe(video);
     });
 }
+
+export function keepFocusedControlsInView() {
+  document.addEventListener('focusin', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLVideoElement && target.hasAttribute('controls')) {
+      target.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+    }
+  });
+}
