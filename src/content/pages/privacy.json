@@ -9,6 +9,10 @@
         {
           "kind": "placeholder",
           "text": "Draft for the owner to review: we collect only the details you give us when you buy a place or write to us."
+        },
+        {
+          "kind": "placeholder",
+          "text": "Draft for the owner to review: for each payment we keep Stripe's reference numbers for it, the amount, and the name, email address and Instagram handle you gave at checkout."
         }
       ]
     },

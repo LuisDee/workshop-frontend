@@ -23,6 +23,11 @@ export const schema = {
     access: 'secret',
     optional: true,
   }),
+  STRIPE_WEBHOOK_SECRET: envField.string({
+    context: 'server',
+    access: 'secret',
+    optional: true,
+  }),
   STRIPE_PUBLISHABLE_KEY: envField.string({
     context: 'client',
     access: 'public',

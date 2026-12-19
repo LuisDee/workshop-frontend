@@ -53,7 +53,7 @@ Needs the owner:
 - **Private lessons.** A Cal.com embed with a plain-link fallback.
 - **Contact.** Email, WhatsApp and Instagram links. No form.
 - **Motion.** GSAP (SplitText, ScrollTrigger) and Lenis, added on top of a page that is complete without them.
-- **No database, no login, no webhook in the first version.** A webhook is deferred until something needs to react to a payment.
+- **One small database, a payment webhook, no login (owner 2026-12-19, task 6.17).** The webhook writes every payment event to an insert-only table, and the list of who has paid is read from it. Design: `docs/decisions/payment-record.md`.
 
 Every outside dependency sits behind one module with two implementations, the real one and an offline double (task 2.5). The whole site runs and is tested with the network off.
 
@@ -208,6 +208,8 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 - [x] **6.15 Early bird as a second payment link (owner, 2026-12-13).** No code box at checkout; a second link at the early price, shown until the cut-off and deactivated in Stripe after it; one shared capacity. Replaces the promo-code design. Brief: fleet `briefs/6.15.md`. Needs: 6.14.
 - [x] **6.16 Every payment names a person and a workshop (owner, 2026-12-19).** Both links ask for a required name, an email and an optional Instagram handle, make a Customer, and label the payment with the workshop. Set by the sync, updated in place, paid counts kept. Evidence: `docs/evidence/6.16/`. Brief: fleet `briefs/6.16.md`. Needs: 6.15.
 - [x] **6.18 A closed workshop takes no payment (overseer, 2026-12-19).** Found by an adversary. A cancelled or past workshop has no active link and the build refuses to publish one. The build and the canary check each link's price against the workshop file. The availability reader refuses a live key on the preview and a key from another account. PR 100.
+- [x] **6.17a The payment record (owner, 2026-12-19).** A signed webhook at `/api/stripe/webhook` writes each payment, refund and dispute event once to an insert-only D1 table, and `ledgerView` derives who is coming and what money is unmatched. `npm run stripe:endpoint` manages the Stripe endpoint and its signing secret. Three adversary rounds, each finding now a test. Known limit, written in `docs/decisions/payment-record.md`: the list can lag while an event is undelivered, and 6.17b closes it. Not yet on the sandbox preview: it needs the D1 database and three more key permissions. Pull request 101.
+- [ ] **6.17b Reconciliation against Stripe.** A scheduled read of Stripe fills any event the webhook missed, so the record cannot stay behind. Takes the two refund-lag cases named in the design note as its tests, plus the two seeded faults no test yet catches (charge fallback key, first payment row per session).
 
 ### Phase 7: whole-site verification
 
@@ -239,4 +241,4 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 
 ## Deferred until someone asks
 
-Private lessons and their booking tool (Q7), webhook and custom confirmation email, accounts, database, admin screen, class packs, memberships, waitlist, CMS, newsletter, second language.
+Private lessons and their booking tool (Q7), custom confirmation email, accounts, admin screen, class packs, memberships, waitlist, CMS, newsletter, second language.
