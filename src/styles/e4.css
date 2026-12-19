@@ -878,7 +878,7 @@ html body > footer p {
   .split {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
+    align-items: stretch;
     column-gap: clamp(56px, 8vw, 128px);
     padding: clamp(56px, 9svh, 96px) var(--gutter);
     background: var(--ink);
@@ -893,6 +893,8 @@ html body > footer p {
   }
   .split .copy {
     max-width: 640px;
+    display: grid;
+    align-content: center;
   }
   .split .intro {
     width: calc(var(--media-h) * 9 / 16);
