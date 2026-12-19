@@ -120,10 +120,7 @@ function groupResolver(rows: readonly Row[]): (row: Row) => string {
     const intent =
       row.paymentIntent ??
       (row.chargeId === null ? undefined : byCharge.get(row.chargeId));
-    if (intent !== undefined) return intent;
-    return row.chargeId === null
-      ? `object:${row.objectId}`
-      : `charge:${row.chargeId}`;
+    return intent ?? `object:${row.objectId}`;
   };
 }
 
