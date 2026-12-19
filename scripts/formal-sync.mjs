@@ -90,6 +90,25 @@ try {
     `a sale between observe and the lowering write breaks ${unobservedBroken || 'nothing'} when the plan is not read again, expected P4_ShareHolds`,
   );
 
+  const race2 = await tlc('race2');
+  check(
+    'model, two runs',
+    race2.status === 0 && race2.output.includes('No error has been found'),
+    'passes with two runs and one sale in flight',
+  );
+  for (const { id, want } of [
+    { id: 'race2-no-stamp', want: 'Q2_NoEarlyOpenAfterLate' },
+    { id: 'race2-no-final-check', want: 'Q1_PoolAtQuiescence' },
+  ]) {
+    const result = await tlc(id);
+    const broken = violatedInvariants(result.output);
+    check(
+      `model, ${id}`,
+      broken === want,
+      `breaks ${broken || 'nothing'}, expected ${want}`,
+    );
+  }
+
   const code = await harness(undefined);
   const codePasses = code.status === 0 && code.failed.length === 0;
   if (!codePasses) process.stdout.write(`${code.output}\n`);
