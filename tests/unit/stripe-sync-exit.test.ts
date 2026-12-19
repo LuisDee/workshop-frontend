@@ -13,7 +13,6 @@ const nodeBin = path.dirname(process.execPath);
 const PINNED = 'acct_1UlmcvDGJ9tJxXeB';
 const KEY = fakeKey('sk_test_', 'FAKEFAKEFAKE1234');
 
-// The sync asks `pass` whether a webhook secret is stored. This one says no.
 const passDir = mkdtempSync(path.join(tmpdir(), 'no-pass-'));
 writeFileSync(path.join(passDir, 'pass'), '#!/bin/sh\nexit 1\n');
 chmodSync(path.join(passDir, 'pass'), 0o755);

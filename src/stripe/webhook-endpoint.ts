@@ -52,10 +52,6 @@ export type EndpointAction =
 const sameSet = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((item) => b.includes(item));
 
-/**
- * What to do about the endpoint. `secretStored` says whether the sink already holds a signing secret,
- * which Stripe shows only when it creates an endpoint. An endpoint whose secret was lost is replaced.
- */
 export function planEndpoint(
   desired: DesiredEndpoint,
   observed: readonly ObservedEndpoint[],
@@ -118,9 +114,7 @@ export interface EndpointGateway {
   deleteEndpoint(id: string): Promise<void>;
 }
 
-/** Where a signing secret goes. The sync never sees it again, and never prints it. */
 export interface SecretSink {
-  /** Names where the secret is kept, for the owner's instructions. */
   readonly entry: string;
   has(): Promise<boolean>;
   save(secret: string): Promise<void>;
@@ -128,7 +122,6 @@ export interface SecretSink {
 
 export interface EndpointResult {
   readonly action: EndpointAction;
-  /** True when a new signing secret reached the sink and the Worker needs it. */
   readonly secretSaved: boolean;
 }
 
@@ -198,7 +191,6 @@ export function driftOfEndpoint(
   }
 }
 
-/** The one command that puts the stored secret on the Worker. The secret travels on a pipe, never in an argument or the terminal. */
 export function workerSecretCommand(entry: string): string {
   return `pass show ${entry} | npx wrangler secret put STRIPE_WEBHOOK_SECRET`;
 }

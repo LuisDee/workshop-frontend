@@ -1,4 +1,3 @@
-/** The one list of Stripe events we record. The webhook handler and the endpoint the sync creates both read it. */
 export const HANDLED_EVENTS = [
   'checkout.session.completed',
   'checkout.session.async_payment_succeeded',
@@ -20,7 +19,6 @@ export function isHandled(type: string): type is HandledEvent {
   return (HANDLED_EVENTS as readonly string[]).includes(type);
 }
 
-/** Orders events of one object that share a timestamp: the order Stripe emits them in. */
 export const EVENT_RANK: Readonly<Record<HandledEvent, number>> = {
   'checkout.session.completed': 0,
   'checkout.session.async_payment_succeeded': 1,

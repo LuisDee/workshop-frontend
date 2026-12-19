@@ -26,9 +26,6 @@ const COLUMNS = [
 
 const placeholders = COLUMNS.map((_, i) => `?${String(i + 1)}`).join(', ');
 
-// A repeat inserts nothing, so the append-only triggers never see it. A real
-// collision (two writers racing) hits the UNIQUE constraints and throws, and
-// Stripe's retry then lands here as a duplicate.
 const INSERT_SQL = `INSERT INTO payment_events (${COLUMNS.join(', ')})
 SELECT ${placeholders}
 WHERE NOT EXISTS (
@@ -38,7 +35,6 @@ WHERE NOT EXISTS (
 
 const SELECT_SQL = `SELECT ${COLUMNS.join(', ')} FROM payment_events ORDER BY id`;
 
-/** The part of Cloudflare's D1Database the ledger uses, so tests can pass Miniflare's. */
 export interface D1Like {
   prepare(sql: string): {
     bind(...values: (string | number | null)[]): {

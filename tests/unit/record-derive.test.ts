@@ -404,7 +404,6 @@ const factList = fc.array(
   { minLength: 1, maxLength: 14 },
 );
 
-/** Facts turned into events, keeping the first of any two that name the same object and type, so every event is distinct. */
 function distinctEvents(generated: readonly Fact[]): unknown[] {
   const seen = new Set<string>();
   const events: unknown[] = [];
@@ -419,7 +418,6 @@ function distinctEvents(generated: readonly Fact[]): unknown[] {
   return events;
 }
 
-/** Copies of events under new ids: what Stripe sends when it emits two Event objects for one thing. */
 function twinsOf(events: readonly unknown[], picks: readonly number[]) {
   if (events.length === 0) return [];
   return picks.map((n, i) => ({
@@ -439,7 +437,6 @@ const scenario = factList.chain((generated) =>
   }),
 );
 
-/** Delivers `order` (indexes into the events, repeats allowed) and returns what the ledger holds. */
 async function deliver(
   ledger: Ledger,
   events: readonly unknown[],

@@ -18,7 +18,6 @@ function sourceFiles(dir: string): string[] {
 
 const read = (file: string) => readFileSync(path.join(root, file), 'utf8');
 
-/** SQL that changes or removes a row, or replaces one on a collision. */
 const CHANGES_ROWS = [
   /\bUPDATE\s+[\w"`[\]]+\s+SET\b/i,
   /\bDELETE\s+FROM\b/i,

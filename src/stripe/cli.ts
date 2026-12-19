@@ -28,7 +28,6 @@ export interface RunOptions {
   readonly workshopsDir: string;
   readonly siteFile: string;
   readonly createGateway: (secretKey: string) => StripeGateway;
-  /** The webhook endpoint the Worker's record depends on. Left out, the run only syncs the links. */
   readonly endpoint?: {
     readonly createGateway: (secretKey: string) => EndpointGateway;
     readonly sink: SecretSink;

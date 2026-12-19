@@ -11,7 +11,6 @@ interface Stored extends ObservedEndpoint {
   readonly secret: string;
 }
 
-/** Stripe's webhook endpoints as far as the sync depends on them: the secret appears once, at creation, and the API version never changes. */
 export class FakeEndpoints implements EndpointGateway {
   writeCalls = 0;
   readonly calls: string[] = [];
@@ -20,7 +19,6 @@ export class FakeEndpoints implements EndpointGateway {
   private writesLeft = Infinity;
   private denied = false;
 
-  /** The next write after `writes` more writes throws, as a crashed process would. */
   crashAfter(writes: number): void {
     this.writesLeft = writes;
   }
@@ -29,7 +27,6 @@ export class FakeEndpoints implements EndpointGateway {
     this.denied = true;
   }
 
-  /** What Stripe holds, for assertions. The secret is deliberately not in it. */
   held(): ObservedEndpoint[] {
     return [...this.endpoints.values()].map((endpoint) => ({
       id: endpoint.id,
@@ -47,7 +44,6 @@ export class FakeEndpoints implements EndpointGateway {
     return found.secret;
   }
 
-  /** An endpoint made by hand in the Dashboard, which the sync did not create. */
   seed(endpoint: Omit<ObservedEndpoint, 'id'> & { id?: string }): string {
     this.serial += 1;
     const id = endpoint.id ?? `we_seed_${String(this.serial)}`;
@@ -119,7 +115,6 @@ export class FakeEndpoints implements EndpointGateway {
   }
 }
 
-/** A sink that remembers the secret, and can fail the way a locked password store does. */
 export class MemorySink implements SecretSink {
   readonly entry = 'memory/webhook-secret';
   secret: string | undefined;

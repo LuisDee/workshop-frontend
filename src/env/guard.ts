@@ -23,7 +23,6 @@ export type GuardResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly rule: RuleId; readonly message: string };
 
-// Production is unpinned until launch.
 export const PINNED_ACCOUNTS: Readonly<
   Record<AppEnvironment, string | undefined>
 > = {
@@ -48,7 +47,6 @@ export function redactKey(key: string): string {
 const KEY_SHAPE = /\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]+/g;
 const WEBHOOK_SECRET_SHAPE = /\bwhsec_[A-Za-z0-9]+/g;
 
-/** Redacts every key-shaped string and webhook signing secret, and the exact secret when it has another shape. */
 export function scrubKeys(text: string, secret?: string): string {
   const scrubbed = text
     .replace(KEY_SHAPE, (match) => redactKey(match))

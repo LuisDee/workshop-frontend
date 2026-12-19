@@ -3,12 +3,9 @@ import { classify, UnreadableEvent } from './classify';
 import type { Ledger } from './ledger';
 
 export interface WebhookDeps {
-  /** The endpoint's signing secret. Undefined when the Worker has none, which answers 500. */
   readonly secret: string | undefined;
   readonly ledger: Ledger;
-  /** Unix milliseconds. */
   readonly now: () => number;
-  /** Receives event ids and outcomes only, never a name, an email or a handle. */
   readonly log: (line: Record<string, unknown>) => void;
 }
 

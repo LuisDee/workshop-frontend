@@ -1,6 +1,3 @@
--- The payment record. Rows are only ever inserted. The code that writes it
--- (src/record/d1-ledger.ts) never issues UPDATE, DELETE or REPLACE, and the
--- triggers below refuse all three if anyone else does.
 CREATE TABLE payment_events (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   event_id TEXT NOT NULL UNIQUE,
@@ -40,9 +37,7 @@ END;
 
 -- INSERT OR REPLACE deletes the row it collides with without firing the
 -- delete trigger (SQLite runs delete triggers for REPLACE only when
--- recursive_triggers is on). So an insert that would collide is refused
--- here, before any row is deleted. The writer checks for a collision first
--- and inserts nothing for a repeat, so its inserts never reach this trigger.
+-- recursive_triggers is on).
 CREATE TRIGGER payment_events_no_replace
 BEFORE INSERT ON payment_events
 WHEN EXISTS (

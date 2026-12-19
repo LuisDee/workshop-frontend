@@ -20,14 +20,12 @@ const MIGRATION = path.join(
   '../../../migrations/0001_payment_events.sql',
 );
 
-/** Every call to the network throws, so a test that passes did not need it. */
 export function blockNetwork(): void {
   vi.stubGlobal('fetch', () => {
     throw new Error('the network is off in this test');
   });
 }
 
-/** Splits a migration file into statements. A trigger body ends at its own END. */
 export function statementsOf(sql: string): string[] {
   const statements: string[] = [];
   let buffer: string[] = [];
@@ -86,7 +84,6 @@ export interface Signing {
   readonly timestamp?: number;
 }
 
-/** A request signed the way Stripe signs it, and verified by the SDK's own check, so the fake is as strict as Stripe. */
 export async function signedRequest(
   event: unknown,
   signing: Signing = {},

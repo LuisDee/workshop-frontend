@@ -13,7 +13,6 @@ export type Classified =
   | { readonly action: 'record'; readonly row: Row }
   | { readonly action: 'ignore'; readonly reason: string };
 
-/** A handled event whose object we cannot read. The handler answers 500 so Stripe retries and the failure stays visible. */
 export class UnreadableEvent extends Error {
   constructor(
     readonly eventId: string,

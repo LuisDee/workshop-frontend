@@ -6,7 +6,6 @@ export type PassRun = (
   stdin?: string,
 ) => Promise<number>;
 
-/** Runs `pass` with no output kept. The secret goes in on stdin, never in an argument. */
 export const runPass: PassRun = (args, stdin) =>
   new Promise((resolve, reject) => {
     const child = spawn('pass', [...args], {

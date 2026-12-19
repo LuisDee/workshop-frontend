@@ -10,7 +10,6 @@ export type AttendeeState =
   | 'refund_without_payment';
 
 export interface Attendee {
-  /** Null for a refund whose payment we have not recorded. */
   readonly sessionId: string | null;
   readonly name: string | null;
   readonly email: string | null;
@@ -22,7 +21,6 @@ export interface Attendee {
   readonly state: AttendeeState;
 }
 
-/** A total order on rows. The same set of rows sorts the same way in any arrival order. */
 export function compareRows(a: Row, b: Row): number {
   return (
     a.eventCreated - b.eventCreated ||
@@ -38,7 +36,6 @@ const compareText = (a: string, b: string): number =>
 const DISPUTE_RESOLVED = new Set(['won', 'warning_closed']);
 const REFUND_VOID = new Set(['failed', 'canceled']);
 
-/** The last row of each object. The rows must already be sorted with compareRows. */
 function latestPerObject<T extends Row>(rows: readonly T[]): T[] {
   const latest = new Map<string, T>();
   for (const row of rows) latest.set(row.objectId, row);
@@ -74,7 +71,6 @@ function moneyBack(rows: readonly Row[]): Money {
   };
 }
 
-/** What a refund or dispute row attaches to. A row with only a charge id borrows the payment intent from any row that names both. */
 function groupResolver(rows: readonly Row[]): (row: Row) => string {
   const byCharge = new Map<string, string>();
   for (const row of [...rows].sort(compareRows)) {
@@ -101,7 +97,6 @@ function stateOf(paid: number, money: Money): AttendeeState {
   return money.refunded >= paid ? 'refunded' : 'part_refunded';
 }
 
-/** Who has paid, read from the rows. The result does not depend on row order or on repeated rows. */
 export function attendees(rows: readonly Row[]): Attendee[] {
   const groupOf = groupResolver(rows);
   const sorted = [...rows].sort(compareRows);
