@@ -45,6 +45,7 @@ if (element && url) {
     element.dataset.state = line.kind;
     element.textContent = availabilityText(line);
     if (follow) follow.hidden = line.kind !== 'sold-out';
+    element.dataset.read = 'true';
   };
 
   const refresh = async () => {
