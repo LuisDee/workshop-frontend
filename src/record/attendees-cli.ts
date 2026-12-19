@@ -146,13 +146,13 @@ export async function runAttendees(deps: AttendeesDeps): Promise<number> {
 
   let csvPath: string | undefined;
   if (parsed.csv) {
-    const date = deps.now().toISOString().slice(0, 10);
+    const stamp = deps.now().toISOString().slice(0, 16).replace(':', '');
     csvPath = parsed.csv.path
       ? path.resolve(deps.repoRoot, parsed.csv.path)
       : path.join(
           deps.homeDir,
           'Downloads',
-          `attendees-${workshop.slug}-${date}.csv`,
+          `attendees-${workshop.slug}-${stamp}.csv`,
         );
     if (
       isInside(csvPath, deps.repoRoot) ||
@@ -238,7 +238,7 @@ export async function runAttendees(deps: AttendeesDeps): Promise<number> {
       return fail(
         deps,
         EXIT_CANNOT_ANSWER,
-        `Could not write ${csvPath}. Check the folder exists.`,
+        `Could not write ${csvPath}. The folder must exist and the file must not exist yet. The command never overwrites a file.`,
       );
     }
     deps.out(`CSV written to ${csvPath}. Never put it in the repository.`);

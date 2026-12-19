@@ -41,7 +41,7 @@ try {
       console.error(text);
     },
     writeFile: (file, data, mode) => {
-      writeFileSync(file, data, { mode });
+      writeFileSync(file, data, { mode, flag: 'wx' });
       chmodSync(file, mode);
     },
     repoRoot: root,

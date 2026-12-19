@@ -225,7 +225,7 @@ describe('npm run attendees, against the real record', () => {
     });
     expect(code).toBe(0);
     const target =
-      '/nonexistent/home/Downloads/attendees-test-workshop-2026-12-19.csv';
+      '/nonexistent/home/Downloads/attendees-test-workshop-2026-12-19T1200.csv';
     expect([...files.keys()]).toEqual([target]);
     expect(files.get(target)?.mode).toBe(0o600);
     expect(files.get(target)?.data.startsWith('\uFEFFname,email')).toBe(true);

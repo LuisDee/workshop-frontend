@@ -50,7 +50,7 @@ describe('where the attendee CSV may go', () => {
       path.join(
         d.homeDir,
         'Downloads',
-        'attendees-test-workshop-2026-12-19.csv',
+        'attendees-test-workshop-2026-12-19T1200.csv',
       ),
     ]);
   });
