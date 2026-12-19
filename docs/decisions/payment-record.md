@@ -20,7 +20,7 @@ An idempotent consumer in front of an insert-only ledger. State is derived by re
 | Row, one type per kind | `src/record/row.ts` |
 | Event to row, parsed with zod at the edge | `src/record/classify.ts` |
 | Port and D1 adapter | `src/record/ledger.ts`, `src/record/d1-ledger.ts` |
-| Who is coming | `src/record/derive.ts` |
+| Who is coming, and unmatched money | `src/record/derive.ts` |
 | Handler and route | `src/record/webhook.ts`, `src/pages/api/stripe/webhook.ts` |
 | Table and triggers | `migrations/0001_payment_events.sql` |
 | Mode and workshop label | `migrations/0002_payment_scope.sql` |
@@ -33,7 +33,7 @@ An idempotent consumer in front of an insert-only ledger. State is derived by re
 - **`object_key`.** The brief's key is (object id, event type). `refund.updated` and `charge.dispute.updated` legitimately fire several times for one object with a new status, and that key would drop the second state without a sound. So `object_key` is the object id for a session, `id:status` for a refund or a dispute, and `id:amount_refunded` for `charge.refunded`. The same status twice still collapses. A separate `object_id` column keeps the plain id.
 - **The writer is `INSERT ... SELECT ... WHERE NOT EXISTS`, not `ON CONFLICT DO NOTHING`.** A `BEFORE INSERT` trigger has to refuse any colliding insert, because `INSERT OR REPLACE` deletes the old row without running the delete trigger. A trigger cannot tell `DO NOTHING` from `REPLACE`, so the writer checks for the collision itself and inserts nothing for a repeat. The unique constraints stay as the backstop for two writers racing: the loser throws, the handler answers 500, and Stripe's retry lands as a duplicate.
 - **Order of rows.** `compareRows` sorts by Stripe's event time, then a fixed rank of the event type, then the status text, then the event id. The status text keeps the latest state of one refund or dispute from depending on which twin's event id was stored first.
-- **A refund counts when its latest status is not `failed` or `canceled`.** `charge.refunded` adds the charge's refunded total, and the larger of the two sums wins, so a missing `refund.*` event does not hide a refund.
+- **What was refunded is the sum over refund objects, and the charge total only speaks alone.** A refund is an object with an id, an amount and a status that moves. The latest row per refund id, by the total order, is its state, and `failed` and `canceled` are final and void. The refunded amount is the sum of the amounts of the refunds that are not void, capped at what was paid. `charge.refunded` is a snapshot of the charge at one moment, so it is read only when no refund object has arrived for the payment, and then only the newest snapshot counts, never the largest. No rule compares event seconds to choose between the two sources: Stripe stamps events to the second and delivers in any order, and the first design (larger of the two sums, then newest-by-second) read a buyer who got 1000 back as fully refunded after a full refund failed. In the total order a tie in time, type and status is broken by amount before the event id, so two snapshots in one second give the same answer whichever event id was stored first. While events are in flight the answer may lag. Once all are in it is the same for every order and repetition: `tests/unit/record-money.test.ts` generates refund stories (several refunds, failures, cancellations, part refunds, charge snapshots, equal and different seconds) and compares with the sum computed from the final state.
 - **A dispute counts as `disputed` until its latest status is `won` or `warning_closed`.**
 - **An unreadable handled event answers 500.** It is retried and shows in Stripe's delivery log, and the record never drops it silently.
 
@@ -44,6 +44,8 @@ An idempotent consumer in front of an insert-only ledger. State is derived by re
 The first design tied the endpoint to the link sync and to whatever `pass` store the running machine had. The adversary (2026-12-19) found five faults with that one root: a runner with no store read "no secret stored" and replaced the endpoint every ten minutes, a stale secret hid a lost one, two runs made two endpoints, a key without endpoint permission turned every link sync red, and a crash between delete and create left none. Decoupling removes the root. Each rule below closes one.
 
 **The secret says whose it is.** Stripe shows the signing secret once, when it creates the endpoint. The entry in `pass` (`stripe/workshop/sandbox-webhook-secret`, or `live-` with `--live`) has two lines, sent on stdin: the secret, then `endpoint=<id>`. `pass show <entry> | head -n 1` is the secret and nothing else. The secret is never an argument and never printed, and `scrubKeys` hides any `whsec_` value. After `pass insert` the store runs `pass show` and compares, so a save counts only when it reads back.
+
+**Another endpoint at the site's address.** Any endpoint the sync did not create that delivers to `<site>/api/stripe/webhook` is reported beside the managed one: the plan is `unmanaged`, `--check` lists it as drift (exit 2), and a dry run or `--apply` stops with exit 1 and repairs nothing. The command never deletes an endpoint it did not create. The owner deletes it in the Dashboard.
 
 **The store is one of five states, and each has one plan.**
 
@@ -66,7 +68,10 @@ A machine that cannot hold the secret never replaces an endpoint. An entry in an
 
 ## Who counts as a place
 
-The record keeps everything Stripe says, and "who is coming" counts only this workshop. `attendees(rows, scope)` in `src/record/derive.ts` counts a checkout only when it is a payment-mode session (`mode = 'payment'`) and either its `payment_link_id` is one of `scope.linkIds` or its `workshop` label equals `scope.workshop`. Other rows stay stored. A refund or dispute that belongs to a checkout left out is left out with it, not shown as "refund without payment".
+The record keeps everything Stripe says, and "who is coming" counts only this workshop. `ledgerView(rows, scope)` in `src/record/derive.ts` returns two things.
+
+- **`attendees`** holds only checkouts that are payment-mode sessions (`mode = 'payment'`) with either a `payment_link_id` in `scope.linkIds` or a `workshop` label equal to `scope.workshop` (exact, same case, no prefix match), with the refund and dispute state of each.
+- **`unmatched`** holds the money events the record cannot tie to such a checkout: refunds, charge-level refund totals and disputes, as `{kind, objectId, paymentIntent, chargeId, amount, status}`, the latest row per object. It is never counted as a place and never shown in the attendee list. It holds money on a dashboard payment, an invoice or a lesson paid some other way, and equally a refund whose payment event never arrived, which is why task 6.17b reconciliation reads it. It does not tell the two apart: a refund for a checkout that is in the record but out of scope is listed too. A refund that arrives before its in-scope payment is unmatched until the payment arrives, and is then folded into that attendee, in any order.
 
 Chosen test and why:
 
@@ -77,7 +82,7 @@ Chosen test and why:
 
 Migration `0002_payment_scope.sql` adds the nullable columns `mode` and `workshop`. `0001` is unchanged, `ADD COLUMN` fires no trigger, and the append-only triggers stay. The test fixtures apply every file in `migrations/` in name order.
 
-Tests: `tests/unit/record-scope.test.ts` runs the three repro sessions through the real handler and a real D1, a row-by-row table, and three property tests (a place is exactly the rows that pass the test, arrival order changes nothing, rows of other products never change the answer).
+Tests: `tests/unit/record-scope.test.ts` runs the three repro sessions through the real handler and a real D1, a row-by-row table, and property tests (a place is exactly the rows that pass the test, arrival order changes nothing, rows of other products never change the answer, and bare payment intents, refunds and disputes with no session never change it and are exactly the `unmatched` entries).
 
 ## What the owner must switch on
 
