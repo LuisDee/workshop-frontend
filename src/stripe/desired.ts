@@ -67,6 +67,10 @@ export function tierOf(desired: Desired, tier: Tier): TierSpec | undefined {
   return desired.tiers.find((t) => t.tier === tier);
 }
 
+export function siteBase(siteUrl: string): string {
+  return siteUrl.replace(/\/+$/, '');
+}
+
 export function desiredFrom(
   workshop: Workshop,
   siteUrl: string,
@@ -76,7 +80,7 @@ export function desiredFrom(
   const currency = workshop.currency.toLowerCase();
   const quote = priceAt(workshop, now);
   const shared = {
-    redirectUrl: `${siteUrl.replace(/\/+$/, '')}${SUCCESS_PATH}?session_id={CHECKOUT_SESSION_ID}`,
+    redirectUrl: `${siteBase(siteUrl)}${SUCCESS_PATH}?session_id={CHECKOUT_SESSION_ID}`,
     allowPromotionCodes: false,
     automaticTax: false,
     termsRequired: workshop.waiverRequired,

@@ -172,15 +172,20 @@ export async function sync(
   const done: Done[] = [];
   const read = async (): Promise<Observed> => {
     const seen = await observe(gateway, desired);
-    return checked(seen);
-  };
-  const checked = (seen: Observed): Observed => {
-    if (fence !== undefined && seen.product?.generation !== fence.generation) {
-      throw new StaleBundle(seen.product?.generation, fence.generation);
-    }
+    await fenceCheck();
     return seen;
   };
-  let seen = observed === undefined ? await read() : checked(observed);
+  // The laptop sync writes the stamp before any other write, so a stamp read
+  // after the links is never older than the links the plan was made from.
+  const fenceCheck = async (): Promise<void> => {
+    if (fence === undefined) return;
+    const stamp = (await gateway.getProduct(desired.product.id))?.generation;
+    if (stamp !== fence.generation) {
+      throw new StaleBundle(stamp, fence.generation);
+    }
+  };
+  let seen = observed ?? (await read());
+  if (observed !== undefined) await fenceCheck();
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
     const wanted = plan(desired, seen);
     const actions =

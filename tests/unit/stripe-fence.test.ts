@@ -13,6 +13,7 @@ import {
   SITE,
   activeLinkOf,
   stateOf,
+  workshopInput,
   workshopWith,
 } from './stripe-support';
 
@@ -153,6 +154,41 @@ describe('the Worker holds a generation stamp', () => {
       }),
     ).rejects.toBeInstanceOf(StaleBundle);
     expect(world.stripe.writeCalls - writesBefore).toBe(1);
+  });
+});
+
+describe('the stamp is read after the links', () => {
+  it('a laptop sync between the Worker product read and link read leaves the new link alone', async () => {
+    const world = await createWorld(workshop, SITE, LAST_EARLY_MOMENT);
+    const newFile = workshopWith({
+      price: 7000,
+      earlyBird: { price: 5500, deadline: workshopInput.earlyBird.deadline },
+    });
+    const fake = world.stripe;
+    const laptop = async () => {
+      const want = {
+        ...desiredFrom(newFile, SITE, FIRST_LATE_MOMENT),
+        generation: await generationOf(newFile, SITE),
+      };
+      await sync(fake, want);
+    };
+    const readLinks = fake.listLinks.bind(fake);
+    let before = -1;
+    fake.listLinks = async () => {
+      if (before === -1) {
+        before = 0;
+        await laptop();
+        before = fake.writeCalls;
+      }
+      return readLinks();
+    };
+    await expect(tick(fake, FIRST_LATE_MOMENT)).rejects.toThrow(/stale bundle/);
+    expect(before).toBeGreaterThan(0);
+    expect(fake.writeCalls).toBe(before);
+    expect(activeLinkOf(fake, 'standard').priceId).toBe(
+      [...fake.state.prices.values()].find((p) => p.active && p.amount === 7000)
+        ?.id,
+    );
   });
 });
 

@@ -83,7 +83,7 @@ export class FakeStripe implements StripeGateway {
 
   getProduct(id: string) {
     this.read('getProduct');
-    return Promise.resolve(this.state.products.get(id));
+    return Promise.resolve(structuredClone(this.state.products.get(id)));
   }
 
   createProduct(input: { id: string; name: string; generation?: string }) {
@@ -115,13 +115,15 @@ export class FakeStripe implements StripeGateway {
   }) {
     this.read('listPrices');
     return Promise.resolve(
-      [...this.state.prices.values()].filter(
-        (p) =>
-          (filter.product === undefined || p.productId === filter.product) &&
-          (filter.lookupKey === undefined ||
-            p.lookupKey === filter.lookupKey) &&
-          (filter.active === undefined || p.active === filter.active),
-      ),
+      [...this.state.prices.values()]
+        .filter(
+          (p) =>
+            (filter.product === undefined || p.productId === filter.product) &&
+            (filter.lookupKey === undefined ||
+              p.lookupKey === filter.lookupKey) &&
+            (filter.active === undefined || p.active === filter.active),
+        )
+        .map((p) => ({ ...p })),
     );
   }
 

@@ -1,0 +1,1 @@
+stripe-fence.test.ts: 26 passed; the old-file Worker wrote nothing and threw StaleBundle (writeCalls stayed 13)

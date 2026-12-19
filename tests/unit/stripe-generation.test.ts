@@ -52,6 +52,15 @@ describe('generationOf', () => {
       await generationOf(base, SITE),
     );
   });
+
+  it('is the same for a site address with and without trailing slashes', async () => {
+    expect(await generationOf(base, `${SITE}/`)).toBe(
+      await generationOf(base, SITE),
+    );
+    expect(await generationOf(base, `${SITE}//`)).toBe(
+      await generationOf(base, SITE),
+    );
+  });
 });
 
 describe('the stamp is the first write of a sync', () => {

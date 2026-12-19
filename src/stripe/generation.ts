@@ -1,4 +1,5 @@
 import type { Workshop } from '../lib/content-schema';
+import { siteBase } from './desired';
 
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
@@ -23,7 +24,7 @@ export async function generationOf(
   siteUrl: string,
 ): Promise<string> {
   const bytes = new TextEncoder().encode(
-    JSON.stringify(canonical({ workshop, siteUrl })),
+    JSON.stringify(canonical({ workshop, siteUrl: siteBase(siteUrl) })),
   );
   const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(digest)]
