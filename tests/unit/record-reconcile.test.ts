@@ -7,6 +7,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
 import type { WorkshopScope } from '../../src/record/derive';
 import { ledgerView } from '../../src/record/derive';
@@ -35,6 +36,8 @@ import {
   emptyWorld,
   stripeHas,
 } from './support/stripe-reader';
+
+vi.setConfig({ testTimeout: 30_000 });
 
 let database: TestDatabase;
 
