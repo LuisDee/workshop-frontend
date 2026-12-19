@@ -128,3 +128,53 @@ describe('the scheduled cut-off sync, one tick a minute', () => {
     ).rejects.toThrow(/no Stripe account is pinned/);
   });
 });
+
+describe('the Stripe calls one tick makes', () => {
+  const FREE_PLAN_SUBREQUESTS = 50;
+
+  function counted(stripe: FakeStripe) {
+    const calls: string[] = [];
+    const gateway = new Proxy(stripe, {
+      get(target, name, receiver) {
+        const member: unknown = Reflect.get(target, name, receiver);
+        if (typeof member !== 'function' || typeof name !== 'string') {
+          return member;
+        }
+        return (...args: unknown[]) => {
+          calls.push(name);
+          return (member as (...a: unknown[]) => unknown).apply(target, args);
+        };
+      },
+    });
+    return { calls, gateway };
+  }
+
+  async function callsAt(buyers: number, now: Date, settledAt?: Date) {
+    const world = await createWorld(workshopWith({}), SITE, LAST_EARLY_MOMENT);
+    const early = [...world.stripe.state.links.values()].find(
+      (l) => l.metadata.tier === 'early',
+    );
+    world.stripe.sell(early?.id ?? '', buyers);
+    if (settledAt !== undefined) await tick(world, settledAt);
+    const { calls, gateway } = counted(world.stripe);
+    await tick(world, now, { createGateway: () => gateway });
+    return calls.length;
+  }
+
+  it.each([0, 25, 49, 50])(
+    'the cut-off tick with %i buyers stays under the Workers Free limit of 50 subrequests',
+    async (buyers) => {
+      expect(await callsAt(buyers, FIRST_LATE_MOMENT)).toBeLessThan(
+        FREE_PLAN_SUBREQUESTS,
+      );
+    },
+  );
+
+  it('a tick that finds nothing to change makes the same few reads whatever the buyers', async () => {
+    const quiet = new Date(FIRST_LATE_MOMENT.getTime() + 10 * MINUTE);
+    const none = await callsAt(0, quiet, FIRST_LATE_MOMENT);
+    const full = await callsAt(50, quiet, FIRST_LATE_MOMENT);
+    expect(full).toBe(none);
+    expect(none).toBeLessThan(FREE_PLAN_SUBREQUESTS);
+  });
+});

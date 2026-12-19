@@ -35,6 +35,8 @@ Stripe key, no deploy and no cron run in this task.
 test helper `earlyChargesPastDeadline` in `tests/unit/early-after-cutoff.test.ts` lists such charges from the press time
 and the deadline; task 6.17 records them. Refunding or keeping them is the owner's decision.
 
+**Subrequests per tick.** Workers on the free plan may make 50 external subrequests per invocation (Cloudflare, Workers limits, https://developers.cloudflare.com/workers/platform/limits/ and the changelog post of 2026-02-11, read 2026-12-19). Paid plans default to 10,000. One tick counts gateway calls: an account read, six reads per look at Stripe, and the writes. Measured against the fake, `tests/unit/stripe-scheduled.test.ts` pins every tick under 50: the cut-off tick made 23, 23, 22 and 29 calls with 0, 25, 49 and 50 buyers, and a tick with nothing to change makes the same few calls whatever the buyers. Buyers do not add calls, because a sale only moves a link's count. Two things the count cannot see. The real gateway reads links 100 to a page, so an account with more than 100 payment links makes one call per extra page. The Stripe client may retry a call, and each retry counts. A page of links and a retry both add to the count, so the margin is real but not unlimited.
+
 **The GitHub schedule is removed.** `.github/workflows/cutoff-sync.yml` keeps `workflow_dispatch` for a hand run and
 loses `schedule`, so no scheduled job needs the key. `tests/unit/cutoff-workflow.test.ts` changed for exactly that. Before:
 "runs on a schedule that never lands on minute 0, and by hand" asserted at least one cron, six or more minutes in each, no
