@@ -36,6 +36,10 @@ const scratch = mkdtempSync(path.join(os.tmpdir(), 'formal-sync-'));
 const tlc = (name) =>
   runTlc(tools, { scratch, folder, spec: 'SyncPlanner.tla', name });
 
+/** @param {string} name */
+const fence = (name) =>
+  runTlc(tools, { scratch, folder, spec: 'Fence.tla', name });
+
 /** @param {string | undefined} sourceDir */
 const harness = (sourceDir) =>
   vitestRun({
@@ -101,6 +105,26 @@ try {
     { id: 'race2-no-final-check', want: 'Q1_PoolAtQuiescence' },
   ]) {
     const result = await tlc(id);
+    const broken = violatedInvariants(result.output);
+    check(
+      `model, ${id}`,
+      broken === want,
+      `breaks ${broken || 'nothing'}, expected ${want}`,
+    );
+  }
+
+  const fenced = await fence('fence');
+  check(
+    'model, fenced worker',
+    fenced.status === 0 && fenced.output.includes('No error has been found'),
+    'passes F1 to F3 with a laptop run, a deploy and stale Worker runs',
+  );
+  for (const { id, want } of [
+    { id: 'fence-no-check', want: 'F1_StopsOnMismatch' },
+    { id: 'fence-no-stamp-first', want: 'F2_FileTwoWins' },
+    { id: 'fence-old-worker', want: 'F3_ClockOnly' },
+  ]) {
+    const result = await fence(id);
     const broken = violatedInvariants(result.output);
     check(
       `model, ${id}`,

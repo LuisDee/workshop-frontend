@@ -17,6 +17,7 @@ while they run. Leg B (`harness.test.ts`, `variants.mjs`, `vitest.config.ts`) ru
 | `race2.cfg` | Two runs at once, each with its own clock, one crash, one sale. The real planner. Must pass Q1 to Q3. |
 | `race2-no-stamp.cfg`, `race2-stamp-closed-only.cfg`, `race2-no-final-check.cfg`, `race2-no-stamp-no-final-check.cfg` | One planted bug each on `race2.cfg`. Each must break the one rule named in "Two-run variants". |
 | `race2-two-sales.cfg` | `race2.cfg` with two sales. Breaks Q1. This is a limit of the design, not a planted bug (see Findings). |
+| `Fence.tla`, `fence.cfg`, `fence-no-check.cfg`, `fence-no-stamp-first.cfg`, `fence-old-worker.cfg` | A second, small model: the generation stamp that stops a Worker with an older workshop file from undoing a hand-run sync. It shares no definition with `SyncPlanner.tla`, so every cfg above is unaffected. See "The fence". |
 | `view.mjs` | Plain-English labels for `statechart`. |
 
 ## Properties
@@ -71,6 +72,53 @@ expected, but without the stamp the two runs can undo each other's work without 
 the search never completes: TLC searched 56 million states with Q1 asked alone and found no break before I stopped it. What the stamp
 buys, and the model shows, is Q2 and Q3.
 
+## The fence
+
+**Question.** Can a Worker that holds an older copy of the workshop file undo a hand-run sync?
+
+`Fence.tla` models the account as four fields: `lim` (the places it can sell, set by the file; file 1 and file 2 differ in capacity,
+2 and 1 places, the simplest thing a visitor can observe), `gen` (the generation stamp on the product), `earlyOpen` and `settled` (the
+settle marker). There are three kinds of actor, in every interleaving:
+
+- The laptop run holds file 2 and makes two writes: the stamp, then the capacity.
+- The deploy lands after the laptop run has finished (`preview:deploy` syncs, builds, deploys). It changes the file the Worker is bundled with from 1 to 2.
+- Worker runs, one at a time, up to 3, each taking the bundled file when it starts and keeping it to its end. Each run reads up to 4 times
+  (first read, each re-read, the last settle read), and each read is followed by one write planned from what it read. The Worker
+  compares the stamp with its file after every read and ends with no further write when they differ. When they match it may only close the
+  early link (once the cut-off has passed), move its places to the standard link (which writes the limit its file's capacity gives), and
+  set the settle marker.
+
+| Rule | Meaning |
+| --- | --- |
+| `F1_StopsOnMismatch` | After a Worker read that sees a stamp different from its file, that run writes nothing more. |
+| `F2_FileTwoWins` | At quiescence (laptop run finished, deploy landed, one Worker run that started after both has ended, none in flight) the account's limit is file 2's capacity, so sellable places are at most file 2's. |
+| `F3_ClockOnly` | The Worker never takes an action outside the clock-only set (close the early link, move its places, settle marker). |
+
+| File | Toggle | Model breaks | What the toggle stands for |
+| --- | --- | --- | --- |
+| `fence.cfg` | none | passes F1 to F3 | the design |
+| `fence-no-check.cfg` | `Check = FALSE` | F1 (F2 as well, when asked alone) | the Worker skips the stamp comparison. A stale Worker keeps writing after the laptop run: it moves places with file 1's capacity and sets the settle marker, so a later Worker with file 2 finds nothing to do |
+| `fence-no-stamp-first.cfg` | `StampFirst = FALSE` | F2 | the laptop writes the stamp last. A Worker read between the capacity write and the stamp matches file 1, writes file 1's capacity back and sets the settle marker; the stamp lands after, and nothing later repairs it |
+| `fence-old-worker.cfg` | `Check = FALSE`, `ClockOnly = FALSE` | F3 | the Worker before this change: no comparison and it may write a capacity. Added to show what the clock-only set adds. F2 alone still passes here, because a Worker run with file 2 after the deploy writes the capacity back. The harm is in the minute before the deploy lands, which F2 does not ask about |
+
+**What the model leaves out.**
+
+- **The residual window.** A Worker's read and its later write are separate steps, so a write planned from a read that matched can land
+  after the stamp changed. The model allows one such write: a run's write may land at most one laptop write after its read. With the
+  stamp written first, that one write falls between the stamp and the capacity write and the capacity write then overrides it. A write
+  that lands after the whole laptop run (two or more laptop writes after the read) is cut by the `Abandon` step and is not checked. In the
+  real system it would write the old file's capacity (for moving places) or set the settle marker after the sync finished, and the next
+  Worker tick with the same stale file reads the mismatch and writes nothing, so the account stays as that write left it until the
+  Worker is deployed with the new file or the sync runs again. That requires a Worker request to be slower than the whole laptop run
+  between its read and its write. It is not shown to be impossible.
+- The hash. Only equality of the stamp and the file's generation is modelled, so a collision, a file that changes without changing its
+  hash, and the canonical form of the file are not.
+- Worker runs overlapping each other. The model runs one at a time (a cron tick starts only after the last one ended).
+- The laptop run crashing half way, a second laptop run, and file changes other than capacity (price, deadline, cancelled). They follow
+  the same shape (a limit or state the file sets and a stale write can put back) but are not modelled.
+- Sold places, the two tiers, the planner's price and link steps and their order. `lim` stands for the sellable places. `SyncPlanner.tla` covers the planner.
+- The clock: the cut-off passes at any moment, and a run reads it at each read.
+
 ## Action to code mapping
 
 Line numbers are not kept here. Search for the name.
@@ -94,6 +142,10 @@ Line numbers are not kept here. Search for the name.
 | `Crash` (the run stops after any write, plan dropped) | `fake.ts` `crashAfter` |
 | `Finish(r)` (only when `FinalCheck = FALSE`) | `apply.ts`, `cli.ts` |
 | `Rest` | none; the end state, so TLC does not report a deadlock |
+
+`Fence.tla`: `LaptopWrite` is the hand sync's first write (the stamp on the product) and its capacity write. `Read` is each observe in `sync` with
+the fence (first, each re-observe, the settle read), and a mismatch is `StaleBundle`. `PlanFrom` is the clock-only plan. `WorkerWrite` is one
+write. `Deploy` is the bundle going live.
 
 ## Scope
 
@@ -193,6 +245,10 @@ states, were from a smaller model).
 | `race2-no-final-check.cfg` | Q1 violated | 22,782 when stopped | 8 | 1.1 s |
 | `race2-no-stamp-no-final-check.cfg` | Q1 violated | 20,592 when stopped | 8 | 1.0 s |
 | `race2-two-sales.cfg` | Q1 violated | 126,183 when stopped (2 workers) | 12 | 4.0 s |
+| `fence.cfg` | passes, search complete | 331 | 15 | 0.6 s |
+| `fence-no-check.cfg` | F1 violated | 150 when stopped | 11 | 0.6 s |
+| `fence-no-stamp-first.cfg` | F2 violated | 421 (search complete, a state breaks it) | 17 | 0.7 s |
+| `fence-old-worker.cfg` | F3 violated | 169 when stopped | 13 | 0.6 s |
 ## Counterexamples
 
 Real chart: not drawn. TLC counts 14,170 states on `real.cfg`, over the 500 state budget, so `statechart` writes no `chart.mmd` and only reports that every rule holds. The model starts from every state in the space, so the full graph is large by design. The only step hidden by `view.mjs` is `Rest`, which changes nothing.
