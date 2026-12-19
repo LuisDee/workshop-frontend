@@ -146,13 +146,12 @@ describe('the payment record cannot be changed or emptied', () => {
     ],
   ])('refuses %s and the old row survives untouched', async (_name, sql) => {
     await seed();
-    const before = await database.db
-      .prepare('SELECT * FROM payment_events')
-      .all();
+    const stored = async () =>
+      (await database.db.prepare('SELECT * FROM payment_events').all()).results;
+    const before = await stored();
     await expect(database.db.prepare(sql).run()).rejects.toThrow(/append-only/);
-    expect(
-      await database.db.prepare('SELECT * FROM payment_events').all(),
-    ).toEqual(before);
+    expect(before).toHaveLength(1);
+    expect(await stored()).toEqual(before);
   });
 
   it('refuses a kind the code does not know', async () => {

@@ -117,11 +117,12 @@ export function attendees(rows: readonly Row[]): Attendee[] {
     }
   }
 
-  const moneyRows = new Map<string, Row[]>();
+  const moneyRows = new Map<string, [Row, ...Row[]]>();
   for (const row of sorted) {
     if (row.kind === 'payment' || row.kind === 'payment_failed') continue;
     const key = groupOf(row);
-    moneyRows.set(key, [...(moneyRows.get(key) ?? []), row]);
+    const earlier = moneyRows.get(key);
+    moneyRows.set(key, earlier === undefined ? [row] : [...earlier, row]);
   }
 
   const out: { order: string; attendee: Attendee }[] = [];
@@ -175,7 +176,7 @@ export function attendees(rows: readonly Row[]): Attendee[] {
         instagram: null,
         paidAmount: 0,
         refundedAmount: money.refunded,
-        currency: group[0]?.currency ?? '',
+        currency: group[0].currency,
         link: null,
         state: 'refund_without_payment',
       },

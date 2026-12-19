@@ -172,4 +172,66 @@ describe('which Stripe events become a row', () => {
       'unreadable checkout.session.completed event evt_bad',
     );
   });
+
+  it('names the error class so a log line says what failed', () => {
+    const event = sessionEvent();
+    event.data.object.payment_status = 'nonsense';
+    expect(() => classify(event as Event, NOW_MS)).toThrow(
+      expect.objectContaining({ name: 'UnreadableEvent', eventId: event.id }),
+    );
+  });
+
+  it('says why an unpaid checkout is ignored', () => {
+    expect(
+      classify(sessionEvent({ paymentStatus: 'unpaid' }) as Event, NOW_MS),
+    ).toEqual({
+      action: 'ignore',
+      reason: 'unpaid, waiting for async payment',
+    });
+  });
+
+  it('records a checkout with no buyer details, no custom fields and no currency', () => {
+    const event = sessionEvent({ paymentStatus: 'no_payment_required' });
+    const object = event.data.object as Record<string, unknown>;
+    delete object.customer_details;
+    delete object.custom_fields;
+    delete object.currency;
+    expect(record(event)).toMatchObject({
+      buyerName: null,
+      buyerEmail: null,
+      instagram: null,
+      currency: '',
+    });
+  });
+
+  it('takes the Instagram handle from the field keyed instagram and no other', () => {
+    const event = sessionEvent();
+    (event.data.object as Record<string, unknown>).custom_fields = [
+      { key: 'dietary', type: 'text', text: { value: 'none' } },
+      { key: 'instagram', type: 'text', text: { value: '@picked' } },
+    ];
+    expect(record(event)).toMatchObject({ instagram: '@picked' });
+  });
+
+  it('leaves the handle empty when the field has no value or a different key', () => {
+    const empty = sessionEvent();
+    (empty.data.object as Record<string, unknown>).custom_fields = [
+      { key: 'instagram', type: 'text', text: null },
+    ];
+    const other = sessionEvent();
+    (other.data.object as Record<string, unknown>).custom_fields = [
+      { key: 'dietary', type: 'text', text: { value: 'none' } },
+    ];
+    expect([record(empty), record(other)]).toMatchObject([
+      { instagram: null },
+      { instagram: null },
+    ]);
+  });
+
+  it('records the refunded status of a charge refund', () => {
+    expect(record(chargeRefundedEvent())).toMatchObject({
+      status: 'refunded',
+      eventType: 'charge.refunded',
+    });
+  });
 });

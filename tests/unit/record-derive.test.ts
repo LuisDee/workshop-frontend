@@ -1,9 +1,10 @@
 import { fc, test } from '@fast-check/vitest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { attendees } from '../../src/record/derive';
+import { attendees, compareRows } from '../../src/record/derive';
 import type { Ledger } from '../../src/record/ledger';
 import type { Row } from '../../src/record/row';
 import {
+  NOW_S,
   blockNetwork,
   chargeRefundedEvent,
   d1Ledger,
@@ -132,6 +133,178 @@ describe('who is coming, read from the rows', () => {
   });
 });
 
+describe('how refunds and disputes find their payment', () => {
+  const refundOf = (options: Parameters<typeof refundEvent>[0]) =>
+    rowOf(refundEvent(options));
+
+  it('groups refunds that name only the same charge into one refund without payment', () => {
+    const rows = [
+      refundOf({ refundId: 're_1', charge: 'ch_1', amount: 1000 }),
+      refundOf({ refundId: 're_2', charge: 'ch_1', amount: 500 }),
+    ];
+    expect(attendees(rows)).toEqual([
+      {
+        sessionId: null,
+        name: null,
+        email: null,
+        instagram: null,
+        paidAmount: 0,
+        refundedAmount: 1500,
+        currency: 'usd',
+        link: null,
+        state: 'refund_without_payment',
+      },
+    ]);
+  });
+
+  it('keeps refunds that name nothing but themselves apart', () => {
+    const rows = [
+      refundOf({ refundId: 're_1', amount: 1000 }),
+      refundOf({ refundId: 're_2', amount: 500 }),
+    ];
+    expect(attendees(rows).map((a) => a.refundedAmount)).toEqual([1000, 500]);
+  });
+
+  it('finds the payment for a refund that names a charge, through a dispute that names both', () => {
+    const rows = [
+      rowOf(sessionEvent({ sessionId: 'cs_1' })),
+      rowOf(
+        disputeEvent({
+          disputeId: 'dp_1',
+          paymentIntent: 'pi_cs_1',
+          charge: 'ch_1',
+          status: 'won',
+        }),
+      ),
+      refundOf({ refundId: 're_1', charge: 'ch_1', amount: 6500 }),
+    ];
+    expect(attendees(rows)).toMatchObject([
+      { sessionId: 'cs_1', state: 'refunded' },
+    ]);
+  });
+
+  it('uses the earliest payment intent when two name the same charge', () => {
+    const rows = [
+      rowOf(sessionEvent({ sessionId: 'cs_a' })),
+      rowOf(sessionEvent({ sessionId: 'cs_b' })),
+      rowOf(
+        chargeRefundedEvent({
+          chargeId: 'ch_1',
+          paymentIntent: 'pi_cs_b',
+          created: NOW_S - 1,
+          amountRefunded: 100,
+        }),
+      ),
+      rowOf(
+        disputeEvent({
+          disputeId: 'dp_1',
+          paymentIntent: 'pi_cs_a',
+          charge: 'ch_1',
+          status: 'won',
+          created: NOW_S - 9,
+        }),
+      ),
+      refundOf({ refundId: 're_1', charge: 'ch_1', amount: 6500 }),
+    ];
+    expect(
+      attendees(rows).map((a) => `${String(a.sessionId)} ${a.state}`),
+    ).toEqual(['cs_a refunded', 'cs_b part_refunded']);
+  });
+
+  it('lists a payment with no payment intent once, with nothing joined to it', () => {
+    const rows = [
+      rowOf(sessionEvent({ sessionId: 'cs_1', paymentIntent: null })),
+    ];
+    expect(attendees(rows)).toMatchObject([
+      { sessionId: 'cs_1', state: 'paid' },
+    ]);
+  });
+
+  it('lists payments by session id, then refunds without a payment', () => {
+    const rows = [
+      refundOf({ refundId: 're_z', paymentIntent: 'pi_orphan' }),
+      rowOf(sessionEvent({ sessionId: 'cs_b' })),
+      refundOf({ refundId: 're_a', paymentIntent: 'pi_aaa' }),
+      rowOf(sessionEvent({ sessionId: 'cs_a' })),
+    ];
+    expect(attendees(rows).map((a) => a.sessionId)).toEqual([
+      'cs_a',
+      'cs_b',
+      null,
+      null,
+    ]);
+  });
+
+  it('keeps a payment as paid when its dispute was closed as warning_closed', () => {
+    const rows = [
+      rowOf(sessionEvent({ sessionId: 'cs_1' })),
+      rowOf(
+        disputeEvent({
+          disputeId: 'dp_1',
+          paymentIntent: 'pi_cs_1',
+          status: 'warning_closed',
+          type: 'charge.dispute.closed',
+        }),
+      ),
+    ];
+    expect(attendees(rows)).toMatchObject([{ state: 'paid' }]);
+  });
+
+  it('treats two statuses of one refund in the same second the same in either order', () => {
+    const pending = refundOf({
+      refundId: 're_1',
+      paymentIntent: 'pi_cs_1',
+      status: 'pending',
+      type: 'refund.updated',
+      created: NOW_S - 5,
+    });
+    const done = refundOf({
+      refundId: 're_1',
+      paymentIntent: 'pi_cs_1',
+      status: 'succeeded',
+      type: 'refund.updated',
+      created: NOW_S - 5,
+    });
+    const pay = rowOf(sessionEvent({ sessionId: 'cs_1' }));
+    expect([
+      attendees([pay, pending, done]),
+      attendees([done, pending, pay]),
+    ]).toEqual([
+      attendees([pay, done, pending]),
+      attendees([pending, done, pay]),
+    ]);
+    expect(attendees([pay, pending, done])).toMatchObject([
+      { state: 'refunded' },
+    ]);
+  });
+
+  it('orders rows from the same second and type by event id when nothing else differs', () => {
+    const a = refundOf({
+      eventId: 'evt_a',
+      refundId: 're_1',
+      paymentIntent: 'pi_cs_1',
+      status: 'succeeded',
+      type: 'refund.updated',
+      created: NOW_S - 5,
+    });
+    expect(compareRows(a, { ...a, eventId: 'evt_b' })).toBeLessThan(0);
+    expect(compareRows({ ...a, eventId: 'evt_b' }, a)).toBeGreaterThan(0);
+    expect(compareRows(a, { ...a })).toBe(0);
+  });
+
+  it('orders rows by time, then event type, then status', () => {
+    const base = refundOf({ refundId: 're_1', status: 'pending', created: 10 });
+    expect(compareRows(base, { ...base, eventCreated: 11 })).toBeLessThan(0);
+    expect(
+      compareRows(base, { ...base, eventType: 'refund.updated' }),
+    ).toBeLessThan(0);
+    expect(compareRows(base, { ...base, status: 'succeeded' })).toBeLessThan(0);
+    expect(compareRows({ ...base, status: 'succeeded' }, base)).toBeGreaterThan(
+      0,
+    );
+  });
+});
+
 interface Fact {
   readonly make: (eventId: string, twinOf?: string) => unknown;
 }
@@ -246,6 +419,15 @@ function distinctEvents(generated: readonly Fact[]): unknown[] {
   return events;
 }
 
+/** Copies of events under new ids: what Stripe sends when it emits two Event objects for one thing. */
+function twinsOf(events: readonly unknown[], picks: readonly number[]) {
+  if (events.length === 0) return [];
+  return picks.map((n, i) => ({
+    ...(events[n % events.length] as object),
+    id: `evt_twin_${String(i)}`,
+  }));
+}
+
 const scenario = factList.chain((generated) =>
   fc.record({
     generated: fc.constant(generated),
@@ -318,9 +500,7 @@ describe('any order and any repetition of the same events gives the same record'
     'a twin event with a new id changes nothing a visitor can see',
     async ({ generated, repeats }) => {
       const events = distinctEvents(generated);
-      const twins = repeats.map((n, i) =>
-        generated[n % generated.length]?.make(`evt_twin_${String(i)}`),
-      );
+      const twins = twinsOf(events, repeats);
       const base = await deliver(
         memoryLedger(),
         events,
