@@ -9,12 +9,6 @@ import {
   attendeesIn as attendees,
 } from './support/record';
 
-/**
- * The owner's attendee list and the money Stripe reported that ties to no
- * place, read from plain rows. Every expectation is worked out by hand from
- * the requirement, not copied from a run.
- */
-
 describe('which checkouts are places of this workshop', () => {
   it('counts a payment with no payment link only when it carries the workshop label', () => {
     const rows = [

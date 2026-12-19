@@ -9,13 +9,6 @@ import {
   signedRequest,
 } from './support/record';
 
-/**
- * What the owner greps in the ops log and what Stripe reads in the reply.
- * Each case drives the handler with a real signed request and asserts the
- * whole log line, because a missing field or a blank outcome is an alert the
- * owner never sees.
- */
-
 const memoryLedger = (result: AppendResult = 'inserted') => {
   const appended: Row[] = [];
   const ledger: Ledger = {
@@ -123,8 +116,6 @@ describe('a signed event the Worker cannot read', () => {
   it('logs reason internal when reading the event fails for any other cause', async () => {
     const { ledger, appended } = memoryLedger();
     const h = harness(ledger);
-    // Signed, handled type, but no `data` at all: the classifier fails with a
-    // plain TypeError, not the documented UnreadableEvent.
     const headless = {
       id: 'evt_headless',
       object: 'event',
