@@ -14,7 +14,7 @@ def call(name, **inp):
     return {"timestamp": "2026-12-12T10:00:00Z", "message": {"role": "assistant", "content": [{"type": "tool_use", "name": name, "input": inp}]}}
 
 
-def everything_the_playbook_names(playbook):
+def everything_the_playbook_names(playbook, seat: str | None = "codex exec --sandbox read-only -"):
     """A transcript in which every skill, agent and playbook the steps name was opened or started."""
     out = [call("Edit", file_path="/w/src/a.ts")]
     books = {playbook}
@@ -29,7 +29,7 @@ def everything_the_playbook_names(playbook):
             else:
                 out.append(call("Read", file_path=f"/x/skills/{ref}/SKILL.md"))
     out += [call("Read", file_path=f"/x/skills/start-task/playbooks/{b}.md") for b in books]
-    out += [call("Bash", command="codex exec --sandbox read-only -"), call("Bash", command="npm run verify")]
+    out += ([call("Bash", command=seat)] if seat else []) + [call("Bash", command="npm run verify")]
     return out
 
 
@@ -83,6 +83,19 @@ class GateTest(unittest.TestCase):
     def test_pull_request_passes_when_every_named_skill_and_agent_has_evidence(self):
         self.transcript(everything_the_playbook_names("feature"))
         self.assertIsNone(self.gate("Bash", command=PR))
+
+    def test_each_reviewer_seat_counts(self):
+        for seat in ("codex exec --sandbox read-only -", 'agy --print "x" --sandbox', 'claude -p "x" --model opus'):
+            self.transcript(everything_the_playbook_names("feature", seat))
+            self.assertIsNone(self.gate("Bash", command=PR), seat)
+
+    def test_a_bare_claude_call_or_no_seat_is_refused_and_the_reason_names_all_three_seats(self):
+        for seat in ('claude -p "x"', None):
+            self.transcript(everything_the_playbook_names("feature", seat))
+            why = self.gate("Bash", command=PR)
+            self.assertIn("reviewer seat", why)
+            for name in ("agy --print", "codex exec", "claude -p"):
+                self.assertIn(name, why)
 
     def test_each_single_gap_is_caught(self):
         base = everything_the_playbook_names("feature")
