@@ -1,5 +1,6 @@
 import {
   EARLY_ENDED_KEY,
+  EARLY_SETTLED_KEY,
   tierLookupKey,
   tierOfLink,
   WORKSHOP_METADATA_KEY,
@@ -243,12 +244,12 @@ export function plan(desired: Desired, observed: Observed): Action[] {
         if (
           !link.active &&
           link.metadata[EARLY_ENDED_KEY] === retire &&
-          (link.limit ?? link.count) > link.count
+          link.metadata[EARLY_SETTLED_KEY] !== retire
         ) {
           afterRaises.push({
             kind: 'updateLink',
             id: link.id,
-            changes: { limit: link.count },
+            changes: { metadata: { [EARLY_SETTLED_KEY]: retire } },
           });
         }
       }

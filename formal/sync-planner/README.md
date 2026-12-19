@@ -84,7 +84,7 @@ Line numbers are not kept here. Search for the name.
 | `LowerFirst` | `lowerFirst` in `plan.ts` |
 | `CreatePrice` (moves the key; fails if the key is held and not transferred) | `apply.ts` `createPrice`, `fake.ts` `createPrice` |
 | `Eff` (an early link with the stamp makes the plan treat the cut-off as passed, whatever the run's clock) | the plan rule that drops the early tier when an early link carries the stamp for the current deadline |
-| `CleanupSteps` (the last step: a stamped, closed early link with open places gets its limit set to its count) | the cleanup step of the plan |
+| `CleanupSteps` (the last step: a stamped, closed early link whose settle marker differs from its stamp gets `early_settled` set to the stamp; metadata only, no limit is written) | the cleanup step of the plan |
 | `DeactivateLink` (one write: `active = false` and, for an early link after the cut-off, the stamp) | `apply.ts` `deactivateLink` |
 | `DeactivateLink`, `SetLimit`, `CreateLink` | `apply.ts` `deactivateLink`, `updateLink`, `createLink`. `SetLimit` closes a link whose count reaches the new limit, which Stripe does (measured, task 6.15) |
 | `DeactivatePrice` | `apply.ts` `deactivatePrice` |

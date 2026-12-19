@@ -10,7 +10,7 @@ import type {
   ObservedPromo,
   Tier,
 } from '../../src/stripe/model';
-import { plan } from '../../src/stripe/plan';
+import { closingSteps, plan } from '../../src/stripe/plan';
 import { renderAction, renderPlan } from '../../src/stripe/render';
 import {
   AFTER,
@@ -899,12 +899,61 @@ describe('plan at the cut-off', () => {
           active: false,
           count: 10,
           limit: 10,
-          metadata: { workshop: KEY, tier: 'early', early_ended: '1798790399' },
+          metadata: {
+            workshop: KEY,
+            tier: 'early',
+            early_ended: '1798790399',
+            early_settled: '1798790399',
+          },
         }),
         standard({ limit: 40 }),
       ],
     });
     expect(plan(desiredAfter, observed)).toEqual([]);
+  });
+
+  it('settles a stamped early link with a metadata write last, and writes no limit', () => {
+    const stamped = (settledMark?: string) =>
+      early({
+        active: false,
+        count: 10,
+        limit: 10,
+        metadata: {
+          workshop: KEY,
+          tier: 'early',
+          early_ended: '1798790399',
+          ...(settledMark === undefined ? {} : { early_settled: settledMark }),
+        },
+      });
+    for (const mark of [undefined, '1700000000']) {
+      const actions = plan(
+        desiredAfter,
+        settledWith({
+          activePrices: [price()],
+          links: [stamped(mark), standard({ limit: 1 })],
+        }),
+      );
+      expect(actions.at(-1)).toEqual({
+        kind: 'updateLink',
+        id: 'plink_e',
+        changes: { metadata: { early_settled: '1798790399' } },
+      });
+      expect(
+        actions.filter(
+          (a) =>
+            a.kind === 'updateLink' &&
+            a.id === 'plink_e' &&
+            'limit' in a.changes,
+        ),
+      ).toEqual([]);
+    }
+    const observed = settledWith({
+      activePrices: [price()],
+      links: [stamped(), standard()],
+    });
+    expect(
+      closingSteps(plan(desiredAfter, observed), observed, 50),
+    ).not.toContainEqual(expect.objectContaining({ id: 'plink_e' }));
   });
 
   it('turns off an early link that is still active after the deadline, whatever else is true', () => {

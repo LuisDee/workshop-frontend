@@ -59,6 +59,33 @@ describe('the scheduled cut-off sync, one tick a minute', () => {
     expect(again.writeCalls).toBe(0);
   });
 
+  it('one failing workshop does not stop the others, and the error names it', async () => {
+    const world = await createWorld(workshopWith({}), SITE, LAST_EARLY_MOMENT);
+    const broken = workshopWith({
+      slug: 'broken-day',
+      title: 'Broken Day',
+      stripeLookupKey: 'broken-day-2027-01-23',
+    });
+    const gateway = Object.create(world.stripe) as FakeStripe;
+    const getProduct = world.stripe.getProduct.bind(world.stripe);
+    gateway.getProduct = (id: string) => {
+      if (id === 'workshop-broken-day') {
+        return Promise.reject(new Error(`boom ${KEY}`));
+      }
+      return getProduct(id);
+    };
+    const failure = await tick(world, FIRST_LATE_MOMENT, {
+      workshops: [broken, world.workshop],
+      createGateway: () => gateway,
+    }).catch((error: unknown) => error as Error);
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toContain('broken-day');
+    expect((failure as Error).message).not.toContain(world.workshop.slug);
+    expect((failure as Error).message).not.toContain(KEY);
+    expect(open(world, 'success', 'early').kind).not.toBe('pay');
+    expect(open(world, 'success', 'standard').kind).toBe('pay');
+  });
+
   it('refuses a live key outside production, before any call to Stripe', async () => {
     const world = await createWorld(workshopWith({}), SITE, FIRST_LATE_MOMENT);
     const reads = world.stripe.calls.length;

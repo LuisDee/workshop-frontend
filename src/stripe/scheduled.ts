@@ -43,8 +43,18 @@ async function tick(input: CutoffSyncInput): Promise<CutoffSyncResult> {
     config,
     input.createGateway,
   );
+  const failed: string[] = [];
   for (const workshop of input.workshops) {
-    await sync(gateway, desiredFrom(workshop, input.siteUrl, input.now));
+    try {
+      await sync(gateway, desiredFrom(workshop, input.siteUrl, input.now));
+    } catch (error) {
+      failed.push(
+        `${workshop.slug} (${error instanceof Error ? error.message : String(error)})`,
+      );
+    }
+  }
+  if (failed.length > 0) {
+    throw new Error(`cut-off sync failed for: ${failed.join('; ')}`);
   }
   return {
     writeCalls: gateway.writeCalls - writesBefore,
