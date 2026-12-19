@@ -340,6 +340,40 @@ describe('a state that moved on after the webhook last heard of it', () => {
     ]);
   });
 
+  it('shows a refund that failed as not refunded when Stripe lists it as created before the event the webhook last heard', async () => {
+    const world = emptyWorld();
+    const has = stripeHas(world);
+    const payment = has.payment({
+      sessionId: 'cs_o',
+      paymentIntent: 'pi_o',
+      created: T,
+    });
+    const pending = has.refund({
+      refundId: 're_o',
+      paymentIntent: 'pi_o',
+      amount: 6500,
+      status: 'pending',
+      created: T + 30,
+    });
+    has.refund({
+      type: 'refund.failed',
+      refundId: 're_o',
+      paymentIntent: 'pi_o',
+      amount: 6500,
+      status: 'failed',
+      created: T + 40,
+      listedEvent: false,
+    });
+    for (const refund of world.refunds) refund.created = T + 10;
+    const hook = harness(d1Ledger(database));
+    for (const event of [payment, pending]) await hook.deliver(event);
+    expect((await viewNow()).attendees).toMatchObject([{ state: 'refunded' }]);
+    await reconcile(strict(world));
+    expect((await viewNow()).attendees).toMatchObject([
+      { state: 'paid', refundedAmount: 0 },
+    ]);
+  });
+
   it('shows a dispute won after the webhook last heard it open as paid', async () => {
     const world = emptyWorld();
     const has = stripeHas(world);
