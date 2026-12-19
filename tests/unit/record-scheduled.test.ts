@@ -1,0 +1,209 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { RECONCILE_PERIOD_SECONDS } from '../../src/record/status';
+import {
+  RECONCILE_CRON,
+  runReconcileFromEnv,
+} from '../../src/record/scheduled';
+import { BUDGET } from '../../src/record/reconcile';
+import type { ReadGateway } from '../../src/stripe/gateway';
+import type { ObservedLink } from '../../src/stripe/model';
+import { fakeKey } from './fake-keys';
+import {
+  NOW_MS,
+  NOW_S,
+  SCOPE,
+  blockNetwork,
+  d1Ledger,
+  d1RunLog,
+  openDatabase,
+  viewIn,
+  type TestDatabase,
+} from './support/record';
+import { StrictStripe, emptyWorld, stripeHas } from './support/stripe-reader';
+
+const KEY = fakeKey('sk_test_', 'scheduledReconcile0001');
+const ACCOUNT = 'acct_1UlmcvDGJ9tJxXeB';
+
+const link = (id: string, workshop: string) =>
+  ({ id, metadata: { workshop } }) as unknown as ObservedLink;
+
+function gateway(
+  links: readonly ObservedLink[],
+  account = ACCOUNT,
+): ReadGateway & { calls: string[] } {
+  const calls: string[] = [];
+  const refuse = (name: string) => () => {
+    calls.push(name);
+    return Promise.reject(new Error(`${name} is not read by reconciliation`));
+  };
+  return {
+    calls,
+    account: () => {
+      calls.push('account');
+      return Promise.resolve({ id: account });
+    },
+    listLinks: () => {
+      calls.push('listLinks');
+      return Promise.resolve([...links]);
+    },
+    getProduct: refuse('getProduct'),
+    listPrices: refuse('listPrices'),
+    listActivePromoCodes: refuse('listActivePromoCodes'),
+  };
+}
+
+let database: TestDatabase;
+beforeAll(async () => {
+  blockNetwork();
+  database = await openDatabase();
+}, 60_000);
+afterAll(async () => {
+  await database.dispose();
+});
+beforeEach(async () => {
+  await database.reset();
+});
+
+const env = (changes: Record<string, string | undefined> = {}) => ({
+  DB: database.db,
+  APP_ENV: 'development',
+  STRIPE_ACCOUNT_ID: ACCOUNT,
+  STRIPE_SECRET_KEY: KEY,
+  ...changes,
+});
+
+const quiet = () => undefined;
+
+describe('the scheduled entry the Worker calls', () => {
+  it('fires at :11 and :41, once per period, never on the minute tick', () => {
+    expect(RECONCILE_CRON).toBe('11,41 * * * *');
+    const minutes = RECONCILE_CRON.split(' ')[0]?.split(',').map(Number) ?? [];
+    expect((minutes[1] ?? 0) - (minutes[0] ?? 0)).toBe(
+      RECONCILE_PERIOD_SECONDS / 60,
+    );
+  });
+
+  it('reads the workshop links, heals the record and logs the run, inside the call budget', async () => {
+    const world = emptyWorld();
+    stripeHas(world).payment({
+      sessionId: 'cs_sched',
+      created: NOW_S - 600,
+    });
+    const reader = new StrictStripe(world);
+    const stripe = gateway([
+      link('plink_early', SCOPE.workshop),
+      link('plink_other', 'some-other-workshop'),
+    ]);
+    const run = await runReconcileFromEnv(env(), NOW_MS, {
+      workshopKeys: [SCOPE.workshop],
+      makeGateway: () => stripe,
+      makeReader: () => reader,
+      log: quiet,
+    });
+    expect(run).toMatchObject({
+      ranAt: NOW_S,
+      inserted: 1,
+      unhealed: 0,
+      complete: true,
+      stripePlaces: 1,
+      recordPlaces: 1,
+    });
+    expect(stripe.calls).toEqual(['account', 'listLinks']);
+    expect(reader.calls.filter((c) => c === 'sessions')).toHaveLength(1);
+    expect(run.stripeCalls).toBe(2 + reader.calls.length);
+    expect(run.stripeCalls).toBeLessThanOrEqual(BUDGET.stripeCalls);
+    expect(viewIn(await d1Ledger(database).all()).attendees).toHaveLength(1);
+    expect(await d1RunLog(database).latest()).toEqual(run);
+  });
+
+  it('takes the workshop label from the content folder when none is passed', async () => {
+    const dir = path.join(import.meta.dirname, '../../src/content/workshops');
+    const files = readdirSync(dir).filter((name) => name.endsWith('.json'));
+    const label = (
+      JSON.parse(readFileSync(path.join(dir, files[0] ?? '')).toString()) as {
+        stripeLookupKey: string;
+      }
+    ).stripeLookupKey;
+    const reader = new StrictStripe(emptyWorld());
+    const run = await runReconcileFromEnv(env(), NOW_MS, {
+      makeGateway: () => gateway([link('plink_real', label)]),
+      makeReader: () => reader,
+      log: quiet,
+    });
+    expect(run.complete).toBe(true);
+    expect(reader.calls).toContain('sessions');
+  });
+
+  it.each([
+    [
+      'a live key outside production',
+      { STRIPE_SECRET_KEY: fakeKey('sk_live_', 'scheduledReconcile0002') },
+    ],
+    ['no key at all', { STRIPE_SECRET_KEY: undefined }],
+  ])(
+    'does not start with %s, reads nothing, and the status shows drift',
+    async (_name, changes) => {
+      const reader = new StrictStripe(emptyWorld());
+      const stripe = gateway([]);
+      const failure = await runReconcileFromEnv(env(changes), NOW_MS, {
+        workshopKeys: [SCOPE.workshop],
+        makeGateway: () => stripe,
+        makeReader: () => reader,
+        log: quiet,
+      }).catch((error: unknown) => error as Error);
+      expect(failure).toBeInstanceOf(Error);
+      expect((failure as Error).message).toMatch(/did not start/);
+      expect((failure as Error).message).not.toContain('scheduledReconcile');
+      expect(stripe.calls).toEqual([]);
+      expect(reader.calls).toEqual([]);
+      expect(await d1RunLog(database).latest()).toMatchObject({
+        complete: false,
+        unhealed: 1,
+        ranAt: NOW_S,
+      });
+    },
+  );
+
+  it('does not start when the key belongs to another account', async () => {
+    const reader = new StrictStripe(emptyWorld());
+    await expect(
+      runReconcileFromEnv(env(), NOW_MS, {
+        workshopKeys: [SCOPE.workshop],
+        makeGateway: () => gateway([], 'acct_someone_else'),
+        makeReader: () => reader,
+        log: quiet,
+      }),
+    ).rejects.toThrow(/pinned/);
+    expect(reader.calls).toEqual([]);
+    expect(await d1RunLog(database).latest()).toMatchObject({ unhealed: 1 });
+  });
+
+  it('does not start when it cannot list the links, and a second run does not log twice for one failure', async () => {
+    const failing = gateway([]);
+    failing.listLinks = () => Promise.reject(new Error(`boom ${KEY}`));
+    const failure = await runReconcileFromEnv(env(), NOW_MS, {
+      workshopKeys: [SCOPE.workshop],
+      makeGateway: () => failing,
+      makeReader: () => new StrictStripe(emptyWorld()),
+      log: quiet,
+    }).catch((error: unknown) => error as Error);
+    expect((failure as Error).message).not.toContain(KEY);
+    const { n } = (await database.db
+      .prepare('SELECT count(*) AS n FROM reconcile_runs')
+      .first<{ n: number }>()) ?? { n: -1 };
+    expect(n).toBe(1);
+  });
+
+  it('refuses to guess which workshop when the content folder holds two', async () => {
+    await expect(
+      runReconcileFromEnv(env(), NOW_MS, {
+        workshopKeys: ['a', 'b'],
+        makeGateway: () => gateway([]),
+        makeReader: () => new StrictStripe(emptyWorld()),
+        log: quiet,
+      }),
+    ).rejects.toThrow(/one workshop/);
+  });
+});

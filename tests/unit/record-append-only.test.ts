@@ -64,22 +64,40 @@ describe('only the webhook writes the payment record', () => {
   const importing = (needle: RegExp) =>
     files.filter((file) => needle.test(read(file))).sort();
 
-  it('builds the database ledger in the webhook route and nowhere else', () => {
+  it('builds the database ledger in the webhook route and the scheduled reconciliation, and nowhere else', () => {
     expect(importing(/createD1Ledger/)).toEqual([
       'src/pages/api/stripe/webhook.ts',
       'src/record/d1-ledger.ts',
+      'src/record/scheduled.ts',
     ]);
   });
 
-  it('reads the D1 binding in the webhook route and nowhere else', () => {
+  it('builds the run log in the status route and the scheduled reconciliation, and nowhere else', () => {
+    expect(importing(/createD1RunLog/)).toEqual([
+      'src/pages/api/record/status.ts',
+      'src/record/d1-run-log.ts',
+      'src/record/scheduled.ts',
+    ]);
+  });
+
+  it('reads the D1 binding in the webhook route and the status route, and nowhere else', () => {
     expect(importing(/cloudflare:workers/)).toEqual([
       'src/cloudflare-workers.d.ts',
+      'src/pages/api/record/status.ts',
       'src/pages/api/stripe/webhook.ts',
     ]);
   });
 
-  it('calls append only inside the one ingest function', () => {
-    expect(importing(/\.append\(/)).toEqual(['src/record/ingest.ts']);
+  it('appends to the ledger only inside the one ingest function', () => {
+    expect(importing(/ledger\.append\(/i)).toEqual(['src/record/ingest.ts']);
+  });
+
+  it('appends anything at all only in the ingest function and the run log writers', () => {
+    expect(importing(/\.append\(/)).toEqual([
+      'src/record/ingest.ts',
+      'src/record/reconcile.ts',
+      'src/record/scheduled.ts',
+    ]);
   });
 });
 
