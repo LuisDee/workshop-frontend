@@ -485,6 +485,7 @@ describe('a Payment Link as Stripe returns it', () => {
     metadata: { [WORKSHOP_METADATA_KEY]: KEY },
     after_completion: { type: 'hosted_confirmation' },
     automatic_tax: { enabled: false },
+    custom_fields: [],
     restrictions: { completed_sessions: completedSessions },
   });
 

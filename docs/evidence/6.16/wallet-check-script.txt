@@ -1,0 +1,12 @@
+import { chromium, webkit } from '/Users/luisdeburnay/dev/workshop-wt/Mambo/node_modules/playwright/index.mjs';
+for (const [n, t] of [['chromium', chromium], ['webkit', webkit]]) {
+  const b = await t.launch();
+  const page = await (await b.newContext()).newPage();
+  await page.goto('https://buy.stripe.com/test_3cIfZh3j3gef45j9tU6c01A');
+  await page.locator('input[name=email]').waitFor();
+  await page.waitForTimeout(7000);
+  const f = page.frames().find(f => f.url().includes('express-checkout'));
+  console.log(n, 'express frame:', !!f, f ? JSON.stringify((await f.locator('body').innerText().catch(()=>'')).slice(0,200)) : '');
+  console.log(n, 'name field visible:', await page.locator('#individualName').isVisible(), 'applePaySession in page:', await page.evaluate(()=>typeof window.ApplePaySession));
+  await b.close();
+}

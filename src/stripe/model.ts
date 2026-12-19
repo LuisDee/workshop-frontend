@@ -1,3 +1,10 @@
+export interface CustomField {
+  readonly key: string;
+  readonly label: string;
+  readonly type: string;
+  readonly optional: boolean;
+}
+
 export interface LinkSettings {
   readonly redirectUrl: string;
   readonly inactiveMessage: string;
@@ -6,6 +13,10 @@ export interface LinkSettings {
   readonly termsRequired: boolean;
   readonly paymentMethodTypes: readonly string[];
   readonly metadata: Readonly<Record<string, string>>;
+  readonly nameRequired: true;
+  readonly customerCreation: 'always';
+  readonly paymentMetadata: Readonly<Record<string, string>>;
+  readonly customFields: readonly CustomField[];
 }
 
 export const TIERS = ['early', 'standard'] as const;
@@ -61,6 +72,10 @@ export interface ObservedLink {
   termsRequired: boolean;
   paymentMethodTypes: readonly string[] | null;
   metadata: Record<string, string>;
+  nameRequired: boolean;
+  customerCreation: string;
+  paymentMetadata: Record<string, string>;
+  customFields: readonly CustomField[];
 }
 
 export interface ObservedPromo {
@@ -88,6 +103,10 @@ export interface LinkChanges {
   readonly automaticTax?: false;
   readonly paymentMethodTypes?: readonly string[];
   readonly metadata?: Readonly<Record<string, string>>;
+  readonly nameRequired?: true;
+  readonly customerCreation?: 'always';
+  readonly paymentMetadata?: Readonly<Record<string, string>>;
+  readonly customFields?: readonly CustomField[];
   readonly active?: boolean;
   readonly fixLineItem?: string;
 }

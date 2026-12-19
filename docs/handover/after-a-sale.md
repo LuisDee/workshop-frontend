@@ -12,7 +12,7 @@ Run 2026-12-13 in the Stripe sandbox, which is a practice copy of your account w
 
 - [x] The workshop link counts 3 paid sessions and answers 47 places left of 50.
 - [x] Each paid session holds an email and a name. Four unpaid sessions hold neither.
-- [x] The payments carry no workshop label, so the Payments list cannot be filtered by workshop.
+- [x] The payments carried no workshop label. Since task 6.16 every payment carries one (see section 1).
 - [x] The key cannot read refunds, charges, customers or disputes, and it was not widened.
 
 **Owner does once** (one box per step, in the Dashboard)
@@ -26,38 +26,31 @@ Run 2026-12-13 in the Stripe sandbox, which is a practice copy of your account w
 
 ## 1. See who paid
 
+Every buyer now gives a name and an email, and may add an Instagram handle. Every buyer becomes a Customer, and every payment carries the workshop's label. This was set up on 2026-12-19 for both links (standard and early bird) and checked in the sandbox with two test purchases (`docs/evidence/6.16/`).
+
 On your phone
 
 1. Open the Stripe app and tap **Payments**.
 2. Tap a payment to see the amount, the time, the buyer's email and the buyer's name.
+3. For the Instagram handle, scroll down the payment to the checkout details. It is blank when the buyer left it empty. The handle is read from the checkout session through the API. The exact place in the app is unverified.
+4. To list everyone, tap **Customers**. Each buyer is there with their name and email.
 
-For one workshop only, open the link instead
+For one workshop only
 
-1. On a computer, go to **Payment Links** and click the workshop link.
-2. Click **Payments and analytics**, then **Recent payments**.
-
-The Payments list has no workshop filter. Our payments carry no workshop label (observed). The label sits on the link and on the checkout session only. Use the link page above, or filter the Payments list by date. Stripe says the link's analytics can lag by up to 18 hours and are not available in a sandbox.
+1. On a computer, go to **Payments** and add the filter **Metadata**, key `workshop`, value the workshop's label (for the January workshop it is `beginner-heels-2027-01-23`). The label is on every payment (observed). That the Payments list offers a metadata filter is unverified.
+2. Or open **Payment Links**, click the workshop link, then **Payments and analytics**. Stripe says the link's analytics can lag by up to 18 hours and are not available in a sandbox.
 
 Export the attendee list (computer only)
 
-1. Go to **Payments**, set the date range, and click **Export**.
-2. Pick **CSV**. Stripe emails or downloads the file.
-3. Open it and find the name and email columns.
+1. Go to **Customers**, click **Export**, and pick **CSV**. Stripe emails or downloads the file.
+2. Open it and find the name and email columns.
+3. The Instagram handle is not a Customer column. Export it from **Payments**, set the date range, click **Export**, and look for the checkout custom field column. This is unverified. If the column is missing, read the handle on each payment.
 
-Stripe's guest customer page says guest data is left out of the Payments export. Our buyers are guests (no customer was made, observed). If the CSV has no email column, open **Customers**, then the **Guests** tab, and click **Export** there. This is the first "Owner does once" box.
+Where the details come from
 
-Where the name and email come from
-
-- The email is a required field on the checkout. All 3 paid sessions had one.
-- The checkout does not ask for a name. The 3 paid sessions had one anyway, taken from the card details. A wallet payment may give a different name, or none.
-
-Change request, to be made through the content and sync files and not in the Dashboard. Ask the editor to make the sync add these fields to the link in `src/stripe/real.ts` and `src/stripe/desired.ts`, then run the sync.
-
-- `name_collection[individual][enabled]=true`, so every buyer types a name.
-- `customer_creation=always`, so every buyer becomes a Customer you can export and email.
-- `payment_intent_data[metadata][workshop]` set to the lookup key, so the Payments list can be told apart by workshop.
-
-Read each name in the Stripe Payment Links API reference before the change. Changing a link's fields may replace the link, and the Buy address changes when it does.
+- The email is required at checkout.
+- The name is required at checkout. The buyer cannot pay without it.
+- The Instagram handle is optional. The buyer can leave it empty and still pay.
 
 ## 2. Get told on each sale
 
@@ -94,7 +87,7 @@ What happens
 - The money goes back to the same card. It cannot go anywhere else.
 - Stripe keeps its processing fee. Stripe says the processing fees from the original payment are not returned. You lose that fee on each refund.
 - The buyer sees it on their card statement about 5 to 10 business days later. A refund made soon after the payment may instead make the charge vanish from the statement.
-- Stripe emails the buyer only if the payment belongs to a Customer with an email, and **Email customers for refunds** is on at `dashboard.stripe.com/account/emails`. Our buyers are guests, so Stripe will most likely send nothing. Write to the buyer yourself.
+- Stripe emails the buyer only if the payment belongs to a Customer with an email, and **Email customers for refunds** is on at `dashboard.stripe.com/account/emails`. Buyers are now Customers with an email, so Stripe sends it when that setting is on. This was not tried. Check the setting once.
 - You can cancel a card refund from the Dashboard within 30 minutes of making it (**Cancel refund**).
 
 Try it once in the sandbox on one of the three test payments. The rehearsal key cannot refund, so no refund was run here.
@@ -166,6 +159,7 @@ Read on 2026-12-13.
 - https://docs.stripe.com/payment-links/post-payment (track payments, notification preferences, link metrics, refund timing)
 - https://docs.stripe.com/payment-links/share (deactivate a link, reactivation)
 - https://docs.stripe.com/payment-links/customize (payment limit, name collection, address, custom fields)
+- https://docs.stripe.com/api/payment-link/update (the fields the sync updates in place)
 - https://docs.stripe.com/dashboard/mobile (mobile app: refund, activate or deactivate links, push notifications, live data only)
 - https://docs.stripe.com/payments/checkout/guest-customers (guest customers, export from Customers, not from Payments)
 - https://docs.stripe.com/disputes/responding (dispute steps, deadline, accept or counter)

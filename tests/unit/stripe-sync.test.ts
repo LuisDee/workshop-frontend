@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { checkoutCollection } from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
 import type { Desired } from '../../src/stripe/model';
 import {
@@ -102,6 +103,7 @@ async function addSecondLink(f: FakeStripe, tier: 'early' | 'standard') {
     allowPromotionCodes: false,
     automaticTax: false,
     termsRequired: true,
+    ...checkoutCollection(KEY),
     paymentMethodTypes: ['card', 'cashapp'],
     metadata: first.metadata,
   });
@@ -235,6 +237,7 @@ describe('an account made by the single-link sync', () => {
       allowPromotionCodes: true,
       automaticTax: false,
       termsRequired: true,
+      ...checkoutCollection(KEY),
       paymentMethodTypes: ['card', 'cashapp'],
       metadata: { workshop: KEY, carried_sales: '3' },
     });

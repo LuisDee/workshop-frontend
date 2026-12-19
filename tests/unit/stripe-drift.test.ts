@@ -163,6 +163,26 @@ const cases: [string, (fake: FakeStripe) => void, RegExp][] = [
     /link plink_\d+ payment_method_types file=card,cashapp stripe=card,cashapp,wechat_pay/,
   ],
   [
+    'link name collection switched off',
+    (f) => (standard(f).nameRequired = false),
+    /link plink_\d+ name_collection\.individual file=required stripe=not required/,
+  ],
+  [
+    'link customer creation back to if_required',
+    (f) => (early(f).customerCreation = 'if_required'),
+    /link plink_\d+ customer_creation file=always stripe=if_required/,
+  ],
+  [
+    'payment label removed',
+    (f) => (standard(f).paymentMetadata = {}),
+    /link plink_\d+ payment_intent_data\.metadata file=workshop=beginner-heels-2027-01-23 stripe=none/,
+  ],
+  [
+    'instagram field removed',
+    (f) => (early(f).customFields = []),
+    /link plink_\d+ custom_fields file=instagram:text:optional:"Instagram handle" stripe=none/,
+  ],
+  [
     'an active promotion code',
     (f) =>
       void f.state.promos.set('promo_x', {

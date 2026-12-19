@@ -1,6 +1,13 @@
 import type { Workshop } from '../lib/content-schema';
 import { priceAt } from '../lib/price';
-import type { Desired, ObservedLink, Tier, TierSpec } from './model';
+import type {
+  CustomField,
+  Desired,
+  LinkSettings,
+  ObservedLink,
+  Tier,
+  TierSpec,
+} from './model';
 
 export const WORKSHOP_METADATA_KEY = 'workshop';
 export const TIER_METADATA_KEY = 'tier';
@@ -20,6 +27,27 @@ export function readTargetFrom(workshop: Workshop): ReadTarget {
   return {
     product: { id: `workshop-${workshop.slug}`, name: workshop.title },
     workshop: workshop.stripeLookupKey,
+  };
+}
+
+export const INSTAGRAM_FIELD: CustomField = {
+  key: 'instagram',
+  label: 'Instagram handle',
+  type: 'text',
+  optional: true,
+};
+
+export function checkoutCollection(
+  workshopKey: string,
+): Pick<
+  LinkSettings,
+  'nameRequired' | 'customerCreation' | 'paymentMetadata' | 'customFields'
+> {
+  return {
+    nameRequired: true,
+    customerCreation: 'always',
+    paymentMetadata: { [WORKSHOP_METADATA_KEY]: workshopKey },
+    customFields: [INSTAGRAM_FIELD],
   };
 }
 
@@ -49,6 +77,7 @@ export function desiredFrom(
     automaticTax: false,
     termsRequired: workshop.waiverRequired,
     paymentMethodTypes: [...new Set(workshop.paymentMethods)].sort(),
+    ...checkoutCollection(key),
   } as const;
   const spec = (
     tier: Tier,

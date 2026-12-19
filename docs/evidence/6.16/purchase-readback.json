@@ -1,0 +1,36 @@
+{
+ "payment_status": "paid",
+ "customer_details": {
+  "name": "Ada Lovelace",
+  "email": "ada.lovelace+t616a@example.com"
+ },
+ "customer_id": "cus_Vq9ONwcfzAB7f0",
+ "custom_fields": [
+  {
+   "key": "instagram",
+   "value": "@ada_dances"
+  }
+ ],
+ "pi_metadata": {
+  "workshop": "beginner-heels-2027-01-23"
+ },
+ "link": "plink_1UmXp4DGJ9tJxXeBgwHvQlJQ"
+}
+{
+ "payment_status": "paid",
+ "customer_details": {
+  "name": "Grace Hopper",
+  "email": "grace.hopper+t616b@example.com"
+ },
+ "customer_id": "cus_Vq9OVIJ01wB5bi",
+ "custom_fields": [
+  {
+   "key": "instagram",
+   "value": null
+  }
+ ],
+ "pi_metadata": {
+  "workshop": "beginner-heels-2027-01-23"
+ },
+ "link": "plink_1UmXp4DGJ9tJxXeBgwHvQlJQ"
+}

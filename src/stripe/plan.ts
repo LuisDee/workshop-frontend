@@ -2,6 +2,7 @@ import { tierLookupKey, tierOfLink, WORKSHOP_METADATA_KEY } from './desired';
 import {
   TIERS,
   type Action,
+  type CustomField,
   type Desired,
   type LinkChanges,
   type Observed,
@@ -20,6 +21,35 @@ export function sameSet(
   if (observed === null) return false;
   const have = new Set(observed);
   return have.size === want.length && want.every((m) => have.has(m));
+}
+
+function sameRecord(
+  a: Readonly<Record<string, string>>,
+  b: Readonly<Record<string, string>>,
+): boolean {
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length && keys.every((k) => a[k] === b[k])
+  );
+}
+
+export function sameFields(
+  a: readonly CustomField[],
+  b: readonly CustomField[],
+): boolean {
+  return (
+    a.length === b.length &&
+    a.every((f, i) => {
+      const o = b[i];
+      return (
+        o?.key !== undefined &&
+        f.key === o.key &&
+        f.label === o.label &&
+        f.type === o.type &&
+        f.optional === o.optional
+      );
+    })
+  );
 }
 
 function linkDrift(
@@ -42,6 +72,16 @@ function linkDrift(
   if (link.automaticTax) changes.automaticTax = false;
   if (!sameSet(link.paymentMethodTypes, want.paymentMethodTypes)) {
     changes.paymentMethodTypes = want.paymentMethodTypes;
+  }
+  if (!link.nameRequired) changes.nameRequired = want.nameRequired;
+  if (link.customerCreation !== want.customerCreation) {
+    changes.customerCreation = want.customerCreation;
+  }
+  if (!sameRecord(link.paymentMetadata, want.paymentMetadata)) {
+    changes.paymentMetadata = want.paymentMetadata;
+  }
+  if (!sameFields(link.customFields, want.customFields)) {
+    changes.customFields = want.customFields;
   }
   if (link.quantity !== 1 || link.adjustableQuantityEnabled) {
     changes.fixLineItem = link.lineItemId;

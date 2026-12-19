@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { checkoutCollection } from '../../src/stripe/desired';
 import { apply } from '../../src/stripe/apply';
 import type { Observed } from '../../src/stripe/model';
 import { plan } from '../../src/stripe/plan';
@@ -55,6 +56,7 @@ describe('the request bodies the real gateway sends', () => {
       allowPromotionCodes: false,
       automaticTax: false,
       termsRequired: true,
+      ...checkoutCollection('lk'),
       paymentMethodTypes: ['card', 'cashapp'],
       metadata: { workshop: 'lk' },
     });
@@ -76,6 +78,17 @@ describe('the request bodies the real gateway sends', () => {
           consent_collection: { terms_of_service: 'required' },
           payment_method_types: ['card', 'cashapp'],
           metadata: { workshop: 'lk' },
+          name_collection: { individual: { enabled: true, optional: false } },
+          customer_creation: 'always',
+          payment_intent_data: { metadata: { workshop: 'lk' } },
+          custom_fields: [
+            {
+              key: 'instagram',
+              label: { type: 'custom', custom: 'Instagram handle' },
+              type: 'text',
+              optional: true,
+            },
+          ],
         },
       ],
     ]);
@@ -91,6 +104,7 @@ describe('the request bodies the real gateway sends', () => {
       allowPromotionCodes: false,
       automaticTax: false,
       termsRequired: false,
+      ...checkoutCollection('lk'),
       paymentMethodTypes: ['card', 'cashapp'],
       metadata: {},
     });
@@ -253,6 +267,7 @@ describe('the request bodies the real gateway sends', () => {
       allowPromotionCodes: false,
       automaticTax: false,
       termsRequired: true,
+      ...checkoutCollection('beginner-heels-2027-01-23'),
       paymentMethodTypes: ['card', 'cashapp'],
       metadata: { workshop: 'beginner-heels-2027-01-23', tier },
     });
@@ -308,6 +323,10 @@ describe('the request bodies the real gateway sends', () => {
         inactive_message: null,
         allow_promotion_codes: false,
         automatic_tax: { enabled: false },
+        name_collection: null,
+        customer_creation: 'if_required',
+        payment_intent_data: null,
+        custom_fields: [],
         consent_collection:
           terms === undefined ? null : { terms_of_service: terms },
         metadata: {},
@@ -342,6 +361,10 @@ describe('the request bodies the real gateway sends', () => {
       allow_promotion_codes: false,
       automatic_tax: { enabled: false },
       consent_collection: null,
+      name_collection: null,
+      customer_creation: 'if_required',
+      payment_intent_data: null,
+      custom_fields: [],
       payment_method_types: sent,
       metadata: {},
     };

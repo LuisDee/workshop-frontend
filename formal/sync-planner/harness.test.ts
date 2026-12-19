@@ -330,6 +330,10 @@ function build(start: Start): Watched {
       allowPromotionCodes: settings.allowPromotionCodes,
       automaticTax: false,
       termsRequired: settings.termsRequired,
+      nameRequired: settings.nameRequired,
+      customerCreation: settings.customerCreation,
+      paymentMetadata: { ...settings.paymentMetadata },
+      customFields: settings.customFields.map((f) => ({ ...f })),
       paymentMethodTypes: [...settings.paymentMethodTypes],
       metadata: { ...settings.metadata },
     };
