@@ -246,11 +246,24 @@ describe('the pass sink', () => {
     expect(JSON.stringify(calls.map((c) => c.args))).not.toContain(secret);
   });
 
-  it('reports a stored secret from the exit code of pass show', async () => {
-    const has = (status: number) =>
-      createPassSink('e', () => Promise.resolve(status)).has();
-    expect(await has(0)).toBe(true);
-    expect(await has(1)).toBe(false);
+  it('reports a stored secret only when the entry exists and decrypts', async () => {
+    const has = (status: number, exists: boolean) =>
+      createPassSink(
+        'e',
+        () => Promise.resolve(status),
+        () => exists,
+      ).has();
+    expect(await has(0, true)).toBe(true);
+    expect(await has(1, false)).toBe(false);
+  });
+
+  it('refuses to call a secret missing when pass has it but cannot decrypt it', async () => {
+    const sink = createPassSink(
+      'e',
+      () => Promise.resolve(2),
+      () => true,
+    );
+    await expect(sink.has()).rejects.toThrow('could not decrypt');
   });
 
   it('fails when pass cannot store the secret', async () => {

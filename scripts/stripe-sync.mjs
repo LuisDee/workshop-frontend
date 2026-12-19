@@ -52,6 +52,8 @@ try {
         argv.includes('--live')
           ? pass.LIVE_SECRET_ENTRY
           : pass.SANDBOX_SECRET_ENTRY,
+        undefined,
+        pass.entryExistsIn(env.PASSWORD_STORE_DIR),
       ),
     },
     out: (line) => {

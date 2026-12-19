@@ -33,7 +33,7 @@ export function compareRows(a: Row, b: Row): number {
 const compareText = (a: string, b: string): number =>
   a < b ? -1 : a > b ? 1 : 0;
 
-const DISPUTE_RESOLVED = new Set(['won', 'warning_closed']);
+const DISPUTE_RESOLVED = new Set(['won', 'warning_closed', 'prevented']);
 const REFUND_VOID = new Set(['failed', 'canceled']);
 
 function latestPerObject<T extends Row>(rows: readonly T[]): T[] {
@@ -52,9 +52,10 @@ interface Money {
 }
 
 function moneyBack(rows: readonly Row[]): Money {
-  const refunds = latestPerObject(
+  const refundObjects = latestPerObject(
     rows.filter((row) => row.kind === 'refund'),
-  ).filter((row) => !REFUND_VOID.has(row.status));
+  );
+  const refunds = refundObjects.filter((row) => !REFUND_VOID.has(row.status));
   const chargeLevel = rows
     .filter((row) => row.kind === 'charge_refunded')
     .map((row) => row.amount);
@@ -62,11 +63,10 @@ function moneyBack(rows: readonly Row[]): Money {
     rows.filter((row) => row.kind === 'dispute'),
   );
   return {
-    refunded: Math.max(
-      sum(refunds.map((row) => row.amount)),
-      ...chargeLevel,
-      0,
-    ),
+    refunded:
+      refundObjects.length > 0
+        ? sum(refunds.map((row) => row.amount))
+        : Math.max(...chargeLevel, 0),
     disputed: disputes.some((row) => !DISPUTE_RESOLVED.has(row.status)),
   };
 }

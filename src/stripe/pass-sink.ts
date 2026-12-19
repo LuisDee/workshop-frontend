@@ -1,4 +1,7 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import type { SecretSink } from './webhook-endpoint';
 
 export type PassRun = (
@@ -24,14 +27,26 @@ export const runPass: PassRun = (args, stdin) =>
     if (stdin !== undefined) child.stdin?.end(stdin);
   });
 
+export const entryExistsIn =
+  (storeDir: string = path.join(os.homedir(), '.password-store')) =>
+  (entry: string): boolean =>
+    existsSync(path.join(storeDir, `${entry}.gpg`));
+
 export function createPassSink(
   entry: string,
   run: PassRun = runPass,
+  exists: (entry: string) => boolean = entryExistsIn(),
 ): SecretSink {
   return {
     entry,
     async has() {
-      return (await run(['show', entry])) === 0;
+      if (!exists(entry)) return false;
+      if ((await run(['show', entry])) !== 0) {
+        throw new Error(
+          `pass has ${entry} but could not decrypt it, so the sync will not replace the endpoint`,
+        );
+      }
+      return true;
     },
     async save(secret) {
       const status = await run(

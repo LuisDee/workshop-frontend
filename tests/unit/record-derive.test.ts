@@ -47,6 +47,35 @@ describe('who is coming, read from the rows', () => {
     ]);
   });
 
+  it('shows paid again when a refund fails after the charge-level event named it refunded', () => {
+    const rows = [
+      pay,
+      rowOf(
+        refundEvent({
+          refundId: 're_f',
+          paymentIntent: 'pi_cs_1',
+          amount: 6500,
+        }),
+      ),
+      rowOf(
+        chargeRefundedEvent({ paymentIntent: 'pi_cs_1', amountRefunded: 6500 }),
+      ),
+      rowOf(
+        refundEvent({
+          refundId: 're_f',
+          paymentIntent: 'pi_cs_1',
+          amount: 6500,
+          type: 'refund.failed',
+          status: 'failed',
+          created: NOW_S - 1,
+        }),
+      ),
+    ];
+    expect(attendees(rows)).toMatchObject([
+      { state: 'paid', refundedAmount: 0 },
+    ]);
+  });
+
   it('does not report more refunded than was paid', () => {
     const rows = [
       pay,
@@ -97,6 +126,21 @@ describe('who is coming, read from the rows', () => {
       ),
     ];
     expect(attendees(rows)).toMatchObject([{ state: 'disputed' }]);
+  });
+
+  it('shows a dispute that was prevented as paid, not disputed', () => {
+    const rows = [
+      pay,
+      rowOf(
+        disputeEvent({
+          disputeId: 'dp_2',
+          paymentIntent: 'pi_cs_1',
+          status: 'prevented',
+          type: 'charge.dispute.closed',
+        }),
+      ),
+    ];
+    expect(attendees(rows)).toMatchObject([{ state: 'paid' }]);
   });
 
   it('shows a payment that failed and was never paid as failed', () => {
