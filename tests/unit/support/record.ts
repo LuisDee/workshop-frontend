@@ -316,3 +316,22 @@ export function disputeEvent(
     },
   };
 }
+
+/** The ledger's guard in memory, for tests that run it hundreds of times. */
+export function memoryLedger(): Ledger & { readonly rows: Row[] } {
+  const rows: Row[] = [];
+  return {
+    rows,
+    append(row) {
+      const seen = rows.some(
+        (stored) =>
+          stored.eventId === row.eventId ||
+          (stored.objectKey === row.objectKey &&
+            stored.eventType === row.eventType),
+      );
+      if (!seen) rows.push(row);
+      return Promise.resolve(seen ? 'duplicate' : 'inserted');
+    },
+    all: () => Promise.resolve([...rows]),
+  };
+}
