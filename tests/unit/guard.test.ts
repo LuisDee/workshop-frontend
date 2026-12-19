@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   checkEnvironment,
   redactKey,
+  scrubKeys,
   type AppEnvironment,
   type EnvironmentConfig,
   type GuardResult,
@@ -296,5 +297,19 @@ describe('redactKey', () => {
     ['junk', 'jun...'],
   ])('%s is shown as %s', (key, shown) => {
     expect(redactKey(key)).toBe(shown);
+  });
+});
+
+describe('scrubKeys', () => {
+  it('hides a webhook signing secret wherever it appears in a line', () => {
+    const secret = fakeKey('whsec_', 'abcdefghij1234567890');
+    const line = `endpoint created, secret ${secret}, done`;
+    expect(scrubKeys(line)).toBe('endpoint created, secret whsec_..., done');
+  });
+
+  it('still hides an API key next to a signing secret', () => {
+    const key = fakeKey('sk_test_', 'abcdefghij1234');
+    const secret = fakeKey('whsec_', 'zzzzzzzz9999');
+    expect(scrubKeys(`${key} ${secret}`)).toBe('sk_test_...1234 whsec_...');
   });
 });
