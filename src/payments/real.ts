@@ -1,6 +1,7 @@
 import { PINNED_ACCOUNTS, checkEnvironment, scrubKeys } from '../env/guard';
 import { parseEnvironment } from '../env/parse';
 import type { Workshop } from '../lib/content-schema';
+import { formatPrice } from '../lib/price';
 import { observe } from '../stripe/apply';
 import { readTargetFrom, tierOfLink } from '../stripe/desired';
 import type { ReadGateway } from '../stripe/gateway';
@@ -38,13 +39,26 @@ async function lookUp(
     );
   }
   const want = readTargetFrom(workshop);
-  const { links } = await observe(gateway, want);
+  const { links, activePrices } = await observe(gateway, want);
   const link = links
     .filter((candidate) => candidate.active && tierOfLink(candidate) === tier)
     .sort((a, b) => a.created - b.created)[0];
   if (link === undefined) {
     throw new Error(
       `payments: no active ${tier} payment link for ${slug} on ${account.id}; run npm run stripe:sync -- --apply`,
+    );
+  }
+  const printed = tier === 'early' ? workshop.earlyBird?.price : workshop.price;
+  const charged = activePrices.find((price) => price.id === link.priceId);
+  if (
+    printed === undefined ||
+    charged?.amount !== printed ||
+    charged.currency.toLowerCase() !== workshop.currency.toLowerCase()
+  ) {
+    const shown = (amount: number | null | undefined, currency: string) =>
+      amount == null ? 'no readable price' : formatPrice(amount, currency);
+    throw new Error(
+      `payments: the ${tier} link for ${slug} charges ${shown(charged?.amount, charged?.currency ?? workshop.currency)}, but the page prints ${shown(printed, workshop.currency)}; run npm run stripe:sync -- --apply`,
     );
   }
   return link.url;

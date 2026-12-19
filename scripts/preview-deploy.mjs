@@ -49,10 +49,37 @@ try {
   requireTestKey(secret, 'rk_test_', SECRET_ENTRY);
   const account = await new Stripe(secret).accounts.retrieve(null);
 
-  const secretsFile = path.join(scratch, 'secrets.json');
-  writeFileSync(secretsFile, JSON.stringify({ STRIPE_SECRET_KEY: secret }), {
-    mode: 0o600,
+  const buildEnv = {
+    ...loadEnv('production', root, ''),
+    APP_ENV: 'preview',
+    OFFLINE: 'false',
+    STRIPE_SECRET_KEY: secret,
+    STRIPE_ACCOUNT_ID: account.id,
+  };
+
+  // The build embeds the link Stripe holds, so Stripe must match the content
+  // file first. A failed sync stops the deploy.
+  const synced = spawnSync('node', ['scripts/stripe-sync.mjs', '--apply'], {
+    cwd: root,
+    encoding: 'utf8',
+    env: buildEnv,
   });
+  process.stdout.write(scrub(synced.stdout));
+  process.stderr.write(scrub(synced.stderr));
+  if (synced.status !== 0) {
+    throw new Error('stripe sync failed; nothing was deployed');
+  }
+
+  const secretsFile = path.join(scratch, 'secrets.json');
+  writeFileSync(
+    secretsFile,
+    JSON.stringify({
+      STRIPE_SECRET_KEY: secret,
+      STRIPE_ACCOUNT_ID: account.id,
+      APP_ENV: 'preview',
+    }),
+    { mode: 0o600 },
+  );
   chmodSync(secretsFile, 0o600);
 
   const result = spawnSync(
@@ -69,13 +96,7 @@ try {
     {
       cwd: root,
       encoding: 'utf8',
-      env: {
-        ...loadEnv('production', root, ''),
-        APP_ENV: 'preview',
-        OFFLINE: 'false',
-        STRIPE_SECRET_KEY: secret,
-        STRIPE_ACCOUNT_ID: account.id,
-      },
+      env: buildEnv,
     },
   );
   process.stdout.write(scrub(result.stdout));
