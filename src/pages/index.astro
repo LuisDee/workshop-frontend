@@ -11,6 +11,7 @@ import { assertUniqueSlugs } from '../lib/content-schema';
 import { unknownPlaces } from '../lib/availability';
 import { buildClock } from '../lib/clock';
 import { formatPrice, priceAt } from '../lib/price';
+import { isSelling, saleStateOf } from '../lib/sale-state';
 import { eventJsonLd, headTags, serializeJsonLd } from '../lib/seo';
 import { workshopBlockView } from '../lib/workshop-block';
 import { booking, payments } from '../ports';
@@ -36,10 +37,10 @@ const seo = {
 };
 const head = headTags(seo);
 const view = workshopBlockView(workshop, unknownPlaces, seo.now);
-const buyHref = await payments.checkoutUrl(
-  workshop.slug,
-  priceAt(workshop, seo.now).tier,
-);
+const selling = isSelling(saleStateOf(workshop, seo.now));
+const buyHref = selling
+  ? await payments.checkoutUrl(workshop.slug, priceAt(workshop, seo.now).tier)
+  : undefined;
 const availabilityUrl = payments.availabilityUrl(workshop.slug);
 const contactHosts = siteEntry.data.contact.hosts;
 const pillPrice = formatPrice(
@@ -149,15 +150,17 @@ const cards = [
     <i class="swash s2" data-swash aria-hidden="true"></i>
     <i class="swash s3" data-swash aria-hidden="true"></i>
     <div class="bandin" data-scene="rise-band">
-      <div data-rise data-scene="buy-pill">
-        <a
-          class="bigbuy glass light"
-          data-testid="buy-link-band"
-          href={buyHref}
-        >
-          Buy now
-        </a>
-      </div>
+      {buyHref !== undefined && (
+        <div data-rise data-scene="buy-pill">
+          <a
+            class="bigbuy glass light"
+            data-testid="buy-link-band"
+            href={buyHref}
+          >
+            Buy now
+          </a>
+        </div>
+      )}
       <p class="facts" data-rise>
         <span>
           <svg
@@ -176,37 +179,41 @@ const cards = [
       </p>
       <WorkshopBlock view={view} showTitle={false} live>
         <Fragment slot="buy">
-          <a class="pill" data-testid="buy-link" data-pill href={buyHref}>
-            <span class="glass pill__face">
-              Buy now <small>{pillPrice}</small>
-            </span>
-          </a>
-          <p
-            class="fine"
-            data-testid="availability"
-            data-state="limited"
-            data-availability-url={availabilityUrl}
-          >
-            Limited places
-          </p>
-          <p class="fine" data-testid="sold-out-follow" hidden>
-            Follow{' '}
-            {contactHosts.map((host, index) => (
-              <Fragment>
-                {index > 0 &&
-                  (index === contactHosts.length - 1 ? ' and ' : ', ')}
-                <a
-                  href={host.instagram}
-                  aria-label={host.label}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {host.name}
-                </a>
-              </Fragment>
-            ))}{' '}
-            on Instagram for the next workshop.
-          </p>
+          {buyHref !== undefined && (
+            <Fragment>
+              <a class="pill" data-testid="buy-link" data-pill href={buyHref}>
+                <span class="glass pill__face">
+                  Buy now <small>{pillPrice}</small>
+                </span>
+              </a>
+              <p
+                class="fine"
+                data-testid="availability"
+                data-state="limited"
+                data-availability-url={availabilityUrl}
+              >
+                Limited places
+              </p>
+              <p class="fine" data-testid="sold-out-follow" hidden>
+                Follow{' '}
+                {contactHosts.map((host, index) => (
+                  <Fragment>
+                    {index > 0 &&
+                      (index === contactHosts.length - 1 ? ' and ' : ', ')}
+                    <a
+                      href={host.instagram}
+                      aria-label={host.label}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {host.name}
+                    </a>
+                  </Fragment>
+                ))}{' '}
+                on Instagram for the next workshop.
+              </p>
+            </Fragment>
+          )}
         </Fragment>
       </WorkshopBlock>
     </div>

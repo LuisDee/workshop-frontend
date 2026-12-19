@@ -1,4 +1,5 @@
 import type { Workshop } from '../lib/content-schema';
+import { isSelling, saleStateOf } from '../lib/sale-state';
 import { createLinkReader } from './index';
 import { readPlaces } from './read';
 import { TIMEOUT_MS } from './real';
@@ -34,6 +35,14 @@ export function createAvailabilityHandler(deps: HandlerDeps) {
     try {
       const workshop = await deps.findWorkshop(context.params.slug ?? '');
       if (workshop === undefined) return unknown(context, 'unknown-workshop');
+      const at = now();
+      if (!isSelling(saleStateOf(workshop, at))) {
+        context.cache.set({ maxAge: CACHE_SECONDS });
+        return Response.json({
+          kind: 'closed',
+          readAt: at.toISOString(),
+        } satisfies Places);
+      }
       const reader: LinkReader | undefined = await makeReader({
         offline: deps.offline,
         key: deps.key,
