@@ -58,7 +58,6 @@ function placesOf(
     const open = Math.max(0, link.limit - link.count);
     if (link.active) left += open;
     else if (open > 0) {
-      // A retired early link whose places are on their way to the standard link.
       if (link.metadata[EARLY_ENDED_KEY] !== undefined) {
         throw new Unknown('settling');
       }

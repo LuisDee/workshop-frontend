@@ -187,7 +187,6 @@ export function plan(desired: Desired, observed: Observed): Action[] {
     desired.earlyEnds !== undefined &&
     tierOfLink(l) === 'early' &&
     l.metadata[EARLY_ENDED_KEY] === desired.earlyEnds;
-  // One run that closed the early tier closes it for every run that reads it.
   const tiers = ours.some(isRetired)
     ? desired.tiers.filter((t) => t.tier !== 'early')
     : desired.tiers;
@@ -241,7 +240,6 @@ export function plan(desired: Desired, observed: Observed): Action[] {
             changes: { metadata: { [EARLY_ENDED_KEY]: retire } },
           });
         }
-        // Closed, it frees nothing; this only makes the state say 0 open.
         if (
           !link.active &&
           link.metadata[EARLY_ENDED_KEY] === retire &&

@@ -1,5 +1,3 @@
-// The early link has no expiry in Stripe. It closes only when a sync runs with
-// now past the deadline. The Worker runs that sync every minute (task 6.19).
 import { describe, expect, it } from 'vitest';
 import { priceAt } from '../../src/lib/price';
 import type { Workshop } from '../../src/lib/content-schema';
@@ -42,11 +40,6 @@ function pressEarly(world: World, at: Date): Press {
   };
 }
 
-/**
- * Charges taken on the early link after the deadline. Task 6.17 records these
- * for the owner, who decides on refunds. Needs the press times, because a
- * charge does not carry one.
- */
 export function earlyChargesPastDeadline(
   shop: Pick<Workshop, 'price' | 'currency' | 'earlyBird'>,
   presses: readonly Press[],

@@ -5,12 +5,6 @@ import {
 } from '../env/guard';
 import { readOnly, type StripeGateway } from './gateway';
 
-/**
- * The checks every sync run passes before its first write: the environment
- * guard (key mode, account pin, API host), a key present, and a key that
- * belongs to the account pinned for this environment. The command line and the
- * scheduled Worker both call this.
- */
 export async function connectGateway(
   config: EnvironmentConfig,
   createGateway: (secretKey: string) => StripeGateway,

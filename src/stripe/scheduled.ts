@@ -20,11 +20,6 @@ export interface CutoffSyncResult {
   readonly workshops: number;
 }
 
-/**
- * One tick of the clock: the same sync the command line runs with --apply,
- * behind the same environment, key-mode and account-pin guards. Safe to rerun:
- * a tick that finds nothing to change writes nothing.
- */
 export function runCutoffSync(
   input: CutoffSyncInput,
 ): Promise<CutoffSyncResult> {

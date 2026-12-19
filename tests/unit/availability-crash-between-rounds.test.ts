@@ -1,7 +1,3 @@
-// The cut-off sync runs in two rounds: close the early link, read again, then
-// raise the standard link. A run that dies between the rounds (job timeout,
-// a Stripe 5xx on the second read) leaves the page's availability wrong until
-// the next good run.
 import { expect, it } from 'vitest';
 import { readPlaces } from '../../src/availability/read';
 import {

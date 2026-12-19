@@ -37,7 +37,6 @@ export interface Desired {
   readonly workshop: string;
   readonly capacity: number;
   readonly tiers: readonly TierSpec[];
-  /** The early deadline in epoch seconds, kept after the cut-off too. */
   readonly earlyEnds?: string;
 }
 
@@ -152,7 +151,6 @@ export type Action =
   | {
       readonly kind: 'deactivateLink';
       readonly link: ObservedLink;
-      /** The `earlyEnds` value to stamp on the link in the same write. */
       readonly retire?: string;
     };
 

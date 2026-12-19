@@ -1,5 +1,3 @@
-// Two sync runs at once: the cron run and a hand run (the handover page expects
-// hand runs; only the cron runs share a concurrency group).
 import { describe, expect, it } from 'vitest';
 import { sync } from '../../src/stripe/apply';
 import { desiredFrom } from '../../src/stripe/desired';
