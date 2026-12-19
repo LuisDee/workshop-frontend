@@ -15,6 +15,7 @@ The buy link and the places line on `/` in an offline build, and every state of 
 - `sold-out-follow` `[data-testid=sold-out-follow]` is in the server HTML with `hidden`. The script shows it while the line reads `Sold out` and hides it again when the line leaves that state. It reads `Follow Steph and Deja on Instagram for the next workshop.`, with one link per host from `site.json`, built like the Contact links. The Contact section keeps its own links.
 - `places-once` `Limited places` appears once on `/`: the live line owns the wording, and `workshop-state` is not rendered for an on-sale workshop on `/`.
 - `places-limited` `Limited places` for every other case: failed, unknown, garbage (including a `left` or `soldOut` that disagrees with `limit` and `count`, or a missing `readAt`), stale or future-stamped read, and JavaScript off.
+- `checkout-fields` On Stripe's hosted checkout (sandbox only, not offline) a buyer must type an email and a full name, and may type an Instagram handle. Paying with the name empty leaves the buyer on the checkout. The payment gets a Customer and the label `workshop=<lookup key>`. Driven once 2026-12-19 for task 6.16 against the sandbox links, evidence in `docs/evidence/6.16/`.
 
 ## How to get to it (user POV)
 

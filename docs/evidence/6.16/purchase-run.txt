@@ -1,0 +1,6 @@
+name field aria-invalid = true
+ada.lovelace+t616a@example.com WITHOUT NAME: still on checkout = true ["Cardholder name","Suriname"]
+ada.lovelace+t616a@example.com PAID cs_test_a0fY1uDwhz4CGEFwZrl92AwNE4MY1yiJIVZQqfISqLaTx30TPNOtmaZ5pS
+name field aria-invalid = true
+grace.hopper+t616b@example.com WITHOUT NAME: still on checkout = true ["Cardholder name","Suriname"]
+grace.hopper+t616b@example.com PAID cs_test_a0HDs0Z2UB4VVKr5hQGqJooHoFJBgWN831EyOeoVYsa0fdAqAgyp7Tyxf7
