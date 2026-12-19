@@ -1,4 +1,4 @@
-import { realpathSync } from 'node:fs';
+import { existsSync, lstatSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { formatPrice } from '../lib/price';
 import { renderAttendees, renderUnmatched, toCsv } from './attendees-render';
@@ -97,8 +97,28 @@ export function isInside(file: string, root: string): boolean {
   const relative = path.relative(resolvedReal(root), resolvedReal(file));
   return (
     relative === '' ||
-    (!relative.startsWith('..') && !path.isAbsolute(relative))
+    (relative !== '..' &&
+      !relative.startsWith(`..${path.sep}`) &&
+      !path.isAbsolute(relative))
   );
+}
+
+function inAnyCheckout(file: string): boolean {
+  let dir = path.dirname(resolvedReal(file));
+  for (;;) {
+    if (existsSync(path.join(dir, '.git'))) return true;
+    const parent = path.dirname(dir);
+    if (parent === dir) return false;
+    dir = parent;
+  }
+}
+
+function isSymlink(file: string): boolean {
+  try {
+    return lstatSync(file).isSymbolicLink();
+  } catch {
+    return false;
+  }
 }
 
 function fail(deps: AttendeesDeps, code: number, text: string): number {
@@ -134,11 +154,15 @@ export async function runAttendees(deps: AttendeesDeps): Promise<number> {
           'Downloads',
           `attendees-${workshop.slug}-${date}.csv`,
         );
-    if (isInside(csvPath, deps.repoRoot)) {
+    if (
+      isInside(csvPath, deps.repoRoot) ||
+      inAnyCheckout(csvPath) ||
+      isSymlink(csvPath)
+    ) {
       return fail(
         deps,
         EXIT_BAD_ARGUMENTS,
-        'Refused: that file is inside the repository, and buyer names and emails must never reach git. Pick a path outside it, or leave the path out.',
+        'Refused: that file is in a git checkout or is a symbolic link, and buyer names and emails must never reach git. Pick a plain path outside any checkout, or leave the path out.',
       );
     }
   }

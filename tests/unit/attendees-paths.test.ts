@@ -77,7 +77,7 @@ describe('where the attendee CSV may go', () => {
     );
     expect(code).toBe(2);
     expect(files.size).toBe(0);
-    expect(err).toMatch(/inside the repository/);
+    expect(err).toMatch(/Refused: that file is in a git checkout/);
     expect(out).not.toContain('Test Dancer');
   });
 
@@ -125,6 +125,35 @@ describe('where the attendee CSV may go', () => {
     symlinkSync(d.repoRoot, path.join(d.outside, 'link'));
     const target = path.join(d.outside, 'link', 'not', 'yet', 'list.csv');
     expect((await csvTo([target], d)).code).toBe(2);
+  });
+
+  it('refuses a file whose name starts with two dots inside the repo', async () => {
+    const d = dirs();
+    const { code, files } = await csvTo(['..list.csv'], d);
+    expect(code).toBe(2);
+    expect(files.size).toBe(0);
+  });
+
+  it('refuses a symlink whose target does not exist yet', async () => {
+    const d = dirs();
+    symlinkSync(
+      path.join(d.repoRoot, 'leak.csv'),
+      path.join(d.outside, 'list.csv'),
+    );
+    const { code, files } = await csvTo([path.join(d.outside, 'list.csv')], d);
+    expect(code).toBe(2);
+    expect(files.size).toBe(0);
+  });
+
+  it('refuses a folder inside another checkout of any git repository', async () => {
+    const d = dirs();
+    mkdirSync(path.join(d.outside, 'other', '.git'), { recursive: true });
+    const { code, files } = await csvTo(
+      [path.join(d.outside, 'other', 'list.csv')],
+      d,
+    );
+    expect(code).toBe(2);
+    expect(files.size).toBe(0);
   });
 
   it('refuses the repository root itself', async () => {

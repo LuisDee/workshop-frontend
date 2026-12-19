@@ -62,7 +62,7 @@ When it says it cannot answer (it then exits with an error, never an empty list)
 
 Save it as a spreadsheet
 
-Run `npm run attendees -- --csv`. It writes `attendees-<workshop>-<date>.csv` in your **Downloads** folder and says where. Add a path to choose another place: `npm run attendees -- --csv ~/Desktop/list.csv`. The command refuses any path inside the repository. Never copy this file into the repository or any project folder: it holds buyers' names and emails, and the repository is public.
+Run `npm run attendees -- --csv`. It writes `attendees-<workshop>-<date>.csv` in your **Downloads** folder and says where. Add a path to choose another place: `npm run attendees -- --csv ~/Desktop/list.csv`. The command refuses any path inside a git checkout, and any path that is a symbolic link. Never copy this file into the repository or any project folder: it holds buyers' names and emails, and the repository is public.
 
 A name or handle that starts with `=`, `+`, `-` or `@` gets an apostrophe in front, so the spreadsheet shows it as text and never runs it. Every Instagram handle starts with `@`, so you will see `'@handle`. That is expected.
 

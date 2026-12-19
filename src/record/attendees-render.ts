@@ -64,7 +64,7 @@ export function renderAttendees(
     `Rows read: ${String(options.rowCount)} (${String(options.rowsOfOtherProducts)} of other products)`,
     `Newest event stored: ${newest(options.newestStoredAt)}`,
     `Database: ${options.databaseId}`,
-    `Places: ${String(view.attendees.length)}`,
+    `Places: ${String(view.attendees.filter((a) => a.state !== 'failed' && a.state !== 'refunded').length)}`,
     '',
     ...table(
       ['name', 'email', 'instagram', 'paid', 'refunded', 'state', 'session'],

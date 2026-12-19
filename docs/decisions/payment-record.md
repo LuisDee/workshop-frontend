@@ -111,8 +111,8 @@ Why this way (read 2026-12-19)
 Scope and failures
 
 - No Stripe call is made. A place is matched by the `workshop` label every payment carries since 6.16, with no link ids (`{linkIds: [], workshop: stripeLookupKey}`). Payments made before 6.16 carry no label and are not listed.
-- Exit 0 only when at least one attendee prints. Exit 1 when it cannot answer: missing variable, token refused, database not found, migrations not applied, network, unreadable rows, an empty record, or a record with no place for the workshop. Exit 2 for bad arguments, an unknown slug, or a CSV path inside the repository.
-- A CSV path is resolved through the real path of its nearest existing parent, so `..` and symlinks cannot lead into the repository. The default is the Downloads folder in the home directory, mode 0600.
+- Exit 0 only when at least one attendee prints. Exit 1 when it cannot answer: missing variable, token refused, database not found, migrations not applied, network, unreadable rows, an empty record, or a record with no place for the workshop. Exit 2 for bad arguments, an unknown slug, or a CSV path inside any git checkout or at a symbolic link.
+- A CSV path is resolved through the real path of its nearest existing parent, so `..` and symlinked folders cannot lead into the repository. A path that is itself a symbolic link, or sits under any folder holding a `.git` entry (another checkout or worktree), is refused too. The default is the Downloads folder in the home directory, mode 0600.
 - The token is never in an error message or in the output. Error text is fixed wording, and the reason (`auth`, `not-found`, `behind`, `network`, `shape`) picks it.
 
 What the owner must have set up: an API token with only D1 Read on the one account, and `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `ATTENDEES_DATABASE_ID` in `.env` (`docs/handover/after-a-sale.md`, "Set up once").

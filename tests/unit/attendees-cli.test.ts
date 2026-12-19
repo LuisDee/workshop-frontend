@@ -123,6 +123,20 @@ describe('npm run attendees, against the real record', () => {
     expect(out).toContain('Places: 1');
   });
 
+  it('does not count a failed checkout as a place', async () => {
+    await deliver(
+      sessionEvent({
+        sessionId: 'cs_failed',
+        name: 'Test Dancer',
+        type: 'checkout.session.async_payment_failed',
+        paymentStatus: 'unpaid',
+      }),
+    );
+    const { out } = await attendees();
+    expect(out).toContain('failed');
+    expect(out).toContain('Places: 0');
+  });
+
   it('prints an unmatched refund in its own block, after the places, as money', async () => {
     await deliver(
       sessionEvent({ sessionId: 'cs_mine', name: 'Test Dancer' }),

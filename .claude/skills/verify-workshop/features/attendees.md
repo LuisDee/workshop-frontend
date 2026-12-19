@@ -13,7 +13,7 @@ summary: Covers `npm run attendees`, the read-only list of who paid from the hos
 - `attendees-cannot-answer` a missing variable (named), a refused token, an unknown database, a record that is behind, no network, unreadable rows, an empty record and a record with no place each exit 1 with a plain message and never print an empty list. An unknown slug or a bad option exits 2 and lists the real slugs.
 - `attendees-read-only` the reader has only `selectRows`, sends exactly one `SELECT`, refuses `;` and any write before the network call, and fails when the answer says the database changed.
 - `attendees-csv` the file has a BOM, CRLF, a header and plain decimal amounts. A name with a comma, quote, newline, CR or a leading `=`, `+`, `-`, `@`, TAB or CR round-trips through an RFC 4180 parser, with one leading `'` where a formula could start.
-- `attendees-paths` the default file is in Downloads with mode 0600. A path in the repository, through `..` or through a symlink is refused with exit 2 before the record is read.
+- `attendees-paths` the default file is in Downloads with mode 0600. A path in any git checkout, a name starting with `..`, a symlink to anywhere, or a folder symlinked into the repository is refused with exit 2 before the record is read.
 - `attendees-terminal` an escape sequence in a name never reaches the terminal.
 
 ## How to get to it (user POV)
