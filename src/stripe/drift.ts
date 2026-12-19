@@ -2,6 +2,7 @@ import { tierLookupKey, tierOf, tierOfLink } from './desired';
 import {
   TIERS,
   type Action,
+  type CustomField,
   type Desired,
   type Drift,
   type Observed,
@@ -22,6 +23,23 @@ const drift = (
   file: Shown,
   stripe: Shown,
 ): Drift => ({ object, field, file: show(file), stripe: show(stripe) });
+
+const showPairs = (pairs: Readonly<Record<string, string>>): string =>
+  Object.keys(pairs).length === 0
+    ? 'none'
+    : Object.entries(pairs)
+        .map(([k, v]) => `${k}=${v}`)
+        .join(',');
+
+const showFields = (fields: readonly CustomField[]): string =>
+  fields.length === 0
+    ? 'none'
+    : fields
+        .map(
+          (f) =>
+            `${f.key}:${f.type}:${f.optional ? 'optional' : 'required'}:"${f.label}"`,
+        )
+        .join(',');
 
 function priceDrift(
   action: Extract<Action, { kind: 'createPrice' }>,
@@ -104,6 +122,46 @@ function linkChangeDrift(
         link.paymentMethodTypes === null
           ? 'account default'
           : [...link.paymentMethodTypes].sort().join(','),
+      ),
+    );
+  }
+  if (changes.nameRequired !== undefined) {
+    lines.push(
+      drift(
+        object,
+        'name_collection.individual',
+        'required',
+        link.nameRequired ? 'required' : 'not required',
+      ),
+    );
+  }
+  if (changes.customerCreation !== undefined) {
+    lines.push(
+      drift(
+        object,
+        'customer_creation',
+        changes.customerCreation,
+        link.customerCreation,
+      ),
+    );
+  }
+  if (changes.paymentMetadata !== undefined) {
+    lines.push(
+      drift(
+        object,
+        'payment_intent_data.metadata',
+        showPairs(changes.paymentMetadata),
+        showPairs(link.paymentMetadata),
+      ),
+    );
+  }
+  if (changes.customFields !== undefined) {
+    lines.push(
+      drift(
+        object,
+        'custom_fields',
+        showFields(changes.customFields),
+        showFields(link.customFields),
       ),
     );
   }

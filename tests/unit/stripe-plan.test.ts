@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { checkoutCollection } from '../../src/stripe/desired';
 import { apply, observe } from '../../src/stripe/apply';
 import { desiredFrom, tierOf } from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
@@ -67,6 +68,7 @@ const link = (tier: Tier, over: Partial<ObservedLink> = {}): ObservedLink => ({
   allowPromotionCodes: false,
   automaticTax: false,
   termsRequired: true,
+  ...checkoutCollection(KEY),
   paymentMethodTypes: ['card', 'cashapp'],
   metadata: { workshop: KEY, tier },
   ...over,
@@ -169,6 +171,7 @@ describe('renderAction', () => {
       allowPromotionCodes: false,
       automaticTax: false as const,
       termsRequired: true,
+      ...checkoutCollection(KEY),
       paymentMethodTypes: ['card', 'cashapp'],
       metadata: {},
     };
@@ -182,7 +185,7 @@ describe('renderAction', () => {
         settings,
       }),
     ).toBe(
-      '+ link early  limit=49  waiver=required  payment_methods=card,cashapp  redirect=https://r.example/t',
+      '+ link early  limit=49  waiver=required  payment_methods=card,cashapp  name=required  customer=always  payment_label=workshop=beginner-heels-2027-01-23  custom_fields=instagram  redirect=https://r.example/t',
     );
     expect(
       renderAction({
@@ -194,7 +197,7 @@ describe('renderAction', () => {
         settings: { ...settings, termsRequired: false },
       }),
     ).toBe(
-      '+ link standard  limit=1  waiver=none  payment_methods=card,cashapp  redirect=https://r.example/t',
+      '+ link standard  limit=1  waiver=none  payment_methods=card,cashapp  name=required  customer=always  payment_label=workshop=beginner-heels-2027-01-23  custom_fields=instagram  redirect=https://r.example/t',
     );
   });
 
@@ -255,6 +258,17 @@ describe('desiredFrom', () => {
             termsRequired: true,
             paymentMethodTypes: ['card', 'cashapp'],
             metadata: { workshop: KEY, tier: 'early' },
+            nameRequired: true,
+            customerCreation: 'always',
+            paymentMetadata: { workshop: KEY },
+            customFields: [
+              {
+                key: 'instagram',
+                label: 'Instagram handle',
+                type: 'text',
+                optional: true,
+              },
+            ],
           },
         },
         {
@@ -269,6 +283,17 @@ describe('desiredFrom', () => {
             termsRequired: true,
             paymentMethodTypes: ['card', 'cashapp'],
             metadata: { workshop: KEY, tier: 'standard' },
+            nameRequired: true,
+            customerCreation: 'always',
+            paymentMetadata: { workshop: KEY },
+            customFields: [
+              {
+                key: 'instagram',
+                label: 'Instagram handle',
+                type: 'text',
+                optional: true,
+              },
+            ],
           },
         },
       ],
@@ -1192,6 +1217,7 @@ describe('apply', () => {
       allowPromotionCodes: true,
       automaticTax: false,
       termsRequired: true,
+      ...checkoutCollection(KEY),
       paymentMethodTypes: ['card', 'cashapp'],
       metadata: { workshop: KEY },
     });
@@ -1235,6 +1261,7 @@ describe('apply', () => {
             allowPromotionCodes: false,
             automaticTax: false,
             termsRequired: true,
+            ...checkoutCollection(KEY),
             paymentMethodTypes: [],
             metadata: {},
           },

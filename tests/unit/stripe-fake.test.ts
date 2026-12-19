@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { checkoutCollection } from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
 
 async function withPrice(fake: FakeStripe, lookupKey = 'lk') {
@@ -99,6 +100,7 @@ describe('links in the fake', () => {
       allowPromotionCodes: false,
       automaticTax: false,
       termsRequired: true,
+      ...checkoutCollection('k'),
       paymentMethodTypes: ['card', 'cashapp'],
       metadata: {},
     });
@@ -123,6 +125,7 @@ describe('links in the fake', () => {
         allowPromotionCodes: false,
         automaticTax: false,
         termsRequired,
+        ...checkoutCollection('k'),
         paymentMethodTypes: ['card', 'cashapp'],
         metadata: {},
       });

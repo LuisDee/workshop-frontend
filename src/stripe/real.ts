@@ -7,6 +7,7 @@ import {
 } from './gateway';
 import { WORKSHOP_METADATA_KEY } from './desired';
 import type {
+  CustomField,
   LinkChanges,
   ObservedLink,
   ObservedPrice,
@@ -15,6 +16,22 @@ import type {
 
 export const API_VERSION = '2026-11-18.endive';
 const PAGE_LIMIT = 10_000;
+
+const toStripeField = (
+  f: CustomField,
+): Stripe.PaymentLinkCreateParams.CustomField => ({
+  key: f.key,
+  label: { type: 'custom', custom: f.label },
+  type: f.type,
+  optional: f.optional,
+});
+
+const fromStripeField = (f: Stripe.PaymentLink.CustomField): CustomField => ({
+  key: f.key,
+  label: f.label.custom ?? '',
+  type: f.type,
+  optional: f.optional,
+});
 
 const asMethods = (types: readonly string[]) =>
   [...types] as Stripe.PaymentLinkCreateParams.PaymentMethodType[];
@@ -199,6 +216,12 @@ export function createRealGateway(
               l.consent_collection?.terms_of_service === 'required',
             paymentMethodTypes: l.payment_method_types,
             metadata: { ...l.metadata },
+            nameRequired:
+              (l.name_collection?.individual?.enabled ?? false) &&
+              l.name_collection?.individual?.optional === false,
+            customerCreation: l.customer_creation,
+            paymentMetadata: { ...l.payment_intent_data?.metadata },
+            customFields: l.custom_fields.map(fromStripeField),
           };
         });
       }),
@@ -221,6 +244,12 @@ export function createRealGateway(
             },
             payment_method_types: asMethods(input.paymentMethodTypes),
             metadata: { ...input.metadata },
+            name_collection: {
+              individual: { enabled: true, optional: !input.nameRequired },
+            },
+            customer_creation: input.customerCreation,
+            payment_intent_data: { metadata: { ...input.paymentMetadata } },
+            custom_fields: input.customFields.map(toStripeField),
           })
         ).id,
       })),
@@ -257,6 +286,29 @@ export function createRealGateway(
           ...(changes.metadata === undefined
             ? {}
             : { metadata: { ...changes.metadata } }),
+          ...(changes.nameRequired === undefined
+            ? {}
+            : {
+                name_collection: {
+                  individual: {
+                    enabled: true,
+                    optional: !changes.nameRequired,
+                  },
+                },
+              }),
+          ...(changes.customerCreation === undefined
+            ? {}
+            : { customer_creation: changes.customerCreation }),
+          ...(changes.paymentMetadata === undefined
+            ? {}
+            : {
+                payment_intent_data: {
+                  metadata: { ...changes.paymentMetadata },
+                },
+              }),
+          ...(changes.customFields === undefined
+            ? {}
+            : { custom_fields: changes.customFields.map(toStripeField) }),
           ...(changes.fixLineItem === undefined
             ? {}
             : {

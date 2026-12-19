@@ -193,6 +193,10 @@ export class FakeStripe implements StripeGateway {
       termsRequired: input.termsRequired,
       paymentMethodTypes: [...input.paymentMethodTypes],
       metadata: { ...input.metadata },
+      nameRequired: input.nameRequired,
+      customerCreation: input.customerCreation,
+      paymentMetadata: { ...input.paymentMetadata },
+      customFields: input.customFields.map((f) => ({ ...f })),
     });
     return Promise.resolve({ id });
   }
@@ -217,6 +221,18 @@ export class FakeStripe implements StripeGateway {
     }
     if (changes.metadata !== undefined) {
       link.metadata = { ...link.metadata, ...changes.metadata };
+    }
+    if (changes.nameRequired !== undefined) {
+      link.nameRequired = changes.nameRequired;
+    }
+    if (changes.customerCreation !== undefined) {
+      link.customerCreation = changes.customerCreation;
+    }
+    if (changes.paymentMetadata !== undefined) {
+      link.paymentMetadata = { ...changes.paymentMetadata };
+    }
+    if (changes.customFields !== undefined) {
+      link.customFields = changes.customFields.map((f) => ({ ...f }));
     }
     if (changes.active !== undefined) link.active = changes.active;
     if (changes.fixLineItem !== undefined) {

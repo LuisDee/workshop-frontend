@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { checkoutCollection } from '../../src/stripe/desired';
 import type { Action, Observed, ObservedLink } from '../../src/stripe/model';
 import { closingSteps, plan, sameSet } from '../../src/stripe/plan';
 import { renderAction } from '../../src/stripe/render';
@@ -23,6 +24,7 @@ const link = (over: Partial<ObservedLink> = {}): ObservedLink => ({
   allowPromotionCodes: false,
   automaticTax: false,
   termsRequired: true,
+  ...checkoutCollection(KEY),
   paymentMethodTypes: ['card'],
   metadata: { workshop: KEY, tier: 'standard' },
   ...over,

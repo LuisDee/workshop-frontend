@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { checkoutCollection } from '../../src/stripe/desired';
 import type { StripeGateway } from '../../src/stripe/gateway';
 
 export interface ContractRun {
@@ -69,6 +70,7 @@ export function gatewayContract(label: string, make: () => ContractRun) {
       allowPromotionCodes: false,
       automaticTax: false as const,
       termsRequired: true,
+      ...checkoutCollection('contract'),
       paymentMethodTypes: ['card', 'cashapp'],
       metadata: { contract: 'one' },
     };
