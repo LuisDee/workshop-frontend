@@ -12,6 +12,7 @@ import {
   refusal,
   renderEndpoint,
   syncEndpoint,
+  unmanagedMessage,
   workerSecretCommand,
   type EndpointGateway,
   type SecretStore,
@@ -43,15 +44,24 @@ async function runUnscrubbed(options: EndpointRunOptions): Promise<Outcome> {
 
   const state = await store.read();
   const observed = refusal(state) ? [] : await gateway.listEndpoints();
-  const action = planEndpoint(wanted, observed, state, flags.recreate);
-  out(`\n${renderEndpoint(action, wanted)}`);
+  const { repair, reports } = planEndpoint(
+    wanted,
+    observed,
+    state,
+    flags.recreate,
+  );
+  if (repair.kind !== 'none' || reports.length === 0) {
+    out(`\n${renderEndpoint(repair, wanted)}`);
+  }
+  const unmanaged =
+    reports.length === 0 ? undefined : unmanagedMessage(wanted, reports);
+  if (unmanaged !== undefined) out(`\n! webhook endpoint  ${unmanaged}`);
   const blocksCheck = refusal(state) !== undefined;
   if (
-    action.kind === 'error' ||
-    ((action.kind === 'refuse' || action.kind === 'unmanaged') &&
-      (blocksCheck || !flags.check))
+    repair.kind === 'error' ||
+    (repair.kind === 'refuse' && (blocksCheck || !flags.check))
   ) {
-    throw new Error(action.message);
+    throw new Error(repair.message);
   }
 
   if (flags.check) {
@@ -70,5 +80,6 @@ async function runUnscrubbed(options: EndpointRunOptions): Promise<Outcome> {
   }
   const writeCalls = gateway.writeCalls - writesBefore;
   out(`\nwrite calls: ${String(writeCalls)}`);
+  if (unmanaged !== undefined) throw new Error(unmanaged);
   return { writeCalls, drifted: 0 };
 }

@@ -23,8 +23,10 @@ import { API_VERSION } from '../../src/stripe/real';
 import {
   createRealEndpointGateway,
   desiredEndpoint,
+  driftOfEndpoint,
   planEndpoint,
   syncEndpoint,
+  unmanagedMessage,
   workerSecretCommand,
   type EndpointAction,
   type ObservedEndpoint,
@@ -36,6 +38,7 @@ import { fakeKey } from './fake-keys';
 
 const SITE = 'https://sandbox.workers.example';
 const desired = desiredEndpoint(SITE);
+const HOST = 'sandbox.workers.example';
 
 const managed = (
   changes: Partial<ObservedEndpoint> = {},
@@ -191,40 +194,6 @@ describe('what the endpoint command does about the endpoint', () => {
       },
     ],
     [
-      'one made by hand already takes the address',
-      [managed({ id: 'we_hand', managed: false })],
-      holds('we_hand'),
-      {
-        kind: 'unmanaged',
-        ids: ['we_hand'],
-        message: `we_hand already points at ${desired.url} and the sync did not create it, so it will not delete it`,
-      },
-    ],
-    [
-      'one made by hand takes the address beside the managed one',
-      [managed(), managed({ id: 'we_hand', managed: false })],
-      holds('we_1'),
-      {
-        kind: 'unmanaged',
-        ids: ['we_hand'],
-        message: expect.stringContaining('we_hand') as string,
-      },
-    ],
-    [
-      'another is unmanaged and also at the address, beside a managed one that drifted',
-      [
-        managed({ enabled: false }),
-        managed({ id: 'we_a', managed: false }),
-        managed({ id: 'we_b', managed: false }),
-      ],
-      holds('we_1'),
-      {
-        kind: 'unmanaged',
-        ids: ['we_a', 'we_b'],
-        message: expect.stringContaining('we_a, we_b') as string,
-      },
-    ],
-    [
       'it uses another API version',
       [managed({ apiVersion: '2020-01-01' })],
       holds('we_1'),
@@ -236,22 +205,152 @@ describe('what the endpoint command does about the endpoint', () => {
   ];
 
   it.each(table)('when %s', (_name, observed, store, expected) => {
-    expect(planEndpoint(desired, observed, store)).toEqual(expected);
+    expect(planEndpoint(desired, observed, store)).toEqual({
+      repair: expected,
+      reports: [],
+    });
+  });
+
+  describe('an endpoint the sync did not create, at the address', () => {
+    const hand = (id: string, url = desired.url) =>
+      managed({ id, managed: false, url });
+    const reported = (...ids: string[]) =>
+      ids.map((id) => ({ id, url: desired.url }));
+
+    it('is reported and never changes the repair of the managed one', () => {
+      const cases: [readonly ObservedEndpoint[], StoreState, EndpointAction][] =
+        [
+          [[managed(), hand('we_hand')], holds('we_1'), { kind: 'none' }],
+          [
+            [managed({ enabled: false }), hand('we_a'), hand('we_b')],
+            holds('we_1'),
+            {
+              kind: 'update',
+              id: 'we_1',
+              changes: { enabled: true },
+              remove: [],
+            },
+          ],
+          [
+            [
+              managed({ enabled: false }),
+              { ...hand('we_hand'), enabled: false },
+            ],
+            holds('we_1'),
+            {
+              kind: 'update',
+              id: 'we_1',
+              changes: { enabled: true },
+              remove: [],
+            },
+          ],
+        ];
+      for (const [observed, store, repair] of cases) {
+        const plan = planEndpoint(desired, observed, store);
+        expect(plan.repair).toEqual(repair);
+        expect(plan.reports.map((r) => r.id)).toEqual(
+          observed.filter((e) => !e.managed).map((e) => e.id),
+        );
+      }
+    });
+
+    it('names every one of them', () => {
+      expect(
+        planEndpoint(
+          desired,
+          [managed(), hand('we_a'), hand('we_b')],
+          holds('we_1'),
+        ).reports,
+      ).toEqual(reported('we_a', 'we_b'));
+      expect(unmanagedMessage(desired, reported('we_a', 'we_b'))).toBe(
+        `we_a, we_b already points at ${desired.url} and the sync did not create it, so it will not delete it`,
+      );
+    });
+
+    it('stops a second endpoint from being made when the sync has none', () => {
+      const plan = planEndpoint(desired, [hand('we_hand')], {
+        kind: 'entry-missing',
+      });
+      expect(plan.repair).toMatchObject({
+        kind: 'refuse',
+        message: expect.stringContaining('we_hand') as string,
+      });
+      expect(plan.reports).toEqual(reported('we_hand'));
+    });
+
+    it('is not seen at another route or at an address that does not parse', () => {
+      for (const url of [
+        'https://elsewhere.example/api/stripe/webhook',
+        `${SITE}/api/stripe/other`,
+        `http://${SITE.replace('https://', '')}/api/stripe/webhook`,
+        'not a url',
+        '',
+      ]) {
+        expect(
+          planEndpoint(
+            desired,
+            [managed(), hand('we_hand', url)],
+            holds('we_1'),
+          ).reports,
+        ).toEqual([]);
+      }
+    });
+
+    it.each([
+      ['a trailing slash', `${desired.url}/`],
+      ['the host in capitals', desired.url.replace(HOST, HOST.toUpperCase())],
+      ['an explicit default port', desired.url.replace(HOST, `${HOST}:443`)],
+      ['a query string', `${desired.url}?from=dashboard`],
+      ['a fragment', `${desired.url}#x`],
+      ['a query string after a trailing slash', `${desired.url}/?a=1#b`],
+    ])('counts %s as the site address', (_name, url) => {
+      const plan = planEndpoint(
+        desired,
+        [managed(), hand('we_hand', url)],
+        holds('we_1'),
+      );
+      expect(plan.reports).toEqual([{ id: 'we_hand', url }]);
+      expect(
+        driftOfEndpoint(
+          desired,
+          [managed(), hand('we_hand', url)],
+          holds('we_1'),
+        ),
+      ).toEqual([
+        `webhook endpoint we_hand also delivers to ${desired.url} and the sync did not create it`,
+      ]);
+      expect(
+        planEndpoint(desired, [hand('we_hand', url)], missing).repair.kind,
+      ).toBe('refuse');
+    });
+
+    it('still matches the managed endpoint by id and its exact address', () => {
+      const plan = planEndpoint(
+        desired,
+        [managed({ url: `${desired.url}/` })],
+        holds('we_1'),
+      );
+      expect(plan).toEqual({
+        repair: {
+          kind: 'update',
+          id: 'we_1',
+          changes: { url: desired.url },
+          remove: [],
+        },
+        reports: [],
+      });
+    });
   });
 
   it('replaces an endpoint whose secret is not stored only when told to recreate it', () => {
-    expect(planEndpoint(desired, [managed()], missing, true)).toEqual({
+    expect(planEndpoint(desired, [managed()], missing, true).repair).toEqual({
       kind: 'replace',
       remove: ['we_1'],
       reason: 'its signing secret is not stored',
     });
     expect(
-      planEndpoint(
-        desired,
-        [managed(), managed({ id: 'we_2' })],
-        missing,
-        true,
-      ),
+      planEndpoint(desired, [managed(), managed({ id: 'we_2' })], missing, true)
+        .repair,
     ).toEqual({
       kind: 'replace',
       remove: ['we_1', 'we_2'],
@@ -261,7 +360,7 @@ describe('what the endpoint command does about the endpoint', () => {
 
   it('replaces an endpoint whose stored secret belongs to another one only when told to recreate it', () => {
     expect(
-      planEndpoint(desired, [managed()], holds('we_gone'), true),
+      planEndpoint(desired, [managed()], holds('we_gone'), true).repair,
     ).toMatchObject({ kind: 'replace', remove: ['we_1'] });
   });
 
@@ -270,7 +369,9 @@ describe('what the endpoint command does about the endpoint', () => {
       [managed()],
       [managed(), managed({ id: 'we_2' })],
     ]) {
-      expect(planEndpoint(desired, observed, missing).kind).toBe('refuse');
+      expect(planEndpoint(desired, observed, missing).repair.kind).toBe(
+        'refuse',
+      );
     }
   });
 
@@ -286,7 +387,7 @@ describe('what the endpoint command does about the endpoint', () => {
         [managed({ id: 'we_a' }), managed({ id: 'we_b' })],
         [managed({ enabled: false })],
       ]) {
-        expect(planEndpoint(desired, observed, store)).toMatchObject({
+        expect(planEndpoint(desired, observed, store).repair).toMatchObject({
           kind: 'refuse',
         });
       }
@@ -328,7 +429,11 @@ describe('the endpoint command makes the endpoint and keeps its secret', () => {
     });
     const writes = stripe.writeCalls;
     const second = await syncEndpoint(stripe, store, desired);
-    expect(second).toEqual({ action: { kind: 'none' }, secretSaved: false });
+    expect(second).toEqual({
+      action: { kind: 'none' },
+      secretSaved: false,
+      reports: [],
+    });
     expect(stripe.writeCalls).toBe(writes);
     expect(stripe.held()).toHaveLength(1);
   });
@@ -809,6 +914,57 @@ describe('npm run stripe:endpoint', () => {
         'we_hand',
       ]);
     }
+  });
+
+  it('turns the managed endpoint back on beside a disabled hand-made one, then fails naming the hand-made one', async () => {
+    const endpoints = new FakeEndpoints();
+    endpoints.seed({ ...managed({ enabled: false }), id: 'we_1' });
+    endpoints.seed({
+      ...managed({ managed: false, enabled: false }),
+      id: 'we_hand',
+    });
+    const store = new MemoryStore();
+    store.record = { endpointId: 'we_1', secret: endpoints.secretOf('we_1') };
+    const lines: string[] = [];
+    await expect(
+      runEndpoint({
+        argv: ['--apply'],
+        env: sandbox,
+        siteFile,
+        createGateway: () => new FakeStripe(),
+        createEndpointGateway: () => endpoints,
+        store,
+        out: (line) => lines.push(line),
+      }),
+    ).rejects.toThrow(/we_hand already points at .* so it will not delete it/);
+    expect(
+      endpoints.held().map((e) => `${e.id} enabled=${String(e.enabled)}`),
+    ).toEqual(['we_1 enabled=true', 'we_hand enabled=false']);
+    expect(endpoints.writeCalls).toBe(1);
+    expect(lines.join('\n')).toMatch(/we_1 .*enabled \(it was disabled\)/);
+  });
+
+  it('counts a hand-made endpoint under another spelling of the address as drift, and deletes nothing', async () => {
+    const endpoints = new FakeEndpoints();
+    endpoints.seed({ ...managed(), id: 'we_1' });
+    endpoints.seed({
+      ...managed({
+        managed: false,
+        url: `${desired.url.replace(HOST, HOST.toUpperCase())}/`,
+      }),
+      id: 'we_hand',
+    });
+    endpoints.seed({
+      ...managed({ managed: false, url: `${desired.url}?a=1` }),
+      id: 'we_hand2',
+    });
+    const store = new MemoryStore();
+    store.record = { endpointId: 'we_1', secret: endpoints.secretOf('we_1') };
+    const { text, result } = await endpoint(['--check'], { endpoints, store });
+    expect(result.drifted).toBe(2);
+    expect(text).toContain('we_hand also delivers');
+    expect(text).toContain('we_hand2 also delivers');
+    expect(endpoints.writeCalls).toBe(0);
   });
 
   it('reports the drift of the managed endpoint and the unmanaged one together', async () => {

@@ -76,12 +76,23 @@ export type EndpointAction =
       readonly reason: string;
     }
   | { readonly kind: 'refuse'; readonly message: string }
-  | {
-      readonly kind: 'unmanaged';
-      readonly ids: readonly string[];
-      readonly message: string;
-    }
   | { readonly kind: 'error'; readonly message: string };
+
+/** An endpoint the sync did not create that delivers to the site's webhook route. */
+export interface UnmanagedEndpoint {
+  readonly id: string;
+  readonly url: string;
+}
+
+/**
+ * What the sync does to the endpoint it owns (`repair`) and what it only
+ * reports about endpoints it does not own (`reports`). The two never hide each
+ * other: a hand-made endpoint cannot stop the managed one from being repaired.
+ */
+export interface EndpointPlan {
+  readonly repair: EndpointAction;
+  readonly reports: readonly UnmanagedEndpoint[];
+}
 
 const sameSet = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((item) => b.includes(item));
@@ -100,14 +111,42 @@ export function refusal(store: StoreState): EndpointAction | undefined {
     : undefined;
 }
 
-/** Endpoints the sync did not create that already deliver to the site's address. */
+/**
+ * The address a request to `address` reaches: scheme, host and port as the URL
+ * parser normalises them, and the path without a trailing slash. A query and a
+ * fragment do not change the route. An address that does not parse reaches nothing.
+ */
+function routeOf(address: string): string | undefined {
+  try {
+    const url = new URL(address);
+    return `${url.protocol}//${url.host}${url.pathname.replace(/\/+$/, '')}`;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Endpoints the sync did not create that deliver to the site's webhook route, under any spelling. */
 function unmanagedAt(
   desired: DesiredEndpoint,
   observed: readonly ObservedEndpoint[],
-): ObservedEndpoint[] {
-  return observed.filter(
-    (endpoint) => !endpoint.managed && endpoint.url === desired.url,
-  );
+): UnmanagedEndpoint[] {
+  const route = routeOf(desired.url);
+  return observed
+    .filter(
+      (endpoint) =>
+        !endpoint.managed &&
+        route !== undefined &&
+        routeOf(endpoint.url) === route,
+    )
+    .map(({ id, url }) => ({ id, url }));
+}
+
+export function unmanagedMessage(
+  desired: DesiredEndpoint,
+  reports: readonly UnmanagedEndpoint[],
+): string {
+  const ids = reports.map((endpoint) => endpoint.id).join(', ');
+  return `${ids} already points at ${desired.url} and the sync did not create it, so it will not delete it`;
 }
 
 export function planEndpoint(
@@ -115,20 +154,32 @@ export function planEndpoint(
   observed: readonly ObservedEndpoint[],
   store: StoreState,
   recreate = false,
-): EndpointAction {
+): EndpointPlan {
   const refused = refusal(store);
-  if (refused !== undefined) return refused;
-  const squatters = unmanagedAt(desired, observed);
-  if (squatters.length > 0) {
-    const ids = squatters.map((endpoint) => endpoint.id);
-    return {
-      kind: 'unmanaged',
-      ids,
-      message: `${ids.join(', ')} already points at ${desired.url} and the sync did not create it, so it will not delete it`,
-    };
-  }
+  if (refused !== undefined) return { repair: refused, reports: [] };
+  const reports = unmanagedAt(desired, observed);
+  return {
+    repair: planManaged(desired, observed, store, recreate, reports),
+    reports,
+  };
+}
+
+function planManaged(
+  desired: DesiredEndpoint,
+  observed: readonly ObservedEndpoint[],
+  store: StoreState,
+  recreate: boolean,
+  reports: readonly UnmanagedEndpoint[],
+): EndpointAction {
   const managed = observed.filter((endpoint) => endpoint.managed);
-  if (managed.length === 0) return { kind: 'create' };
+  if (managed.length === 0) {
+    return reports.length === 0
+      ? { kind: 'create' }
+      : {
+          kind: 'refuse',
+          message: `the sync has no endpoint of its own and ${reports.map((endpoint) => endpoint.id).join(', ')} already delivers to ${desired.url}, so it will not make a second one`,
+        };
+  }
   const holder =
     store.kind === 'entry-for'
       ? managed.find((endpoint) => endpoint.id === store.endpointId)
@@ -193,6 +244,8 @@ export interface EndpointGateway {
 export interface EndpointResult {
   readonly action: EndpointAction;
   readonly secretSaved: boolean;
+  /** Hand-made endpoints at the address, left alone. The caller fails the run on them. */
+  readonly reports: readonly UnmanagedEndpoint[];
 }
 
 export async function syncEndpoint(
@@ -202,30 +255,31 @@ export async function syncEndpoint(
   recreate = false,
 ): Promise<EndpointResult> {
   const state = await store.read();
-  const action =
-    refusal(state) ??
-    planEndpoint(desired, await gateway.listEndpoints(), state, recreate);
+  const refused = refusal(state);
+  const { repair: action, reports } =
+    refused === undefined
+      ? planEndpoint(desired, await gateway.listEndpoints(), state, recreate)
+      : { repair: refused, reports: [] };
   switch (action.kind) {
     case 'none':
-      return { action, secretSaved: false };
+      return { action, secretSaved: false, reports };
     case 'refuse':
-    case 'unmanaged':
     case 'error':
       throw new Error(action.message);
     case 'update':
       await gateway.updateEndpoint(action.id, action.changes);
       await deleteAll(gateway, action.remove);
-      return { action, secretSaved: false };
+      return { action, secretSaved: false, reports };
     case 'prune':
       await deleteAll(gateway, action.remove);
-      return { action, secretSaved: false };
+      return { action, secretSaved: false, reports };
     case 'create':
       await createAndStore(gateway, store, desired);
-      return { action, secretSaved: true };
+      return { action, secretSaved: true, reports };
     case 'replace':
       await createAndStore(gateway, store, desired);
       await deleteAll(gateway, action.remove);
-      return { action, secretSaved: true };
+      return { action, secretSaved: true, reports };
   }
 }
 
@@ -257,22 +311,20 @@ export function driftOfEndpoint(
   observed: readonly ObservedEndpoint[],
   store: StoreState,
 ): string[] {
-  const squatters = unmanagedAt(desired, observed).map(
-    (endpoint) =>
-      `webhook endpoint ${endpoint.id} also delivers to ${desired.url} and the sync did not create it`,
-  );
-  const rest = observed.filter(
-    (endpoint) => endpoint.managed || endpoint.url !== desired.url,
-  );
-  return [...squatters, ...driftOfManaged(desired, rest, store)];
+  const { repair, reports } = planEndpoint(desired, observed, store, true);
+  return [
+    ...reports.map(
+      (endpoint) =>
+        `webhook endpoint ${endpoint.id} also delivers to ${desired.url} and the sync did not create it`,
+    ),
+    ...driftOfRepair(desired, repair),
+  ];
 }
 
-function driftOfManaged(
+function driftOfRepair(
   desired: DesiredEndpoint,
-  observed: readonly ObservedEndpoint[],
-  store: StoreState,
+  action: EndpointAction,
 ): string[] {
-  const action = planEndpoint(desired, observed, store, true);
   switch (action.kind) {
     case 'none':
       return [];
@@ -283,7 +335,6 @@ function driftOfManaged(
     case 'prune':
       return [`webhook endpoint ${action.remove.join(', ')} is a duplicate`];
     case 'refuse':
-    case 'unmanaged':
     case 'error':
       return [`webhook endpoint: ${action.message}`];
     case 'update':
@@ -317,9 +368,8 @@ export function renderEndpoint(
     case 'prune':
       return `- webhook endpoint  ${action.remove.join(', ')} (a duplicate; ${action.keep} is kept)`;
     case 'update':
-      return `~ webhook endpoint  ${action.id}  ${Object.keys(action.changes).join(', ')}${action.remove.length === 0 ? '' : `; removes duplicate ${action.remove.join(', ')}`}`;
+      return `~ webhook endpoint  ${action.id}  ${Object.keys(action.changes).join(', ')}${action.changes.enabled === undefined ? '' : ' (it was disabled)'}${action.remove.length === 0 ? '' : `; removes duplicate ${action.remove.join(', ')}`}`;
     case 'refuse':
-    case 'unmanaged':
     case 'error':
       return `! webhook endpoint  ${action.message}`;
   }
