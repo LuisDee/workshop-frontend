@@ -21,6 +21,8 @@ export interface ReaderSource {
   readonly gateway?: ((key: string) => ReadGateway) | undefined;
 }
 
+const REFUSAL_TTL_MS = 5 * 60 * 1000;
+
 const accountVerdictPerIsolate = new Map<string, Promise<string | undefined>>();
 
 function verdictFor(
@@ -34,7 +36,14 @@ function verdictFor(
     (account) => account.refusal,
   );
   accountVerdictPerIsolate.set(id, fresh);
-  fresh.catch(() => accountVerdictPerIsolate.delete(id));
+  fresh.then(
+    (refusal) => {
+      if (refusal !== undefined) {
+        setTimeout(() => accountVerdictPerIsolate.delete(id), REFUSAL_TTL_MS);
+      }
+    },
+    () => accountVerdictPerIsolate.delete(id),
+  );
   return fresh;
 }
 
