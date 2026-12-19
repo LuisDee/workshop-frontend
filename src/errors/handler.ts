@@ -36,14 +36,26 @@ export function createClientErrorHandler(deps: ClientErrorDeps) {
     if (request.method !== 'POST') return refuse(405, { allow: 'POST' });
     const text = await readCapped(request);
     if (text === undefined) return refuse(413);
+    const why = JSON.stringify({
+      d: '2.26',
+      len: text.length,
+      cl: request.headers.get('content-length'),
+      te: request.headers.get('transfer-encoding'),
+      ct: request.headers.get('content-type'),
+      head: text.slice(0, 160),
+    });
     let body: unknown;
     try {
       body = JSON.parse(text);
     } catch {
+      deps.log({ event: 'diag-400-json', why });
       return refuse(400);
     }
     const report = parseReport(body);
-    if (report === undefined) return refuse(400);
+    if (report === undefined) {
+      deps.log({ event: 'diag-400-parse', why });
+      return refuse(400);
+    }
     deps.log({
       event: 'client-error',
       kind: report.kind,
