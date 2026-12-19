@@ -83,6 +83,15 @@ describe('only the webhook writes the payment record', () => {
   });
 });
 
+describe('the run log is insert-only too', () => {
+  it('has the triggers that refuse an update and a delete', () => {
+    const sql = read('migrations/0003_reconcile_runs.sql');
+    expect(sql).toContain('BEFORE UPDATE ON reconcile_runs');
+    expect(sql).toContain('BEFORE DELETE ON reconcile_runs');
+    expect(sql.match(/RAISE\(ABORT, 'append-only'\)/g)).toHaveLength(2);
+  });
+});
+
 describe('the migration is the only place the record is shaped', () => {
   it('has the append-only triggers the writer relies on', () => {
     const sql = read('migrations/0001_payment_events.sql');
