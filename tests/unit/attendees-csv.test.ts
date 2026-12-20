@@ -136,7 +136,7 @@ describe('the attendee CSV', () => {
     'Carriage\rreturn',
     'Both\r\nends',
     '=SUM(A1:A9)',
-    '+1 555 0100',
+    '+1 650 0100',
     '-2+3',
     '@mention',
     '\t=tab',

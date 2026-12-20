@@ -116,7 +116,7 @@ What it proves: one message with the buyer as the only recipient, the right subj
 | broken | `StatusCode` 400 or more, except the next row. A 404, a 410, a 5xx, and 451 (Mailpit refusing a private address) | fails |
 | walled | 401, 403, 429, 999. Social sites turn automated requests away this way | passes, says nothing about the link |
 | unreachable | `StatusCode` 0, with the network error in `Status` ("no such host", a timeout) | fails when `CI` is set, after three tries two seconds apart. Warns on a laptop that is offline |
-| ok | 2xx and 3xx. Redirects are not followed (`wa.me` answers 302) | passes |
+| ok | 2xx and 3xx. Redirects are not followed | passes |
 
 So a network failure of an external host never reads as a 404, and it is never a quiet pass on CI. One test sends Mailpit a message with a link it refuses and a host that does not resolve, and checks that the first is `broken` and the second `unreachable`, so the classification is proven without the internet.
 
@@ -174,5 +174,5 @@ I have not run either. They change hosted databases.
 ## Gaps this decision leaves open
 
 - The catcher keeps no idempotency key, so a stale-claim takeover can show a message twice in Mailpit. The real provider drops it. No test depends on this.
-- `link-check` depends on `wa.me` and `instagram.com` answering. Instagram turning automated requests away is classed as walled and passes.
+- `link-check` depends on `instagram.com` answering. Instagram turning automated requests away is classed as walled and passes.
 - The `html-check` ceiling of 5 percent is ours. It was measured once.

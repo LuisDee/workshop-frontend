@@ -9,7 +9,7 @@ A buyer who pays gets one email with the workshop details. The webhook stores th
 ## Sub-features
 
 - `email-one-per-payment` the same event twice, two events for one payment, the webhook and the reconciliation both seeing it, two racing drains and a stale claim each end in one email.
-- `email-message` subject `Booking confirmed: <title>`, an HTML part and a text part with title, date and time in Los Angeles, venue name, address line, amount paid and the WhatsApp and Instagram contacts from `site.json`. No remote images.
+- `email-message` subject `Booking confirmed: <title>`, an HTML part and a text part with title, date and time in Los Angeles, venue name, address line, amount paid and the Instagram contacts from `site.json`. No remote images.
 - `email-hostile-input` a buyer name or Instagram handle with HTML, a line break plus `Bcc:`, 5000 characters or right-to-left text arrives as text. Cut at 80 characters, one `To`, no `Bcc`.
 - `email-skips` a refund, a dispute, another product, no address, a bad address or a payment older than 48 hours sends nothing and logs why.
 - `email-retry` five attempts, backoff 1, 5, 15 and 60 minutes, the first attempt in `waitUntil`, the cron for the rest.
@@ -29,5 +29,5 @@ A buyer who pays gets one email with the workshop details. The webhook stores th
 ## Gotchas
 
 - A missing `mailpit` binary fails the test and the demo with the install command. It is never skipped.
-- `link-check` needs the internet: Mailpit fetches `wa.me` and `instagram.com` itself. Offline, the test warns. With `CI` set it fails.
+- `link-check` needs the internet: Mailpit fetches `instagram.com` itself. Offline, the test warns. With `CI` set it fails.
 - The webhook route cannot be imported by vitest (it needs `cloudflare:workers`), so the test builds the same wiring from `src/record/webhook.ts` and `src/email/runtime.ts` in `tests/email/support/stack.ts`.

@@ -120,7 +120,6 @@ export function siteFileWith(extra: Record<string, string>): string {
       themeColor: '#111111',
       contact: {
         emailLabel: 'Contact us',
-        whatsapp: 'https://wa.me/15555550100',
         hosts: [
           {
             name: 'A',

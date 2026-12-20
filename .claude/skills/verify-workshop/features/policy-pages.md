@@ -19,7 +19,7 @@ A buyer can find the refund, privacy and terms pages and the FAQ from the footer
 ## How to get to it (user POV)
 
 - A visitor scrolls to the footer of the home page and taps Refund policy, Privacy policy, Terms or FAQ.
-- The FAQ answers link to `/refund`, and the contact block gives email, WhatsApp and Instagram from `src/content/site.json`.
+- The FAQ answers link to `/refund`, and the contact block gives email (when present) and the two Instagram links from `src/content/site.json`, with no WhatsApp.
 - The owner opens a page, sees each `OWNER TO CONFIRM` mark, and replaces that block's wording. The mark goes away when the block's `kind` is changed from `placeholder` to `text`.
 
 ## Driving it with Playwright

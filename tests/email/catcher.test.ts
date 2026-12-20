@@ -119,7 +119,7 @@ describe('one paid booking, one email', () => {
       expect(part).toContain(price);
       expect(part).toContain(dateInLosAngeles);
       expect(part).toContain('PST');
-      expect(part).toContain(SITE.contact.whatsapp);
+      expect(part).not.toMatch(/whatsapp|wa\.me/i);
     }
     expect(lines(message.Text)).toContain(`Paid: ${price}`);
     expect(lines(message.Text)).toContain(`Hi Ana Example,`);
@@ -302,10 +302,7 @@ describe('the message through Mailpit html-check and link-check', () => {
     const hrefs = [...message.HTML.matchAll(/href="([^"]*)"/g)].map((match) =>
       (match[1] ?? '').replaceAll('&amp;', '&'),
     );
-    const expected = [
-      SITE.contact.whatsapp,
-      ...SITE.contact.hosts.map((host) => host.instagram),
-    ];
+    const expected = SITE.contact.hosts.map((host) => host.instagram);
     expect(hrefs.sort()).toEqual(expected.sort());
     for (const href of hrefs) expect(new URL(href).protocol).toBe('https:');
   });
@@ -323,10 +320,7 @@ describe('the message through Mailpit html-check and link-check', () => {
     const results = (
       await linkCheck(mailpit.url, id, { attempts: onCi ? 3 : 1 })
     ).Links;
-    const expected = [
-      SITE.contact.whatsapp,
-      ...SITE.contact.hosts.map((host) => host.instagram),
-    ];
+    const expected = SITE.contact.hosts.map((host) => host.instagram);
     expect(results.map((link) => link.URL).sort()).toEqual(expected.sort());
 
     const by = (kind: ReturnType<typeof classifyLink>) =>

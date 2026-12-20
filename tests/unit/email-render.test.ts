@@ -61,7 +61,6 @@ describe('the facts in the message', () => {
     ['the venue name', WORKSHOP.venue.name],
     ['the address line as the file says it', WORKSHOP.venue.address],
     ['what was paid', formatPrice(row.amount, row.currency.toUpperCase())],
-    ['the WhatsApp link', SITE.contact.whatsapp],
     ...SITE.contact.hosts.flatMap((host): (readonly [string, string])[] => [
       [`${host.name}'s Instagram link`, host.instagram],
       [`${host.name}'s link text`, host.label],
@@ -132,12 +131,15 @@ describe('what the message does not carry', () => {
   it('links only to the addresses of the site file', () => {
     const hrefs = [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
     expect(hrefs.sort()).toEqual(
-      [
-        SITE.contact.whatsapp,
-        ...SITE.contact.hosts.map((host) => host.instagram),
-      ].sort(),
+      SITE.contact.hosts.map((host) => host.instagram).sort(),
     );
-    expect(text).not.toMatch(/https?:\/\/(?!wa\.me|www\.instagram\.com)/);
+    expect(text).not.toMatch(/https?:\/\/(?!www\.instagram\.com)/);
+  });
+
+  it('offers no WhatsApp route in either part', () => {
+    for (const part of [html, text]) {
+      expect(part).not.toMatch(/whatsapp|wa\.me/i);
+    }
   });
 });
 

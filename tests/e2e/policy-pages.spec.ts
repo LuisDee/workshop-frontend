@@ -211,7 +211,6 @@ test('the refund page and the FAQ carry the contact links from the site file', a
   const site = JSON.parse(readFileSync('src/content/site.json', 'utf8')) as {
     contact: {
       email?: string;
-      whatsapp: string;
       hosts: { instagram: string }[];
     };
   };
@@ -224,9 +223,9 @@ test('the refund page and the FAQ carry the contact links from the site file', a
     expect(hrefs).toEqual(
       expect.arrayContaining([
         ...(site.contact.email === undefined ? [] : [site.contact.email]),
-        site.contact.whatsapp,
         ...site.contact.hosts.map((host) => host.instagram),
       ]),
     );
+    expect(hrefs.join(' ')).not.toMatch(/whatsapp|wa\.me/i);
   }
 });

@@ -131,13 +131,10 @@ function detailRow(detail: Detail): string {
 }
 
 function contactLinks(site: Site): { label: string; href: string }[] {
-  return [
-    { label: 'WhatsApp', href: site.contact.whatsapp },
-    ...site.contact.hosts.map((host) => ({
-      label: host.label,
-      href: host.instagram,
-    })),
-  ];
+  return site.contact.hosts.map((host) => ({
+    label: host.label,
+    href: host.instagram,
+  }));
 }
 
 export function renderConfirmation(input: RenderInput): RenderedEmail {
