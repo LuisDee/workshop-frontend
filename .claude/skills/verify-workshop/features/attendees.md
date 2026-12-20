@@ -27,7 +27,7 @@ Preconditions:
 - No browser and no preview. The proof is the unit run and, once, the hosted sandbox database.
 
 - **Spec.** `npx vitest run tests/unit/attendees-*.test.ts tests/unit/record-*.test.ts`. Exit 0. The tests use a real Miniflare D1, rows from the real webhook handler and a stubbed `fetch`.
-- **Journey.** With the three variables set for the sandbox database `workshop-payments`, run `npm run attendees`. While the database is empty it prints "The record is empty" on stderr and exits 1. Run it with no variables to see the missing names and exit 1, and `npm run attendees nope` to see exit 2.
+- **Journey.** `ATTENDEES_DATABASE_ID` picks the database: `70ef8875-8128-41b0-a629-c0753504120a` is production (real attendees), `b7d94b57-f117-4ea5-87d1-f583d55077f3` is the sandbox (test payments); see the section Two databases in `docs/decisions/payment-record.md`. With the three variables set, run `npm run attendees`. While the database is empty it prints "The record is empty" on stderr and exits 1. Run it with no variables to see the missing names and exit 1, and `npm run attendees nope` to see exit 2.
 
 Evidence: the spec run exit 0. The hosted sandbox run needs the owner's D1 Read token, which this task did not have.
 
