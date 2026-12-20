@@ -5,7 +5,7 @@ import { remoteKeys } from '../../admin/access-keys';
 import { decide } from '../../admin/door-list-handler';
 import { doorWorkshop } from '../../admin/workshop';
 import Layout from '../../layouts/Layout.astro';
-import { selectRows } from '../../record/d1-ledger';
+import { selectLedgerRows } from '../../record/d1-ledger';
 
 export const prerender = false;
 
@@ -13,7 +13,7 @@ const decision = await decide({
   request: Astro.request,
   env,
   keysFor: remoteKeys,
-  readRows: () => selectRows(env.DB),
+  readRows: () => selectLedgerRows(env.DB),
   workshop: doorWorkshop(),
   log: (line) => {
     console.log(JSON.stringify(line));

@@ -132,7 +132,7 @@ export function parseStoredRows(records: readonly unknown[]): Row[] {
   return records.map((record) => toRow(stored.parse(record)));
 }
 
-export async function selectRows(db: D1Like): Promise<Row[]> {
+export async function selectLedgerRows(db: D1Like): Promise<Row[]> {
   const { results } = await db.prepare(SELECT_SQL).all();
   return parseStoredRows(results);
 }
@@ -148,6 +148,6 @@ export function createD1Ledger(db: D1Like): Ledger {
       // that row too, so a stored payment reports more than one change.
       return result.meta.changes > 0 ? 'inserted' : 'duplicate';
     },
-    all: () => selectRows(db),
+    all: () => selectLedgerRows(db),
   };
 }

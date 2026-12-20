@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { assertSelectOnly } from '../../src/record/reader';
 
 const root = path.join(import.meta.dirname, '../..');
 const SOURCE = /\.(ts|mts|astro|mjs|js|sql)$/;
@@ -83,12 +84,37 @@ describe('only the webhook and the scheduled reconciliation write the payment re
     ]);
   });
 
-  it('reads the D1 binding in the webhook route and the status route, and nowhere else', () => {
+  it('reads the D1 binding in the webhook route, the status route and the door list page, and nowhere else', () => {
     expect(importing(/cloudflare:workers/)).toEqual([
       'src/cloudflare-workers.d.ts',
+      'src/pages/admin/door-list.astro',
       'src/pages/api/record/status.ts',
       'src/pages/api/stripe/webhook.ts',
     ]);
+  });
+
+  it('reads the record for the door list through one function that sends only SELECT', async () => {
+    expect(importing(/\bselectLedgerRows\b/)).toEqual([
+      'src/pages/admin/door-list.astro',
+      'src/record/d1-ledger.ts',
+    ]);
+    const statements: string[] = [];
+    const { selectLedgerRows } = await import('../../src/record/d1-ledger');
+    await selectLedgerRows({
+      prepare: (sql) => {
+        statements.push(sql);
+        return {
+          bind: () => {
+            throw new Error('the door list binds nothing and writes nothing');
+          },
+          all: () => Promise.resolve({ results: [] }),
+        };
+      },
+    });
+    expect(statements).toHaveLength(1);
+    expect(() => {
+      assertSelectOnly(statements[0] ?? '');
+    }).not.toThrow();
   });
 
   it('appends to the ledger only inside the one ingest function', () => {
