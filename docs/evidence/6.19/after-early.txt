@@ -1,0 +1,16 @@
+
+ RUN  v5.1.2 /Users/luisdeburnay/dev/workshop-wt/Salsa
+
+ ✓ tests/unit/early-after-cutoff.test.ts > the early price after the cut-off > no press after the first tick past the deadline is charged the early price 5ms
+ ✓ tests/unit/early-after-cutoff.test.ts > the early price after the cut-off > documented window: a press between the deadline and the next tick is charged the early price, and flagged 1ms
+ ✓ tests/unit/stripe-scheduled.test.ts > the scheduled cut-off sync, one tick a minute > after the first tick past the deadline no early link opens for payment 9ms
+ ✓ tests/unit/stripe-scheduled.test.ts > the scheduled cut-off sync, one tick a minute > a second tick at the same minute writes nothing 1ms
+ ✓ tests/unit/stripe-scheduled.test.ts > the scheduled cut-off sync, one tick a minute > refuses a live key outside production, before any call to Stripe 1ms
+ ✓ tests/unit/stripe-scheduled.test.ts > the scheduled cut-off sync, one tick a minute > refuses a key that belongs to another account, and a missing key 2ms
+ ✓ tests/unit/stripe-scheduled.test.ts > the scheduled cut-off sync, one tick a minute > refuses production until an account is pinned for it 0ms
+
+ Test Files  2 passed (2)
+      Tests  7 passed (7)
+   Start at  19:37:37
+   Duration  391ms (import 58%, transform 22%, tests 10%, setup 8%, worker 2%)
+

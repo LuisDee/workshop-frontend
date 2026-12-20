@@ -16,10 +16,14 @@ export interface StripeGateway {
   readonly writeCalls: number;
   account(): Promise<{ id: string }>;
   getProduct(id: string): Promise<ObservedProduct | undefined>;
-  createProduct(input: { id: string; name: string }): Promise<{ id: string }>;
+  createProduct(input: {
+    id: string;
+    name: string;
+    generation?: string;
+  }): Promise<{ id: string }>;
   updateProduct(
     id: string,
-    input: { name: string; active: boolean },
+    input: { name: string; active: boolean; generation?: string },
   ): Promise<void>;
   listPrices(filter: {
     product?: string;

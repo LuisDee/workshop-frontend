@@ -5,7 +5,7 @@ import {
   type NewLink,
   type StripeGateway,
 } from './gateway';
-import { WORKSHOP_METADATA_KEY } from './desired';
+import { GENERATION_KEY, WORKSHOP_METADATA_KEY } from './desired';
 import type {
   CustomField,
   LinkChanges,
@@ -95,6 +95,11 @@ export function createRealGateway(
     }
   }
 
+  const stamp = (generation: string | undefined) =>
+    generation === undefined
+      ? {}
+      : { metadata: { [GENERATION_KEY]: generation } };
+
   const missing = (error: unknown) => errorCode(error) === 'resource_missing';
 
   const gateway = {
@@ -113,6 +118,9 @@ export function createRealGateway(
             id: product.id,
             name: product.name,
             active: product.active,
+            ...(product.metadata[GENERATION_KEY] === undefined
+              ? {}
+              : { generation: product.metadata[GENERATION_KEY] }),
           };
         } catch (error) {
           if (missing(error)) return undefined;
@@ -120,14 +128,27 @@ export function createRealGateway(
         }
       }),
 
-    createProduct: (input: { id: string; name: string }) =>
+    createProduct: (input: { id: string; name: string; generation?: string }) =>
       write('createProduct', async () => ({
-        id: (await client.products.create(input)).id,
+        id: (
+          await client.products.create({
+            id: input.id,
+            name: input.name,
+            ...stamp(input.generation),
+          })
+        ).id,
       })),
 
-    updateProduct: (id: string, input: { name: string; active: boolean }) =>
+    updateProduct: (
+      id: string,
+      input: { name: string; active: boolean; generation?: string },
+    ) =>
       write('updateProduct', async () => {
-        await client.products.update(id, input);
+        await client.products.update(id, {
+          name: input.name,
+          active: input.active,
+          ...stamp(input.generation),
+        });
       }),
 
     listPrices: (filter: {

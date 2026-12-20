@@ -1,0 +1,9 @@
+
+ RUN  v5.1.2 /Users/luisdeburnay/dev/workshop-wt/Salsa
+
+
+ Test Files  3 passed (3)
+      Tests  10 passed (10)
+   Start at  19:36:49
+   Duration  905ms (tests 70%, import 19%, transform 6%, setup 4%, worker 1%)
+

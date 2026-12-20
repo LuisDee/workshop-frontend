@@ -24,6 +24,7 @@ const product = {
   object: 'product',
   name: content.title,
   active: true,
+  metadata: {},
 };
 const priceOf = (id: string, amount: number) => ({
   id,

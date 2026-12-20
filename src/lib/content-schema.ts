@@ -1,4 +1,3 @@
-import path from 'node:path';
 import type { ImageFunction } from 'astro/content/config';
 import { z } from 'astro/zod';
 import { Temporal } from 'temporal-polyfill';
@@ -226,8 +225,8 @@ export function assertUniqueSlugs(
 const ALT_HINT = 'alt: write a description, or set decorative: true';
 
 function baseNames(file: string): string[] {
-  const base = path.basename(file).toLowerCase();
-  return [base, path.parse(base).name];
+  const base = (file.split(/[\\/]/).pop() ?? '').toLowerCase();
+  return [base, base.replace(/(?<=.)\.[^.]*$/, '')];
 }
 
 function sourceFile(src: unknown): string | undefined {
