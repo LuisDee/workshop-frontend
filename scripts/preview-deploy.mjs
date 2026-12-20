@@ -1,22 +1,16 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import {
-  chmodSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import Stripe from 'stripe';
-import { loadEnv } from 'vite';
+import { createServer, loadEnv } from 'vite';
 import {
   SANDBOX_HAS_NO_CLOCK,
   deployFailedAfterSync,
 } from './lib/preview-deploy-notes.mjs';
-import { judgeStatusAnswer, statusUrlFor } from './lib/preview-health.mjs';
+import { judgeStatusAnswer, previewUrlFrom } from './lib/preview-health.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SECRET_ENTRY = 'stripe/workshop/sandbox-restricted';
@@ -68,26 +62,39 @@ async function askStatus(url) {
   }
 }
 
-/** @param {string} name */
-async function probeDeployedStatus(name) {
-  /** @type {unknown} */
-  const site = JSON.parse(
-    readFileSync(path.join(root, 'src/content/site.json'), 'utf8'),
-  );
-  const { sandboxUrl } = /** @type {{ sandboxUrl: string }} */ (site);
-  const url = statusUrlFor(sandboxUrl, name);
-  let verdict = judgeStatusAnswer(await askStatus(url));
-  for (const wait of PROBE_WAITS_MS) {
-    if (verdict.healthy) break;
-    await new Promise((resolve) => setTimeout(resolve, wait));
-    verdict = judgeStatusAnswer(await askStatus(url));
+const NO_PREVIEW_ADDRESS =
+  'cf did not print a preview address, so the status route was not checked. Open the preview address by hand and check /api/record/status.';
+
+/** @param {string} deployOutput */
+async function probeDeployedStatus(deployOutput) {
+  const url = previewUrlFrom(deployOutput);
+  if (url === null) return { healthy: false, say: NO_PREVIEW_ADDRESS };
+  const server = await createServer({
+    root,
+    appType: 'custom',
+    server: { middlewareMode: true },
+    logLevel: 'error',
+    optimizeDeps: { noDiscovery: true },
+  });
+  try {
+    /** @type {typeof import('../src/record/status')} */
+    const { parseStatus } = await server.ssrLoadModule('/src/record/status.ts');
+    let verdict = judgeStatusAnswer(await askStatus(url), parseStatus);
+    for (const wait of PROBE_WAITS_MS) {
+      if (verdict.healthy) break;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      verdict = judgeStatusAnswer(await askStatus(url), parseStatus);
+    }
+    return verdict;
+  } finally {
+    await server.close();
   }
-  return verdict;
 }
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'preview-deploy-'));
 let status = 1;
 let syncOutput = null;
+let deployOutput = '';
 try {
   const secret = fromPass(SECRET_ENTRY);
   requireTestKey(secret, 'rk_test_', SECRET_ENTRY);
@@ -144,6 +151,7 @@ try {
   );
   process.stdout.write(scrub(result.stdout));
   process.stderr.write(scrub(result.stderr));
+  deployOutput = result.stdout;
   status = result.status ?? 1;
 } catch (error) {
   process.stderr.write(
@@ -158,7 +166,7 @@ if (status !== 0 && syncOutput !== null) {
   );
 }
 if (status === 0) {
-  const verdict = await probeDeployedStatus(previewName(process.argv.slice(2)));
+  const verdict = await probeDeployedStatus(deployOutput);
   process.stdout.write(`\n${scrub(verdict.say)}\n`);
   if (!verdict.healthy) {
     process.stderr.write(
