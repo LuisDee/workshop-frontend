@@ -10,7 +10,7 @@ import { createD1RunLog } from './d1-run-log';
 import { runReconcile, type StripeRecordReader } from './reconcile';
 import type { Run, RunLog } from './run-log';
 
-export const RECONCILE_CRON = '11,41 * * * *';
+export { RECONCILE_CRON } from './cron';
 
 export interface ReconcileEnv {
   readonly DB: D1Like;

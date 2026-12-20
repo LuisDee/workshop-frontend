@@ -118,6 +118,19 @@ describe('the scheduled entry the Worker calls', () => {
     expect(await d1RunLog(database).latest()).toEqual(run);
   });
 
+  it('is registered as a cron trigger the Worker answers', () => {
+    const root = path.join(import.meta.dirname, '../..');
+    const config = readFileSync(
+      path.join(root, 'cloudflare.config.ts'),
+      'utf8',
+    );
+    const worker = readFileSync(path.join(root, 'src/worker.ts'), 'utf8');
+    expect(config).toContain(
+      'triggers.scheduled({ schedule: RECONCILE_CRON })',
+    );
+    expect(worker).toMatch(/controller\.cron === RECONCILE_CRON/);
+  });
+
   it('sends the link lookup and the record lists to the same Stripe address', async () => {
     const hosts: Record<string, string | undefined> = {};
     const reader = new StrictStripe(emptyWorld());
