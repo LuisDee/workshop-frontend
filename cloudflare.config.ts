@@ -1,11 +1,11 @@
 import { bindings, defineConfig, triggers } from 'cf/config';
 
-export default defineConfig({
+export default defineConfig(({ isPreview }) => ({
   worker: {
     name: 'workshop-frontend',
     entrypoint: './src/worker.ts',
     compatibilityDate: '2026-12-12',
-    triggers: [triggers.scheduled({ schedule: '* * * * *' })],
+    triggers: isPreview ? [] : [triggers.scheduled({ schedule: '* * * * *' })],
     assets: {
       notFoundHandling: '404-page',
       runWorkerFirst: ['/offline/*', '/api/*'],
@@ -17,4 +17,4 @@ export default defineConfig({
       DB: bindings.d1({ name: 'workshop-payments' }),
     },
   },
-});
+}));
