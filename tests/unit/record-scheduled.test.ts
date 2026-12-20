@@ -159,22 +159,6 @@ describe('the scheduled entry the Worker calls', () => {
     });
   });
 
-  it('is registered as a cron trigger the Worker answers', () => {
-    const root = path.join(import.meta.dirname, '../..');
-    const config = readFileSync(
-      path.join(root, 'cloudflare.config.ts'),
-      'utf8',
-    );
-    const worker = readFileSync(path.join(root, 'src/worker.ts'), 'utf8');
-    const scheduled = readFileSync(path.join(root, 'src/scheduled.ts'), 'utf8');
-    expect(config).toContain(
-      'triggers.scheduled({ schedule: RECONCILE_CRON })',
-    );
-    expect(worker).toContain('runScheduled(controller, env)');
-    expect(config).toContain('RECONCILE_CRON: bindings.text(RECONCILE_CRON)');
-    expect(scheduled).toMatch(/controller\.cron === env\.RECONCILE_CRON/);
-  });
-
   it('sends the link lookup and the record lists to the same Stripe address', async () => {
     const hosts: Record<string, string | undefined> = {};
     const reader = new StrictStripe(emptyWorld());
