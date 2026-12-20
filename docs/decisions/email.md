@@ -10,7 +10,7 @@ Read 2026-12-20:
 
 - Resend send API and idempotency: https://resend.com/docs/api-reference/emails/send-email. The key is 1 to 256 characters, kept 24 hours. The same key with another body answers 409 `invalid_idempotent_request`. A request in flight answers 409 `concurrent_idempotent_requests`, which is safe to retry.
 - Resend errors: https://resend.com/docs/api-reference/errors. 429, 500 and 503 are retryable. A daily or monthly quota 429 is not worth a quick retry. 400, 401, 403, 404, 422 and the other 409 are permanent.
-- Resend before a domain is verified: `onboarding@resend.dev` sends only to the address of the Resend account itself.
+- Resend before a domain is verified: `onboarding@resend.dev` sends to the address of the Resend account itself and to `delivered@resend.dev`. The overseer checked both live on 2026-12-20. No other recipient is accepted.
 - Mailpit v1.35.1 (2026-12-13): https://github.com/axllent/mailpit. `POST /api/v1/send` over plain HTTP, `GET /api/v1/messages`, `GET /api/v1/message/{id}` (`latest` works), `.../html-check`, `.../link-check`, `DELETE /api/v1/messages`, `GET /readyz`.
 - Stripe: dedupe on the event id and on object id plus event type, answer 2xx fast, do the work after. https://docs.stripe.com/webhooks.
 
@@ -94,3 +94,85 @@ The buyer types the name and the Instagram handle at checkout. They render as te
 ## Privacy
 
 The repository is public. Fixtures use made-up names at `example.com`. Logs carry the checkout session id and never an address, a name or a key. The status route carries counts only.
+
+## Why fixtures never go to the real provider
+
+The overseer sent a message to an `example.com` recipient through the real Resend API and Resend answered 422. So a test that needs a recipient uses `ana@example.com` and a catcher, never Resend. The Resend adapter is tested against a stubbed `fetch` (`tests/unit/email-resend.test.ts`) and the only real sends are the two by hand in "After the merge".
+
+## How the catcher test runs
+
+`npm run test:email` runs `tests/email/catcher.test.ts` with `vitest.email.config.ts`. The unit config does not include `tests/email/`, because this test needs a program that `npm run test:unit` must not need.
+
+The test starts Mailpit itself (`scripts/lib/mailpit.mjs`): it finds the binary on `PATH` or in `MAILPIT_BIN`, picks free loopback ports at run time, waits for `GET /readyz`, and stops it in `afterAll`. It then opens a Miniflare D1 with the real migrations, builds the real webhook handler with the real email runtime in `catcher` mode (`tests/email/support/stack.ts`, the same wiring as `src/pages/api/stripe/webhook.ts` without the Cloudflare imports), and sends Stripe-signed `checkout.session.completed` fixtures to it, awaiting the `waitUntil` work. Then it reads the inbox over Mailpit's REST API.
+
+What it proves: one message with the buyer as the only recipient, the right subject, From and reply-to, an HTML part and a text part, and the title, venue, address line, amount and date in Los Angeles equal to the content file. The same event again and a second, different event for the same payment leave one message. A buyer name or Instagram handle with HTML, a line break plus `Bcc:`, 5000 characters or right-to-left text arrives as text, and the real MIME has one `To` and no `Bcc` header. The message links only to the addresses in `site.json`, over https.
+
+**html-check.** `GET /api/v1/message/{id}/html-check` answers `{ Warnings: [{ Slug, Title, Category, Results: [...] }], Platforms, Total: { Nodes, Tests, Supported, Partial, Unsupported } }`. The test requires `Tests` and `Nodes` above zero and `Total.Unsupported` (a percentage of the client checks) under 5. The message measured 0.8 with Mailpit 1.35.1 on 2026-12-20. The ceiling is a guard against a markup change that pulls in a feature many clients lack. It is a number we chose.
+
+**link-check.** `GET /api/v1/message/{id}/link-check` answers `{ Errors, Links: [{ URL, StatusCode, Status }] }`. Mailpit fetches each link from its own process, so this step needs the internet. A hosted runner has it. The test sorts every row into one of four kinds.
+
+| Kind | Rule | Effect |
+| --- | --- | --- |
+| broken | `StatusCode` 400 or more, except the next row. A 404, a 410, a 5xx, and 451 (Mailpit refusing a private address) | fails |
+| walled | 401, 403, 429, 999. Social sites turn automated requests away this way | passes, says nothing about the link |
+| unreachable | `StatusCode` 0, with the network error in `Status` ("no such host", a timeout) | fails when `CI` is set, after three tries two seconds apart. Warns on a laptop that is offline |
+| ok | 2xx and 3xx. Redirects are not followed (`wa.me` answers 302) | passes |
+
+So a network failure of an external host never reads as a 404, and it is never a quiet pass on CI. One test sends Mailpit a message with a link it refuses and a host that does not resolve, and checks that the first is `broken` and the second `unreachable`, so the classification is proven without the internet.
+
+**Missing binary.** The test fails, on CI and on a laptop. The message says `brew install mailpit`. A skip would be a false green.
+
+### Why a pinned binary and not a service container
+
+The brief asked for Mailpit as a GitHub Actions service container. The gate matrix (`scripts/gates.mjs`, `ci.yml`) has no per-gate services, and every gate shares one job definition. Adding a service to that job would start Mailpit for every gate. A step that installs the pinned binary only for gates that ask for it (`setup: 'mailpit'`) follows the gitleaks step. It also makes the test own Mailpit's life, so the same test runs the same way on a laptop and in CI, with free ports and no fixed address.
+
+The step in `.github/workflows/ci.yml` downloads `mailpit-linux-amd64.tar.gz` from the v1.35.1 release (`https://github.com/axllent/mailpit/releases/download/v1.35.1/mailpit-linux-amd64.tar.gz`), checks its SHA-256, extracts `mailpit` onto `PATH`, and only then runs. The release has no checksums file (`.../checksums.txt` answers 404). The hash `f4c0d62fcb32faa9747037990dc7667a255224055c9ed482511448fd85e94e20` is the `digest` the GitHub release API gives for that asset (`gh api repos/axllent/mailpit/releases/tags/v1.35.1`), and it equals the hash of a download made on 2026-12-20. A new Mailpit version means a new version and a new hash in that step.
+
+The gate is `email-catcher` (`scripts/gates/62-email-catcher.mjs`, script `test:email`). It reads `src/email/`, `src/record/`, `src/scheduled.ts`, `src/lib/`, `src/content/`, `migrations/`, `tests/email/`, `tests/unit/support/` and `scripts/lib/mailpit.mjs`. `node scripts/gates.mjs why email-catcher` says why it runs.
+
+## Try it on this Mac
+
+`brew install mailpit`, then `npm run email:demo`. It needs no Stripe or Resend key. It starts Mailpit on loopback (ports 8025 and 1025 if free), records one made-up paid booking through the real webhook handler with an event signed by a secret made for that run, and prints the inbox address. It leaves Mailpit running until Ctrl-C. `npm run email:demo -- --once` prints the subject and exits. `node scripts/email-preview.mjs` writes the HTML and screenshots (phone and desktop, light and dark) to `docs/evidence/6.20/`.
+
+## What the owner must supply
+
+1. A Resend account.
+2. An API key for the sandbox in the password store: `pass insert resend/workshop/sandbox`. Make a separate key for production when the time comes.
+3. A sending domain verified in Resend, with SPF, DKIM and DMARC records. Without a verified domain Resend sends from `onboarding@resend.dev` to the Resend account's own address and to `delivered@resend.dev` only, so no real buyer would get a message. Production refuses an `@resend.dev` From.
+4. The From address, on that domain (for example `bookings@<the domain>`), and a reply-to address that Steph and Deja read.
+
+## How to switch it on
+
+Set these on the Worker. They are read once in `src/email/config.ts`.
+
+| Variable | Kind | Value |
+| --- | --- | --- |
+| `EMAIL_MODE` | variable | `resend`. Absent, empty or `off` leaves everything as before. |
+| `EMAIL_FROM` | variable | One plain address, such as `bookings@<the domain>`. No name part. |
+| `EMAIL_REPLY_TO` | variable, optional | One plain address. |
+| `RESEND_API_KEY` | secret | The key, `re_...`. Read it with `pass show resend/workshop/sandbox`. |
+
+The secret goes in the way the webhook secret does (see `payment-record.md`, "What the owner must switch on", step 4): `pass show resend/workshop/sandbox | head -n 1 | npx wrangler preview base-config secret put RESEND_API_KEY` for the sandbox and `... | npx wrangler secret put RESEND_API_KEY` for live. Not run here. `APP_ENV` must be set as the record already needs it. `MAILPIT_URL` and `EMAIL_MODE=catcher` are for a laptop. The catcher is refused when `APP_ENV` is `production`.
+
+A wrong value does not break the webhook. The mode comes up `refused`, nothing is sent, the Worker logs `email-config-invalid` with the reason, and `/api/record/status` still counts what waits.
+
+After the merge, once a key exists, the overseer does two real sends by hand: one to `delivered@resend.dev`, one to the owner's own inbox.
+
+## The migration the overseer must apply
+
+`migrations/0004_email_outbox.sql` goes to the sandbox and to production, the way `0003` did (`payment-record.md`, "Two databases"). `npx cf d1 migrations apply` takes the id and applies every migration not yet applied, so run it twice from the repository root:
+
+- `npx cf d1 migrations apply 70ef8875-8128-41b0-a629-c0753504120a` (production, `workshop-payments`)
+- `npx cf d1 migrations apply b7d94b57-f117-4ea5-87d1-f583d55077f3` (sandbox, `workshop-payments-sandbox`)
+
+I have not run either. They change hosted databases.
+
+**Deploy order.** A deploy of this code before the migration is safe. With `EMAIL_MODE` off the code reads and writes no email table, and the trigger that writes the intent only exists once the migration has run. Do not switch the mode on before the migration: the drain would fail to read `email_outbox`, log it, and send nothing.
+
+**Payments that already exist.** The migration inserts one `email_outbox` row for every session that already has a `payment` row, dated from its first stored event. Nothing is sent at that point, because the mode is off. When the owner switches the mode on, each of those intents is due. A payment older than 48 hours gets a `skipped` row with reason `too-old`, so it is explained and not emailed. A payment from the last 48 hours is emailed, even though Stripe's receipt already went to that buyer. If the owner does not want that, switch the mode on only after those payments are older than 48 hours. One run starts at most 25 intents (`DRAIN_BATCH`). The production cron takes the rest a minute later. The sandbox has no cron, so a large backlog there waits for the next webhook or a manual run.
+
+## Gaps this decision leaves open
+
+- The catcher keeps no idempotency key, so a stale-claim takeover can show a message twice in Mailpit. The real provider drops it. No test depends on this.
+- `link-check` depends on `wa.me` and `instagram.com` answering. Instagram turning automated requests away is classed as walled and passes.
+- The `html-check` ceiling of 5 percent is ours. It was measured once.
