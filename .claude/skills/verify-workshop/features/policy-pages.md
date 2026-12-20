@@ -1,45 +1,46 @@
 ---
-summary: Covers /refund, /privacy, /terms and /faq, the footer links, the OWNER TO CONFIRM marks, and the production build that stops while any mark remains.
+summary: Covers the refund, privacy, terms and FAQ pop-ups on the home page, the plain /refund, /privacy, /terms and /faq pages they fall back to, the OWNER TO CONFIRM mark on unapproved text, and the production build that stops while any text is unapproved.
 ---
 
-# Policy pages and FAQ
+# Policy pop-ups, policy pages and FAQ
 
-A buyer can find the refund, privacy and terms pages and the FAQ from the footer of the shared layout (`src/layouts/Layout.astro`), which builds it from `POLICY_LINKS` in `src/lib/policy-links.ts`. The pages render inside that layout, so there is no footer or html shell of their own. The words live in `src/content/pages/*.json`, and every legal or commercial promise is a `placeholder` block that the page shows next to a visible `OWNER TO CONFIRM` mark. A production build (`APP_ENV=production`) stops while any such block remains.
+A buyer finds the refund, privacy and terms text and the FAQ from the footer of the shared layout (`src/layouts/Layout.astro`), which builds the links from `POLICY_LINKS` in `src/lib/policy-links.ts`. On the home page each link opens a native `<dialog>` (`id="m-<id>"`, built in `src/pages/index.astro`). With JavaScript off, or on any other page, the same link goes to the plain page `/<id>/` (`src/pages/[slug].astro`). The words live once in `src/content/policies.json`, checked by `src/lib/policies-schema.ts`. Each document has an `approved` flag. While it is `false`, the dialog and the plain page show a visible `OWNER TO CONFIRM` mark. A production build (`APP_ENV=production`) stops while any document is unapproved.
 
 ## Sub-features
 
-- `policy-footer` the footer on `/` and on each policy page lists every `POLICY_LINKS` entry, linking to `/refund/`, `/privacy/`, `/terms/` and `/faq/`. The order is the order of `POLICY_LINKS`; the page files have no `order` field, and a unit test fails when a page file and a `POLICY_LINKS` entry do not pair up (slug equals id, href is `/<id>/`).
-- `policy-page` each page has one h1, a main and a contentinfo landmark and no banner (from the layout, with a skip link), the title and description from its file, and no sideways scroll.
-- `policy-marker` every placeholder block shows the `OWNER TO CONFIRM` mark. No price, date, venue or capacity from the workshop file appears on these pages.
-- `policy-no-js` with JavaScript off the whole text and every mark are present.
-- `policy-guard` `APP_ENV=production npm run build` exits non-zero with `owner text guard: N placeholder(s) remain` while a placeholder remains. A development build passes.
-- `policy-link-size` the contact links and link blocks on each page are at least 24x24 CSS pixels (WCAG 2.5.8); `tests/e2e/accessibility.spec.ts` fails on axe `target-size` otherwise.
-- `policy-headers` each page carries the five security headers.
+- `policy-footer` the footer on `/` and on each plain page lists every `POLICY_LINKS` entry as a link with `data-open="<id>"` and an href of `/refund/`, `/privacy/`, `/terms/` or `/faq/`, in the order of `POLICY_LINKS`. `tests/unit/policies-content.test.ts` fails when the file and `POLICY_LINKS` do not pair up (same ids in the same order, href is `/<id>/`).
+- `policy-dialog` on `/`, the link opens that document's dialog over the page without leaving the page. It closes on the close button, on Escape and on a press outside the glass, and gives focus back to the link. A press that starts inside the glass and ends on the backdrop keeps it open. The page behind cannot scroll while it is open.
+- `policy-page` each plain page has one h1, a main and a contentinfo landmark and no banner (from the layout, with a skip link), the title and description from the file, the contact links from `src/content/site.json`, and no sideways scroll.
+- `policy-marker` while `approved` is `false`, the dialog and the plain page show the `OWNER TO CONFIRM` mark. When it is `true`, the mark is gone. No price, date or venue from the workshop file appears in the text.
+- `policy-no-js` with JavaScript off the footer links reach the plain pages and each shows its whole text and mark.
+- `policy-guard` `APP_ENV=production npm run build` exits non-zero with `owner text guard: N placeholder(s) remain` while a document is unapproved. A development build passes.
+- `policy-link-size` the contact links on each page are at least 24x24 CSS pixels (WCAG 2.5.8); `tests/e2e/accessibility.spec.ts` fails on axe `target-size` otherwise.
+- `policy-headers` each plain page carries the five security headers.
 
 ## How to get to it (user POV)
 
-- A visitor scrolls to the footer of the home page and taps Refund policy, Privacy policy, Terms or FAQ.
-- The FAQ answers link to `/refund`, and the contact block gives email, WhatsApp and Instagram from `src/content/site.json`.
-- The owner opens a page, sees each `OWNER TO CONFIRM` mark, and replaces that block's wording. The mark goes away when the block's `kind` is changed from `placeholder` to `text`.
+- A visitor scrolls to the footer of the home page and taps Refund policy, Privacy policy, Terms or FAQ. A pop-up opens over the page.
+- The same visitor with JavaScript off, or opening `/refund/` directly, reads the plain page.
+- The FAQ answers sit in `<details>` rows, one open at a time, and the plain pages end with the contact block from `src/content/site.json`.
+- The owner opens a document, sees the `OWNER TO CONFIRM` mark, replaces the wording in `src/content/policies.json` and sets `approved` to `true`. The mark goes away.
 
 ## Driving it with Playwright
 
 Preconditions:
 
-- Nothing runs yet. The spec builds and serves its own preview.
+- Nothing runs yet. The specs build and serve their own preview.
 
-- **Pages in the browser.** Run `npx playwright test tests/e2e/policy-pages.spec.ts --project=offline-desktop`, then `--project=phone-iphone-17`. Each run passes (footer links from `POLICY_LINKS`, landmarks, axe, marks, no workshop facts, no sideways scroll, headers, JavaScript off, contact links). Exit 0.
-- **Content and schema.** Run `npx vitest run tests/unit/pages-schema.test.ts tests/unit/pages-content.test.ts`. The files parse, pair with `POLICY_LINKS`, hold no marker string, and the refund file holds only the more-payments-than-places case. Exit 0.
+- **Plain pages in the browser.** Run `npx playwright test tests/e2e/policy-pages.spec.ts --project=offline-desktop`, then `--project=phone-iphone-17`. Footer links from `POLICY_LINKS`, landmarks, axe, marks, no workshop facts, no sideways scroll, headers, JavaScript off, contact links. Exit 0.
+- **Pop-ups in the browser.** Run `npx playwright test tests/e2e/dialogs.spec.ts --project=offline-desktop`, then `--project=phone-iphone-17`. Each pop-up opens with the text from the file, closes the four ways, keeps focus right, and the JavaScript-off links reach the text. Exit 0.
+- **Content and schema.** Run `npx vitest run tests/unit/policies-schema.test.ts tests/unit/policies-content.test.ts tests/unit/policy-links.test.ts`. The file parses, pairs with `POLICY_LINKS`, holds no marker string, and types no price, date or street. Exit 0.
 - **Guard.** Run `npx vitest run tests/unit/owner-text-guard.test.ts`. A production build exits non-zero and prints both `owner text guard` and `rule "account-pinned" broken`, so neither hides the other. A development build exits 0.
-- **Look.** Open `/refund` and `/faq` in the preview and read the marks by eye. The look is the placeholder style, not a design.
+- **Look.** Open `/` and tap each footer link, then open `/refund/` and `/faq/` in the preview, and read the marks by eye.
 
-Evidence: 2026-12-13, `npm run test:e2e -- tests/e2e/policy-pages.spec.ts --project=offline-desktop` exit 0, 27 passed, and the same spec on `phone-iphone-17`, 27 passed. Full `npm run verify` is pending the Overseer train run.
-
-Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.23.4, `OFFLINE=true`: `npm run test:e2e -- tests/e2e/policy-pages.spec.ts --project=offline-desktop --workers=2` exit 0, 27 passed, and `phone-iphone-17` exit 0, 27 passed. `accessibility.spec.ts` fails `target-size` on these four pages, see `accessibility.md`. Table: `docs/evidence/7.8/README.md`.
+Evidence: none re-driven since the pop-ups replaced the page-only version. Hosted CI runs both specs; a local run goes in `evidence/` when the owner asks for one.
 
 ## Gotchas
 
 - The owner text check runs inside `environmentGuard` in `src/env/integration.ts` and reports with the environment rules in one error. A separate guard listed first would hide `secret-key-mode` and `account-pinned` from `build-guard.test.ts`, and one listed second would never run, because every production build fails `account-pinned` until the account is pinned.
-- The marker string lives once, in `src/lib/pages-schema.ts`. Content files never contain it, and a unit test fails if one does.
-- The FAQ answer about the buy link is a placeholder block, because the home page buy link is still an anchor to the sample scene until the payment task wires it.
-- The workshop price, date and venue must never be typed in these files. The lint gate and the e2e spec both fail on them.
+- The marker string lives once, in `src/lib/policies-schema.ts` (`OWNER_MARKER`). The content file never contains it, and a unit test fails if it does.
+- The dialogs and the plain pages read the same `policies.json`. Change the words there only, never in a template.
+- The workshop price, date and venue must never be typed in the policy file. The lint gate and the e2e spec both fail on them.
