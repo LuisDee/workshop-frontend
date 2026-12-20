@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cleanBuyerText,
   escapeHtml,
+  plainSpaces,
   renderConfirmation,
 } from '../../src/email/render';
 import { formatPrice } from '../../src/lib/price';
@@ -55,7 +56,7 @@ describe('the facts in the message', () => {
     ['the title', WORKSHOP.title],
     [
       'the date and time with the zone',
-      formatWhen(WORKSHOP.start, WORKSHOP.end),
+      plainSpaces(formatWhen(WORKSHOP.start, WORKSHOP.end)),
     ],
     ['the venue name', WORKSHOP.venue.name],
     ['the address line as the file says it', WORKSHOP.venue.address],

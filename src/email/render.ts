@@ -66,6 +66,12 @@ const plainDetail = (label: string, value: string): Detail => ({
   html: escapeHtml(value),
 });
 
+export const plainSpaces = (text: string): string =>
+  text.replace(/[\u202f\u2009]/g, ' ');
+
+const whenText = (workshop: Workshop): string =>
+  plainSpaces(formatWhen(workshop.start, workshop.end));
+
 const hostList = (hosts: readonly string[]): string =>
   new Intl.ListFormat(LOCALE, { style: 'long', type: 'conjunction' }).format(
     hosts,
@@ -73,7 +79,7 @@ const hostList = (hosts: readonly string[]): string =>
 
 function details(input: RenderInput, instagram: string | null): Detail[] {
   const { workshop, payment } = input;
-  const when = formatWhen(workshop.start, workshop.end);
+  const when = whenText(workshop);
   const hosts = hostList(workshop.hosts);
   const list: Detail[] = [
     {
@@ -140,7 +146,7 @@ export function renderConfirmation(input: RenderInput): RenderedEmail {
   const instagram = cleanBuyerText(payment.instagram);
   const rows = details(input, instagram);
   const links = contactLinks(site);
-  const when = formatWhen(workshop.start, workshop.end);
+  const when = whenText(workshop);
 
   const subject = `Booking confirmed: ${workshop.title}`;
   const preheader = `Your place is confirmed. ${when}.`;
