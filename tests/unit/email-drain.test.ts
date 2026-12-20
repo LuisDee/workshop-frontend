@@ -363,7 +363,7 @@ describe('who gets nothing, and the record of why', () => {
   it('does not call a retry too old, only a first attempt', async () => {
     await stack.pay({
       sessionId: 'cs_1',
-      created: NOW_S - POLICY.maxAgeSeconds + 60,
+      created: NOW_S - POLICY.maxAgeSeconds + POLICY.backoffSeconds[0] / 2,
     });
     stack.sender.script({ ok: false, retryable: true, reason: 'http-503' });
     await drainSession(stack.deps, 'cs_1');
