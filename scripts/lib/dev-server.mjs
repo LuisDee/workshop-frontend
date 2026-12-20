@@ -33,11 +33,6 @@ export function readStartReport(output) {
 }
 
 /**
- * Whether the answer of /api/record/status is the status handler's own: a full
- * status with 200, or its fixed `{"state":"unreadable"}` with 500 when the
- * database cannot be read, which is all a dev server without migrations can say.
- * Both carry the handler's JSON and no-store headers, so an HTML error page or
- * another process's answer does not pass.
  * @param {{ status: number | null, body: string | null, contentType: string | null, cacheControl: string | null }} answer
  * @param {(text: string) => { state: string } | undefined} parse
  * @returns {{ healthy: boolean, say: string }}

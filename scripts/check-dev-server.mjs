@@ -35,8 +35,7 @@ function sleep(ms) {
 }
 
 /**
- * astro's own commands, run from the project root. `astro dev --background`
- * hands the server to a detached process, so `stop` is the only way to reach it.
+ * `astro dev --background` hands the server to a detached process.
  * @param {string[]} args
  * @returns {Promise<{ code: number | null; output: string }>}
  */

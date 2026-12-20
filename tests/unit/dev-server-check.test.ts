@@ -15,8 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const ROOT = path.join(import.meta.dirname, '../..');
 const SCRIPT = path.join(ROOT, 'scripts/check-dev-server.mjs');
 
-// A stand-in for `npx astro ...` that prints what astro 7.5 prints (captured from
-// the real tool) and starts a real process the check has to stop.
+// A stand-in for `npx astro dev`, printing the lines astro 7.5 prints for a background start, an existing server and a stop.
 const FAKE_NPX = `#!/usr/bin/env node
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -77,13 +76,7 @@ afterEach(async () => {
       return undefined;
     }
   })();
-  if (pid !== undefined) {
-    try {
-      process.kill(-pid, 'SIGKILL');
-    } catch {
-      // already gone
-    }
-  }
+  if (pid !== undefined && !groupIsGone(pid)) process.kill(-pid, 'SIGKILL');
   await new Promise<void>((resolve) => {
     if (rogue === undefined) resolve();
     else
