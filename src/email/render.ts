@@ -75,12 +75,17 @@ const plainDetail = (label: string, value: string): Detail => ({
 
 function details(input: RenderInput, instagram: string | null): Detail[] {
   const { workshop, payment } = input;
+  const when = formatWhen(workshop.start, workshop.end);
   const hosts = new Intl.ListFormat(LOCALE, {
     style: 'long',
     type: 'conjunction',
   }).format(workshop.hosts);
   const list: Detail[] = [
-    plainDetail('When', formatWhen(workshop.start, workshop.end)),
+    {
+      label: 'When',
+      plain: when,
+      html: escapeHtml(when).replace(/ (\S+)$/, '&nbsp;$1'),
+    },
     plainDetail('Times shown in', workshop.start.zone),
     plainDetail('Where', workshop.venue.name),
     plainDetail('Address', workshop.venue.address),
