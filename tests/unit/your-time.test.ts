@@ -27,8 +27,8 @@ describe('yourTime', () => {
     expect(from(LA)).toBeUndefined();
   });
 
-  test('is nothing for another zone that reads the same', () => {
-    expect(from('America/Vancouver')).toBeUndefined();
+  test('is nothing for another zone name that reads the same', () => {
+    expect(from('PST8PDT')).toBeUndefined();
   });
 
   test('is the visitor clock, with the zone name', () => {
