@@ -18,6 +18,11 @@ const fault = {
       content:
         "import { test } from 'vitest';\n\ntest('asserts nothing', () => {});\n",
     },
+    {
+      file: 'tests/unit/build-link-price.test.ts',
+      content:
+        "import { test } from 'vitest';\n\ntest('asserts nothing', () => {});\n",
+    },
   ],
   expect: 'src/lib/price.ts',
 };
