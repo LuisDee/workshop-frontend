@@ -4,9 +4,9 @@ const fault = {
   name: 'payment record: the status route adds a buyer email to its answer',
   file: 'src/record/status-handler.ts',
   edit: {
-    from: `JSON.stringify(judge({ latest, now: deps.now() }))`,
+    from: `JSON.stringify(judge({ latest, now: deps.now(), emails }))`,
     to: `JSON.stringify({
-          ...judge({ latest, now: deps.now() }),
+          ...judge({ latest, now: deps.now(), emails }),
           buyerEmail: 'buyer@example.com',
         })`,
   },
