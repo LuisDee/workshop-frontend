@@ -97,16 +97,20 @@ Every failure looks the same from outside. It is the site's plain 404 page. This
 
 | Code | What it means | What to check |
 | --- | --- | --- |
-| `not-configured` | One of the three secrets is missing or empty. | Step 6. Did you choose **Deploy**? |
+| `not-configured` | One of the three secrets is missing, empty or misspelled. | Step 6. Did you choose **Deploy**? `ACCESS_TEAM_DOMAIN` must start with `https://`. In `ACCESS_ALLOWED_EMAILS`, leave no empty entry, such as a comma at the end. |
 | `no-header` | The request had no Access token. | The application in step 3 does not cover `/admin/door-list`. |
 | `malformed` | The token is not a valid token. | Rare. Sign out and in again. |
-| `bad-signature` | The token was not signed by your team's keys. | `ACCESS_TEAM_DOMAIN` points at the wrong team. |
+| `bad-signature` | The token does not match the team's keys. | Rare. Sign out and in again. |
+| `unknown-key` | The token was signed with a key the team does not publish. | `ACCESS_TEAM_DOMAIN` points at the wrong team. |
 | `bad-algorithm` | The token uses a method the site refuses. | Rare. Tell the editor. |
 | `expired` | The sign-in has run out. | Reload and sign in again. |
 | `wrong-audience` | The token is for another application. | `ACCESS_AUDIENCE` differs from the tag in step 5. |
-| `wrong-issuer` | The token came from another team. | `ACCESS_TEAM_DOMAIN` has a typo, `http`, or a trailing slash. |
+| `wrong-issuer` | The token came from another team. | `ACCESS_TEAM_DOMAIN` names a different team than the one you signed in with. |
 | `email-not-allowed` | The address signed in but is not on the site's list. | `ACCESS_ALLOWED_EMAILS`. |
-| `keys-unreachable` | The site could not fetch the team's keys. | Wait a minute and reload. If it lasts, check the team domain. |
+| `keys-unreachable` | The site could not fetch the team's keys. | Wait a minute and reload. If it lasts, check the team domain for a typo. |
+| `method` | The request was not a plain page load. | Nothing. Only GET and HEAD are served. |
+| `no-email` | The token carries no email address. | Use a sign-in method that gives an email, such as the one-time PIN. |
+| `claim-invalid` | A required field in the token is missing or wrong. | Rare. Sign out and in again. |
 
 To read the log, open the Worker in the dashboard and choose **Observability**, then **Logs**. The exact menu name is unconfirmed.
 
