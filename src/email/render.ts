@@ -291,7 +291,7 @@ ${rows.map(detailRow).join('\n')}
 </table>
 </td></tr>
 <tr><td class="pad" style="padding:24px 32px 32px;">
-<p class="muted" style="margin:0;font:13px/1.5 ${SANS};color:${NIGHT};">${escapeHtml(reason)}<br>${escapeHtml(workshop.title)}</p>
+<p class="muted" style="margin:0;font:13px/1.5 ${SANS};color:${NIGHT};">${escapeHtml(reason)}</p>
 </td></tr>
 </table>
 </td></tr>
