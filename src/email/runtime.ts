@@ -92,6 +92,9 @@ export function buildEmailRuntime(
 
   const sender = overrides.sender ?? senderFor(parsed.config);
   if (sender === undefined) return OFF;
+  if (parsed.organiserProblem !== null) {
+    log({ event: 'email-config-invalid', reason: parsed.organiserProblem });
+  }
 
   const deps = (): DrainDeps | undefined => {
     try {
@@ -99,6 +102,7 @@ export function buildEmailRuntime(
         store,
         ledger: overrides.ledger ?? createD1Ledger(env.DB),
         sender,
+        organisers: parsed.organisers,
         workshop: overrides.workshop ?? oneWorkshop(),
         site: overrides.site ?? siteSchema.parse(site),
         now,
