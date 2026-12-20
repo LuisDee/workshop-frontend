@@ -20,7 +20,7 @@ The owner answers these. Until then agents use the default and do not ask again.
 | Q8 | Who edits content after launch | The teacher, by asking Claude: a GitHub connector limited to feature branches opens a pull request that changes content files, CI proves it, then it merges (task 8.8). No CMS | Content schema must be editable by a non-developer through an agent |
 | Q9 | Languages | English only | Content schema |
 | Q10 | Domain | None yet | Task 8.3 |
-| Q24 | Legal defaults | Owner accepted the defaults in `docs/decisions/legal.md` (2026-12-12): full refund up to 7 days before and none after, full refund if the seller cancels, required waiver checkbox at payment, email and WhatsApp shown, no postal address | Refund, terms and privacy pages; one Checkout setting |
+| Q24 | Legal defaults | Owner accepted the defaults in `docs/decisions/legal.md` (2026-12-12): full refund up to 7 days before and none after, full refund if the seller cancels, required waiver checkbox at payment, Instagram shown, no WhatsApp (owner 2026-12-20), no postal address | Refund, terms and privacy pages; one Checkout setting |
 | Q25 | Cloudflare plan | Free plan for now (owner, 2026-12-12). Revisit terms 2.2.1(h) before launch | Task 8.1 |
 | Q26 | GitHub plan | Owner has a paid plan, so branch protection works on the private repository | Task 8.8c |
 
@@ -51,7 +51,7 @@ Needs the owner:
 - **Capacity.** The Payment Link's payment limit, with quantity fixed at 1.
 - **Early bird.** One link at the full price, a coupon for the difference with `redeem_by` at the deadline, a promotion code, and a buy link carrying `prefilled_promo_code` until the deadline (`docs/decisions/early-bird.md`). Stripe enforces the deadline; the page only chooses which price to show. One link keeps one cap for both prices.
 - **Private lessons.** A Cal.com embed with a plain-link fallback.
-- **Contact.** Email, WhatsApp and Instagram links. No form.
+- **Contact.** Email (if the owner gives one) and Instagram links. No WhatsApp (owner, 2026-12-20). No form.
 - **Motion.** GSAP (SplitText, ScrollTrigger) and Lenis, added on top of a page that is complete without them.
 - **One small database, a payment webhook, no login (owner 2026-12-19, task 6.17).** The webhook writes every payment event to an insert-only table, and the list of who has paid is read from it. Design: `docs/decisions/payment-record.md`.
 
@@ -220,6 +220,7 @@ Every section task ends with offline end-to-end tests, axe, a visual baseline, a
 - [x] **6.19b The sandbox deploys again (owner, 2026-12-20).** `cf` refuses a preview upload that declares a cron, so `npm run preview:deploy` failed after the reconciliation cron landed. A preview now declares no cron and production keeps both. The sandbox early link closes only when someone runs `npm run preview:deploy` again after the early deadline, and the script says so each time. Proven by a real sandbox deploy from the branch, exit 0 with no Stripe writes.
 - [x] **6.19c The sandbox has its own payment database (owner, 2026-12-20).** `cf` drops a D1 binding that has no id when it uploads a preview, so the sandbox Worker had no database and could not have recorded a payment. A preview now binds `workshop-payments-sandbox` by id and production binds `workshop-payments`. `npm run preview:deploy` asks the deployed `/api/record/status` and exits 1 when the sandbox cannot read its database. An unreadable status logs the error name and a scrubbed short message. Every migration is applied to both databases, as `docs/decisions/payment-record.md` says. Proven by a real deploy, and by the same deploy failing with the binding broken on purpose.
 - [x] **6.20 One confirmation email per paid booking (owner, 2026-12-20).** The webhook writes an email intent beside the payment row in the insert-only tables `email_outbox` and `email_log` (migration 0004). The first send starts after the webhook answers, and the production cron retries each minute. Resend sends by plain `fetch` behind a port, with the key `confirmation:<session id>` so a repeat cannot send twice. `EMAIL_MODE` is `off` by default and must stay off until migration 0004 is applied. `GET /api/record/status` reports pending and failed emails. `npm run email:demo` shows the message in a local inbox, `npm run test:email` proves it in a real Mailpit. The sandbox preview has no cron, so there it sends on the first attempt only. Decision and switch-on steps: `docs/decisions/email.md`. Pull request 113.
+- [ ] **6.22 No WhatsApp anywhere (owner, 2026-12-20).** Remove the made-up number and the whatsapp field from the site file, the policy pages and the confirmation email.
 
 ### Phase 7: whole-site verification
 
