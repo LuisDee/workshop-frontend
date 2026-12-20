@@ -67,7 +67,6 @@ Every URL below was fetched today. The signed-in Stripe server was used read-onl
 | Sync script (creates and updates) | Products, Prices, Payment Links, Coupons, Promotion Codes | Write |
 | Drift check (read only) | Products, Prices, Payment Links, Coupons, Promotion Codes, Accounts | Read |
 | Availability endpoint | Payment Links | Read |
-| Scheduled reconciliation (`/api/record/status`, payment record) | Payment Links, Checkout Sessions, Events, Refunds, Disputes | Read (no Coupons or Promotion Codes) |
 | Sandbox buy-flow check (6.8), sandbox only | Checkout Sessions | Read |
 
 - The 6.8 key reads `GET /v1/checkout/sessions/{id}` (read). Other resources its checks need are **unconfirmed**.
