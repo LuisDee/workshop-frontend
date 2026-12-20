@@ -81,7 +81,8 @@ import { dirname } from 'node:path';
 const [logFile, id, ms, code] = process.argv.slice(2);
 appendFileSync(logFile, 'start ' + id + ' pid ' + process.pid + '\\n');
 if (ms === 'gate') {
-  while (!existsSync(dirname(logFile) + '/go')) await new Promise((r) => setTimeout(r, 20));
+  const until = Date.now() + 60000;
+  while (!existsSync(dirname(logFile) + '/go') && Date.now() < until) await new Promise((r) => setTimeout(r, 20));
 } else {
   await new Promise((r) => setTimeout(r, Number(ms)));
 }
@@ -160,8 +161,13 @@ describe('heavy slots', () => {
       expect(text.trim().split('\n')).toHaveLength(1);
       expect(text).toMatch(WAITING);
     }
-    const named = WAITING.exec(waiting[0] ?? '')?.[1];
-    expect(runs.map((run) => String(run.child.pid))).toContain(named);
+    const holders = runs
+      .filter((run) => run.stderr() === '')
+      .map((run) => String(run.child.pid));
+    expect(holders).toHaveLength(2);
+    for (const text of waiting) {
+      expect(holders).toContain(WAITING.exec(text)?.[1]);
+    }
   }, 30_000);
 
   test('a slot whose holder was killed with SIGKILL is reclaimed', async () => {
