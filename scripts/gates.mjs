@@ -8,7 +8,9 @@ import { selectGates } from './lib/affected.mjs';
 import { FLAKE_PATHSPEC, MUTATION_PATHSPEC } from './lib/pathspecs.mjs';
 import {
   allTestFiles,
+  vitestShardSeconds,
   flakeRuns,
+  playwrightShardWeights,
   shardCount,
   TEST_FILE,
 } from './lib/flake.mjs';
@@ -80,30 +82,66 @@ export const NIGHTLY_GATES = GATES.filter((gate) => gate.nightly === true);
 /**
  * @param {readonly Gate[]} gates
  * @param {Readonly<Record<string, number>>} [shards]
+ * @param {Readonly<Record<string, string>>} [weights]
  * @returns {string}
  */
-export function matrixJson(gates, shards = {}) {
+export function matrixJson(gates, shards = {}, weights = {}) {
   const include = gates.flatMap((gate) => {
     const total = shards[gate.name] ?? 1;
     if (total <= 1) return [gate];
+    const gateWeights = weights[gate.name];
     return Array.from({ length: total }, (_, at) => ({
       ...gate,
       shard: `${String(at + 1)}/${String(total)}`,
+      ...(gateWeights === undefined ? {} : { weights: gateWeights }),
     }));
   });
   return JSON.stringify({ include });
 }
 
-/** @returns {Record<string, number>} */
-function flakeShards() {
-  if (!NIGHTLY_GATES.some((gate) => gate.name === 'flake')) return {};
+/**
+ * @param {string[]} specs
+ * @param {string[]} files
+ * @param {number} total
+ * @returns {Record<string, string>}
+ */
+function flakeWeights(specs, files, total) {
   try {
-    return { flake: shardCount(flakeRuns(allTestFiles())) };
+    return {
+      flake: playwrightShardWeights(
+        specs,
+        total,
+        vitestShardSeconds(files, total),
+      ).join(':'),
+    };
   } catch (error) {
     console.error(
-      `nightly-matrix: could not size the flake gate, using one job\n${error instanceof Error ? error.message : String(error)}`,
+      `nightly-matrix: COULD NOT WEIGHT the flake shards, cutting them by equal test count\n${error instanceof Error ? error.message : String(error)}`,
     );
     return {};
+  }
+}
+
+/** @returns {{ shards: Record<string, number>, weights: Record<string, string> }} */
+function flakeShards() {
+  const none = { shards: {}, weights: {} };
+  if (!NIGHTLY_GATES.some((gate) => gate.name === 'flake')) return none;
+  try {
+    const files = allTestFiles();
+    const total = shardCount(flakeRuns(files));
+    const specs = files.filter((file) => file.endsWith('.spec.ts'));
+    return {
+      shards: { flake: total },
+      weights:
+        specs.length === 0 || total <= 1
+          ? {}
+          : flakeWeights(specs, files, total),
+    };
+  } catch (error) {
+    console.error(
+      `nightly-matrix: COULD NOT SIZE the flake gate, falling back to one job that will not finish in time\n${error instanceof Error ? error.message : String(error)}`,
+    );
+    return none;
   }
 }
 
@@ -196,7 +234,8 @@ if (
       }),
     );
   } else if (command === 'nightly-matrix') {
-    console.log(matrixJson(NIGHTLY_GATES, flakeShards()));
+    const sized = flakeShards();
+    console.log(matrixJson(NIGHTLY_GATES, sized.shards, sized.weights));
   } else if (command === 'has-work') {
     const gate = GATES.find((candidate) => candidate.name === name);
     if (gate === undefined) {

@@ -134,6 +134,7 @@ jobs:
           GATES_FULL: '1'
           GATES_NIGHTLY: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
           GATE_SHARD: ${{ matrix.shard }}
+          GATE_WEIGHTS: ${{ matrix.weights }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           PR_TITLE: ${{ github.event.pull_request.title }}
