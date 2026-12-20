@@ -162,6 +162,7 @@ export const appVariableFiles = [
   'lab/vite.config.js',
   'playwright.config.ts',
   'scripts/check-credit.mjs',
+  'scripts/check-dev-server.mjs',
   'scripts/check-features.mjs',
   'formal/availability/harness.test.ts',
   'formal/sync-planner/harness.test.ts',
