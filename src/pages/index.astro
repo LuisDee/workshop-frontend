@@ -243,7 +243,7 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
       ) : (
         <p class="ticket__price ticket__price--word">{page.figure.text}</p>
       )}
-      {page.view.sells && block.earlyBird && (
+      {page.view.control === 'buy' && block.earlyBird && (
         <p class="ticket__early" data-testid="workshop-early-bird">
           {block.earlyBird}
         </p>
@@ -289,7 +289,7 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
           </li>
         ))}
       </ul>
-      {page.view.sells && buyHref !== undefined && (
+      {page.view.control === 'buy' && buyHref !== undefined && (
         <Fragment>
           <a {...buy('buy-link-ticket')} href={buyHref}>
             {page.view.label}

@@ -27,7 +27,6 @@ export interface SaleView {
   readonly note: (words: Words) => string | undefined;
   readonly priceLabel: string;
   readonly figure: (words: Words) => Figure;
-  readonly sells: boolean;
 }
 
 const openFigure = (words: Words): Figure => ({
@@ -46,7 +45,6 @@ const OPEN: SaleView = {
   note: openNote,
   priceLabel: 'Pay today',
   figure: openFigure,
-  sells: true,
 };
 
 const closed = (label: string, note: SaleView['note']): SaleView => ({
@@ -55,7 +53,6 @@ const closed = (label: string, note: SaleView['note']): SaleView => ({
   note,
   priceLabel: 'Tickets',
   figure: () => ({ kind: 'word', text: label }),
-  sells: false,
 });
 
 export const SALE_VIEWS: Record<SaleState, SaleView> = {
