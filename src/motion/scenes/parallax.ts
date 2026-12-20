@@ -6,6 +6,7 @@ function need(root: Element, selector: string): HTMLElement {
   return found;
 }
 
+const REEL_TRAVEL_PERCENT = 22;
 const CARD_AHEAD_PX = 110;
 const CARD_RATE = 0.1;
 
@@ -21,7 +22,7 @@ export const heroParallax: Scene = {
     tl.fromTo(
       need(root, '[data-reel]'),
       { yPercent: 0 },
-      { yPercent: 22, duration: 1 },
+      { yPercent: REEL_TRAVEL_PERCENT, duration: 1 },
       0,
     ).to(
       travel,
@@ -41,6 +42,8 @@ export const heroParallax: Scene = {
   },
 };
 
+const DRIFT_PX = 16;
+
 export const expectDrift: Scene = {
   name: 'expect-drift',
   track: '[data-scene="expect-drift"]',
@@ -49,7 +52,7 @@ export const expectDrift: Scene = {
   scrub: true,
   rest: 0.5,
   build(tl, root) {
-    tl.fromTo(root, { y: -16 }, { y: 16, duration: 1 }, 0);
+    tl.fromTo(root, { y: -DRIFT_PX }, { y: DRIFT_PX, duration: 1 }, 0);
   },
 };
 
