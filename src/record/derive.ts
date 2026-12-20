@@ -16,6 +16,25 @@ export interface Attendee {
   readonly state: AttendeeState;
 }
 
+export const NO_PAYMENT_REQUIRED = 'no_payment_required';
+
+/**
+ * A checkout that cost nothing: the free booking the owner makes with the
+ * promotion code to test the live path. Read from the row, never stored.
+ */
+export function isTestBooking(row: Row): boolean {
+  return row.kind === 'payment' && row.status === NO_PAYMENT_REQUIRED;
+}
+
+export interface TestBooking {
+  readonly sessionId: string;
+  readonly name: string | null;
+  readonly email: string | null;
+  readonly instagram: string | null;
+  readonly currency: string;
+  readonly link: string | null;
+}
+
 export interface WorkshopScope {
   /** Every payment link the workshop owns, read from Stripe by the caller. */
   readonly linkIds: readonly string[];
@@ -141,6 +160,8 @@ export interface Unmatched {
 
 export interface LedgerView {
   readonly attendees: Attendee[];
+  /** Free bookings. They hold no place, so they are never in `attendees`. */
+  readonly testBookings: TestBooking[];
   readonly unmatched: Unmatched[];
 }
 
@@ -171,8 +192,20 @@ export function ledgerView(
   }
 
   const out: { order: string; attendee: Attendee }[] = [];
+  const testBookings: TestBooking[] = [];
   const claimed = new Set<string>();
   for (const payment of payments.values()) {
+    if (isTestBooking(payment)) {
+      testBookings.push({
+        sessionId: payment.sessionId,
+        name: payment.buyerName,
+        email: payment.buyerEmail,
+        instagram: payment.instagram,
+        currency: payment.currency,
+        link: payment.paymentLinkId,
+      });
+      continue;
+    }
     const intent = payment.paymentIntent;
     const mine = intent === null ? [] : (moneyRows.get(intent) ?? []);
     if (intent !== null) claimed.add(intent);
@@ -229,6 +262,9 @@ export function ledgerView(
     attendees: out
       .sort((a, b) => compareText(a.order, b.order))
       .map((entry) => entry.attendee),
+    testBookings: testBookings.sort((a, b) =>
+      compareText(a.sessionId, b.sessionId),
+    ),
     unmatched: unmatched.sort(
       (a, b) =>
         compareText(a.kind, b.kind) || compareText(a.objectId, b.objectId),

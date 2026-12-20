@@ -87,7 +87,11 @@ describe('which checkouts are places of this workshop', () => {
         }),
       ),
     ];
-    expect(viewIn(rows)).toEqual({ attendees: [], unmatched: [] });
+    expect(viewIn(rows)).toEqual({
+      attendees: [],
+      testBookings: [],
+      unmatched: [],
+    });
   });
 
   it('lists a refund of an out-of-scope payment as unmatched money, and only the refund', () => {
@@ -110,6 +114,7 @@ describe('which checkouts are places of this workshop', () => {
     ];
     expect(viewIn(rows)).toEqual({
       attendees: [],
+      testBookings: [],
       unmatched: [
         {
           kind: 'refund',
