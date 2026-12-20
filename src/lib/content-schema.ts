@@ -181,7 +181,6 @@ export const siteSchema = z.strictObject({
     email: mailto.optional(),
     emailIsPlaceholder: z.boolean().optional(),
     emailLabel: text,
-    whatsapp: z.url({ protocol: /^https$/, hostname: /^wa\.me$/ }),
     hosts: z
       .array(
         z.strictObject({
