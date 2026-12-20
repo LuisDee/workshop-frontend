@@ -76,6 +76,51 @@ const tiered = (tier: string, changes: Record<string, unknown> = {}) =>
     ...changes,
   });
 
+describe('an early link that has been retired but not settled', () => {
+  const retired = (changes: Record<string, unknown>) =>
+    tiered('early', {
+      active: false,
+      limit: 5,
+      count: 5,
+      metadata: {
+        [WORKSHOP_METADATA_KEY]: KEY,
+        [TIER_METADATA_KEY]: 'early',
+        early_ended: 'D1',
+        ...changes,
+      },
+    });
+  const standardOpen = tiered('standard', { limit: 3, count: 0 });
+  const read = (...links: ObservedLink[]) =>
+    readPlaces(readerOf(...links), WORKSHOP, harness().options);
+
+  it('reads as unknown even with no open places left on it', async () => {
+    expect(await read(retired({}), standardOpen)).toEqual({ kind: 'unknown' });
+    const { lines, options } = harness();
+    await readPlaces(readerOf(retired({}), standardOpen), WORKSHOP, options);
+    expect(lines).toContainEqual(
+      expect.objectContaining({ outcome: 'unknown', reason: 'settling' }),
+    );
+  });
+
+  it('reads as unknown when the settle marker is for another deadline', async () => {
+    expect(await read(retired({ early_settled: 'D0' }), standardOpen)).toEqual({
+      kind: 'unknown',
+    });
+  });
+
+  it('reads as before once settled', async () => {
+    expect(await read(retired({ early_settled: 'D1' }), standardOpen)).toEqual(
+      known(5, 3),
+    );
+  });
+
+  it('does not read a settled link as in transit after the deadline moved and a price change replaced it', async () => {
+    const replaced = retired({ early_settled: 'D1', early_ended: 'D1' });
+    const newer = tiered('early', { limit: 4, count: 1 });
+    expect(await read(replaced, newer, standardOpen)).toEqual(known(6, 6));
+  });
+});
+
 describe('the places left from the two Payment Links', () => {
   it('is what the active links have left, from the links the sync made', async () => {
     const fake = await syncedFake();
@@ -534,5 +579,29 @@ describe('a Payment Link as Stripe returns it', () => {
     expect(lines).toEqual([
       { event: 'availability', outcome: 'unknown', reason: 'malformed' },
     ]);
+  });
+});
+
+describe('a settled early link with open places and a sold out standard link', () => {
+  it('reads as sold out, not as closed by hand', async () => {
+    const settled = tiered('early', {
+      active: false,
+      limit: 9,
+      count: 5,
+      metadata: {
+        [WORKSHOP_METADATA_KEY]: KEY,
+        [TIER_METADATA_KEY]: 'early',
+        early_ended: 'D1',
+        early_settled: 'D1',
+      },
+    });
+    const standardFull = tiered('standard', { limit: 3, count: 3 });
+    expect(
+      await readPlaces(
+        readerOf(settled, standardFull),
+        WORKSHOP,
+        harness().options,
+      ),
+    ).toEqual(known(8, 0));
   });
 });

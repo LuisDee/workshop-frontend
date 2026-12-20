@@ -284,7 +284,11 @@ describe('the request bodies the real gateway sends', () => {
     };
     await apply(gateway, plan(desiredAfter, observed));
     expect(calls).toEqual([
-      ['paymentLinks.update', 'plink_early', { active: false }],
+      [
+        'paymentLinks.update',
+        'plink_early',
+        { active: false, metadata: { early_ended: '1798790399' } },
+      ],
       [
         'paymentLinks.update',
         'plink_standard',
@@ -391,5 +395,26 @@ describe('the request bodies the real gateway sends', () => {
       ['products.update', 'p1', { name: 'N', active: true }],
     ]);
     expect(gateway.writeCalls).toBe(1);
+  });
+
+  it('writes the generation stamp to the product metadata, only when there is one', async () => {
+    const { calls, gateway } = setup();
+    await gateway.createProduct({ id: 'p', name: 'n', generation: 'g1' });
+    await gateway.updateProduct('p', {
+      name: 'n',
+      active: true,
+      generation: 'g2',
+    });
+    expect(calls).toEqual([
+      [
+        'products.create',
+        { id: 'p', name: 'n', metadata: { generation: 'g1' } },
+      ],
+      [
+        'products.update',
+        'p',
+        { name: 'n', active: true, metadata: { generation: 'g2' } },
+      ],
+    ]);
   });
 });

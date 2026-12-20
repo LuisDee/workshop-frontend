@@ -36,6 +36,10 @@ const scratch = mkdtempSync(path.join(os.tmpdir(), 'formal-sync-'));
 const tlc = (name) =>
   runTlc(tools, { scratch, folder, spec: 'SyncPlanner.tla', name });
 
+/** @param {string} name */
+const fence = (name) =>
+  runTlc(tools, { scratch, folder, spec: 'Fence.tla', name });
+
 /** @param {string | undefined} sourceDir */
 const harness = (sourceDir) =>
   vitestRun({
@@ -89,6 +93,45 @@ try {
     unobservedBroken === 'P4_ShareHolds',
     `a sale between observe and the lowering write breaks ${unobservedBroken || 'nothing'} when the plan is not read again, expected P4_ShareHolds`,
   );
+
+  const race2 = await tlc('race2');
+  check(
+    'model, two runs',
+    race2.status === 0 && race2.output.includes('No error has been found'),
+    'passes with two runs and one sale in flight',
+  );
+  for (const { id, want } of [
+    { id: 'race2-no-stamp', want: 'Q2_NoEarlyOpenAfterLate' },
+    { id: 'race2-no-final-check', want: 'Q1_PoolAtQuiescence' },
+  ]) {
+    const result = await tlc(id);
+    const broken = violatedInvariants(result.output);
+    check(
+      `model, ${id}`,
+      broken === want,
+      `breaks ${broken || 'nothing'}, expected ${want}`,
+    );
+  }
+
+  const fenced = await fence('fence');
+  check(
+    'model, fenced worker',
+    fenced.status === 0 && fenced.output.includes('No error has been found'),
+    'passes F1 to F3 with a laptop run, a deploy and stale Worker runs',
+  );
+  for (const { id, want } of [
+    { id: 'fence-no-check', want: 'F1_StopsOnMismatch' },
+    { id: 'fence-no-stamp-first', want: 'F2_FileTwoWins' },
+    { id: 'fence-old-worker', want: 'F3_ClockOnly' },
+  ]) {
+    const result = await fence(id);
+    const broken = violatedInvariants(result.output);
+    check(
+      `model, ${id}`,
+      broken === want,
+      `breaks ${broken || 'nothing'}, expected ${want}`,
+    );
+  }
 
   const code = await harness(undefined);
   const codePasses = code.status === 0 && code.failed.length === 0;

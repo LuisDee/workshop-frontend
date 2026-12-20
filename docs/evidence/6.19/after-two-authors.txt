@@ -1,0 +1,71 @@
+== overseer repro (interrogate/two-authors.test.ts) run unchanged after the fix.
+== Its laptop sync does not write the stamp, so the new-file Worker is refused with StaleBundle and the test throws at its 'fresh' tick;
+== it never reaches its asserts. The regression test below is the repro with the stamped sync, ticks after every write, and four cases.
+
+ RUN  v5.1.2 /Users/luisdeburnay/dev/workshop-wt/Salsa
+
+ ❯ interrogate/two-authors.test.ts (2 tests | 2 failed) 66ms
+   × laptop syncs a new file (price 6500 to 7000), the Worker still holds the old one for one tick, then the deploy lands 56ms
+   × laptop syncs a new file (capacity 50 to 40), the Worker still holds the old one for one tick, then the deploy lands 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  interrogate/two-authors.test.ts > laptop syncs a new file (price 6500 to 7000), the Worker still holds the old one for one tick, then the deploy lands
+Error: cut-off sync failed for: beginner-heels-workshop (stale bundle: this Worker was built from a different workshop file than the one the account was last synced from (account generation ca46bbebb59bd5aef4dcca9b0a17d9cc, this Worker 4f5b80ed1235a0c1b99ae688afc16092); it wrote nothing more. Deploy again.)
+ ❯ refuse src/stripe/scheduled.ts:30:11
+     28| ): Promise<CutoffSyncResult> {
+     29|   const refuse = (error: unknown): never => {
+     30|     throw new Error(
+       |           ^
+     31|       scrubKeys(
+     32|         error instanceof Error ? error.message : String(error),
+ ❯ interrogate/two-authors.test.ts:29:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  interrogate/two-authors.test.ts > laptop syncs a new file (capacity 50 to 40), the Worker still holds the old one for one tick, then the deploy lands
+Error: cut-off sync failed for: beginner-heels-workshop (stale bundle: this Worker was built from a different workshop file than the one the account was last synced from (account generation ca46bbebb59bd5aef4dcca9b0a17d9cc, this Worker ef68cd20656f193155e12985d989490f); it wrote nothing more. Deploy again.)
+ ❯ refuse src/stripe/scheduled.ts:30:11
+     28| ): Promise<CutoffSyncResult> {
+     29|   const refuse = (error: unknown): never => {
+     30|     throw new Error(
+       |           ^
+     31|       scrubKeys(
+     32|         error instanceof Error ? error.message : String(error),
+ ❯ interrogate/two-authors.test.ts:29:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  21:37:22
+   Duration  921ms (transform 70%, import 17%, tests 12%)
+
+
+== tests/unit/stripe-two-authors.test.ts
+
+ RUN  v5.1.2 /Users/luisdeburnay/dev/workshop-wt/Salsa
+
+ ✓ tests/unit/stripe-two-authors.test.ts > price 6500 to 7000 > leaves the links the page was built with live, however the Worker ticks fall 26ms
+ ✓ tests/unit/stripe-two-authors.test.ts > price 6500 to 7000 > a Worker holding the old file writes nothing, before or after the stamp 6ms
+ ✓ tests/unit/stripe-two-authors.test.ts > price 6500 to 7000 > a Worker never creates a product, price or link, with either file 5ms
+ ✓ tests/unit/stripe-two-authors.test.ts > price 6500 to 7000 > ends where a fresh laptop sync of the new file ends 7ms
+ ✓ tests/unit/stripe-two-authors.test.ts > capacity 50 to 40 > leaves the links the page was built with live, however the Worker ticks fall 7ms
+ ✓ tests/unit/stripe-two-authors.test.ts > capacity 50 to 40 > a Worker holding the old file writes nothing, before or after the stamp 6ms
+ ✓ tests/unit/stripe-two-authors.test.ts > capacity 50 to 40 > a Worker never creates a product, price or link, with either file 11ms
+ ✓ tests/unit/stripe-two-authors.test.ts > capacity 50 to 40 > ends where a fresh laptop sync of the new file ends 3ms
+ ✓ tests/unit/stripe-two-authors.test.ts > early deadline moved to 2026-12-21, syn… > leaves the links the page was built with live, however the Worker ticks fall 4ms
+ ✓ tests/unit/stripe-two-authors.test.ts > early deadline moved to 2026-12-21, syn… > a Worker holding the old file writes nothing, before or after the stamp 9ms
+ ✓ tests/unit/stripe-two-authors.test.ts > early deadline moved to 2026-12-21, syn… > a Worker never creates a product, price or link, with either file 100ms
+ ✓ tests/unit/stripe-two-authors.test.ts > early deadline moved to 2026-12-21, syn… > ends where a fresh laptop sync of the new file ends 4ms
+ ✓ tests/unit/stripe-two-authors.test.ts > workshop cancelled > leaves the links the page was built with live, however the Worker ticks fall 26ms
+ ✓ tests/unit/stripe-two-authors.test.ts > workshop cancelled > a Worker holding the old file writes nothing, before or after the stamp 5ms
+ ✓ tests/unit/stripe-two-authors.test.ts > workshop cancelled > a Worker never creates a product, price or link, with either file 4ms
+ ✓ tests/unit/stripe-two-authors.test.ts > workshop cancelled > ends where a fresh laptop sync of the new file ends 5ms
+
+ Test Files  1 passed (1)
+      Tests  16 passed (16)
+   Start at  21:37:25
+   Duration  769ms (tests 44%, import 43%, transform 9%, setup 2%, worker 2%)
+

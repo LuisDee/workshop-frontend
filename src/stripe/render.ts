@@ -17,13 +17,21 @@ function describeChanges(changes: Record<string, unknown>): string {
 export function renderAction(action: Action): string {
   switch (action.kind) {
     case 'createProduct':
-      return `+ product  ${action.id}  "${action.name}"`;
+      return `+ product  ${action.id}  "${action.name}"${action.generation === undefined ? '' : `  generation ${action.generation}`}`;
     case 'updateProduct': {
       const parts = [`~ product  ${action.id}`];
       if (action.from !== action.name) {
         parts.push(`name "${action.from}" -> "${action.name}"`);
       }
       if (action.reactivate === true) parts.push('active false -> true');
+      if (
+        action.generation !== undefined &&
+        action.generation !== action.fromGeneration
+      ) {
+        parts.push(
+          `generation ${action.fromGeneration ?? 'none'} -> ${action.generation}`,
+        );
+      }
       return parts.join('  ');
     }
     case 'createPrice':

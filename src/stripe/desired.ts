@@ -12,6 +12,9 @@ import type {
 
 export const WORKSHOP_METADATA_KEY = 'workshop';
 export const TIER_METADATA_KEY = 'tier';
+export const EARLY_ENDED_KEY = 'early_ended';
+export const EARLY_SETTLED_KEY = 'early_settled';
+export const GENERATION_KEY = 'generation';
 export const SUCCESS_PATH = '/thanks/';
 export const CANCEL_PATH = '/cancelled/';
 
@@ -64,6 +67,10 @@ export function tierOf(desired: Desired, tier: Tier): TierSpec | undefined {
   return desired.tiers.find((t) => t.tier === tier);
 }
 
+export function siteBase(siteUrl: string): string {
+  return siteUrl.replace(/\/+$/, '');
+}
+
 export function desiredFrom(
   workshop: Workshop,
   siteUrl: string,
@@ -73,7 +80,7 @@ export function desiredFrom(
   const currency = workshop.currency.toLowerCase();
   const quote = priceAt(workshop, now);
   const shared = {
-    redirectUrl: `${siteUrl.replace(/\/+$/, '')}${SUCCESS_PATH}?session_id={CHECKOUT_SESSION_ID}`,
+    redirectUrl: `${siteBase(siteUrl)}${SUCCESS_PATH}?session_id={CHECKOUT_SESSION_ID}`,
     allowPromotionCodes: false,
     automaticTax: false,
     termsRequired: workshop.waiverRequired,
@@ -105,5 +112,8 @@ export function desiredFrom(
     workshop: key,
     capacity: workshop.capacity,
     tiers,
+    ...(workshop.earlyBird === undefined
+      ? {}
+      : { earlyEnds: String(workshop.earlyBird.deadline.epoch) }),
   };
 }

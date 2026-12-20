@@ -4,6 +4,7 @@ import path from 'node:path';
 import { workshopSchema, type Workshop } from '../../src/lib/content-schema';
 import { apply, observe } from '../../src/stripe/apply';
 import { desiredFrom } from '../../src/stripe/desired';
+import { generationOf } from '../../src/stripe/generation';
 import type { FakeStripe } from '../../src/stripe/fake';
 import type { Desired, Tier } from '../../src/stripe/model';
 import { plan } from '../../src/stripe/plan';
@@ -58,6 +59,14 @@ export const withoutEarlyBird: Desired = desiredFrom(
   BEFORE,
 );
 
+export async function stamped(
+  want: Desired,
+  workshop: Workshop = workshopWith({}),
+  siteUrl: string = SITE,
+): Promise<Desired> {
+  return { ...want, generation: await generationOf(workshop, siteUrl) };
+}
+
 export async function planFor(fake: FakeStripe, want: Desired) {
   return plan(want, await observe(fake, want));
 }
@@ -65,6 +74,11 @@ export async function planFor(fake: FakeStripe, want: Desired) {
 export async function sync(fake: FakeStripe, want: Desired = desired) {
   const actions = await planFor(fake, want);
   await apply(fake, actions);
+  for (let more = 0; more < 10; more += 1) {
+    const next = await planFor(fake, want);
+    if (next.length === 0) break;
+    await apply(fake, next);
+  }
   return actions;
 }
 

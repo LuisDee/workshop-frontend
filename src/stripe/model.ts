@@ -37,12 +37,15 @@ export interface Desired {
   readonly workshop: string;
   readonly capacity: number;
   readonly tiers: readonly TierSpec[];
+  readonly earlyEnds?: string;
+  readonly generation?: string;
 }
 
 export interface ObservedProduct {
   id: string;
   name: string;
   active: boolean;
+  generation?: string;
 }
 
 export interface ObservedPrice {
@@ -116,6 +119,7 @@ export type Action =
       readonly kind: 'createProduct';
       readonly id: string;
       readonly name: string;
+      readonly generation?: string;
     }
   | {
       readonly kind: 'updateProduct';
@@ -123,6 +127,8 @@ export type Action =
       readonly from: string;
       readonly name: string;
       readonly reactivate?: true;
+      readonly generation?: string;
+      readonly fromGeneration?: string;
     }
   | {
       readonly kind: 'createPrice';
@@ -147,7 +153,11 @@ export type Action =
       readonly id: string;
       readonly changes: LinkChanges;
     }
-  | { readonly kind: 'deactivateLink'; readonly link: ObservedLink };
+  | {
+      readonly kind: 'deactivateLink';
+      readonly link: ObservedLink;
+      readonly retire?: string;
+    };
 
 export interface Drift {
   readonly object: string;
