@@ -34,7 +34,6 @@ const line = (page: Page) => page.getByTestId('availability');
 const follow = (page: Page) => page.getByTestId('sold-out-follow');
 const placesWords = (page: Page) =>
   screen(page).getByText(/places? left|limited places/i);
-/** No state of the line prints a count or a promise of places. Only sold out shows. */
 const expectLimited = async (page: Page) => {
   await expect(line(page)).toHaveAttribute('data-state', 'limited');
   await expect(line(page)).toBeHidden();

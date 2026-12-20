@@ -9,7 +9,6 @@ const { whatToExpect: steps } = JSON.parse(
   readFileSync('src/content/workshops/beginner-heels-workshop.json', 'utf8'),
 ) as WorkshopFile;
 
-/** "About 40%": within 7% of the window height either side. */
 const TOLERANCE = 0.07;
 
 test('what to expect: every step gets lit while scrolling, with its title near 40% down the screen', async ({

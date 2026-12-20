@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { timeRange, yourTime } from '../../src/lib/your-time';
 
-// 2027-01-23 1 PM to 5 PM in Los Angeles.
 const START = 1_800_738_000;
 const END = 1_800_752_400;
 const LA = 'America/Los_Angeles';

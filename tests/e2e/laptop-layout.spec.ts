@@ -15,7 +15,6 @@ const LAPTOPS = [
   { width: 1024, height: 768 },
 ];
 
-/** Reach of the page and of every element in it, past the window's right edge. */
 const sideways = () =>
   document.documentElement.scrollWidth -
   document.documentElement.clientWidth +

@@ -1,15 +1,9 @@
 import type { Page } from '@playwright/test';
 
 export interface StepScan {
-  /** Where the lit title's centre was, as a fraction of the window height, every time this step was lit. */
   lit: number[];
 }
 
-/**
- * Scrolls down through the "What to expect" list and records, for each step,
- * where its title sits on the screen whenever that step is the lit one
- * (weight at least .99).
- */
 export async function scanSteps(page: Page): Promise<StepScan[]> {
   const { top, bottom, count } = await page.evaluate(() => {
     const list = document.querySelector('[data-testid="expect-steps"]');
