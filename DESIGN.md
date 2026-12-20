@@ -52,7 +52,7 @@ Buy button (`.btn`): clear glass over footage. A neutral dark base layer `rgba(1
 
 Ticket card: `rgba(14,11,22,.5)`, 1px border `rgba(245,240,234,.26)`, `backdrop-filter: blur(26px) saturate(125%)`.
 
-Dialog sheet and its close button (`.sheet`, `.sheet__x`): a white sheen over `rgba(28,22,56,.46)`, border `rgba(245,240,234,.28)`, `backdrop-filter: blur(30px) saturate(140%)`; backdrop `rgba(10,9,16,.5)` with `blur(3px)`. Rules copied from the comp. Port fix: the sheet also carries `-webkit-backdrop-filter` and a raised fill (`rgba(28,22,56,.62)` on phones) so the page behind never reads through at WebKit, where the comp's blur did not show.
+Dialog sheet and its close button (`.sheet`, `.sheet__x`): a white sheen over `rgba(28,22,56,.46)`, border `rgba(245,240,234,.28)`, `backdrop-filter: blur(30px) saturate(140%)`; backdrop `rgba(10,9,16,.5)` with `blur(3px)`. Rules copied from the comp. Port fix: on phones the sheet fill is `rgba(28,22,56,.62)` instead of `.46`, so the page behind never competes with the sheet text when a browser does not draw the blur. The comp's looker saw the page nearly sharp behind the sheet on a phone. The cause is the screenshot tool, not the markup: Playwright's headless WebKit draws no `backdrop-filter` at all, even on a plain fixed `div` (checked 2026-12-20). The blur is in the CSS (`-webkit-backdrop-filter` too) and is unchanged; only the fill moved, and only below 1024px.
 
 ### Sale states
 

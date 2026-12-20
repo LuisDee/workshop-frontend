@@ -1,21 +1,23 @@
 ---
-/* eslint-disable @typescript-eslint/no-unsafe-return -- typed lint cannot resolve the type of an Astro JSX element returned from map */
-import { getCollection, getEntry } from 'astro:content';
+import { getEntry } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
-import { OWNER_MARKER, type Page } from '../lib/pages-schema';
+import { POLICY_LINKS } from '../lib/policy-links';
+import { OWNER_MARKER, type PolicyDocument } from '../lib/policies-schema';
 
-export async function getStaticPaths() {
-  const pages = await getCollection('pages');
-  return pages.map((entry) => ({
-    params: { slug: entry.data.slug },
-  }));
+export function getStaticPaths() {
+  return POLICY_LINKS.map((link) => ({ params: { slug: link.id } }));
 }
 
-const entry = await getEntry('pages', Astro.params.slug);
-if (!entry) {
-  throw new Error(`no page file for ${String(Astro.params.slug)}`);
+const policies = (await getEntry('policies', 'policies'))?.data;
+if (!policies) {
+  throw new Error('src/content/policies.json is missing');
 }
-const page: Page = entry.data;
+const document: PolicyDocument | undefined = policies.documents.find(
+  (candidate) => candidate.id === Astro.params.slug,
+);
+if (!document) {
+  throw new Error(`no policy document for ${String(Astro.params.slug)}`);
+}
 const site = (await getEntry('site', 'site'))?.data;
 if (!site) {
   throw new Error('src/content/site.json is missing');
@@ -32,65 +34,30 @@ const contact = [
 ];
 ---
 
-<Layout title={page.title} description={page.description}>
-  <h1>{page.title}</h1>
-  {page.sections.map((section) => (
+<Layout title={document.title} description={document.description}>
+  <div class="simple wrap">
+    <h1>{document.title}</h1>
+    {document.lead && <p>{document.lead}</p>}
+    {!document.approved && (
+      <p>
+        <mark data-owner-text>{OWNER_MARKER}</mark>
+      </p>
+    )}
+    {document.entries.map((entry): astroHTML.JSX.Element => (
+      <section>
+        <h2>{entry.heading}</h2>
+        <p>{entry.text}</p>
+      </section>
+    ))}
     <section>
-      <h2>{section.heading}</h2>
-      {section.blocks.map((block) => {
-        if (block.kind === 'text') return <p>{block.text}</p>;
-        if (block.kind === 'placeholder') {
-          return (
-            <p>
-              <mark data-owner-text>{OWNER_MARKER}</mark> {block.text}
-            </p>
-          );
-        }
-        if (block.kind === 'link') {
-          return (
-            <p>
-              <a href={block.href}>{block.text}</a>
-            </p>
-          );
-        }
-        return (
-          <ul>
-            {contact.map((item) => (
-              <li>
-                <a href={item.href}>{item.label}</a>
-              </li>
-            ))}
-          </ul>
-        );
-      })}
+      <h2>Contact</h2>
+      <ul>
+        {contact.map((item): astroHTML.JSX.Element => (
+          <li>
+            <a href={item.href}>{item.label}</a>
+          </li>
+        ))}
+      </ul>
     </section>
-  ))}
+  </div>
 </Layout>
-
-<style>
-  section {
-    padding: 0 1rem;
-    max-width: 40rem;
-  }
-  h2,
-  p,
-  ul {
-    margin: 0 0 1rem;
-  }
-  ul {
-    padding-left: 1.25rem;
-  }
-  li > a,
-  p > a {
-    display: inline-block;
-    min-width: 24px;
-    min-height: 24px;
-    padding: 0.5rem;
-  }
-  mark {
-    font-weight: 700;
-    background: #ffe14d;
-    color: #111;
-    padding: 0 0.25rem;
-  }
-</style>

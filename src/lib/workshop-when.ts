@@ -8,15 +8,15 @@ export interface WorkshopWhen {
   place: string;
 }
 
-export function venuePlace(venue: Workshop['venue']): string {
-  const { name, address } = venue;
-  return address.toLowerCase() === ADDRESS_TO_BE_CONFIRMED
-    ? `${name}, address to be confirmed`
-    : `${name}, ${address}`;
-}
-
 export function venueLine(venue: Workshop['venue']): string {
   return venue.city === undefined ? venue.name : `${venue.name}, ${venue.city}`;
+}
+
+export function venuePlace(venue: Workshop['venue']): string {
+  const { address } = venue;
+  return address.toLowerCase() === ADDRESS_TO_BE_CONFIRMED
+    ? `${venueLine(venue)}, address to be confirmed`
+    : `${venueLine(venue)}, ${address}`;
 }
 
 export function workshopWhen(workshop: Workshop): WorkshopWhen {

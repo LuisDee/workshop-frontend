@@ -7,10 +7,17 @@ function startWhenReady(video: HTMLVideoElement) {
   else video.addEventListener('loadedmetadata', start, { once: true });
 }
 
+/** A clip hidden by the layout (the extra hero clips on a phone) is not fetched. */
+const LAPTOP = '(min-width: 1024px)';
+
 export function playLoops() {
+  window.matchMedia(LAPTOP).addEventListener('change', playLoops, {
+    once: true,
+  });
   document
     .querySelectorAll<HTMLVideoElement>('video[data-loop]')
     .forEach((video) => {
+      if (video.offsetParent === null) return;
       if (video.dataset.loop !== 'lazy') {
         startWhenReady(video);
         return;
@@ -25,15 +32,4 @@ export function playLoops() {
         { rootMargin: '-25% 0px' },
       ).observe(video);
     });
-}
-
-export function keepFocusedControlsInView() {
-  document.addEventListener('focusin', (event) => {
-    const target = event.target;
-    if (!(target instanceof HTMLVideoElement)) return;
-    if (!target.hasAttribute('controls')) return;
-    const box = target.getBoundingClientRect();
-    if (box.top >= 0 && box.bottom <= window.innerHeight) return;
-    target.scrollIntoView({ block: 'center', behavior: 'instant' });
-  });
 }

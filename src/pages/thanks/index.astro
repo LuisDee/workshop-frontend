@@ -18,15 +18,17 @@ const when = workshopWhen(workshop);
   description="Thank you for your purchase. Stripe sends your receipt by email."
   robots="noindex"
 >
-  <h1>Thank you</h1>
-  <p>
-    Thank you. If you paid, Stripe sends your receipt by email to the address
-    you gave at checkout.
-  </p>
-  <p>{workshop.title}</p>
-  <p>{when.date}</p>
-  <p>
-    {when.startTime} to {when.endTime} ({when.zone})
-  </p>
-  <p>{when.place}</p>
+  <div class="simple wrap">
+    <h1>Thank you</h1>
+    <p>
+      Thank you. If you paid, Stripe sends your receipt by email to the address
+      you gave at checkout.
+    </p>
+    <p>{workshop.title}</p>
+    <p>{when.date}</p>
+    <p>
+      {when.startTime} to {when.endTime} ({when.zone})
+    </p>
+    <p>{when.place}</p>
+  </div>
 </Layout>

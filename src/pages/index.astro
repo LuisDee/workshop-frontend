@@ -1,19 +1,17 @@
 ---
-import '@fontsource/anton/latin-400.css';
-import '@fontsource-variable/inter/wght.css';
-import '../styles/e4.css';
 import { APP_ENV, SOURCE_DATE_EPOCH } from 'astro:env/server';
 import { getCollection, getEntry } from 'astro:content';
 import Contact from '../components/Contact.astro';
-import WorkshopBlock from '../components/WorkshopBlock.astro';
 import Layout from '../layouts/Layout.astro';
 import { assertUniqueSlugs } from '../lib/content-schema';
-import { unknownPlaces } from '../lib/availability';
 import { buildClock } from '../lib/clock';
-import { formatPrice, priceAt } from '../lib/price';
-import { isSelling, saleStateOf } from '../lib/sale-state';
+import { OWNER_MARKER } from '../lib/policies-schema';
+import { priceAt } from '../lib/price';
+import { frontPageView } from '../lib/sale-view';
+import { isSelling } from '../lib/sale-state';
 import { eventJsonLd, headTags, serializeJsonLd } from '../lib/seo';
 import { workshopBlockView } from '../lib/workshop-block';
+import { unknownPlaces } from '../lib/availability';
 import { booking, payments } from '../ports';
 
 const entries = await getCollection('workshops');
@@ -26,8 +24,11 @@ if (!workshop) {
 }
 
 const siteEntry = await getEntry('site', 'site');
-if (!siteEntry || !Astro.site) {
-  throw new Error('site.json or the site url in astro.config.mjs is missing');
+const policies = (await getEntry('policies', 'policies'))?.data;
+if (!siteEntry || !Astro.site || !policies) {
+  throw new Error(
+    'site.json, policies.json or the site url in astro.config.mjs is missing',
+  );
 }
 const seo = {
   workshop,
@@ -36,56 +37,27 @@ const seo = {
   now: buildClock(SOURCE_DATE_EPOCH, new Date()),
 };
 const head = headTags(seo);
-const view = workshopBlockView(workshop, unknownPlaces, seo.now);
-const sale = saleStateOf(workshop, seo.now);
-const selling = isSelling(sale);
-const buyHref = selling
+const page = frontPageView(
+  workshop,
+  seo.now,
+  siteEntry.data.contact.hosts.map((host) => host.name),
+);
+const block = workshopBlockView(workshop, unknownPlaces, seo.now);
+const buyHref = isSelling(page.sale)
   ? await payments.checkoutUrl(workshop.slug, priceAt(workshop, seo.now).tier)
   : undefined;
-const availabilityUrl = payments.availabilityUrl(workshop.slug);
-const contactHosts = siteEntry.data.contact.hosts;
-const pillPrice = formatPrice(
-  priceAt(workshop, seo.now).amount,
-  workshop.currency,
-);
-const zone = workshop.start.zone;
-const at = (epoch: number) => new Date(epoch * 1000);
-
-const ordinals = { one: 'st', two: 'nd', few: 'rd', other: 'th' } as const;
-const ordinal = new Intl.PluralRules('en-US', { type: 'ordinal' });
-function pieces(epoch: number, month: 'short' | 'long') {
-  const found = new Intl.DateTimeFormat('en-US', {
-    timeZone: zone,
-    day: 'numeric',
-    month,
-    year: 'numeric',
-  }).formatToParts(at(epoch));
-  const get = (type: string) =>
-    found.find((part) => part.type === type)?.value ?? '';
-  const dayNumber = Number(get('day'));
-  return {
-    day: dayNumber,
-    suffix: ordinals[ordinal.select(dayNumber) as keyof typeof ordinals],
-    month: get('month'),
-    year: get('year'),
-  };
-}
-const start = pieces(workshop.start.epoch, 'short');
-const dateShort = `${String(start.day)}${start.suffix} ${start.month}`;
-const dateYear = `${dateShort} ${start.year}`;
-const hoursLong = Math.round(
-  (workshop.end.epoch - workshop.start.epoch) / (60 * 60),
-);
-const hosts = new Intl.ListFormat('en-US', { type: 'conjunction' }).format(
-  workshop.hosts,
-);
-const hostsAmp = workshop.hosts.join(' & ');
-const steps = workshop.whatToExpect;
-const cards = [
+const { title: titleParts } = page;
+const [rowDate, rowTime, rowWhere] = page.rows;
+const perks = [
   'Foundation + technique',
   'Community connections',
   'Made for beginners, open to everyone',
 ];
+const buy = (testid: string, extra: Record<string, string> = {}) => ({
+  class: 'btn',
+  'data-testid': testid,
+  ...extra,
+});
 ---
 
 <Layout
@@ -95,6 +67,7 @@ const cards = [
   htmlAttrs={{
     'data-payments': payments.describe().mode,
     'data-booking': booking.describe().mode,
+    'data-sale': page.sale,
   }}
 >
   <Fragment slot="head">
@@ -108,210 +81,260 @@ const cards = [
       set:html={serializeJsonLd(eventJsonLd(seo))}
     />
   </Fragment>
+
   <section class="hero" data-scene="hero-parallax">
-    <div class="reel" aria-hidden="true">
-      <div data-reel>
-        <video
-          muted
-          loop
-          playsinline
-          preload="none"
-          data-loop="eager"
-          tabindex="-1"
-          data-testid="hero-video"
-          poster="/media/reel/hero.poster.jpg"
-        >
-          <source
-            src="/media/reel/hero.av1.mp4"
-            type='video/mp4; codecs="av01.0.05M.08"'
-          />
-          <source src="/media/reel/hero.h264.mp4" type="video/mp4" />
-        </video>
+    <div class="reel" aria-hidden="true" data-reel>
+      <video
+        muted
+        loop
+        playsinline
+        preload="none"
+        data-loop="eager"
+        tabindex="-1"
+        data-testid="hero-video"
+        poster="/media/film/hero.poster.jpg"
+      >
+        <source src="/media/film/hero.h264.mp4" type="video/mp4" />
+      </video>
+      <video
+        muted
+        loop
+        playsinline
+        preload="none"
+        data-loop="eager"
+        tabindex="-1"
+        poster="/media/film/heels.poster.jpg"
+      >
+        <source src="/media/film/heels.h264.mp4" type="video/mp4" />
+      </video>
+      <video
+        muted
+        loop
+        playsinline
+        preload="none"
+        data-loop="eager"
+        tabindex="-1"
+        poster="/media/film/floor.poster.jpg"
+      >
+        <source src="/media/film/floor.h264.mp4" type="video/mp4" />
+      </video>
+    </div>
+    <div class="hero__card" data-card>
+      <div>
+        <h1 id="workshop-title" data-testid="workshop-title">
+          {titleParts.before}{' '}
+          {titleParts.italic && (
+            <Fragment>
+              <em>{titleParts.italic}</em>{' '}
+            </Fragment>
+          )}
+          {titleParts.after && <span>{titleParts.after}</span>}
+        </h1>
+        <p class="hero__with">{page.withHosts}</p>
+      </div>
+      <div class="hero__side">
+        <p class="hero__when">
+          {page.date}
+          <br />
+          {page.where}
+        </p>
+        {buyHref !== undefined ? (
+          <a {...buy('buy-link')} href={buyHref}>
+            {page.view.label}
+          </a>
+        ) : (
+          <span {...buy('sale-status', { 'data-status': '' })}>
+            {page.view.label}
+          </span>
+        )}
+        {page.heroNote && (
+          <p class="hero__note" data-testid="sale-note">
+            {page.heroNote}
+          </p>
+        )}
       </div>
     </div>
-    <div class="scrim"></div>
-    <div class="titleblock">
-      <p class="date">{dateShort}</p>
-      <h1 class="disp" id="workshop-title" data-testid="workshop-title">
-        {workshop.title}
-      </h1>
-      <p class="hosts">{hostsAmp}</p>
-      <ul class="cards">
-        {cards.map((card): astroHTML.JSX.Element => (
-          <li class="glass">
-            <span>{card}</span>
+  </section>
+
+  <section id="workshop" class="statement wrap" aria-labelledby="workshop-h">
+    <h2 id="workshop-h" class="sr">
+      The workshop
+    </h2>
+    <p>
+      {page.hours} hours of heels for people who have <em>never done it.</em>
+    </p>
+    <p>
+      {page.hostsSentence} walk you through every step, in a room where nobody
+      is watching to judge.
+    </p>
+  </section>
+
+  <section id="expect" class="expect wrap" aria-labelledby="exp-h">
+    <h2 id="exp-h" data-scene="expect-drift">
+      What to expect
+    </h2>
+    <ol class="cells" data-scene="expect" data-testid="expect-steps">
+      {workshop.whatToExpect.map((step): astroHTML.JSX.Element => (
+        <li data-step>
+          <span class="step__t" data-testid="expect-title">
+            {step.title}
+          </span>
+          <span class="step__more">
+            <span>{step.description}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <section id="tickets" class="tickets" aria-labelledby="tickets-h">
+    <h2 id="tickets-h">Tickets</h2>
+    <div class="tickets__film" aria-hidden="true" data-scene="tickets-parallax">
+      <video
+        muted
+        loop
+        playsinline
+        preload="none"
+        data-loop="lazy"
+        tabindex="-1"
+        poster="/media/film/reel.poster.jpg"
+      >
+        <source src="/media/film/reel.h264.mp4" type="video/mp4" />
+      </video>
+    </div>
+    <div class="ticket" data-testid="ticket">
+      <p class="ticket__label">{page.priceLabel}</p>
+      {page.figure.kind === 'price' ? (
+        <p
+          class="ticket__price"
+          data-testid="price-today"
+          data-tier={priceAt(workshop, seo.now).tier}
+        >
+          {page.figure.money.amount} <small>{page.figure.money.currency}</small>
+        </p>
+      ) : (
+        <p class="ticket__price ticket__price--word">{page.figure.text}</p>
+      )}
+      {page.view.sells && block.earlyBird && (
+        <p class="ticket__early" data-testid="early-bird">
+          {block.earlyBird}
+        </p>
+      )}
+      <dl class="facts">
+        <div>
+          <dt>{rowDate?.term}</dt>
+          <dd>{rowDate?.value}</dd>
+        </div>
+        <div>
+          <dt>{rowTime?.term}</dt>
+          <dd>{rowTime?.value}</dd>
+        </div>
+        <div
+          hidden
+          data-your-time-row
+          data-start={workshop.start.epoch}
+          data-end={workshop.end.epoch}
+          data-zone={workshop.start.zone}
+        >
+          <dt>Your time</dt>
+          <dd data-your-time></dd>
+        </div>
+        <div>
+          <dt>{rowWhere?.term}</dt>
+          <dd>{rowWhere?.value}</dd>
+        </div>
+      </dl>
+      <ul class="ticks">
+        {perks.map((perk): astroHTML.JSX.Element => (
+          <li>
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path
+                d="m3.5 10.6 4.2 4.2L16.5 5.4"
+                stroke="#F5F0EA"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              ></path>
+            </svg>
+            {perk}
           </li>
         ))}
       </ul>
-    </div>
-  </section>
-
-  <section class="band" data-scene="band-parallax">
-    <i class="swash s1" data-swash aria-hidden="true"></i>
-    <i class="swash s2" data-swash aria-hidden="true"></i>
-    <i class="swash s3" data-swash aria-hidden="true"></i>
-    <div class="bandin" data-scene="rise-band">
-      {buyHref !== undefined && (
-        <p
-          class="today"
-          data-testid="price-today"
-          data-tier={priceAt(workshop, seo.now).tier}
-          data-rise
-        >
-          <span class="today__label">Pay today</span>
-          <strong class="today__amount">{view.payToday}</strong>
-        </p>
-      )}
-      {buyHref !== undefined && (
-        <div data-rise data-scene="buy-pill">
-          <a
-            class="bigbuy glass light"
-            data-testid="buy-link-band"
-            href={buyHref}
-          >
-            Buy now
+      {page.view.sells && buyHref !== undefined && (
+        <Fragment>
+          <a {...buy('buy-link-ticket')} href={buyHref}>
+            {page.view.label}
           </a>
-        </div>
-      )}
-      <p class="facts" data-rise>
-        <span>
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <rect x="3.5" y="5" width="17" height="15.5" rx="3"></rect>
-            <path d="M3.5 10h17M8 3v4M16 3v4"></path>
-          </svg>
-          {dateYear}
-        </span>
-      </p>
-      <WorkshopBlock view={view} showTitle={false} live>
-        <Fragment slot="buy">
-          {buyHref !== undefined && (
-            <Fragment>
-              <a class="pill" data-testid="buy-link" data-pill href={buyHref}>
-                <span class="glass pill__face">
-                  Buy now <small>{pillPrice}</small>
-                </span>
-              </a>
-              <p
-                class="fine"
-                data-testid="availability"
-                data-state="limited"
-                data-availability-url={availabilityUrl}
-              >
-                Limited places
-              </p>
-            </Fragment>
-          )}
-          <p
-            class="fine"
-            data-testid="sold-out-follow"
-            hidden={sale !== 'sold-out'}
-          >
-            Follow{' '}
-            {contactHosts.map((host, index) => (
-              <Fragment>
-                {index > 0 &&
-                  (index === contactHosts.length - 1 ? ' and ' : ', ')}
-                <a
-                  href={host.instagram}
-                  aria-label={host.label}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {host.name}
-                </a>
-              </Fragment>
-            ))}{' '}
-            on Instagram for the next workshop.
+          <p class="ticket__fine" data-testid="price-note">
+            {block.priceNote}
           </p>
         </Fragment>
-      </WorkshopBlock>
+      )}
     </div>
   </section>
 
-  <div class="split">
-    <section class="introsec" data-scene="rise-intro">
-      <div class="intro" data-rise data-intro>
-        <video
-          controls
-          playsinline
-          preload="none"
-          poster="/media/reel/intro.poster.jpg"
-          aria-label="Intro video"
-          data-testid="intro-video"
-        >
-          <source src="/media/reel/intro.h264.mp4" type="video/mp4" />
-        </video>
-      </div>
-    </section>
-
-    <section class="copy lead" data-scene="rise-lead">
-      <h2 data-rise>The workshop</h2>
-      <p data-rise>
-        {hoursLong} hours of heels for people who have never done it. {hosts}{' '}
-        walk you through every step, in a room where nobody is watching to
-        judge.
-      </p>
-    </section>
-  </div>
-
-  <div class="expect-track" data-testid="expect-track" data-scene="expect">
-    <section class="expect" aria-labelledby="exp-h">
-      <div class="bg reel" aria-hidden="true">
-        <video
-          muted
-          loop
-          playsinline
-          preload="none"
-          data-loop="lazy"
-          tabindex="-1"
-          poster="/media/reel/floor.poster.jpg"
-        >
-          <source
-            src="/media/reel/floor.av1.mp4"
-            type='video/mp4; codecs="av01.0.05M.08"'
-          />
-          <source src="/media/reel/floor.h264.mp4" type="video/mp4" />
-        </video>
-      </div>
-      <i class="glow" data-glow aria-hidden="true"></i>
-      <div class="plate glass" data-testid="expect-plate">
-        <h2 id="exp-h" class="label">
-          What to expect
-        </h2>
-        <ol data-testid="steps">
-          {steps.map((step, index): astroHTML.JSX.Element => (
-            <li class="item" data-step>
-              <span class="n" data-n>
-                {String(index + 1).padStart(2, '0')}
-              </span>
-              <span class="t" data-title>
-                {step.title}
-              </span>
-            </li>
-          ))}
-        </ol>
-        <p class="dots" data-testid="expect-rail" aria-hidden="true">
-          {steps.map((): astroHTML.JSX.Element => (
-            <i data-dot />
-          ))}
-        </p>
-      </div>
-    </section>
-  </div>
-
   <Contact />
+
+  <p slot="foot-line">{page.footLine}</p>
+
+  <Fragment slot="dialogs">
+    {policies.documents.map((doc): astroHTML.JSX.Element => (
+      <dialog
+        class="sheet"
+        data-lenis-prevent
+        id={`m-${doc.id}`}
+        aria-labelledby={`m-${doc.id}-t`}
+      >
+        <header class="sheet__head">
+          <h2 id={`m-${doc.id}-t`}>{doc.title}</h2>
+          <button class="sheet__x" type="button" data-close aria-label="Close">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path
+                d="M5 5l10 10M15 5 5 15"
+                stroke="currentColor"
+                stroke-width="1.6"
+                stroke-linecap="round"
+              ></path>
+            </svg>
+          </button>
+        </header>
+        <div class="sheet__body">
+          {!doc.approved && (
+            <p class="sheet__draft">
+              <mark data-owner-text>{OWNER_MARKER}</mark>
+            </p>
+          )}
+          {doc.lead && <p class="sheet__lead">{doc.lead}</p>}
+          {doc.layout === 'faq' ? (
+            <div class="faq">
+              {doc.entries.map((entry): astroHTML.JSX.Element => (
+                <details name="faq">
+                  <summary>{entry.heading}</summary>
+                  <p>{entry.text}</p>
+                </details>
+              ))}
+            </div>
+          ) : (
+            <dl class="terms">
+              {doc.entries.map((entry): astroHTML.JSX.Element => (
+                <div>
+                  <dt>{entry.heading}</dt>
+                  <dd>{entry.text}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+      </dialog>
+    ))}
+  </Fragment>
+
   <script>
     import '../errors/install';
   </script>
   <script>
     import '../motion/index';
-    import '../availability/client';
+    import '../ui/dialogs';
+    import '../ui/your-time';
   </script>
 </Layout>
