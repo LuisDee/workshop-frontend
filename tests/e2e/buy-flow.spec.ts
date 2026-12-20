@@ -44,7 +44,8 @@ const expectLeft = async (page: Page) => {
 };
 const expectSoldOut = async (page: Page) => {
   await expect(line(page)).toHaveAttribute('data-state', 'sold-out');
-  await expectSoldOut(page);
+  await expect(line(page)).toBeVisible();
+  await expect(line(page)).toHaveText('Sold out');
 };
 const { hosts } = (
   JSON.parse(
