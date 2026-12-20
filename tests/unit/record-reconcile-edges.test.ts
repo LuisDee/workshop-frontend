@@ -738,33 +738,39 @@ describe('the order of facts of the same kind and moment', () => {
 });
 
 describe('what the refund and dispute lists are asked for', () => {
-  it('starts both at the earliest session of the workshop, however Stripe orders the sessions', async () => {
-    const asked: { list: string; createdGte: number }[] = [];
-    const reader: StripeRecordReader = {
-      ...emptyReader(),
-      sessions: () =>
-        Promise.resolve({
-          items: [
-            { id: 'cs_old', created: T },
-            { id: 'cs_new', created: T + 100 },
-          ],
-          hasMore: false,
-        }),
-      refunds: (query) => {
-        asked.push({ list: 'refunds', createdGte: query.createdGte });
-        return nothing<ListedObject>();
-      },
-      disputes: (query) => {
-        asked.push({ list: 'disputes', createdGte: query.createdGte });
-        return nothing<ListedObject>();
-      },
-    };
-    await reconcile(reader);
-    expect(asked).toEqual([
-      { list: 'refunds', createdGte: T },
-      { list: 'disputes', createdGte: T },
-    ]);
-  });
+  it.each([
+    ['oldest first', [T, T + 100]],
+    ['newest first', [T + 100, T]],
+  ])(
+    'starts both at the earliest session of the workshop when Stripe lists the sessions %s',
+    async (_order, createdTimes) => {
+      const asked: { list: string; createdGte: number }[] = [];
+      const reader: StripeRecordReader = {
+        ...emptyReader(),
+        sessions: () =>
+          Promise.resolve({
+            items: createdTimes.map((created, index) => ({
+              id: `cs_${String(index)}`,
+              created,
+            })),
+            hasMore: false,
+          }),
+        refunds: (query) => {
+          asked.push({ list: 'refunds', createdGte: query.createdGte });
+          return nothing<ListedObject>();
+        },
+        disputes: (query) => {
+          asked.push({ list: 'disputes', createdGte: query.createdGte });
+          return nothing<ListedObject>();
+        },
+      };
+      await reconcile(reader);
+      expect(asked).toEqual([
+        { list: 'refunds', createdGte: T },
+        { list: 'disputes', createdGte: T },
+      ]);
+    },
+  );
 
   it.each(['refunds', 'disputes'] as const)(
     'names the %s list when the key may not read it',
