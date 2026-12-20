@@ -29,16 +29,10 @@ const workflow = parse(text) as Workflow;
 const job = Object.values(workflow.jobs)[0];
 
 describe('the cut-off sync workflow', () => {
-  it('runs on a schedule that never lands on minute 0, and by hand', () => {
-    const crons = workflow.on.schedule?.map((s) => s.cron) ?? [];
-    expect(crons.length).toBeGreaterThan(0);
-    for (const cron of crons) {
-      const minutes = cron.split(' ')[0]?.split(',') ?? [];
-      expect(minutes.length).toBeGreaterThanOrEqual(6);
-      expect(minutes).not.toContain('0');
-      expect(minutes).not.toContain('*');
-    }
+  it('runs by hand only: the Worker holds the clock, so no schedule runs here', () => {
     expect('workflow_dispatch' in workflow.on).toBe(true);
+    expect(workflow.on.schedule).toBeUndefined();
+    expect(Object.keys(workflow.on)).toEqual(['workflow_dispatch']);
   });
 
   it('can only read the repository', () => {

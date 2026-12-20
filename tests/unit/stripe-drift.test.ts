@@ -17,6 +17,7 @@ import {
   priceByKey,
   SITE,
   siteFileWith,
+  stamped,
   sync,
   workshopInput,
 } from './stripe-support';
@@ -46,7 +47,7 @@ async function cli(argv: string[], fake: FakeStripe, now = BEFORE) {
 
 async function synced() {
   const fake = new FakeStripe();
-  await sync(fake);
+  await sync(fake, await stamped(desired));
   return fake;
 }
 

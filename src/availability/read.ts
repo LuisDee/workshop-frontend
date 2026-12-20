@@ -1,4 +1,8 @@
-import { WORKSHOP_METADATA_KEY } from '../stripe/desired';
+import {
+  EARLY_ENDED_KEY,
+  EARLY_SETTLED_KEY,
+  WORKSHOP_METADATA_KEY,
+} from '../stripe/desired';
 import { StripePermissionDenied } from '../stripe/gateway';
 import { KeyRefused } from '../stripe/guarded';
 import type { ObservedLink } from '../stripe/model';
@@ -58,7 +62,13 @@ function placesOf(
     sold += link.count;
     const open = Math.max(0, link.limit - link.count);
     if (link.active) left += open;
-    else if (open > 0) handClosed = true;
+    else {
+      const ended = link.metadata[EARLY_ENDED_KEY];
+      if (ended !== undefined && link.metadata[EARLY_SETTLED_KEY] !== ended) {
+        throw new Unknown('settling');
+      }
+      if (open > 0 && ended === undefined) handClosed = true;
+    }
   }
   if (!Number.isSafeInteger(sold + left)) throw new Unknown('malformed');
   if (left === 0 && handClosed) return { kind: 'closed', readAt };

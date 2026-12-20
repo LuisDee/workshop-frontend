@@ -1,4 +1,10 @@
-import { tierLookupKey, tierOfLink, WORKSHOP_METADATA_KEY } from './desired';
+import {
+  EARLY_ENDED_KEY,
+  EARLY_SETTLED_KEY,
+  tierLookupKey,
+  tierOfLink,
+  WORKSHOP_METADATA_KEY,
+} from './desired';
 import {
   TIERS,
   type Action,
@@ -160,11 +166,15 @@ export function plan(desired: Desired, observed: Observed): Action[] {
   const actions: Action[] = [];
   const { product, capacity } = desired;
 
+  const stamp =
+    desired.generation === undefined ? {} : { generation: desired.generation };
   if (observed.product === undefined) {
-    actions.push({ kind: 'createProduct', ...product });
+    actions.push({ kind: 'createProduct', ...product, ...stamp });
   } else if (
     observed.product.name !== product.name ||
-    !observed.product.active
+    !observed.product.active ||
+    (desired.generation !== undefined &&
+      observed.product.generation !== desired.generation)
   ) {
     actions.push({
       kind: 'updateProduct',
@@ -172,12 +182,26 @@ export function plan(desired: Desired, observed: Observed): Action[] {
       from: observed.product.name,
       name: product.name,
       ...(observed.product.active ? {} : { reactivate: true as const }),
+      ...stamp,
+      ...(observed.product.generation === undefined
+        ? {}
+        : { fromGeneration: observed.product.generation }),
     });
   }
 
-  const wanted = new Set(desired.tiers.map((t) => t.tier));
+  const ours = observed.links.filter(
+    (l) => l.metadata[WORKSHOP_METADATA_KEY] === desired.workshop,
+  );
+  const isRetired = (l: ObservedLink) =>
+    desired.earlyEnds !== undefined &&
+    tierOfLink(l) === 'early' &&
+    l.metadata[EARLY_ENDED_KEY] === desired.earlyEnds;
+  const tiers = ours.some(isRetired)
+    ? desired.tiers.filter((t) => t.tier !== 'early')
+    : desired.tiers;
+  const wanted = new Set(tiers.map((t) => t.tier));
   const kept = new Map<Tier, string>();
-  for (const spec of desired.tiers) {
+  for (const spec of tiers) {
     const { amount, currency, lookupKey } = spec.price;
     const found = observed.activePrices.find(
       (p) =>
@@ -205,16 +229,40 @@ export function plan(desired: Desired, observed: Observed): Action[] {
     actions.push({ kind: 'deactivatePromo', promo });
   }
 
-  const ours = observed.links.filter(
-    (l) => l.metadata[WORKSHOP_METADATA_KEY] === desired.workshop,
-  );
   const sold = ours.reduce((sum, l) => sum + l.count, 0);
   const share = shares(wanted, Math.max(0, capacity - sold));
 
   const linkActions: Action[] = [];
+  const afterRaises: Action[] = [];
   for (const tier of TIERS) {
-    const spec = desired.tiers.find((t) => t.tier === tier);
+    const spec = tiers.find((t) => t.tier === tier);
     const mine = ours.filter((l) => tierOfLink(l) === tier);
+    if (spec === undefined && tier === 'early' && desired.earlyEnds) {
+      const retire = desired.earlyEnds;
+      for (const link of mine) {
+        if (link.active) {
+          linkActions.push({ kind: 'deactivateLink', link, retire });
+        } else if (link.metadata[EARLY_ENDED_KEY] !== retire) {
+          linkActions.push({
+            kind: 'updateLink',
+            id: link.id,
+            changes: { metadata: { [EARLY_ENDED_KEY]: retire } },
+          });
+        }
+        if (
+          !link.active &&
+          link.metadata[EARLY_ENDED_KEY] === retire &&
+          link.metadata[EARLY_SETTLED_KEY] !== retire
+        ) {
+          afterRaises.push({
+            kind: 'updateLink',
+            id: link.id,
+            changes: { metadata: { [EARLY_SETTLED_KEY]: retire } },
+          });
+        }
+      }
+      continue;
+    }
     if (spec === undefined || share[tier] === 0) {
       for (const link of mine.filter((l) => l.active)) {
         linkActions.push({ kind: 'deactivateLink', link });
@@ -265,7 +313,7 @@ export function plan(desired: Desired, observed: Observed): Action[] {
       linkActions.push({ kind: 'deactivateLink', link });
     }
   }
-  actions.push(...lowerFirst(linkActions, ours, capacity));
+  actions.push(...lowerFirst(linkActions, ours, capacity), ...afterRaises);
 
   const keptIds = new Set(kept.values());
   for (const stale of observed.activePrices) {
@@ -274,4 +322,43 @@ export function plan(desired: Desired, observed: Observed): Action[] {
     }
   }
   return actions;
+}
+
+/**
+ * What the clock alone causes: closing a link, moving places between the
+ * links, and retiring the early price. Anything that follows from a different
+ * workshop file is dropped, because a Worker holding a different file is
+ * fenced before it plans. An update that mixes both keeps only its clock part,
+ * so a Dashboard edit to one field never strands the places move beside it.
+ */
+export function clockOnly(
+  desired: Desired,
+): (action: Action) => Action | undefined {
+  const earlyKey = tierLookupKey(desired.workshop, 'early');
+  return (action) => {
+    switch (action.kind) {
+      case 'deactivateLink':
+        return action;
+      case 'updateLink': {
+        const { limit, active, metadata } = action.changes;
+        const early = Object.fromEntries(
+          Object.entries(metadata ?? {}).filter(([k]) =>
+            k.startsWith('early_'),
+          ),
+        );
+        const changes: LinkChanges = {
+          ...(limit === undefined ? {} : { limit }),
+          ...(active === undefined ? {} : { active }),
+          ...(Object.keys(early).length === 0 ? {} : { metadata: early }),
+        };
+        return Object.keys(changes).length === 0
+          ? undefined
+          : { ...action, changes };
+      }
+      case 'deactivatePrice':
+        return action.price.lookupKey === earlyKey ? action : undefined;
+      default:
+        return undefined;
+    }
+  };
 }

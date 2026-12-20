@@ -1,11 +1,12 @@
 /**
+ * @typedef {'idle' | 'closing' | 'running' | 'done' | 'failed' | 'aborted'} Phase
  * @typedef {{ amt: string, act: boolean, key: boolean }} Price
  * @typedef {{ pr: number, act: boolean }} Link
  * @typedef {{
  *   prices?: Record<string, Price>,
  *   links?: Record<string, Link>,
  *   plan?: Record<string, unknown>,
- *   phase: 'idle' | 'running' | 'done' | 'failed' | 'aborted',
+ *   phase: Record<string, Phase>,
  *   keyAccount: string,
  *   crashes: number,
  * }} Vars
@@ -39,12 +40,15 @@ const stripe = (v) => {
   }`;
 };
 
-/** @type {Record<Vars['phase'], (v: Vars) => string>} */
+/** @type {Record<Phase, (v: Vars, plan: unknown) => string>} */
 const PHASE = {
   idle: (v) =>
     v.crashes > 0 ? 'Run died, waiting to run again' : 'Not run yet',
-  running: (v) =>
-    list(v.plan).length === 0 ? 'Run has nothing left to do' : 'Run is writing',
+  closing: () => 'Run is closing links before it reads again',
+  running: (_, plan) =>
+    list(/** @type {Record<string, unknown> | undefined} */ (plan)).length === 0
+      ? 'Run has nothing left to do'
+      : 'Run is writing',
   done: () => 'Run finished',
   failed: () => 'Run failed with an error',
   aborted: () => 'Run refused: key is for another account',
@@ -53,14 +57,26 @@ const PHASE = {
 export const title = 'Stripe sync planner';
 
 /** @param {Vars} v */
-export const state = (v) =>
-  `${PHASE[v.phase](v)}. ${v.keyAccount === 'other' ? 'Key belongs to another account. ' : ''}${stripe(v)}`;
+const phases = (v) => list(v.phase);
 
 /** @param {Vars} v */
-export const group = (v) => v.phase;
+export const state = (v) => {
+  const plans = list(
+    /** @type {Record<string, unknown> | undefined} */ (v.plan),
+  );
+  const runs = phases(v).map(
+    (p, i) =>
+      `${phases(v).length > 1 ? `Run ${String(i + 1)}: ` : ''}${PHASE[p](v, plans[i])}`,
+  );
+  return `${runs.join('. ')}. ${v.keyAccount === 'other' ? 'Key belongs to another account. ' : ''}${stripe(v)}`;
+};
+
+/** @param {Vars} v */
+export const group = (v) => phases(v)[0] ?? 'idle';
 
 export const colors = {
   idle: 'blue',
+  closing: 'orange',
   running: 'orange',
   done: 'teal',
   failed: 'pink',
@@ -79,11 +95,11 @@ const changed = (from, to, key) => {
 export const step = (action, from, to) => {
   switch (action) {
     case 'Observe':
-      return to.phase === 'aborted'
+      return phases(to).includes('aborted')
         ? 'you run sync with a key from another account and it refuses'
         : 'you run sync and it reads Stripe and plans its writes';
     case 'CreatePrice':
-      return to.phase === 'failed'
+      return phases(to).includes('failed')
         ? 'sync tries to create the new price and Stripe refuses, the old price still holds the key'
         : 'sync creates the new price and moves the lookup key to it';
     case 'DeactivateLink':
@@ -92,6 +108,10 @@ export const step = (action, from, to) => {
       return `sync opens a new link, link ${nth(list(to.links).length)}`;
     case 'DeactivatePrice':
       return `sync archives price ${nth(changed(from, to, 'prices'))}`;
+    case 'ReadAgain':
+      return 'sync reads Stripe again and plans again';
+    case 'SetLimit':
+      return `sync changes the limit of link ${nth(changed(from, to, 'links'))}`;
     case 'Crash':
       return 'the run dies before its next write';
     case 'Finish':

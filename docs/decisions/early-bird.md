@@ -1,5 +1,74 @@
 # Early-bird price design
 
+## Decision 2026-12-19 (task 6.19): the clock moves to a Worker Cron Trigger
+
+The GitHub schedule below had a window of up to ten minutes plus GitHub's own delay, and it needed a Stripe key in
+GitHub Actions. This replaces it. The sync code is the same, the buy control is still a plain `<a href>` to Stripe
+(rule 1), and nothing sits in front of it.
+
+**Sources, read 2026-12-19.** Cloudflare Workers, Cron Triggers, https://developers.cloudflare.com/workers/configuration/cron-triggers/
+(a Worker with a `scheduled()` handler and a cron expression; triggers run in UTC; a new or changed trigger takes up to
+15 minutes to propagate and runs can be missed until then; scheduled handlers run "on underutilized machines").
+Scheduled handler, https://developers.cloudflare.com/workers/runtime-apis/handlers/scheduled/. `cloudflare.config.ts`
+`worker.triggers: [triggers.scheduled({ schedule })]` and `worker.entrypoint`, https://developers.cloudflare.com/cf/projects/cloudflare-config/#declare-triggers.
+Astro, `@astrojs/cloudflare` 15 custom worker entry: `export default { fetch: handle, scheduled }` with `handle` from
+`@astrojs/cloudflare/handler`, https://docs.astro.build/en/guides/integrations-guide/cloudflare/ (searched through the
+astro-docs server; the adapter's `cloudflare-config.js` reads `worker.entrypoint` and falls back to its own server entry).
+None of these pages gives a punctuality figure for a cron run.
+
+**What runs.** `src/worker.ts` is the Worker entry. `fetch` is the adapter's handler, unchanged. `scheduled` reads the
+workshop files and `site.json`, then calls `runCutoffSync` (`src/stripe/scheduled.ts`) with the real clock. That function
+passes the same checks as the command line (`connectGateway` in `src/stripe/connect.ts`, which `stripe:sync` now also
+uses: environment guard, key mode, account pin), then calls `sync` with `desiredFrom(workshop, siteUrl, now)` for each
+workshop. A tick that finds nothing to change writes nothing, so a rerun or an overlap is safe. A live key outside
+production, a key from another account, a missing key and an unpinned production all fail the tick with the key scrubbed
+from the message. The trigger is `* * * * *` in `cloudflare.config.ts`. `APP_ENV` must be set on the Worker; unset it
+means `development`, which accepts a test key only.
+
+**The window, in plain words.** Anyone who reaches the early address after the deadline and before the next tick that
+runs can still pay. That is up to one minute, plus whatever delay Cloudflare adds to a cron run, which Cloudflare does not
+document, so it is **unmeasured here**. A Checkout session opened before the deadline stays payable until Stripe expires
+it. The sandbox fake closes such a session at once, so no test speaks for Stripe on this. Nothing was measured: no
+Stripe key, no deploy and no cron run in this task.
+
+**A payment inside the window** is charged the early price, 50.00 USD in the sample file, and nothing refuses it. The
+test helper `earlyChargesPastDeadline` in `tests/unit/early-after-cutoff.test.ts` lists such charges from the press time
+and the deadline; task 6.17 records them. Refunding or keeping them is the owner's decision.
+
+**Subrequests per tick.** Workers on the free plan may make 50 external subrequests per invocation (Cloudflare, Workers limits, https://developers.cloudflare.com/workers/platform/limits/ and the changelog post of 2026-02-11, read 2026-12-19). Paid plans default to 10,000. One tick counts gateway calls: an account read, six reads per look at Stripe, and the writes. Measured against the fake, `tests/unit/stripe-scheduled.test.ts` pins every tick under 50: the cut-off tick made 23, 23, 22 and 29 calls with 0, 25, 49 and 50 buyers, and a tick with nothing to change makes the same few calls whatever the buyers. Buyers do not add calls, because a sale only moves a link's count. Two things the count cannot see. The real gateway reads links 100 to a page, so an account with more than 100 payment links makes one call per extra page. The Stripe client may retry a call, and each retry counts. A page of links and a retry both add to the count, so the margin is real but not unlimited.
+
+**Two authors of one account (task 6.19 fix, 2026-12-19).** The laptop sync and the Worker both write the wanted state, from two copies of the workshop file. Between `stripe:sync` and the deploy the Worker holds the old file, so it undid the sync: it closed the new link, restored the old capacity, reopened a cancelled workshop, and the page baked a closed link. The fix is a fencing stamp, the generation idiom Kubernetes controllers use (`observedGeneration`, a config hash that must equal the one observed) and Kleppmann's fencing token, in a form that detects and halts because Stripe has no compare and swap (Stripe metadata page read 2026-12-19: 50 keys, 500 character values, updates merge).
+- `generationOf(workshop, siteUrl)` is the first 32 hex characters of SHA-256 over the parsed file and the site address. Any change to the file gives a new stamp, on purpose.
+- The first write of every laptop sync sets `metadata.generation` on the product, before any other change.
+- The Worker reads the product again after it reads the links, after every observe. A stamp that is not its own bundled file's ends the tick with `StaleBundle` and no further write. The tick fails, so it shows as an exception in the Worker's logs. A product with no stamp counts as stale.
+- With a matching stamp the Worker only does what the clock causes: close a link, move places, set the early settle marker, archive the early price. It never creates a product, price or link and never changes a price, a capacity or a sale state. A mixed update is cut down to its clock keys.
+- The Worker's key needs, at most: read on products, prices, payment links and promotion codes, write on payment links, write on prices (to archive the early price). It does not need to create products, prices or links. The owner grants this on the live key. Not checked against a real key.
+
+What this costs, in plain words.
+- After any `stripe:sync --apply`, the early link no longer closes at its deadline until the Worker is deployed from the same file. `preview:deploy` does both. A hand sync alone leaves the Worker failing every minute, loudly, until a deploy. The stamp covers the whole file, so a change to a text only field fences the Worker too.
+- The first deploy of this Worker needs `stripe:sync --apply` first. Until then the product has no stamp and every tick fails.
+- A Worker write already in flight when the laptop stamps can still land once. The next tick of that Worker is fenced and the next tick of the new Worker repairs it. `formal/sync-planner/Fence.tla` checks this bound.
+- If the laptop sync dies after the stamp and before it opens the new link, the old link stays closed and the old Worker is fenced, so the page's link says closed until the sync is run again.
+- The build does not compare the stamp with the file. Nothing stops a build against an account last synced from another file. Open.
+
+**The GitHub schedule is removed.** `.github/workflows/cutoff-sync.yml` keeps `workflow_dispatch` for a hand run and
+loses `schedule`, so no scheduled job needs the key. `tests/unit/cutoff-workflow.test.ts` changed for exactly that. Before:
+"runs on a schedule that never lands on minute 0, and by hand" asserted at least one cron, six or more minutes in each, no
+minute `0` or `*`, and `workflow_dispatch`. After: "runs by hand only" asserts `workflow_dispatch` is present, `schedule`
+is absent and `workflow_dispatch` is the only trigger. The other five assertions are unchanged.
+
+**What the owner must set (nothing was set).** The Worker's secret `STRIPE_SECRET_KEY` must be a restricted key
+(`rk_`), not a secret key, with Write on Payment Links, Prices and Products. `sync` also lists active promotion codes on
+every tick and can deactivate one left from the old code design, so the key needs Promotion Codes Read, and Write if one
+still exists; whether Stripe's Dashboard lists that under Coupons and Promotion Codes is unconfirmed.
+It also needs `APP_ENV` as a Worker variable. Until a live account is pinned in `src/env/guard.ts`, production runs
+refuse every tick, as the command line does. The trigger does nothing until the Worker is deployed, and a new trigger
+takes up to 15 minutes to propagate.
+
+**Not verified without a key.** A real `scheduled()` run against Stripe, the Stripe SDK on the fetch client inside
+workerd, the delay of a real cron run, and the permission list above. `astro preview` invokes the handler locally
+(`/cdn-cgi/local/scheduled`); it fails there for want of the secret, which is the expected stop.
+
 ## Decision 2026-12-13 (task 6.15): a second Payment Link, no code box
 
 The owner chose a second link at the early price. This replaces the promo-code design below, which stays as the record
@@ -21,7 +90,7 @@ cut-off and a full pool. **Confirmed in the sandbox (task 6.15, `docs/evidence/6
 Payment Link answers HTTP 200 with no pay form, and the page shows the link's own `inactive_message`. The same page
 shows when the link closes because it is full (B4, D4).
 
-**What runs it.** `.github/workflows/cutoff-sync.yml`, a GitHub Actions `schedule` at minutes 7, 17, 27, 37, 47 and 57
+**What runs it (superseded by task 6.19 above; the schedule is gone and the workflow is by hand only).** `.github/workflows/cutoff-sync.yml`, a GitHub Actions `schedule` at minutes 7, 17, 27, 37, 47 and 57
 (not on minute 0, where GitHub documents the heaviest delay), plus `workflow_dispatch`. It runs `npm ci`,
 `npm run stripe:sync -- --apply`, `npm run stripe:verify`, then `npm run build`. The key is the restricted sync key in
 the Actions secret `STRIPE_SECRET_KEY`. No key is on a laptop. The job sets `APP_ENV=development`, because production
