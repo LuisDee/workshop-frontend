@@ -30,11 +30,6 @@ const field = (value: unknown, name: string): unknown =>
     ? (value as Record<string, unknown>)[name]
     : undefined;
 
-/**
- * One provider call, sorted into the three answers the outbox understands.
- * `idField` names the key that holds the provider's message id on success.
- * The reason is a short code. It never carries the body, an address or a key.
- */
 export async function postJson(
   fetchLike: FetchLike,
   url: string,

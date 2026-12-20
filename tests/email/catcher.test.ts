@@ -17,14 +17,6 @@ import {
   type Stack,
 } from './support/stack';
 
-/**
- * The whole path with a real mail catcher: a Stripe-signed event goes to the
- * real webhook handler, the payment lands in a real D1 with the real
- * migrations, the real email runtime posts it to a real Mailpit, and the
- * assertions read the inbox over Mailpit's REST API. Only Stripe and the
- * Cloudflare runtime are absent.
- */
-
 interface Address {
   readonly Name: string;
   readonly Address: string;
@@ -91,8 +83,6 @@ async function theOnlyMessage(): Promise<Detail> {
 const pay = (options: Parameters<typeof bookingEvent>[0]) =>
   stack.deliver(bookingEvent({ amount: WORKSHOP.price, ...options }));
 
-// Written from the content file's own values, with Intl rather than the
-// renderer's formatter, so a mistake in the renderer cannot agree with itself.
 const lines = (text: string) => text.split(/\r?\n/);
 const dateInLosAngeles = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Los_Angeles',
@@ -264,20 +254,8 @@ interface HtmlCheck {
 }
 
 /**
- * Mailpit's link-check answers one row per link with an HTTP status, or with
- * StatusCode 0 and the network error in Status ("no such host", a timeout)
+ * Mailpit's link-check answers StatusCode 0, with the network error in Status,
  * when the request never got an answer.
- *
- * - broken: the host answered that the page is gone or the address is wrong
- *   (404, 410, any other 4xx that is not a bot wall), or Mailpit refused the
- *   address (451) or the host answered 5xx.
- * - walled: 401, 403, 429 or 999. Social sites turn automated requests away
- *   with these. It says nothing about the link, so it does not fail the test.
- * - unreachable: StatusCode 0. The runner could not talk to the host. It is
- *   reported apart from broken. It fails when CI is set (a hosted runner has a
- *   network, so this is a real fault to retry), and prints a warning on a
- *   laptop that is offline.
- * - ok: any 2xx or 3xx. Redirects are not followed.
  */
 function classifyLink(link: LinkResult) {
   if (link.StatusCode === 0) return 'unreachable' as const;
@@ -367,8 +345,4 @@ describe('the message through Mailpit html-check and link-check', () => {
   });
 });
 
-// Mailpit's Total.Unsupported is a percentage of the client checks it ran. The
-// message measured 0.8 on 2026-12-20 with Mailpit 1.35.1. 5 leaves room for
-// updates to the caniemail data and fails when a change to the markup pulls in
-// a feature that many mail clients lack.
 const MAX_UNSUPPORTED_PERCENT = 5;

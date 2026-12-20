@@ -130,11 +130,6 @@ function catcherUrl(value: string | undefined): Parsed<URL> {
   return { ok: true, value: url };
 }
 
-/**
- * The one place the email variables are read. Everything else takes the
- * parsed config. A refusal means no email is sent, and the caller logs the
- * message, which names a variable and never carries a key.
- */
 export function parseEmailConfig(raw: RawEmailEnv): EmailConfigResult {
   const modeText = given(raw.EMAIL_MODE);
   if (modeText === undefined || modeText === 'off') {

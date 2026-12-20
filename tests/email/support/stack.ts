@@ -21,7 +21,6 @@ export interface BookingOptions {
   readonly amount?: number;
 }
 
-/** A made-up paid booking for the one workshop in the content folder, stamped now. */
 export function bookingEvent(options: BookingOptions) {
   return sessionEvent({
     workshop: WORKSHOP.stripeLookupKey,
@@ -33,18 +32,11 @@ export function bookingEvent(options: BookingOptions) {
 
 export interface Stack {
   readonly db: Awaited<ReturnType<typeof openDatabase>>;
-  /** Signs the event with the stack's own secret, posts it to the real handler and waits for the work it left for waitUntil. */
   deliver(event: unknown): Promise<Response>;
-  /** What the handler logged, for tests that look for a leaked address. */
   readonly logs: Record<string, unknown>[];
   dispose(): Promise<void>;
 }
 
-/**
- * The webhook route's own wiring, minus the Cloudflare imports: the real
- * handler, a real D1 with the real migrations, the real email runtime with the
- * catcher adapter pointed at `mailpitUrl`.
- */
 export async function buildStack(options: {
   readonly mailpitUrl: string;
   readonly signingSecret: string;

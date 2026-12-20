@@ -23,18 +23,15 @@ export interface DrainDeps {
   readonly sender: EmailSender;
   readonly workshop: Workshop;
   readonly site: Site;
-  /** Seconds since the epoch. */
   readonly now: () => number;
   readonly log: (line: Record<string, unknown>) => void;
 }
 
-/** One run starts at most this many intents, so it stays inside a Worker's request budget. The next run takes the rest. */
 export const DRAIN_BATCH = 25;
 
 const MAX_ADDRESS = 254;
 const MAX_LOCAL_PART = 64;
 
-/** One address, no whitespace or control characters, no list or header punctuation. */
 export function isSendableAddress(address: string): boolean {
   if (address.length > MAX_ADDRESS) return false;
   if (/[\s\p{Cc},;<>()[\]\\"']/u.test(address)) return false;
@@ -261,12 +258,10 @@ async function drainIntents(
   return run.report;
 }
 
-/** Everything due, oldest first. Never throws. */
 export function drainDue(deps: DrainDeps): Promise<DrainReport> {
   return drainIntents(deps, (intents) => intents);
 }
 
-/** One checkout session's confirmation, if it is due. Never throws. */
 export function drainSession(
   deps: DrainDeps,
   sessionId: string,

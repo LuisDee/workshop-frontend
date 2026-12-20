@@ -40,22 +40,15 @@ export const WORKSHOP: Workshop = workshopSchema.parse(
 );
 export const SITE: Site = siteSchema.parse(content('site.json'));
 
-/** What the provider does with one call. A plain `SendResult` is a refusal or an acceptance as given. */
 export type Script =
   | SendResult
   | 'accepted-then-throws'
   | 'accepted-then-timeout'
   | 'never-answers';
 
-/**
- * A provider that behaves like Resend about the idempotency key: the same key
- * with the same message is accepted once and answers with the first id, the
- * same key with another message answers 409.
- */
+/** A repeated idempotency key with another body answers 409, as Resend does. */
 export interface FakeSender extends EmailSender {
-  /** Every call, in order. */
   readonly calls: EmailMessage[];
-  /** The emails the provider holds: one per accepted idempotency key. */
   readonly delivered: EmailMessage[];
   script(...steps: Script[]): void;
 }
@@ -121,7 +114,6 @@ export interface MemoryEmailStore extends EmailStore {
   addIntent(sessionId: string, createdAt?: number): void;
 }
 
-/** The same contract as the D1 store: one row per (session, kind, seq). */
 export function memoryEmailStore(): MemoryEmailStore {
   const intentList: Intent[] = [];
   const log: EmailLogEvent[] = [];
@@ -192,7 +184,6 @@ export interface Booking {
   readonly amount?: number;
 }
 
-/** A Stripe checkout event for this workshop, at a made-up buyer. */
 export function bookingEvent(booking: Booking) {
   return sessionEvent({
     sessionId: booking.sessionId,
@@ -220,11 +211,9 @@ export interface Stack {
   readonly time: Clock;
   readonly logs: Record<string, unknown>[];
   readonly deps: DrainDeps;
-  /** Store a booking the way the webhook does. */
   pay(booking: Booking): Promise<string>;
 }
 
-/** The real migrations in Miniflare, the real ledger and email store, a fake provider. */
 export function d1Stack(database: TestDatabase): Stack {
   const ledger = d1Ledger(database);
   const store = createD1EmailStore(database.db);

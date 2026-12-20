@@ -16,10 +16,8 @@ export interface RenderedEmail {
   readonly text: string;
 }
 
-/** Buyer text is cut at this many code points. */
 const MAX_BUYER_TEXT = 80;
 
-// DESIGN.md colour tokens: --ink, --night, --lilac, --white.
 const INK = '#0b0912';
 const NIGHT = '#16102a';
 const LILAC = '#cdbcf5';
@@ -33,11 +31,6 @@ const CONTROLS = /[\p{Cc}\u2028\u2029]/gu;
 // Embedding, override and isolate controls would reorder text outside the span.
 const BIDI_FORMATTING = /[\u202a-\u202e\u2066-\u2069]/g;
 
-/**
- * Buyer-typed text as one short plain line: formatting controls dropped,
- * control characters (CR, LF, tab and the rest) turned into spaces, runs of
- * spaces folded, cut at 80 code points. Null when nothing is left.
- */
 export function cleanBuyerText(value: string | null): string | null {
   if (value === null) return null;
   const line = value

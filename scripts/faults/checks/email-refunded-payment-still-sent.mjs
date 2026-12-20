@@ -1,4 +1,3 @@
-/** @type {import('../../lib/fault-registry.mjs').CommandFault} */
 const fault = {
   kind: 'command',
   name: 'email: refunded payment still sent',

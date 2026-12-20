@@ -8,7 +8,7 @@ export interface CatcherOptions {
   readonly fetch?: FetchLike;
 }
 
-/** Posts to Mailpit's `POST /api/v1/send`. Mailpit has no idempotency key. */
+/** Mailpit has no idempotency key. */
 export function createCatcherSender(options: CatcherOptions): EmailSender {
   const fetchLike = options.fetch ?? defaultFetch;
   const endpoint = new URL('/api/v1/send', options.url).href;

@@ -19,7 +19,6 @@ const to = from
     "WHEN NEW.kind = 'payment' AND NEW.session_id IS NOT NULL\nBEGIN\n  INSERT INTO email_outbox (session_id, kind, created_at)\n  SELECT NEW.session_id, 'confirmation', NEW.stored_at / 1000;\nEND;\n",
   );
 
-/** @type {import('../../lib/fault-registry.mjs').CommandFault} */
 const fault = {
   kind: 'command',
   name: 'email: outbox unique key removed',

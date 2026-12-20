@@ -32,8 +32,7 @@ BEGIN
   SELECT RAISE(ABORT, 'append-only');
 END;
 
--- INSERT OR REPLACE deletes the row it collides with without firing the
--- delete trigger, as in 0001.
+-- INSERT OR REPLACE deletes the row it collides with without firing the delete trigger.
 CREATE TRIGGER email_outbox_no_replace
 BEFORE INSERT ON email_outbox
 WHEN EXISTS (
@@ -68,18 +67,12 @@ BEGIN
   SELECT RAISE(ABORT, 'append-only');
 END;
 
--- Payments stored before this migration get their intent too, so switching
--- the email on treats them like any other payment (too old ones are skipped).
 INSERT INTO email_outbox (session_id, kind, created_at)
 SELECT session_id, 'confirmation', MIN(stored_at) / 1000
 FROM payment_events
 WHERE kind = 'payment' AND session_id IS NOT NULL
 GROUP BY session_id;
 
--- The intent is written in the same statement as the payment row, whichever
--- path stored it. A repeated payment event inserts no row, so this does not
--- fire for it; a second event for the same session finds the intent and adds
--- nothing. stored_at is milliseconds, created_at is seconds.
 CREATE TRIGGER payment_events_email_intent
 AFTER INSERT ON payment_events
 WHEN NEW.kind = 'payment' AND NEW.session_id IS NOT NULL

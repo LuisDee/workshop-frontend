@@ -21,13 +21,10 @@ export interface EmailEnv extends RawEmailEnv {
   readonly DB: D1Like;
 }
 
-/** `refused` means the variables were wrong: nothing is sent, and the counts still show what waits. */
 export interface EmailRuntime {
   readonly mode: EmailMode | 'refused';
-  /** Resolves undefined when nothing was attempted. */
   drainSession(sessionId: string): Promise<DrainReport | undefined>;
   drainDue(): Promise<DrainReport | undefined>;
-  /** Resolves null when email is off. Rejects when the outbox cannot be read, which the status route turns into null. */
   counts(): Promise<EmailCounts | null>;
 }
 

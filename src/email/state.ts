@@ -8,9 +8,7 @@ import {
 export type IntentState =
   | {
       readonly state: 'due';
-      /** The `seq` the claim takes. */
       readonly nextSeq: number;
-      /** The number of the attempt this claim starts, from 1. */
       readonly attempt: number;
     }
   | { readonly state: 'waiting'; readonly until: number }
@@ -18,20 +16,13 @@ export type IntentState =
   | { readonly state: 'sent'; readonly providerId: string | null }
   | {
       readonly state: 'failed';
-      /** False when the log holds no `failed` row yet: the drain writes it at `nextSeq`. */
       readonly recorded: boolean;
       readonly reason: string;
       readonly nextSeq: number;
-      /** Attempts used so far, counted from `claimed` rows. */
       readonly attempts: number;
     }
   | { readonly state: 'skipped'; readonly reason: string | null };
 
-/**
- * The state of one intent, folded from its log rows in any order. Pure.
- * Attempts are the `claimed` rows. Nothing starts more than
- * `POLICY.retryWindowSeconds` after the first claim, or after the fifth claim.
- */
 export function foldIntent(
   events: readonly EmailLogEvent[],
   now: number,
@@ -109,7 +100,6 @@ export const eventsOf = (
   intent: Intent,
 ): readonly EmailLogEvent[] => grouped.get(keyOf(intent)) ?? [];
 
-/** Pending is due, waiting or in flight. Failed includes a failure the drain has not written yet. */
 export function countsFor(
   intents: readonly Intent[],
   events: readonly EmailLogEvent[],

@@ -69,11 +69,6 @@ export const defaultJobs: ScheduledJobs = {
   email: (env) => buildEmailRuntime(env).drainDue(),
 };
 
-/**
- * The reconciliation cron runs the reconciliation. Every other cron, the
- * every-minute one, runs the cutoff sync and the email drain. Each runs even
- * when the other fails, and the run fails afterwards if either did.
- */
 export async function runScheduled(
   controller: ScheduledController,
   env: WorkerEnv,

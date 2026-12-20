@@ -12,7 +12,6 @@ export interface Call {
 
 export type Answer = Response | Error | (() => Promise<Response>);
 
-/** A fetch that records what it was given and answers as told. No network. */
 export function stubFetch(answer: Answer): {
   fetch: FetchLike;
   calls: Call[];
@@ -50,7 +49,6 @@ export const MESSAGE: EmailMessage = {
   idempotencyKey: 'confirmation-cs_test_000001',
 };
 
-/** The status codes both adapters must sort the same way. */
 export const STATUS_CLASSES: readonly [number, boolean][] = [
   [400, false],
   [401, false],
