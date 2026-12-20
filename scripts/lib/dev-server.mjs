@@ -23,11 +23,9 @@ export function readStartReport(output) {
         message,
       );
     if (match?.[2] === undefined || match[3] === undefined) continue;
-    return {
-      existing: match[1] === 'already running',
-      url: match[2],
-      pid: Number(match[3]),
-    };
+    const pid = Number(match[3]);
+    if (!Number.isSafeInteger(pid) || pid <= 1) continue;
+    return { existing: match[1] === 'already running', url: match[2], pid };
   }
   return undefined;
 }

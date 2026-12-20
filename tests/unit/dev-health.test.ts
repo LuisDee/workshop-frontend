@@ -126,10 +126,13 @@ describe('what the dev server check reads from astro dev --background', () => {
     ).toMatchObject({ existing: true, pid: 45116 });
   });
 
-  it.each(['', 'not json', '{"message":"something else"}\n'])(
-    'reads nothing from %j',
-    (output) => {
-      expect(readStartReport(output)).toBeUndefined();
-    },
-  );
+  it.each([
+    '',
+    'not json',
+    '{"message":"something else"}\n',
+    RUNNING.replace('45116', '1'),
+    RUNNING.replace('45116', '0'),
+  ])('reads nothing from %j', (output) => {
+    expect(readStartReport(output)).toBeUndefined();
+  });
 });

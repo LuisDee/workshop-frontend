@@ -38,7 +38,7 @@ if (args[1] === 'status') {
   return say(fs.existsSync(path.join(dir, 'server.pid')) ? 'Dev server running at x (pid 1)' : 'No dev server is running.');
 }
 note('start ' + args.join(' '));
-if (mode === 'already') return say('Dev server already running at http://127.0.0.1:' + port + ' (pid 99999)\\n  Stop:   astro dev stop');
+if (mode === 'already') return say('Dev server already running at http://127.0.0.1:' + (process.env.FAKE_OTHER_PORT || port) + ' (pid 99999)\\n  Stop:   astro dev stop');
 const listenOn = mode === 'other-port' ? Number(process.env.FAKE_OTHER_PORT) : port;
 const server = [
   'const http = require("node:http");',
@@ -213,9 +213,11 @@ describe('the dev server check uses the port it asked for', () => {
   });
 
   it('fails when a server was already running, leaves it alone and never asks it', async () => {
-    const run = runCheck('already');
+    const held = await startRogue();
+    const run = runCheck('already', { FAKE_OTHER_PORT: String(held) });
     const { code } = await run.done;
     expect(code).toBe(1);
+    expect(rogueRequests).toEqual([]);
     expect(run.output()).toMatch(/already running/);
     expect(calls().filter((call) => call === 'stop')).toHaveLength(0);
   });

@@ -221,6 +221,7 @@ async function main(port) {
   }
   const deadline = Date.now() + READY_MS;
   let up = false;
+  let exited = false;
   while (Date.now() < deadline) {
     if ((await get(`${base}/`)) !== undefined) {
       up = true;
@@ -229,13 +230,18 @@ async function main(port) {
     try {
       process.kill(report.pid, 0);
     } catch {
+      exited = true;
       break;
     }
     await sleep(POLL_MS);
   }
   const found = up
     ? await pagesThatDoNotAnswer(base)
-    : [`the dev server did not answer within ${String(READY_MS)} ms`];
+    : [
+        exited
+          ? 'the dev server exited'
+          : `the dev server did not answer within ${String(READY_MS)} ms`,
+      ];
   if (found.length === 0) {
     process.stdout.write(
       'dev server: / answered HTML and /api/record/status answered as the status handler\n',
