@@ -1,10 +1,3 @@
-/**
- * Footer links are plain links to the policy pages. When script runs, a link
- * whose dialog is on the page opens that dialog instead. Escape and the close
- * button close it, a press on the dim backdrop closes it, and focus goes back
- * to the link that opened it (Safari does not focus a link on click, so the
- * browser's own restore cannot be trusted).
- */
 for (const link of document.querySelectorAll<HTMLAnchorElement>(
   'a[data-open]',
 )) {
@@ -18,6 +11,7 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>(
     dialog.addEventListener(
       'close',
       () => {
+        // Safari does not focus a link on click, so the browser's own restore cannot be trusted.
         link.focus();
       },
       { once: true },
