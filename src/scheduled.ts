@@ -7,7 +7,6 @@ import {
 } from './lib/content-schema';
 import { buildEmailRuntime, type EmailEnv } from './email/runtime';
 import { createRealGateway, createStripeClient } from './stripe/real';
-import { RECONCILE_CRON } from './record/cron';
 import { runReconcileFromEnv } from './record/scheduled';
 import type { ReconcileEnv } from './record/scheduled';
 import { runCutoffSync } from './stripe/scheduled';
@@ -20,6 +19,7 @@ const files = import.meta.glob<unknown>('./content/workshops/*.json', {
 
 export interface WorkerEnv extends ReconcileEnv, EmailEnv {
   readonly APP_ENV?: string;
+  readonly RECONCILE_CRON: string;
   readonly STRIPE_SECRET_KEY?: string;
 }
 
@@ -74,7 +74,7 @@ export async function runScheduled(
   env: WorkerEnv,
   jobs: ScheduledJobs = defaultJobs,
 ): Promise<void> {
-  if (controller.cron === RECONCILE_CRON) {
+  if (controller.cron === env.RECONCILE_CRON) {
     await jobs.reconcile(env, controller.scheduledTime);
     return;
   }

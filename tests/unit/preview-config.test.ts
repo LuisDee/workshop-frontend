@@ -31,6 +31,14 @@ describe('cloudflare.config.ts as cf evaluates it', () => {
     expect(triggers).toHaveLength(2);
   });
 
+  it('hands the reconcile schedule to the Worker as a variable, for a preview and for production', () => {
+    for (const isPreview of [true, false]) {
+      const bound = resolve({ isPreview, mode: 'production' }).worker.env
+        .RECONCILE_CRON;
+      expect(bound).toMatchObject({ type: 'text', value: RECONCILE_CRON });
+    }
+  });
+
   it('binds a preview to the sandbox database by id and never by the production name', () => {
     const db = JSON.stringify(
       resolve({ isPreview: true, mode: 'production' }).worker.env.DB,

@@ -410,7 +410,7 @@ describe('the email runtime', () => {
 });
 
 describe('the every-minute cron', () => {
-  const env = {} as WorkerEnv;
+  const env = { RECONCILE_CRON } as WorkerEnv;
   const MINUTE = { cron: '* * * * *', scheduledTime: NOW_MS };
 
   function jobs(overrides: Partial<ScheduledJobs> = {}) {
