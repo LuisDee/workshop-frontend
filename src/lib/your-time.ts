@@ -20,6 +20,11 @@ function dayAndClock(epoch: number, zone: string): string {
   }).format(epoch * 1000);
 }
 
+export const zoneAbbreviation = (zone: string, epoch: number): string =>
+  new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'short' })
+    .formatToParts(epoch * 1000)
+    .find((part) => part.type === 'timeZoneName')?.value ?? zone;
+
 /** "1 – 5 PM", or "11 AM – 1 PM" when the two ends sit on either side of noon. */
 export function timeRange(
   startEpoch: number,
@@ -57,14 +62,7 @@ export function yourTime(input: YourTimeInput): string | undefined {
   ) {
     return undefined;
   }
-  const abbreviation =
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: viewerZone,
-      timeZoneName: 'short',
-    })
-      .formatToParts(startEpoch * 1000)
-      .find((part) => part.type === 'timeZoneName')?.value ?? viewerZone;
-  const range = `${timeRange(startEpoch, endEpoch, viewerZone)} ${abbreviation}`;
+  const range = `${timeRange(startEpoch, endEpoch, viewerZone)} ${zoneAbbreviation(viewerZone, startEpoch)}`;
   const dayThere = new Intl.DateTimeFormat('en-GB', {
     timeZone: venueZone,
     day: 'numeric',

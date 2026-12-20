@@ -2,7 +2,7 @@ import { availabilityText } from './workshop-block';
 import type { Workshop } from './content-schema';
 import { formatPriceShort, priceAt } from './price';
 import { saleStateOf, type SaleState } from './sale-state';
-import { timeRange } from './your-time';
+import { timeRange, zoneAbbreviation } from './your-time';
 import { venueLine } from './workshop-when';
 
 export interface Money {
@@ -92,11 +92,6 @@ export interface FrontPageView {
   readonly figure: Figure;
   readonly rows: readonly Row[];
 }
-
-const zoneAbbreviation = (zone: string, epoch: number): string =>
-  new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'short' })
-    .formatToParts(epoch * 1000)
-    .find((part) => part.type === 'timeZoneName')?.value ?? zone;
 
 /** "Saturday 23 January 2027", built from parts so the ICU version cannot add a comma. */
 function longDate(epoch: number, zone: string): string {
