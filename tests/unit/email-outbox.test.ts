@@ -264,11 +264,23 @@ describe('migration 0005 on a database that already holds email rows', () => {
 
     await apply0005();
 
-    const outboxAfter = (await rowsIn('email_outbox')) as { kind: string }[];
+    const outboxAfter = (await rowsIn('email_outbox')) as {
+      id: number;
+      kind: string;
+    }[];
     expect(outboxAfter.slice(0, outboxBefore.length)).toEqual(outboxBefore);
-    expect(
-      outboxAfter.slice(outboxBefore.length).map((row) => row.kind),
-    ).toEqual(['organiser-notice', 'organiser-notice']);
+    const added = outboxAfter.slice(outboxBefore.length);
+    expect(added.map((row) => row.kind)).toEqual([
+      'organiser-notice',
+      'organiser-notice',
+    ]);
+    const idsBefore = (outboxBefore as { id: number }[]).map((row) => row.id);
+    expect(outboxAfter.slice(0, idsBefore.length).map((row) => row.id)).toEqual(
+      idsBefore,
+    );
+    for (const row of added) {
+      expect(row.id).toBeGreaterThan(Math.max(...idsBefore));
+    }
     expect((await rowsIn('email_log')).slice(0, logBefore.length)).toEqual(
       logBefore,
     );
@@ -295,14 +307,33 @@ describe('migration 0005 on a database that already holds email rows', () => {
 
   it('keeps the numbering going, so the next row is not a reused id', async () => {
     await atMigration0004();
-    await recordEvent(ledger(), bookingEvent({ sessionId: 'cs_1' }), NOW_MS);
+    for (const id of ['cs_1', 'cs_2', 'cs_3']) {
+      await recordEvent(ledger(), bookingEvent({ sessionId: id }), NOW_MS);
+    }
+    const idsOf = async () =>
+      (
+        (await rowsIn('email_outbox')) as {
+          id: number;
+          session_id: string;
+          kind: string;
+        }[]
+      ).map((row) => ({ id: row.id, session: row.session_id, kind: row.kind }));
+    const before = await idsOf();
+    expect(before.map((row) => row.id)).toEqual([1, 2, 3]);
+
     await apply0005();
-    await recordEvent(ledger(), bookingEvent({ sessionId: 'cs_2' }), NOW_MS);
-    const ids = (
-      (await rowsIn('email_outbox')) as { id: number; session_id: string }[]
-    ).map((row) => row.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toEqual([...ids].sort((a, b) => a - b));
+    const afterMigration = await idsOf();
+    expect(afterMigration.filter((row) => row.kind === 'confirmation')).toEqual(
+      before,
+    );
+
+    await recordEvent(ledger(), bookingEvent({ sessionId: 'cs_4' }), NOW_MS);
+    const final = await idsOf();
+    const fresh = final.filter((row) => row.session === 'cs_4');
+    expect(fresh).toHaveLength(2);
+    const highest = Math.max(...afterMigration.map((row) => row.id));
+    for (const row of fresh) expect(row.id).toBeGreaterThan(highest);
+    expect(new Set(final.map((row) => row.id)).size).toBe(final.length);
   });
 
   it('is applied with the same triggers as before, and the intent trigger writes both kinds', async () => {
