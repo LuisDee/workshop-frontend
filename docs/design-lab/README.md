@@ -4,7 +4,7 @@ Task 3.1. Three heroes for the Beginner Heels Workshop. The code in `lab/` is a 
 
 Run it: `cd lab && npm install && npm run dev`, then open http://127.0.0.1:5199. The clip path is read from `lab/.env` (copy `lab/.env.example`). Without the clip, variant B shows the still from `media/stills/`. Add `?freeze=0.5` to a variant to hold the scrolled scene at 50%.
 
-Facts come from the board note of 2026-12-12: Saturday 23 January 2027, 12 to 4pm, Playground LA, 50 places. They are typed into the lab pages only. The real site derives them from the content file.
+Facts come from the board note of 2026-12-12: Saturday 23 January 2027, 12 to 4pm, Mihran K, 50 places. They are typed into the lab pages only. The real site derives them from the content file.
 
 Filmstrips: `filmstrip-<variant>-<width>.jpg`. Each shows the hero and four scroll positions in the kinetic scene.
 

@@ -17,7 +17,7 @@ export const workshopInput = {
   hosts: ['Deja', 'Steph'],
   start: { at: '2027-01-23T12:00:00', zone },
   end: { at: '2027-01-23T16:00:00', zone },
-  venue: { name: 'Playground LA', address: '1 Example Street' },
+  venue: { name: 'Example Studio', address: '1 Example Street' },
   price: 6500,
   currency: 'USD',
   earlyBird: { price: 5000, deadline: { at: '2026-12-31T23:59:59', zone } },

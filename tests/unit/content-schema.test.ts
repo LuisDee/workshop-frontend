@@ -19,7 +19,7 @@ const base: Json = {
   hosts: ['Deja', 'Steph'],
   start: { at: '2027-01-23T12:00:00', zone },
   end: { at: '2027-01-23T16:00:00', zone },
-  venue: { name: 'Playground LA', address: '1 Example Street, Los Angeles' },
+  venue: { name: 'Example Studio', address: '1 Example Street, Los Angeles' },
   price: 6500,
   currency: 'USD',
   earlyBird: {
