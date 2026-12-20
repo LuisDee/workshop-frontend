@@ -1,4 +1,4 @@
-# The confirmation email
+# The confirmation email and the organiser notice
 
 **Decision (owner, 2026-12-20).** Every paid booking gets one confirmation email with the workshop details. Stripe's own receipt stays on as the fallback. `PLAN.md` listed a custom email as out of scope. The owner moved it in scope as task 6.20.
 
@@ -176,3 +176,47 @@ I have not run either. They change hosted databases.
 - The catcher keeps no idempotency key, so a stale-claim takeover can show a message twice in Mailpit. The real provider drops it. No test depends on this.
 - `link-check` depends on `instagram.com` answering. Instagram turning automated requests away is classed as walled and passes.
 - The `html-check` ceiling of 5 percent is ours. It was measured once.
+
+## The organiser notice (task 6.23)
+
+**Decision (owner, 2026-12-20).** "The site sends Steph and Deja a short note on each sale: Booking 12 of 55, with the name and Instagram handle." It is a second kind of email on the same outbox, claim, log, sender port and renderer, not a second system.
+
+### What is per kind
+
+One table in `src/email/kinds.ts` holds, for each kind: the idempotency key (`confirmation:<session id>`, `organiser-notice:<session id>`), the age limit, who receives it, and the render function. The drain reads the table and does not branch on kind. A confirmation has one recipient, the buyer. A notice goes to the whole organiser list in one provider request.
+
+| | Confirmation | Organiser notice |
+| --- | --- | --- |
+| Recipients | the buyer's address | `ORGANISER_EMAILS` |
+| Age limit before the first attempt | 48 hours | 6 hours (the retry window, so switching the mode on cannot send a burst of old notices) |
+| Skip reasons | `refunded`, `disputed`, `other-product`, `too-old`, `no-address`, `invalid-address` | `refunded`, `disputed`, `other-product`, `too-old`, `no-recipients`, `before-notice` |
+
+Each kind has its own claim and its own log rows, keyed `(session_id, kind, seq)`. A notice that fails, retries or crashes does not delay or fail the confirmation, and the reverse, because the drain already isolates each intent. One run takes at most 25 intents of each kind (`DRAIN_BATCH`), so a pile of notices cannot starve confirmations.
+
+### The number, and how it reads after a refund
+
+`bookingNumber` (`src/record/derive.ts`) is the 1-based place of a session among the in-scope paid sessions, ordered by the first payment row of each with `compareRows`. A refund does not change anyone's number, so a retry or a late send gives the same N. `placesTaken` is the count `npm run attendees` prints as `Places:`, and the notice's second line uses it. After bookings 1, 2 and 3, a refund of booking 2 and a new booking, that booking reads "Booking 4 of 55" and "3 places taken now" (1, 3 and 4). A notice for a refunded booking is not sent (`refunded`). A refund sends no notice in this task.
+
+### The recipients
+
+`ORGANISER_EMAILS` is a Worker variable, set outside the repository, as `EMAIL_FROM` is: comma-separated plain addresses, parsed once in `src/email/config.ts` with the same address rule as `EMAIL_FROM`. Each entry is trimmed, empty entries (a trailing comma) are ignored, duplicates are dropped case-insensitively, and more than 10 addresses is refused. One bad entry makes the whole list unusable, never the whole email config: confirmations keep going, the notice is skipped with `no-recipients`, and the Worker logs `email-config-invalid` naming the entry number and never its value. Unset or empty means no notice, and is not a problem. `EMAIL_MODE=off` still means no email of any kind. An address never reaches a log line, an error report or the status answer.
+
+### What the notice holds
+
+Subject `Booking N of C: <title>` with C from `capacity` in the content file. No buyer text and no line break in the subject. Body: the headline, "P places taken now", then Name, Instagram (or "not given"), Ticket (`Early bird` for the early-bird price, `Standard` for the price, otherwise `Other price`), Paid, and Paid at in Los Angeles time with the zone. No buyer address anywhere, no link, no image. The name and handle are escaped, cleaned of control and bidi characters, and cut at 80 characters, as in the confirmation.
+
+### Migration 0005
+
+SQLite cannot widen a CHECK in place, so `migrations/0005_email_organiser_notice.sql` does the 12-step rebuild of both tables: drop the intent trigger first, create the new tables with `kind IN ('confirmation', 'organiser-notice')`, copy every row with its id, drop the old tables, rename the new ones, recreate all six append-only triggers, then backfill. Every existing paid session gets a notice intent and a `skipped` log row with reason `before-notice`, so old bookings are explained and never noticed later. Last, the intent trigger is recreated so one payment row writes both intents in the same statement. The test applies 0005 on a database holding 0004 rows and loses none.
+
+**The overseer applies 0005 to the sandbox database first, notes the D1 Time Travel bookmark, then runs it on production.** The same two commands as 0004, `npx cf d1 migrations apply <id>`. Not run here. A deploy of this code before the migration is safe while `EMAIL_MODE` is off. Do not switch the mode on before 0005 is applied: the drain would read a `kind` the old CHECK refuses.
+
+### How to switch it on
+
+| Variable | Kind | Value |
+| --- | --- | --- |
+| `ORGANISER_EMAILS` | variable | `steph@<domain>,deja@<domain>`. Up to 10 plain addresses. Absent or empty means no notice. |
+
+### Try it
+
+`npm run email:demo` shows both mails, the confirmation to the buyer and the notice to two made-up organisers. `npm run test:email` proves one of each per payment and no more on a replay. `node scripts/email-preview.mjs organiser-notice` writes the screenshots to `docs/evidence/6.23/`.

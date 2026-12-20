@@ -118,6 +118,10 @@ On your phone
 
 Stripe lists these push types. Daily summary, new payments, new customers, disputed payments, deposited transfers.
 
+### The site's own note on each sale
+
+When email is switched on, the site sends you and Deja one short note for each paid booking. The subject reads `Booking 12 of 55: <workshop title>`. It says how many places are taken now, the buyer's name and Instagram handle (or "not given"), the ticket (early bird or standard), the amount, and the time of payment in Los Angeles. It does not carry the buyer's email address. The list of who receives it is a Worker value, `ORGANISER_EMAILS`, which the owner sets outside the repository (see `docs/decisions/email.md`). With no list set, nothing is sent and nothing breaks. Bookings made before the note was switched on get no note, on purpose. A refund sends no note: read it in the Stripe app, and run `npm run attendees` to see who is still coming. The booking number never changes after a refund, but the places taken now does.
+
 ## 3. Refund one person
 
 On your phone
