@@ -6,8 +6,8 @@ const fault = {
     {
       file: 'src/pages/index.astro',
       edit: {
-        from: '<a class="pill" data-testid="buy-link" data-pill href={buyHref}>',
-        to: '<a class="pill" data-testid="buy-link" data-pill data-href={buyHref}>',
+        from: "<a {...buy('buy-link')} href={buyHref}>",
+        to: "<a {...buy('buy-link')} data-href={buyHref}>",
       },
     },
     {

@@ -6,14 +6,14 @@ const fault = {
     {
       file: 'src/components/Contact.astro',
       edit: {
-        from: '          aria-label={host.label}\n',
+        from: '        aria-label={host.label}\n',
         to: '',
       },
     },
     {
       file: 'src/components/Contact.astro',
       edit: {
-        from: '          {host.name}\n',
+        from: '        {host.name} <span>{handle(host.instagram)}</span>\n',
         to: '',
       },
     },

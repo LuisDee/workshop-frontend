@@ -68,6 +68,7 @@ test.describe('the page content without motion', () => {
         expect(await hiddenBy(item)).toBeUndefined();
       }
       for (const content of [
+        page.getByRole('heading', { name: 'What to expect' }),
         page.getByRole('region', { name: 'Contact us' }),
         page.getByRole('heading', { name: 'Tickets' }),
         page.getByTestId('buy-link'),
