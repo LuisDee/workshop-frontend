@@ -36,6 +36,7 @@ const nothing: Observed = {
   activePrices: [],
   keyHolders: [],
   links: [],
+  coupon: undefined,
   promos: [],
 };
 
@@ -79,11 +80,11 @@ const standard = (over: Partial<ObservedLink> = {}) => link('standard', over);
 
 const promo = (over: Partial<ObservedPromo> = {}): ObservedPromo => ({
   id: 'promo_a',
-  code: 'EARLY20270123',
   active: true,
   couponId: 'c1',
   expiresAt: 1798790399,
-  workshop: KEY,
+  maxRedemptions: null,
+  timesRedeemed: 0,
   ...over,
 });
 
@@ -92,6 +93,7 @@ const settled: Observed = {
   activePrices: [earlyPrice(), price()],
   keyHolders: [earlyPrice(), price()],
   links: [early(), standard()],
+  coupon: undefined,
   promos: [],
 };
 
@@ -152,10 +154,11 @@ describe('renderAction', () => {
     ).toBe('- price  price_old  USD 0.00  deactivate');
     expect(
       renderAction({
-        kind: 'deactivatePromo',
+        kind: 'setPromoActive',
         promo: promo({ id: 'promo_9' }),
+        active: false,
       }),
-    ).toBe('- promo code  EARLY20270123  promo_9  deactivate');
+    ).toBe('~ promo code  promo_9  active=false');
     expect(
       renderAction({
         kind: 'deactivateLink',
@@ -245,6 +248,34 @@ describe('desiredFrom', () => {
       product: { id: PRODUCT, name: 'Beginner Heels Workshop' },
       workshop: KEY,
       capacity: 50,
+      testBooking: {
+        enabled: false,
+        limit: 10,
+        couponId: `test-${KEY}-10`,
+        promoExpiresAt: 1800734400,
+        asOf: 1797768000,
+        link: {
+          redirectUrl:
+            'https://workshop.example/thanks/?session_id={CHECKOUT_SESSION_ID}',
+          inactiveMessage: 'This test link is closed.',
+          allowPromotionCodes: true,
+          automaticTax: false,
+          termsRequired: true,
+          paymentMethodTypes: ['card', 'cashapp'],
+          metadata: { workshop: KEY, test_booking: 'true' },
+          nameRequired: true,
+          customerCreation: 'always',
+          paymentMetadata: { workshop: KEY },
+          customFields: [
+            {
+              key: 'instagram',
+              label: 'Instagram handle',
+              type: 'text',
+              optional: true,
+            },
+          ],
+        },
+      },
       earlyEnds: '1798790399',
       tiers: [
         {
@@ -516,23 +547,24 @@ describe('plan on prices', () => {
   });
 });
 
-describe('plan on promotion codes', () => {
-  it('deactivates every promotion code of the workshop and makes none', () => {
-    const other = promo({ id: 'promo_b', code: 'SPRING' });
+describe('plan on promotion codes, switch off', () => {
+  it('deactivates every active promotion code, since none is the owned one', () => {
+    const other = promo({ id: 'promo_b' });
     const actions = plan(desired, settledWith({ promos: [promo(), other] }));
     expect(actions).toEqual([
-      { kind: 'deactivatePromo', promo: promo() },
-      { kind: 'deactivatePromo', promo: other },
+      { kind: 'setPromoActive', promo: promo(), active: false },
+      { kind: 'setPromoActive', promo: other, active: false },
     ]);
   });
 
-  it('plans no coupon or promotion code action on any account', () => {
+  it('plans no coupon, promotion code or test link with the switch off', () => {
     for (const observed of [nothing, settled]) {
       for (const want of [desired, desiredAfter, withoutEarlyBird]) {
         const kinds: string[] = plan(want, observed).map((a) => a.kind);
         expect(kinds).not.toContain('createCoupon');
         expect(kinds).not.toContain('createPromo');
         expect(kinds).not.toContain('deleteCoupon');
+        expect(kinds).not.toContain('createTestLink');
       }
     }
   });
@@ -1291,7 +1323,7 @@ describe('apply', () => {
     const done = await apply(fake, [
       { kind: 'updateProduct', id: PRODUCT, from: 'Old', name: 'New' },
       { kind: 'deactivatePrice', price: price() },
-      { kind: 'deactivatePromo', promo: p },
+      { kind: 'setPromoActive', promo: p, active: false },
       { kind: 'updateLink', id: made.id, changes: { limit: 44 } },
       { kind: 'deactivateLink', link: made },
     ]);
@@ -1403,7 +1435,7 @@ describe('observe', () => {
     fake.state.promos.set('promo_a', promo());
     fake.state.promos.set(
       'promo_other',
-      promo({ id: 'promo_other', code: 'SPRING', workshop: 'other' }),
+      promo({ id: 'promo_other', couponId: 'c_other' }),
     );
     fake.state.promos.set(
       'promo_off',
@@ -1424,7 +1456,10 @@ describe('observe', () => {
       'price_s',
     ]);
     expect(seen.links.map((l) => l.id).sort()).toEqual(['plink_e', 'plink_s']);
-    expect(seen.promos.map((p) => p.id)).toEqual(['promo_a']);
+    expect(seen.promos.map((p) => p.id).sort()).toEqual([
+      'promo_a',
+      'promo_other',
+    ]);
   });
 
   it('reads the early price holder even after the cut-off, so it can be retired', async () => {
@@ -1453,6 +1488,7 @@ describe('observe', () => {
       'listPrices',
       'listPrices',
       'listLinks',
+      'getCoupon',
       'listActivePromoCodes',
     ]);
   });

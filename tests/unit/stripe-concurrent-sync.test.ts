@@ -29,8 +29,13 @@ function slow(fake: FakeStripe, ticks: () => number): StripeGateway {
     'listLinks',
     'createLink',
     'updateLink',
+    'getCoupon',
+    'createCoupon',
+    'deleteCoupon',
     'listActivePromoCodes',
-    'deactivatePromoCode',
+    'listPromoCodes',
+    'createPromoCode',
+    'setPromoCodeActive',
   ] as const) {
     g[name] = async (...args: unknown[]) => {
       await yieldTicks();

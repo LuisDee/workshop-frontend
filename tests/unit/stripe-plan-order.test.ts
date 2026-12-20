@@ -42,6 +42,7 @@ const observedWith = (links: ObservedLink[]): Observed => ({
   activePrices: [],
   keyHolders: [],
   links,
+  coupon: undefined,
   promos: [],
 });
 
@@ -169,6 +170,7 @@ describe('the order a plan writes link limits in', () => {
       },
     ],
     keyHolders: [],
+    coupon: undefined,
     promos: [],
     links: [
       settled('early', {

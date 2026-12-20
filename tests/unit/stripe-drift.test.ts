@@ -188,13 +188,13 @@ const cases: [string, (fake: FakeStripe) => void, RegExp][] = [
     (f) =>
       void f.state.promos.set('promo_x', {
         id: 'promo_x',
-        code: 'EARLY20270123',
         active: true,
         couponId: 'c1',
         expiresAt: 1798790399,
-        workshop: KEY,
+        maxRedemptions: null,
+        timesRedeemed: 0,
       }),
-    /promo_code EARLY20270123 active file=false stripe=true/,
+    /promo_code promo_x active file=false stripe=true/,
   ],
 ];
 

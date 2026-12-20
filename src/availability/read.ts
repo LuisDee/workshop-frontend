@@ -1,7 +1,7 @@
 import {
   EARLY_ENDED_KEY,
   EARLY_SETTLED_KEY,
-  WORKSHOP_METADATA_KEY,
+  isPublicLink,
 } from '../stripe/desired';
 import { StripePermissionDenied } from '../stripe/gateway';
 import { KeyRefused } from '../stripe/guarded';
@@ -48,9 +48,7 @@ function placesOf(
   { lookupKey }: WorkshopKey,
   readAt: string,
 ): Places {
-  const ours = links.filter(
-    (link) => link.metadata[WORKSHOP_METADATA_KEY] === lookupKey,
-  );
+  const ours = links.filter((link) => isPublicLink(link, lookupKey));
   if (ours.length === 0) throw new Unknown('link-missing');
   let sold = 0;
   let left = 0;

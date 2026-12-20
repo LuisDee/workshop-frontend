@@ -141,8 +141,11 @@ function describeStart(start: Start): string {
   return all.length === 0 ? 'an account with only the product' : all.join('; ');
 }
 
-const tierOfLink = (link: ObservedLink): TierName =>
-  desiredModule.tierOfLink(link);
+const tierOfLink = (link: ObservedLink): TierName => {
+  const role = desiredModule.roleOfLink(link);
+  if (role === 'test') throw new Error('the model has no test link');
+  return role;
+};
 
 interface Snapshot {
   readonly links: Map<string, string>;

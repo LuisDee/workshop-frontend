@@ -14,10 +14,11 @@ import {
 } from './model';
 import type { ReadGateway, StripeGateway } from './gateway';
 
-export async function observe(
-  gateway: ReadGateway,
-  desired: ReadTarget,
-): Promise<Observed> {
+/** The product, prices and links: all the checkout redirect and the places count need. */
+export async function observeSelling(
+  gateway: Pick<ReadGateway, 'getProduct' | 'listPrices' | 'listLinks'>,
+  desired: Pick<ReadTarget, 'product' | 'workshop'>,
+) {
   const { workshop } = desired;
   const product = await gateway.getProduct(desired.product.id);
   const activePrices =
@@ -34,10 +35,27 @@ export async function observe(
   const links = (await gateway.listLinks()).filter(
     (l) => l.metadata[WORKSHOP_METADATA_KEY] === workshop,
   );
-  const promos = (await gateway.listActivePromoCodes()).filter(
-    (p) => p.workshop === workshop,
+  return { product, activePrices, keyHolders, links };
+}
+
+export async function observe(
+  gateway: ReadGateway,
+  desired: ReadTarget,
+): Promise<Observed> {
+  const selling = await observeSelling(gateway, desired);
+  const { couponId } = desired.testBooking;
+  const coupon = await gateway.getCoupon(couponId);
+  const ofCoupon =
+    coupon === undefined
+      ? []
+      : await gateway.listPromoCodes({ coupon: couponId });
+  const promos = new Map(
+    [...(await gateway.listActivePromoCodes()), ...ofCoupon].map((p) => [
+      p.id,
+      p,
+    ]),
   );
-  return { product, activePrices, keyHolders, links, promos };
+  return { ...selling, coupon, promos: [...promos.values()] };
 }
 
 export interface Done {
@@ -91,10 +109,30 @@ export async function apply(
       case 'deactivatePrice':
         await gateway.setPriceActive(action.price.id, false);
         return action.price.id;
-      case 'deactivatePromo':
-        await gateway.deactivatePromoCode(action.promo.id);
+      case 'setPromoActive':
+        await gateway.setPromoCodeActive(action.promo.id, action.active);
         return action.promo.id;
-      case 'createLink': {
+      case 'createCoupon':
+        return (
+          await gateway.createCoupon({
+            id: action.id,
+            productId: action.productId,
+            maxRedemptions: action.maxRedemptions,
+          })
+        ).id;
+      case 'deleteCoupon':
+        await gateway.deleteCoupon(action.coupon.id);
+        return action.coupon.id;
+      case 'createPromo':
+        return (
+          await gateway.createPromoCode({
+            couponId: action.couponId,
+            maxRedemptions: action.maxRedemptions,
+            expiresAt: action.expiresAt,
+          })
+        ).id;
+      case 'createLink':
+      case 'createTestLink': {
         const priceId =
           action.priceId ?? createdPrices.get(action.priceLookupKey);
         if (priceId === undefined) {

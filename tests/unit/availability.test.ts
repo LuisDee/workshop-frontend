@@ -7,6 +7,7 @@ import type { LinkReader } from '../../src/availability/types';
 import { workshopSchema } from '../../src/lib/content-schema';
 import { apply } from '../../src/stripe/apply';
 import {
+  roleOfLink,
   TIER_METADATA_KEY,
   WORKSHOP_METADATA_KEY,
 } from '../../src/stripe/desired';
@@ -485,10 +486,14 @@ describe('offline', () => {
       env: {},
       workshop: file,
     });
-    const links = await reader?.listLinks();
-    const limits = (links ?? []).map((l) => l.limit ?? 0);
+    const links = (await reader?.listLinks()) ?? [];
+    const sold = links.filter((l) => roleOfLink(l) !== 'test');
+    const limits = sold.map((l) => l.limit ?? 0);
     expect(limits.length).toBeGreaterThan(0);
     expect(limits.reduce((sum, limit) => sum + limit, 0)).toBe(file.capacity);
+    expect(
+      links.filter((l) => roleOfLink(l) === 'test').map((l) => l.limit),
+    ).toEqual([file.testBooking.limit]);
   });
 });
 

@@ -484,6 +484,10 @@ const rawWorkshop = fc
     currency: fc.constantFrom('USD', 'EUR', 'GBP'),
     capacity: fc.integer({ min: 1, max: 5000 }),
     waiverRequired: fc.boolean(),
+    testBooking: fc.record({
+      enabled: fc.boolean(),
+      limit: fc.integer({ min: 1, max: 100 }),
+    }),
     paymentMethods: fc.subarray(['card', 'cashapp'], { minLength: 1 }),
     status: fc.constantFrom(
       'draft',
@@ -529,6 +533,7 @@ const rawWorkshop = fc
       tone: 'Calm',
       capacity: g.capacity,
       waiverRequired: g.waiverRequired,
+      testBooking: g.testBooking,
       paymentMethods: g.paymentMethods,
       stripeLookupKey: 'generated_key-1',
       status: g.status,

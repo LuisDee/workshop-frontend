@@ -12,14 +12,14 @@ gatewayContract('FakeStripe', () => {
       code: 'CONTRACTTEST',
     },
     seedPromoCode: (names) => {
-      const id = `promo_${names.code}`;
+      const id = `promo_${names.couponId}`;
       fake.state.promos.set(id, {
         id,
-        code: names.code,
         active: true,
         couponId: names.couponId,
         expiresAt: null,
-        workshop: 'contract-test',
+        maxRedemptions: null,
+        timesRedeemed: 0,
       });
       return Promise.resolve({ id });
     },

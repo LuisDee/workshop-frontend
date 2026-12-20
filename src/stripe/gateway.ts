@@ -1,6 +1,7 @@
 import type {
   LinkChanges,
   LinkSettings,
+  ObservedCoupon,
   ObservedLink,
   ObservedPrice,
   ObservedProduct,
@@ -41,13 +42,34 @@ export interface StripeGateway {
   listLinks(): Promise<ObservedLink[]>;
   createLink(input: NewLink): Promise<{ id: string }>;
   updateLink(id: string, changes: LinkChanges): Promise<void>;
+  getCoupon(id: string): Promise<ObservedCoupon | undefined>;
+  createCoupon(input: {
+    id: string;
+    productId: string;
+    maxRedemptions: number;
+  }): Promise<{ id: string }>;
+  deleteCoupon(id: string): Promise<void>;
   listActivePromoCodes(): Promise<ObservedPromo[]>;
-  deactivatePromoCode(id: string): Promise<void>;
+  /** Every promotion code of one coupon, in any state. */
+  listPromoCodes(filter: { coupon: string }): Promise<ObservedPromo[]>;
+  /** Stripe generates the code value. No caller can name one. */
+  createPromoCode(input: {
+    couponId: string;
+    maxRedemptions: number;
+    expiresAt: number;
+  }): Promise<{ id: string }>;
+  setPromoCodeActive(id: string, active: boolean): Promise<void>;
 }
 
 export type ReadGateway = Pick<
   StripeGateway,
-  'account' | 'getProduct' | 'listPrices' | 'listLinks' | 'listActivePromoCodes'
+  | 'account'
+  | 'getProduct'
+  | 'listPrices'
+  | 'listLinks'
+  | 'getCoupon'
+  | 'listActivePromoCodes'
+  | 'listPromoCodes'
 >;
 
 export function readOnly(gateway: StripeGateway): ReadGateway {
@@ -56,7 +78,9 @@ export function readOnly(gateway: StripeGateway): ReadGateway {
     getProduct: (id) => gateway.getProduct(id),
     listPrices: (filter) => gateway.listPrices(filter),
     listLinks: () => gateway.listLinks(),
+    getCoupon: (id) => gateway.getCoupon(id),
     listActivePromoCodes: () => gateway.listActivePromoCodes(),
+    listPromoCodes: (filter) => gateway.listPromoCodes(filter),
   };
 }
 

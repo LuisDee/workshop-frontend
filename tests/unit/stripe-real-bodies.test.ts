@@ -191,6 +191,7 @@ describe('the request bodies the real gateway sends', () => {
       activePrices: [],
       keyHolders: [],
       links: [],
+      coupon: undefined,
       promos: [],
     };
     await apply(gateway, plan(desired, nothing));
@@ -280,6 +281,7 @@ describe('the request bodies the real gateway sends', () => {
       activePrices: [earlyPrice, standardPrice],
       keyHolders: [earlyPrice, standardPrice],
       links: [link('early', 49), link('standard', 1)],
+      coupon: undefined,
       promos: [],
     };
     await apply(gateway, plan(desiredAfter, observed));
@@ -300,7 +302,7 @@ describe('the request bodies the real gateway sends', () => {
 
   it('deactivates a code and archives a price with active=false only', async () => {
     const { calls, gateway } = setup();
-    await gateway.deactivatePromoCode('promo_1');
+    await gateway.setPromoCodeActive('promo_1', false);
     await gateway.setPriceActive('price_1', false);
     expect(calls).toEqual([
       ['promotionCodes.update', 'promo_1', { active: false }],
@@ -384,7 +386,7 @@ describe('the request bodies the real gateway sends', () => {
   it('counts every write and no read', async () => {
     const { gateway } = setup();
     await gateway.createProduct({ id: 'p', name: 'n' });
-    await gateway.deactivatePromoCode('promo_1');
+    await gateway.setPromoCodeActive('promo_1', false);
     expect(gateway.writeCalls).toBe(2);
   });
 

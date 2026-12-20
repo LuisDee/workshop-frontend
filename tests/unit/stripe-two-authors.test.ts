@@ -58,7 +58,10 @@ const WRITES = [
   'setPriceActive',
   'createLink',
   'updateLink',
-  'deactivatePromoCode',
+  'createCoupon',
+  'deleteCoupon',
+  'createPromoCode',
+  'setPromoCodeActive',
 ] as const;
 
 /** The laptop's gateway: after every write it makes, `after` runs. */
@@ -69,7 +72,9 @@ function interleaved(fake: FakeStripe, after: () => Promise<void>) {
     'getProduct',
     'listPrices',
     'listLinks',
+    'getCoupon',
     'listActivePromoCodes',
+    'listPromoCodes',
   ] as const) {
     g[name] = (...args: unknown[]) =>
       (fake[name] as (...a: unknown[]) => unknown)(...args);

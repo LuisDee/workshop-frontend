@@ -6,13 +6,18 @@ import { parseEnvironment } from '../env/parse';
 import { siteSchema } from '../lib/content-schema';
 import { loadWorkshops } from '../lib/workshop-files';
 import { observe, sync } from './apply';
-import { desiredFrom, tierOfLink } from './desired';
+import { desiredFrom, roleOfLink } from './desired';
 import { assertPinned } from './connect';
 import { generationOf } from './generation';
 import { driftOf } from './drift';
 import { readOnly, type StripeGateway } from './gateway';
 import { plan } from './plan';
-import { renderBuyLink, renderDrift, renderPlan } from './render';
+import {
+  renderBuyLink,
+  renderDrift,
+  renderPlan,
+  renderTestBooking,
+} from './render';
 
 export interface RunOptions {
   readonly argv: readonly string[];
@@ -218,16 +223,18 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
         out(`  applied ${action.kind} ${id ?? ''}`.trimEnd());
       }
     }
-    const { links } = await observe(gateway, desired);
+    const after = await observe(gateway, desired);
+    const { links } = after;
     if (desired.tiers.length === 0) {
       out('  not on sale: every buy link is closed');
     }
     for (const { tier } of desired.tiers) {
       const link = links
-        .filter((l) => l.active && tierOfLink(l) === tier)
+        .filter((l) => l.active && roleOfLink(l) === tier)
         .sort((a, b) => a.created - b.created)[0];
       out(`  ${renderBuyLink(tier, link?.url)}`);
     }
+    for (const line of renderTestBooking(desired, after)) out(`  ${line}`);
   }
   const writeCalls = gateway.writeCalls - writesBefore;
   out(`\nwrite calls: ${String(writeCalls)}`);

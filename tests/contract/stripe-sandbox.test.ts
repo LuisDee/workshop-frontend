@@ -66,6 +66,20 @@ function sandboxRun(): ContractRun {
       made.links.add(out.id);
       return out;
     },
+    createCoupon: async (input) => {
+      const out = await real.createCoupon(input);
+      made.coupons.add(out.id);
+      return out;
+    },
+    deleteCoupon: async (id) => {
+      await real.deleteCoupon(id);
+      made.coupons.delete(id);
+    },
+    createPromoCode: async (input) => {
+      const out = await real.createPromoCode(input);
+      made.promos.add(out.id);
+      return out;
+    },
   };
 
   return {

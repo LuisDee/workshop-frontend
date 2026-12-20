@@ -1,6 +1,7 @@
 import type { NewLink, StripeGateway } from './gateway';
 import type {
   LinkChanges,
+  ObservedCoupon,
   ObservedLink,
   ObservedPrice,
   ObservedProduct,
@@ -11,6 +12,7 @@ export interface FakeState {
   products: Map<string, ObservedProduct>;
   prices: Map<string, ObservedPrice>;
   links: Map<string, ObservedLink>;
+  coupons: Map<string, ObservedCoupon>;
   promos: Map<string, ObservedPromo>;
 }
 
@@ -21,6 +23,7 @@ export class FakeStripe implements StripeGateway {
     products: new Map(),
     prices: new Map(),
     links: new Map(),
+    coupons: new Map(),
     promos: new Map(),
   };
   private clock = 1_700_000_000;
@@ -253,6 +256,47 @@ export class FakeStripe implements StripeGateway {
     return Promise.resolve();
   }
 
+  getCoupon(id: string) {
+    this.read('getCoupon');
+    return Promise.resolve(structuredClone(this.state.coupons.get(id)));
+  }
+
+  createCoupon(input: {
+    id: string;
+    productId: string;
+    maxRedemptions: number;
+  }) {
+    this.write('createCoupon');
+    if (this.state.coupons.has(input.id)) {
+      throw new Error(`fake: coupon ${input.id} already exists`);
+    }
+    if (!this.state.products.has(input.productId)) {
+      throw new Error(`fake: no product ${input.productId}`);
+    }
+    this.state.coupons.set(input.id, {
+      id: input.id,
+      percentOff: 100,
+      appliesToProducts: [input.productId],
+      maxRedemptions: input.maxRedemptions,
+      timesRedeemed: 0,
+      valid: true,
+      managed: true,
+    });
+    return Promise.resolve({ id: input.id });
+  }
+
+  /** Deleting a coupon takes its promotion codes with it, as the fake assumes Stripe does. */
+  deleteCoupon(id: string) {
+    this.write('deleteCoupon');
+    if (!this.state.coupons.delete(id)) {
+      throw new Error(`fake: no coupon ${id}`);
+    }
+    for (const [promoId, promo] of this.state.promos) {
+      if (promo.couponId === id) this.state.promos.delete(promoId);
+    }
+    return Promise.resolve();
+  }
+
   listActivePromoCodes() {
     this.read('listActivePromoCodes');
     return Promise.resolve(
@@ -262,11 +306,75 @@ export class FakeStripe implements StripeGateway {
     );
   }
 
-  deactivatePromoCode(id: string) {
-    this.write('deactivatePromoCode');
+  listPromoCodes(filter: { coupon: string }) {
+    this.read('listPromoCodes');
+    return Promise.resolve(
+      [...this.state.promos.values()]
+        .filter((p) => p.couponId === filter.coupon)
+        .map((p) => ({ ...p })),
+    );
+  }
+
+  createPromoCode(input: {
+    couponId: string;
+    maxRedemptions: number;
+    expiresAt: number;
+  }) {
+    this.write('createPromoCode');
+    const coupon = this.state.coupons.get(input.couponId);
+    if (coupon === undefined) {
+      throw new Error(`fake: no coupon ${input.couponId}`);
+    }
+    if (
+      coupon.maxRedemptions !== null &&
+      input.maxRedemptions > coupon.maxRedemptions
+    ) {
+      throw new Error(
+        'fake: a promotion code cannot allow more than its coupon',
+      );
+    }
+    const id = this.next('promo');
+    this.state.promos.set(id, {
+      id,
+      active: true,
+      couponId: input.couponId,
+      expiresAt: input.expiresAt,
+      maxRedemptions: input.maxRedemptions,
+      timesRedeemed: 0,
+    });
+    return Promise.resolve({ id });
+  }
+
+  /** What a buyer does with the code. Stripe closes the code when it is used up. */
+  redeemPromo(id: string): void {
+    const promo = this.state.promos.get(id);
+    const coupon = promo && this.state.coupons.get(promo.couponId);
+    if (promo === undefined || coupon === undefined) {
+      throw new Error(`fake: no promotion code ${id}`);
+    }
+    if (!promo.active) throw new Error('fake: the code is not active');
+    promo.timesRedeemed += 1;
+    coupon.timesRedeemed += 1;
+    if (
+      promo.maxRedemptions !== null &&
+      promo.timesRedeemed >= promo.maxRedemptions
+    ) {
+      promo.active = false;
+    }
+  }
+
+  setPromoCodeActive(id: string, active: boolean) {
+    this.write('setPromoCodeActive');
     const promo = this.state.promos.get(id);
     if (promo === undefined) throw new Error(`fake: no promotion code ${id}`);
-    promo.active = false;
+    if (
+      active &&
+      promo.maxRedemptions !== null &&
+      promo.timesRedeemed >= promo.maxRedemptions
+    ) {
+      throw new Error('fake: a used up promotion code cannot be reactivated');
+    }
+    promo.active = active;
     return Promise.resolve();
   }
 }

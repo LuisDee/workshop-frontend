@@ -154,11 +154,11 @@ describe('a single field drifted by hand', () => {
       (f) => {
         f.state.promos.set('promo_x', {
           id: 'promo_x',
-          code: 'EARLY20270123',
           active: true,
           couponId: 'c1',
           expiresAt: 1_800_000_000,
-          workshop: KEY,
+          maxRedemptions: null,
+          timesRedeemed: 0,
         });
       },
     ],
@@ -243,11 +243,11 @@ describe('an account made by the single-link sync', () => {
     });
     fake.state.promos.set('promo_old', {
       id: 'promo_old',
-      code: 'EARLY20270123',
       active: true,
       couponId: 'c1',
       expiresAt: 1_800_000_000,
-      workshop: KEY,
+      maxRedemptions: null,
+      timesRedeemed: 0,
     });
     fake.sell(old.id, 5);
     await sync(fake);

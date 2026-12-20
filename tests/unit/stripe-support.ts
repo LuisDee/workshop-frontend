@@ -24,9 +24,17 @@ export const workshopInput = {
   whatToExpect: ['Warm up'],
   tone: 'A community-building environment',
   capacity: 50,
+  testBooking: { enabled: false, limit: 10 },
   stripeLookupKey: 'beginner-heels-2027-01-23',
   status: 'on-sale',
 };
+
+export const withTestBooking = {
+  testBooking: { enabled: true, limit: 10 },
+};
+
+/** A made-up value no real code looks like. Tests prove no output holds it. */
+export const FAKE_PROMO_CODE = 'FAKE-NOT-A-REAL-CODE';
 
 export const SITE = 'https://workshop.example';
 

@@ -259,7 +259,7 @@ try {
     /** @param {'early' | 'standard'} tier */
     const pick = (tier) =>
       links
-        .filter((l) => desired.tierOfLink(l) === tier)
+        .filter((l) => desired.roleOfLink(l) === tier)
         .sort((a, b) => b.created - a.created)
         .map((l) => ({
           id: l.id,

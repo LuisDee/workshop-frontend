@@ -326,14 +326,15 @@ describe('clockOnly', () => {
     [
       'a promo code',
       {
-        kind: 'deactivatePromo',
+        kind: 'setPromoActive',
+        active: false,
         promo: {
           id: 'x',
-          code: 'c',
           active: true,
           couponId: 'k',
           expiresAt: null,
-          workshop: null,
+          maxRedemptions: null,
+          timesRedeemed: 0,
         },
       },
       undefined,

@@ -32,11 +32,25 @@ export interface TierSpec {
   readonly link: LinkSettings;
 }
 
+export interface TestBookingSpec {
+  readonly enabled: boolean;
+  readonly limit: number;
+  readonly couponId: string;
+  /** The workshop start, epoch seconds. The promotion code expires then. */
+  readonly promoExpiresAt: number;
+  /** The clock of this run, epoch seconds, to tell an expired code from a switched-off one. */
+  readonly asOf: number;
+  readonly link: LinkSettings;
+}
+
+export type LinkRole = Tier | 'test';
+
 export interface Desired {
   readonly product: { readonly id: string; readonly name: string };
   readonly workshop: string;
   readonly capacity: number;
   readonly tiers: readonly TierSpec[];
+  readonly testBooking: TestBookingSpec;
   readonly earlyEnds?: string;
   readonly generation?: string;
 }
@@ -81,13 +95,24 @@ export interface ObservedLink {
   customFields: readonly CustomField[];
 }
 
+/** Holds no `code`: the promotion code value never leaves the Stripe adapter. */
 export interface ObservedPromo {
   id: string;
-  code: string;
   active: boolean;
   couponId: string;
   expiresAt: number | null;
-  workshop: string | null;
+  maxRedemptions: number | null;
+  timesRedeemed: number;
+}
+
+export interface ObservedCoupon {
+  id: string;
+  percentOff: number | null;
+  appliesToProducts: readonly string[];
+  maxRedemptions: number | null;
+  timesRedeemed: number;
+  valid: boolean;
+  managed: boolean;
 }
 
 export interface Observed {
@@ -95,6 +120,9 @@ export interface Observed {
   readonly activePrices: readonly ObservedPrice[];
   readonly keyHolders: readonly ObservedPrice[];
   readonly links: readonly ObservedLink[];
+  /** The coupon this sync owns, if it exists. */
+  readonly coupon: ObservedCoupon | undefined;
+  /** Every active promotion code, and every promotion code of the owned coupon in any state. */
   readonly promos: readonly ObservedPromo[];
 }
 
@@ -139,7 +167,31 @@ export type Action =
       readonly transferLookupKey: boolean;
     }
   | { readonly kind: 'deactivatePrice'; readonly price: ObservedPrice }
-  | { readonly kind: 'deactivatePromo'; readonly promo: ObservedPromo }
+  | {
+      readonly kind: 'setPromoActive';
+      readonly promo: ObservedPromo;
+      readonly active: boolean;
+    }
+  | {
+      readonly kind: 'createCoupon';
+      readonly id: string;
+      readonly productId: string;
+      readonly maxRedemptions: number;
+    }
+  | { readonly kind: 'deleteCoupon'; readonly coupon: ObservedCoupon }
+  | {
+      readonly kind: 'createPromo';
+      readonly couponId: string;
+      readonly maxRedemptions: number;
+      readonly expiresAt: number;
+    }
+  | {
+      readonly kind: 'createTestLink';
+      readonly priceId: string | null;
+      readonly priceLookupKey: string;
+      readonly limit: number;
+      readonly settings: LinkSettings;
+    }
   | {
       readonly kind: 'createLink';
       readonly tier: Tier;
