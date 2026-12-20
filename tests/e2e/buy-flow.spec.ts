@@ -562,9 +562,7 @@ test.describe('the availability line follows what the page may promise', () => {
     await page.route(availabilityPath, async (route) => {
       asked += 1;
       if (asked === 1) {
-        held.push(() =>
-          route.fulfill({ json: answer(capacity, capacity - 5) }),
-        );
+        held.push(() => route.fulfill({ json: answer(capacity, capacity) }));
         return;
       }
       await route.fulfill({ json: answer(capacity, capacity - 3) });
