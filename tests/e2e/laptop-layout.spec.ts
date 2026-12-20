@@ -87,6 +87,14 @@ test('crossing 1024px both ways keeps every step reachable without reloading the
   test.skip(testInfo.project.name !== 'offline-desktop', 'checked once');
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
+  page.on('console', (message) => {
+    if (
+      message.type() === 'error' &&
+      !message.text().includes('Failed to load resource')
+    ) {
+      problems.push(message.text());
+    }
+  });
   await page.goto('/');
   await page.waitForFunction(() => window.__motion !== undefined);
   await page.evaluate(() => {
