@@ -91,9 +91,20 @@ Migration `0002_payment_scope.sql` adds the nullable columns `mode` and `worksho
 
 Tests: `tests/unit/record-scope.test.ts` runs the three repro sessions through the real handler and a real D1, a row-by-row table, and property tests (a place is exactly the rows that pass the test, arrival order changes nothing, rows of other products never change the answer, and bare payment intents, refunds and disputes with no session never change it and are exactly the `unmatched` entries).
 
+## Two databases
+
+- `workshop-payments`, id `70ef8875-8128-41b0-a629-c0753504120a`, is production. It holds real payments, and its rows can never be deleted.
+- `workshop-payments-sandbox`, id `b7d94b57-f117-4ea5-87d1-f583d55077f3`, is bound by every preview build, including `npm run preview:deploy`. Test payments land here and nowhere else.
+- `src/record/databases.ts` chooses: a preview binds the sandbox by id, a production build binds `workshop-payments` by name. `tests/unit/preview-config.test.ts` proves both.
+- Every new migration must be applied to both databases. `npx cf d1 migrations apply` takes the id, not the name. Run it twice from the repository root:
+  - `npx cf d1 migrations apply 70ef8875-8128-41b0-a629-c0753504120a`
+  - `npx cf d1 migrations apply b7d94b57-f117-4ea5-87d1-f583d55077f3`
+- Why by id: `cf` drops a D1 binding that has no id when it uploads a preview, so the preview Worker had no `env.DB` and the status route answered 500. Cloudflare's page on preview resources says to bind a preview by id: https://developers.cloudflare.com/workers/previews/resources/. A database id is an identifier, not a credential.
+- `npm run preview:deploy` asks the deployed `/api/record/status` after the upload and exits non-zero when the sandbox cannot read its database. When the route answers 500, the Worker log line `record-status` carries `reason` with the error name and a short message.
+
 ## What the owner must switch on
 
-1. Create the D1 database `workshop-payments` and put its id in the Cloudflare config, then apply the migrations: `npx cf d1 migrations apply <database>` from the repository root. The migration folder is `migrations/`, the default, and both files apply in order.
+1. Create the D1 database `workshop-payments` and apply the migrations to it and to the sandbox database, as the section Two databases says. The migration folder is `migrations/`, the default, and every file applies in order.
 2. Give the sandbox restricted key these permissions: webhook endpoints write (for `stripe:endpoint`), and for reconciliation `event_read`, `checkout_session_read`, `charge_read` and `dispute_read` (see Reconciliation). Until it has them `npm run stripe:endpoint` says which one is missing and exits 1, and a reconciliation run reports the list it could not read as not healed. The link sync does not need them and is not affected.
 3. On the owner's laptop, where `pass` is set up, run `npm run stripe:endpoint -- --apply`. Never run it from CI.
 4. Put the secret on the Worker. The command prints it: `pass show stripe/workshop/sandbox-webhook-secret | head -n 1 | npx wrangler preview base-config secret put STRIPE_WEBHOOK_SECRET` for the sandbox, which the Preview reads, and `... | npx wrangler secret put STRIPE_WEBHOOK_SECRET` for live. The preview form comes from `owner-editing.md` and is not run. Checked against the Cloudflare docs on 2026-12-19, not run. `cf workers secrets update` takes the value as `--text`, which would put it in the process list.

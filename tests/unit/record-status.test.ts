@@ -184,6 +184,34 @@ describe('the status route', () => {
     expect(await response.text()).not.toContain('D1');
   });
 
+  it('logs the reason when the database binding is missing, and keeps the public answer', async () => {
+    const lines: Record<string, unknown>[] = [];
+    const response = await createStatusHandler({
+      runLog: {
+        append: () => Promise.resolve(),
+        latest: () =>
+          Promise.reject(
+            new TypeError(
+              "Cannot read properties of undefined (reading 'prepare') for sk_live_abc123 ana@example.test",
+            ),
+          ),
+      },
+      now: () => NOW,
+      log: (line) => lines.push(line),
+    })(new Request('https://example.test/api/record/status'));
+    expect(response.status).toBe(500);
+    expect(await response.text()).toBe('{"state":"unreadable"}');
+    const logged = JSON.stringify(lines);
+    expect(lines[0]).toMatchObject({
+      event: 'record-status',
+      outcome: 'unreadable',
+      reason: { name: 'TypeError' },
+    });
+    expect(logged).toContain("reading 'prepare'");
+    expect(logged).not.toContain('sk_live');
+    expect(logged).not.toContain('ana@');
+  });
+
   it('refuses a method other than GET', async () => {
     expect((await ask('POST')).status).toBe(405);
   });
