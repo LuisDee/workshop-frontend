@@ -66,20 +66,21 @@ const plainDetail = (label: string, value: string): Detail => ({
   html: escapeHtml(value),
 });
 
+const hostList = (hosts: readonly string[]): string =>
+  new Intl.ListFormat(LOCALE, { style: 'long', type: 'conjunction' }).format(
+    hosts,
+  );
+
 function details(input: RenderInput, instagram: string | null): Detail[] {
   const { workshop, payment } = input;
   const when = formatWhen(workshop.start, workshop.end);
-  const hosts = new Intl.ListFormat(LOCALE, {
-    style: 'long',
-    type: 'conjunction',
-  }).format(workshop.hosts);
+  const hosts = hostList(workshop.hosts);
   const list: Detail[] = [
     {
       label: 'When',
       plain: when,
       html: escapeHtml(when).replace(/ (\S+)$/, '&nbsp;$1'),
     },
-    plainDetail('Times shown in', workshop.start.zone),
     plainDetail('Where', workshop.venue.name),
     plainDetail('Address', workshop.venue.address),
     plainDetail('Hosts', hosts),
@@ -147,6 +148,7 @@ export function renderConfirmation(input: RenderInput): RenderedEmail {
   const greetingHtml = name === null ? 'Hi,' : `Hi ${isolated(name)},`;
   const intro = `Your place at ${workshop.title} is confirmed.`;
   const contactLead = 'Questions? Message us:';
+  const signOff = hostList(workshop.hosts);
   const reason = `You are receiving this because you bought a place at ${workshop.title}.`;
 
   const html = `<!doctype html>
@@ -183,7 +185,7 @@ ${links.map((link) => `<a href="${escapeHtml(link.href)}" style="color:${NIGHT};
 </p>
 </td></tr>
 <tr><td class="pad" style="padding:24px 32px 32px;">
-<p class="muted" style="margin:0;font:13px/1.5 ${SANS};color:${NIGHT};">${escapeHtml(reason)}<br>${escapeHtml(site.name)}</p>
+<p class="muted" style="margin:0;font:13px/1.5 ${SANS};color:${NIGHT};">${escapeHtml(reason)}<br>${escapeHtml(signOff)}</p>
 </td></tr>
 </table>
 </td></tr>
@@ -205,7 +207,7 @@ ${links.map((link) => `<a href="${escapeHtml(link.href)}" style="color:${NIGHT};
     ...links.map((link) => `${link.label}: ${link.href}`),
     '',
     reason,
-    site.name,
+    signOff,
     '',
   ].join('\n');
 

@@ -57,7 +57,6 @@ describe('the facts in the message', () => {
       'the date and time with the zone',
       formatWhen(WORKSHOP.start, WORKSHOP.end),
     ],
-    ['the zone name', WORKSHOP.start.zone],
     ['the venue name', WORKSHOP.venue.name],
     ['the address line as the file says it', WORKSHOP.venue.address],
     ['what was paid', formatPrice(row.amount, row.currency.toUpperCase())],
@@ -79,6 +78,23 @@ describe('the facts in the message', () => {
       expect(text).toContain(value);
     },
   );
+
+  it('names the zone inside the When line, with no row of its own', () => {
+    expect(formatWhen(WORKSHOP.start, WORKSHOP.end)).toMatch(/\b[PM]?[SDC]T$/);
+    expect(html).not.toContain('Times shown in');
+    expect(text).not.toContain('Times shown in');
+    expect(text).not.toContain(WORKSHOP.start.zone);
+  });
+
+  it('signs off with the hosts, not the site name', () => {
+    const hosts = new Intl.ListFormat('en', {
+      style: 'long',
+      type: 'conjunction',
+    }).format(WORKSHOP.hosts);
+    expect(text.trimEnd().split('\n').at(-1)).toBe(hosts);
+    expect(html).toContain(`<br>${escapeHtml(hosts)}</p>`);
+    expect(text.trimEnd().split('\n').at(-1)).not.toBe(SITE.name);
+  });
 
   it('names the amount from the payment row, not from the price in the content file', () => {
     const other = render(payment({ amount: 12345 }));

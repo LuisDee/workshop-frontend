@@ -6,9 +6,9 @@ Contrast is computed from each text element's computed colour against the neares
 
 | File | Width | Bytes | Text elements | Lowest contrast | Card background | Page overflow | Sticks out of the card | Wider than own box (note) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| confirmation-phone-light.png | 402 wide | 303266 | 22 | 10.61 ("Booking confirmed") | rgb(255, 255, 255) | no | none | none |
-| confirmation-phone-dark.png | 402 wide | 304009 | 22 | 10.61 ("When") | rgb(22, 16, 42) | no | none | none |
-| confirmation-desktop-light.png | 1280 wide | 237437 | 22 | 10.61 ("Booking confirmed") | rgb(255, 255, 255) | no | none | none |
-| confirmation-desktop-dark.png | 1280 wide | 239017 | 22 | 10.61 ("When") | rgb(22, 16, 42) | no | none | none |
+| confirmation-phone-light.png | 402 wide | 283067 | 20 | 10.61 ("Booking confirmed") | rgb(255, 255, 255) | no | none | none |
+| confirmation-phone-dark.png | 402 wide | 283740 | 20 | 10.61 ("When") | rgb(22, 16, 42) | no | none | none |
+| confirmation-desktop-light.png | 1280 wide | 222452 | 20 | 10.61 ("Booking confirmed") | rgb(255, 255, 255) | no | none | none |
+| confirmation-desktop-dark.png | 1280 wide | 223548 | 20 | 10.61 ("When") | rgb(22, 16, 42) | no | none | none |
 
 `confirmation.html` is the message the screenshots show.
