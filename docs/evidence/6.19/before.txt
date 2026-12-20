@@ -1,0 +1,60 @@
+
+ ❯ tests/unit/availability-crash-between-rounds.test.ts (1 test | 1 failed) 7ms
+   × after a run dies between the rounds, the page shows the places that are left 7ms
+stdout | tests/unit/stripe-concurrent-sync.test.ts > two sync runs at once, one each side of the cut-off > never leaves more sellable places than capacity
+worst case { seed: 142, committed: 9 } capacity 5
+
+ ❯ tests/unit/stripe-concurrent-sync.test.ts (3 tests | 2 failed) 285ms
+   ❯ two sync runs at once, one each side of the cut-off (1)
+     × never leaves more sellable places than capacity 157ms
+   ❯ a pre-cut-off run and a post-cut-off run at once, first failing seed (1)
+     × never oversells 8ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/availability-crash-between-rounds.test.ts > after a run dies between the rounds, the page shows the places that are left
+AssertionError: expected '1 place left' to be '40 places left' // Object.is equality
+
+Expected: "40 places left"
+Received: "1 place left"
+
+ ❯ tests/unit/availability-crash-between-rounds.test.ts:34:18
+     32|   console.log(`40 left: page shows "${a.text}", really ${String(a.real…
+     33|   console.log(`1 left: page shows "${b.text}", really ${String(b.reall…
+     34|   expect(a.text).toBe(`${String(a.reallyLeft)} places left`);
+       |                  ^
+     35|   expect(b.text).toBe('1 place left');
+     36| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/unit/stripe-concurrent-sync.test.ts > two sync runs at once, one each side of the cut-off > never leaves more sellable places than capacity
+AssertionError: expected 9 to be less than or equal to 5
+ ❯ tests/unit/stripe-concurrent-sync.test.ts:64:29
+     62|     }
+     63|     console.log('worst case', worst, 'capacity', CAPACITY);
+     64|     expect(worst.committed).toBeLessThanOrEqual(CAPACITY);
+       |                             ^
+     65|   });
+     66| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/unit/stripe-concurrent-sync.test.ts > a pre-cut-off run and a post-cut-off run at once, first failing seed > never oversells
+AssertionError: expected 9 to be less than or equal to 5
+ ❯ tests/unit/stripe-concurrent-sync.test.ts:127:35
+    125|       if (committedPlaces(fake) > 5) break;
+    126|     }
+    127|     expect(committedPlaces(fake)).toBeLessThanOrEqual(5);
+       |                                   ^
+    128|   });
+    129| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  3 failed | 1 passed (4)
+   Start at  19:31:35
+   Duration  509ms (tests 57%, import 24%, transform 13%, setup 5%, worker 1%)
+

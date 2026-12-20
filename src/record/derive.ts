@@ -16,11 +16,9 @@ export interface Attendee {
   readonly state: AttendeeState;
 }
 
-/** What makes a checkout one of this workshop's places. */
 export interface WorkshopScope {
   /** Every payment link the workshop owns, read from Stripe by the caller. */
   readonly linkIds: readonly string[];
-  /** The `workshop` label on every payment, the workshop's lookup key. */
   readonly workshop: string;
 }
 
@@ -83,10 +81,10 @@ interface Money {
 }
 
 /**
- * `rows` are in the total order of `compareRows`. What was refunded is the sum
- * over refund objects whose latest status is not void. The charge total is a
- * snapshot of one moment, so it speaks only when no refund object has arrived
- * for the payment, and then only its newest value counts.
+ * `rows` are in `compareRows` order. Refunded is the sum over refund objects
+ * whose latest status is not failed or canceled. `charge.refunded` carries
+ * Stripe's running `amount_refunded`, a snapshot and not a delta, so it speaks
+ * only when no refund object has arrived, and then only its newest value.
  */
 function moneyBack(rows: readonly Row[]): Money {
   const refunds = latestPerObject(rows.filter((row) => row.kind === 'refund'));
@@ -120,10 +118,7 @@ function groupResolver(rows: readonly Row[]): (row: Row) => string {
     const intent =
       row.paymentIntent ??
       (row.chargeId === null ? undefined : byCharge.get(row.chargeId));
-    if (intent !== undefined) return intent;
-    return row.chargeId === null
-      ? `object:${row.objectId}`
-      : `charge:${row.chargeId}`;
+    return intent ?? `object:${row.objectId}`;
   };
 }
 
@@ -135,7 +130,6 @@ function stateOf(paid: number, money: Money): AttendeeState {
 
 export type UnmatchedKind = 'refund' | 'charge_refunded' | 'dispute';
 
-/** Money Stripe reported that the record cannot tie to a place of this workshop. */
 export interface Unmatched {
   readonly kind: UnmatchedKind;
   readonly objectId: string;
@@ -146,9 +140,7 @@ export interface Unmatched {
 }
 
 export interface LedgerView {
-  /** Only paid checkouts of this workshop, with their refund and dispute state. */
   readonly attendees: Attendee[];
-  /** Refunds and disputes tied to no such checkout. Never a place. */
   readonly unmatched: Unmatched[];
 }
 

@@ -7,6 +7,7 @@ export interface Scene {
   once?: boolean;
   rest?: number;
   prepare?: (root: HTMLElement) => void;
+  cleanup?: (root: HTMLElement) => void;
   build: (tl: gsap.core.Timeline, root: HTMLElement) => void;
 }
 

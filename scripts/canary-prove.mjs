@@ -58,6 +58,20 @@ const site = createServer((request, response) => {
     response.end(
       JSON.stringify({ kind: 'known', limit: workshop.capacity, count: 1 }),
     );
+  } else if (url === '/api/record/status') {
+    response.setHeader('content-type', 'application/json');
+    response.end(
+      JSON.stringify({
+        state: 'ok',
+        serverNow: 2,
+        lastRunAt: 1,
+        ageSeconds: 1,
+        stripePlaces: 0,
+        recordPlaces: 0,
+        unhealed: 0,
+        complete: true,
+      }),
+    );
   } else if (url === '/thanks/') {
     response.end(`<h1>Thank you</h1><p>${workshop.title}</p>`);
   } else {

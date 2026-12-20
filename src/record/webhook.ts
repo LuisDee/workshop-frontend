@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
-import { classify, UnreadableEvent } from './classify';
+import { UnreadableEvent } from './classify';
+import { LedgerFailure, recordEvent } from './ingest';
 import type { Ledger } from './ledger';
 
 export interface WebhookDeps {
@@ -43,10 +44,19 @@ export function createWebhookHandler(deps: WebhookDeps) {
       return reply(400, 'invalid');
     }
 
-    let classified;
+    let outcome;
     try {
-      classified = classify(event, receivedAt);
+      outcome = await recordEvent(deps.ledger, event, receivedAt);
     } catch (error) {
+      if (error instanceof LedgerFailure) {
+        deps.log({
+          event: 'webhook',
+          outcome: 'ledger-error',
+          eventId: event.id,
+          eventType: event.type,
+        });
+        return reply(500, 'not stored');
+      }
       deps.log({
         event: 'webhook',
         outcome: 'unreadable',
@@ -56,33 +66,12 @@ export function createWebhookHandler(deps: WebhookDeps) {
       });
       return reply(500, 'unreadable');
     }
-    if (classified.action === 'ignore') {
-      deps.log({
-        event: 'webhook',
-        outcome: 'ignored',
-        eventId: event.id,
-        eventType: event.type,
-      });
-      return reply(200, 'ignored');
-    }
-
-    try {
-      const outcome = await deps.ledger.append(classified.row);
-      deps.log({
-        event: 'webhook',
-        outcome,
-        eventId: event.id,
-        eventType: event.type,
-      });
-      return reply(200, outcome);
-    } catch {
-      deps.log({
-        event: 'webhook',
-        outcome: 'ledger-error',
-        eventId: event.id,
-        eventType: event.type,
-      });
-      return reply(500, 'not stored');
-    }
+    deps.log({
+      event: 'webhook',
+      outcome,
+      eventId: event.id,
+      eventType: event.type,
+    });
+    return reply(200, outcome);
   };
 }

@@ -1,5 +1,6 @@
 import { closingSteps, plan } from './plan';
 import {
+  EARLY_ENDED_KEY,
   tierLookupKey,
   WORKSHOP_METADATA_KEY,
   type ReadTarget,
@@ -59,12 +60,21 @@ export async function apply(
     switch (action.kind) {
       case 'createProduct':
         return (
-          await gateway.createProduct({ id: action.id, name: action.name })
+          await gateway.createProduct({
+            id: action.id,
+            name: action.name,
+            ...(action.generation === undefined
+              ? {}
+              : { generation: action.generation }),
+          })
         ).id;
       case 'updateProduct':
         await gateway.updateProduct(action.id, {
           name: action.name,
           active: true,
+          ...(action.generation === undefined
+            ? {}
+            : { generation: action.generation }),
         });
         return action.id;
       case 'createPrice': {
@@ -102,7 +112,12 @@ export async function apply(
         await gateway.updateLink(action.id, action.changes);
         return action.id;
       case 'deactivateLink':
-        await gateway.updateLink(action.link.id, { active: false });
+        await gateway.updateLink(action.link.id, {
+          active: false,
+          ...(action.retire === undefined
+            ? {}
+            : { metadata: { [EARLY_ENDED_KEY]: action.retire } }),
+        });
         return action.link.id;
     }
   }
@@ -115,23 +130,78 @@ const MAX_ROUNDS = 10;
  * plus a share only uses up open places. So the steps that close or lower run
  * first, then the account is read again and planned again, and the places that
  * the next round raises or creates come from counts that can no longer move.
+ * The run ends only when a plan made after its own last write is empty, so a
+ * run never leaves what another run's writes made stale.
  */
+export class StaleBundle extends Error {
+  constructor(
+    readonly accountGeneration: string | undefined,
+    readonly bundleGeneration: string,
+  ) {
+    super(
+      `stale bundle: this Worker was built from a different workshop file than the one the account was last synced from (account generation ${accountGeneration ?? 'none'}, this Worker ${bundleGeneration}); it wrote nothing more. Deploy again.`,
+    );
+    this.name = 'StaleBundle';
+  }
+}
+
+export interface Fence {
+  readonly generation: string;
+  readonly restrict: (action: Action) => Action | undefined;
+}
+
+export type FencedDone = Done[] & { readonly skipped: number };
+
+export function sync(
+  gateway: StripeGateway,
+  desired: Desired,
+  observed: Observed | undefined,
+  fence: Fence,
+): Promise<FencedDone>;
+export function sync(
+  gateway: StripeGateway,
+  desired: Desired,
+  observed?: Observed,
+): Promise<Done[]>;
 export async function sync(
   gateway: StripeGateway,
   desired: Desired,
   observed?: Observed,
+  fence?: Fence,
 ): Promise<Done[]> {
   const done: Done[] = [];
-  let seen = observed ?? (await observe(gateway, desired));
-  for (let round = 0; round < MAX_ROUNDS; round += 1) {
-    const actions = plan(desired, seen);
-    const closing = closingSteps(actions, seen, desired.capacity);
-    if (closing.length === 0) {
-      done.push(...(await apply(gateway, actions)));
-      return done;
+  const read = async (): Promise<Observed> => {
+    const seen = await observe(gateway, desired);
+    await fenceCheck();
+    return seen;
+  };
+  // The laptop sync writes the stamp before any other write, so a stamp read
+  // after the links is never older than the links the plan was made from.
+  const fenceCheck = async (): Promise<void> => {
+    if (fence === undefined) return;
+    const stamp = (await gateway.getProduct(desired.product.id))?.generation;
+    if (stamp !== fence.generation) {
+      throw new StaleBundle(stamp, fence.generation);
     }
-    done.push(...(await apply(gateway, closing)));
-    seen = await observe(gateway, desired);
+  };
+  let seen = observed ?? (await read());
+  if (observed !== undefined) await fenceCheck();
+  for (let round = 0; round < MAX_ROUNDS; round += 1) {
+    const wanted = plan(desired, seen);
+    const actions =
+      fence === undefined
+        ? wanted
+        : wanted.flatMap((a) => fence.restrict(a) ?? []);
+    if (actions.length === 0) {
+      return fence === undefined
+        ? done
+        : Object.assign(done, { skipped: wanted.length });
+    }
+    const closing = closingSteps(actions, seen, desired.capacity);
+    done.push(
+      ...(await apply(gateway, closing.length > 0 ? closing : actions)),
+    );
+    seen = await read();
   }
   throw new Error('sync did not settle: the account kept changing');
 }

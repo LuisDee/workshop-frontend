@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'astro/zod';
-import { PINNED_ACCOUNTS, checkEnvironment, scrubKeys } from '../env/guard';
+import { checkEnvironment, scrubKeys } from '../env/guard';
 import { parseEnvironment } from '../env/parse';
 import { siteSchema } from '../lib/content-schema';
 import { loadWorkshops } from '../lib/workshop-files';
 import { observe, sync } from './apply';
 import { desiredFrom, tierOfLink } from './desired';
+import { assertPinned } from './connect';
+import { generationOf } from './generation';
 import { driftOf } from './drift';
 import { readOnly, type StripeGateway } from './gateway';
 import { plan } from './plan';
@@ -147,13 +149,7 @@ export async function pinAccount(
 ) {
   const gateway = options.createGateway(prepared.key);
   const writesBefore = gateway.writeCalls;
-  const account = await readOnly(gateway).account();
-  const pinned = PINNED_ACCOUNTS[prepared.environment];
-  if (account.id !== pinned) {
-    throw new Error(
-      `the key belongs to ${account.id}, but ${prepared.environment} is pinned to ${String(pinned)}`,
-    );
-  }
+  const account = await assertPinned(gateway, prepared.environment);
   return { gateway, writesBefore, account };
 }
 
@@ -185,7 +181,10 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
     out(`stripe:verify  env=${environment}  account=${account.id}`);
     let drifted = 0;
     for (const workshop of workshops) {
-      const desired = desiredFrom(workshop, siteUrl, now);
+      const desired = {
+        ...desiredFrom(workshop, siteUrl, now),
+        generation: await generationOf(workshop, siteUrl),
+      };
       out(`\nworkshop ${workshop.slug}`);
       const observed = await observe(reader, desired);
       const drifts = driftOf(plan(desired, observed), observed, desired);
@@ -206,7 +205,10 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   );
 
   for (const workshop of workshops) {
-    const desired = desiredFrom(workshop, siteUrl, now);
+    const desired = {
+      ...desiredFrom(workshop, siteUrl, now),
+      generation: await generationOf(workshop, siteUrl),
+    };
     out(`\nworkshop ${workshop.slug}`);
     const observed = await observe(gateway, desired);
     const actions = plan(desired, observed);

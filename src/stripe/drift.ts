@@ -217,6 +217,19 @@ export function driftOf(
         if (action.reactivate === true) {
           lines.push(drift(`product ${action.id}`, 'active', true, false));
         }
+        if (
+          action.generation !== undefined &&
+          action.generation !== action.fromGeneration
+        ) {
+          lines.push(
+            drift(
+              `product ${action.id}`,
+              'generation (account not synced from this file)',
+              action.generation,
+              action.fromGeneration ?? null,
+            ),
+          );
+        }
         break;
       case 'createPrice':
         lines.push(...priceDrift(action, candidateFor(action.lookupKey)));

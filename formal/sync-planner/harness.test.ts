@@ -344,8 +344,11 @@ function build(start: Start): Watched {
 
 async function syncOnce(fake: Watched, clock: Clock) {
   const want = wants[clock];
-  const actions = plan(want, await observe(fake, want));
-  await apply(fake, actions);
+  for (let pass = 0; pass < 4; pass += 1) {
+    const actions = plan(want, await observe(fake, want));
+    if (actions.length === 0) return;
+    await apply(fake, actions);
+  }
 }
 
 async function converged(

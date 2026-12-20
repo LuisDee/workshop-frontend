@@ -1,0 +1,41 @@
+
+ RUN  v5.1.2 /Users/luisdeburnay/dev/workshop-wt/Salsa
+
+stdout | interrogate/early-after-cutoff.test.ts > no buyer pays the early price after the cut-off
+2027-01-01T08:00:00.000Z file price 6500 | early link screen pay amount 5000
+2027-01-01T08:06:58.000Z file price 6500 | early link screen pay amount 5000
+charges after the cut-off: [{"sessionId":"cs_test_1","amount":5000,"currency":"usd","tier":"early"},{"sessionId":"cs_test_2","amount":5000,"currency":"usd","tier":"early"}]
+
+ ❯ interrogate/early-after-cutoff.test.ts (1 test | 1 failed) 8ms
+   × no buyer pays the early price after the cut-off 7ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  interrogate/early-after-cutoff.test.ts > no buyer pays the early price after the cut-off
+AssertionError: expected [ 5000, 5000 ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   5000,
++   5000,
++ ]
+
+ ❯ interrogate/early-after-cutoff.test.ts:22:53
+     20|   for (const c of world.charges) charged.push(c.amount);
+     21|   console.log('charges after the cut-off:', JSON.stringify(world.charg…
+     22|   expect(charged.filter((a) => a < workshop.price)).toEqual([]);
+       |                                                     ^
+     23| });
+     24|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  19:32:24
+   Duration  867ms (import 68%, transform 30%, tests 2%)
+
