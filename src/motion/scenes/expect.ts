@@ -2,11 +2,22 @@ import type { Scene } from '../registry';
 
 export const LIT_LINE = 0.4;
 const ROW_SPREAD = 0.05;
+const HOLD_START = 0.3;
+const HOLD_SPAN = 0.4;
+const SAME_ROW_PX = 1;
 
 const lines = new WeakMap<HTMLElement, number[]>();
 
 function stepsOf(root: HTMLElement): HTMLElement[] {
   return [...root.querySelectorAll<HTMLElement>('[data-step]')];
+}
+
+function rowOffset(centres: readonly number[], index: number): number {
+  const y = centres[index] ?? 0;
+  const row = centres.flatMap((other, j) =>
+    Math.abs(other - y) <= SAME_ROW_PX ? [j] : [],
+  );
+  return row.indexOf(index) - (row.length - 1) / 2;
 }
 
 function measure(root: HTMLElement): number[] {
@@ -35,13 +46,7 @@ function measure(root: HTMLElement): number[] {
     item.style.setProperty('--w', before[i] ?? '0');
   });
   const spread = window.innerHeight * ROW_SPREAD;
-  const at = centres.map((y, i) => {
-    const row = centres.flatMap((other, j) =>
-      Math.abs(other - y) <= 1 ? [j] : [],
-    );
-    const column = row.indexOf(i);
-    return y + (column - (row.length - 1) / 2) * spread;
-  });
+  const at = centres.map((y, i) => y + rowOffset(centres, i) * spread);
   lines.set(root, at);
   return at;
 }
@@ -62,7 +67,7 @@ export function weightsAt(at: readonly number[], progress: number): number[] {
   const to = at[k + 1] ?? from + 1;
   const f = Math.max(0, Math.min(last, k + (line - from) / (to - from)));
   const i = Math.floor(f);
-  const t = Math.max(0, Math.min(1, (f - i - 0.3) / 0.4));
+  const t = Math.max(0, Math.min(1, (f - i - HOLD_START) / HOLD_SPAN));
   const pos = i + t * t * (3 - 2 * t);
   return at.map((_, j) => Math.max(0, 1 - Math.abs(pos - j)));
 }
