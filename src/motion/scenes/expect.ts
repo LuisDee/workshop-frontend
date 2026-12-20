@@ -1,9 +1,9 @@
 import type { Scene } from '../registry';
 
 export const LIT_LINE = 0.4;
-const ROW_SPREAD = 0.05;
+const ROW_SPREAD = 0.03;
 const HOLD_START = 0.3;
-const HOLD_SPAN = 0.4;
+const HOLD_SLACK = 0.015;
 const SAME_ROW_PX = 1;
 
 const lines = new WeakMap<HTMLElement, number[]>();
@@ -48,6 +48,7 @@ function measure(root: HTMLElement): number[] {
   const spread = window.innerHeight * ROW_SPREAD;
   const at = centres.map((y, i) => y + rowOffset(centres, i) * spread);
   lines.set(root, at);
+  root.dataset.litAt = at.map((y) => y.toFixed(1)).join(' ');
   return at;
 }
 
@@ -55,7 +56,11 @@ function linesOf(root: HTMLElement): number[] {
   return lines.get(root) ?? measure(root);
 }
 
-export function weightsAt(at: readonly number[], progress: number): number[] {
+export function weightsAt(
+  at: readonly number[],
+  progress: number,
+  slack = Infinity,
+): number[] {
   const last = at.length - 1;
   if (last < 1) return at.map(() => 1);
   const first = at[0] ?? 0;
@@ -67,7 +72,8 @@ export function weightsAt(at: readonly number[], progress: number): number[] {
   const to = at[k + 1] ?? from + 1;
   const f = Math.max(0, Math.min(last, k + (line - from) / (to - from)));
   const i = Math.floor(f);
-  const t = Math.max(0, Math.min(1, (f - i - HOLD_START) / HOLD_SPAN));
+  const hold = Math.min(HOLD_START, slack / Math.abs(to - from));
+  const t = Math.max(0, Math.min(1, (f - i - hold) / (1 - 2 * hold)));
   const pos = i + t * t * (3 - 2 * t);
   return at.map((_, j) => Math.max(0, 1 - Math.abs(pos - j)));
 }
@@ -87,6 +93,7 @@ export const whatToExpect: Scene = {
       item.style.removeProperty('--w');
     });
     lines.delete(root);
+    delete root.dataset.litAt;
   },
   start: (root) => {
     const at = measure(root);
@@ -105,7 +112,11 @@ export const whatToExpect: Scene = {
         p: 1,
         duration: 1,
         onUpdate: () => {
-          weightsAt(linesOf(root), position.p).forEach((weight, i) => {
+          weightsAt(
+            linesOf(root),
+            position.p,
+            HOLD_SLACK * window.innerHeight,
+          ).forEach((weight, i) => {
             items[i]?.style.setProperty('--w', weight.toFixed(3));
           });
         },

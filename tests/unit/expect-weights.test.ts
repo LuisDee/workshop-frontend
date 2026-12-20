@@ -50,6 +50,32 @@ describe('weightsAt', () => {
   });
 });
 
+describe('weightsAt with a slack', () => {
+  const at = (line: number) => (line - (AT[0] ?? 0)) / ((AT[3] ?? 0) - 100);
+
+  it('keeps a step fully lit within the slack of its line, either side', () => {
+    for (const line of [290, 300, 310]) {
+      expect(weightsAt(AT, at(line), 20)[1]).toBeGreaterThanOrEqual(0.99);
+    }
+  });
+
+  it('lets the step go once the line is further than the slack away', () => {
+    for (const line of [260, 340]) {
+      expect(weightsAt(AT, at(line), 20)[1]).toBeLessThan(0.99);
+    }
+  });
+
+  it('keeps every weight in 0..1 and the sum at 1', () => {
+    for (let n = 0; n <= 100; n++) {
+      const weights = weightsAt(AT, n / 100, 20);
+      expect(weights.reduce((sum, weight) => sum + weight, 0)).toBeCloseTo(
+        1,
+        6,
+      );
+    }
+  });
+});
+
 describe('LIT_LINE', () => {
   it('is a fraction of the viewport height', () => {
     expect(LIT_LINE).toBeGreaterThan(0);

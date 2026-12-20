@@ -84,7 +84,7 @@ All scroll scenes are timelines on `src/motion/registry.ts`, scrubbed by ScrollT
 | `hero-parallax` | hero, top to bottom leaving the top | the footage frame moves down by up to 22% of its height; the title card moves up by `110px * (1 - e^(-.1 * scrolled / 110))` |
 | `expect-drift` | the "What to expect" heading, entering to leaving | `y` -16px to 16px |
 | `tickets-parallax` | the tickets footage frame, entering to leaving | the video, scaled 1.17, travels `yPercent` -8 to 8 |
-| `expect` | the six-step list | One step is lit at a time. Each step has a weight `--w` from 0 to 1. The lit title is the one on a line 40% of the way down the screen. A lit step opens to show its paragraph; the weights add up to 1, so the list keeps one height. Progress 0 puts the first step on the line, 1 puts the last. Steps that share a row (from 1024px) take turns within 5% of the viewport height either side of that row |
+| `expect` | the six-step list | One step is lit at a time. Each step has a weight `--w` from 0 to 1. The lit title is the one on a line 40% of the way down the screen. A lit step opens to show its paragraph; the weights add up to 1, so the list keeps one height. Progress 0 puts the first step on the line, 1 puts the last. Steps that share a row (from 1024px) take turns within 3% of the viewport height either side of that row. A step stays fully lit for 1.5% of the viewport height either side of its line. The list carries `data-lit-at`, the line of each step in px from its top, so a test finds the progress of a step |
 
 The hero entrance is CSS only: the footage fades and settles over 1.6s and the title card rises over 1s, under `prefers-reduced-motion: no-preference`.
 
