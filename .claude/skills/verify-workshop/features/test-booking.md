@@ -16,7 +16,7 @@ The owner makes one real booking that costs nothing, to see Checkout, Stripe's n
 ## How to get to it (by hand, after the sync has made the test link)
 
 1. Run `npm run stripe:sync`. It prints that the promotion code exists. Read the code in the Stripe Dashboard under Coupons. Never write it in the repository or a chat.
-2. Open the test link from the Dashboard Payment Links list (the page does not link to it). Enter a name and email, enter the code, finish with no card.
+2. Open the test link from the Dashboard Payment Links list (the page does not link to it). On the sandbox, open it with `?prefilled_email=you%2Bno_cost_orders@example.com`, because Stripe only lets a code take a sandbox total to zero for an email ending `+no_cost_orders` (docs.stripe.com/payments/checkout/no-cost-orders, read 2026-12-20). Enter a name, enter the code, finish with no card. A live account created before 2023-08-17 must first allow no-cost orders in Dashboard Checkout settings.
 3. Run `npm run attendees <slug>`. The booking is under TEST BOOKINGS and the `Places:` number did not move.
 4. Check the inbox for one email with `Paid: $0.00` and the test line. `/api/record/status` place numbers did not move.
 
