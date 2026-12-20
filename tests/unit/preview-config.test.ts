@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import config from '../../cloudflare.config';
 import { RECONCILE_CRON } from '../../src/record/cron';
+import {
+  PRODUCTION_DATABASE_NAME,
+  SANDBOX_DATABASE_ID,
+} from '../../src/record/databases';
 
 interface Context {
   isPreview: boolean;
@@ -25,5 +29,22 @@ describe('cloudflare.config.ts as cf evaluates it', () => {
     expect(text).toContain('* * * * *');
     expect(text).toContain(RECONCILE_CRON);
     expect(triggers).toHaveLength(2);
+  });
+
+  it('binds a preview to the sandbox database by id and never by the production name', () => {
+    const db = JSON.stringify(
+      resolve({ isPreview: true, mode: 'production' }).worker.env.DB,
+    );
+    expect(db).toContain(SANDBOX_DATABASE_ID);
+    expect(db).not.toContain(PRODUCTION_DATABASE_NAME);
+    expect(JSON.parse(db)).not.toHaveProperty('name');
+  });
+
+  it('binds production to workshop-payments by name and never to the sandbox id', () => {
+    const db = JSON.stringify(
+      resolve({ isPreview: false, mode: 'production' }).worker.env.DB,
+    );
+    expect(db).toContain('"name":"workshop-payments"');
+    expect(db).not.toContain(SANDBOX_DATABASE_ID);
   });
 });

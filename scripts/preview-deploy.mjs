@@ -5,11 +5,12 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import Stripe from 'stripe';
-import { loadEnv } from 'vite';
+import { createServer, loadEnv } from 'vite';
 import {
   SANDBOX_HAS_NO_CLOCK,
   deployFailedAfterSync,
 } from './lib/preview-deploy-notes.mjs';
+import { judgeStatusAnswer, previewUrlFrom } from './lib/preview-health.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SECRET_ENTRY = 'stripe/workshop/sandbox-restricted';
@@ -46,9 +47,54 @@ function previewName(argv) {
   return at === -1 ? 'sandbox' : (argv[at + 1] ?? 'sandbox');
 }
 
+const PROBE_MS = 10_000;
+const PROBE_WAITS_MS = [10_000, 30_000];
+
+/** @param {string} url */
+async function askStatus(url) {
+  try {
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(PROBE_MS),
+    });
+    return { status: response.status, body: await response.text() };
+  } catch {
+    return { status: null, body: null };
+  }
+}
+
+const NO_PREVIEW_ADDRESS =
+  'cf did not print a preview address, so the status route was not checked. Open the preview address by hand and check /api/record/status.';
+
+/** @param {string} deployOutput */
+async function probeDeployedStatus(deployOutput) {
+  const url = previewUrlFrom(deployOutput);
+  if (url === null) return { healthy: false, say: NO_PREVIEW_ADDRESS };
+  const server = await createServer({
+    root,
+    appType: 'custom',
+    server: { middlewareMode: true },
+    logLevel: 'error',
+    optimizeDeps: { noDiscovery: true },
+  });
+  try {
+    /** @type {typeof import('../src/record/status')} */
+    const { parseStatus } = await server.ssrLoadModule('/src/record/status.ts');
+    let verdict = judgeStatusAnswer(await askStatus(url), parseStatus);
+    for (const wait of PROBE_WAITS_MS) {
+      if (verdict.healthy) break;
+      await new Promise((resolve) => setTimeout(resolve, wait));
+      verdict = judgeStatusAnswer(await askStatus(url), parseStatus);
+    }
+    return verdict;
+  } finally {
+    await server.close();
+  }
+}
+
 const scratch = mkdtempSync(path.join(tmpdir(), 'preview-deploy-'));
 let status = 1;
 let syncOutput = null;
+let deployOutput = '';
 try {
   const secret = fromPass(SECRET_ENTRY);
   requireTestKey(secret, 'rk_test_', SECRET_ENTRY);
@@ -105,6 +151,7 @@ try {
   );
   process.stdout.write(scrub(result.stdout));
   process.stderr.write(scrub(result.stderr));
+  deployOutput = result.stdout;
   status = result.status ?? 1;
 } catch (error) {
   process.stderr.write(
@@ -118,5 +165,15 @@ if (status !== 0 && syncOutput !== null) {
     `\n${deployFailedAfterSync(syncOutput, `npm run preview:deploy -- --preview-name ${previewName(process.argv)}`)}\n`,
   );
 }
-if (status === 0) process.stdout.write(`\n${SANDBOX_HAS_NO_CLOCK}\n`);
+if (status === 0) {
+  const verdict = await probeDeployedStatus(deployOutput);
+  process.stdout.write(`\n${scrub(verdict.say)}\n`);
+  if (!verdict.healthy) {
+    process.stderr.write(
+      'The deploy exited 0 but the preview is not healthy.\n',
+    );
+    status = 1;
+  }
+  process.stdout.write(`\n${SANDBOX_HAS_NO_CLOCK}\n`);
+}
 process.exitCode = status;

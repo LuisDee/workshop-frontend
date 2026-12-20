@@ -69,7 +69,7 @@ A name or handle that starts with `=`, `+`, `-` or `@` gets an apostrophe in fro
 Set up once (owner)
 
 1. In Cloudflare, open **Manage account**, then **Account API tokens**, then **Create token**. Give it only the account permission **D1 Read**, scoped to this one account. No other permission.
-2. Copy the account id and the id of the `workshop-payments` database from the Cloudflare dashboard.
+2. Copy the account id and a database id from the Cloudflare dashboard. `npm run attendees` reads whichever database `ATTENDEES_DATABASE_ID` names. Use `70ef8875-8128-41b0-a629-c0753504120a` (`workshop-payments`) for real attendees, and `b7d94b57-f117-4ea5-87d1-f583d55077f3` (`workshop-payments-sandbox`) for test payments. See the section Two databases in `docs/decisions/payment-record.md`.
 3. Put three lines in the `.env` file in the repository folder (it is never committed): `CLOUDFLARE_API_TOKEN=`, `CLOUDFLARE_ACCOUNT_ID=` and `ATTENDEES_DATABASE_ID=`, each followed by its value. `.env.example` lists the names.
 
 Places are matched by the workshop's label, which every payment carries since task 6.16. A payment made before then has no label and does not show up here. Use the Stripe steps below for those.
