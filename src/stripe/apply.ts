@@ -185,6 +185,8 @@ export class StaleBundle extends Error {
 
 export interface Fence {
   readonly generation: string;
+  /** Read only the product, prices and links, so the key needs no coupon or promotion code read. */
+  readonly sellingOnly?: boolean;
   readonly restrict: (action: Action) => Action | undefined;
 }
 
@@ -209,7 +211,14 @@ export async function sync(
 ): Promise<Done[]> {
   const done: Done[] = [];
   const read = async (): Promise<Observed> => {
-    const seen = await observe(gateway, desired);
+    const seen =
+      fence?.sellingOnly === true
+        ? {
+            ...(await observeSelling(gateway, desired)),
+            coupon: undefined,
+            promos: [],
+          }
+        : await observe(gateway, desired);
     await fenceCheck();
     return seen;
   };

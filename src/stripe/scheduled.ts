@@ -57,6 +57,7 @@ async function tick(input: CutoffSyncInput): Promise<CutoffSyncResult> {
       };
       const result = await sync(gateway, desired, undefined, {
         generation,
+        sellingOnly: true,
         restrict: clockOnly(desired),
       });
       skipped += result.skipped;

@@ -7,6 +7,7 @@ import {
   FIRST_LATE_MOMENT,
   LAST_EARLY_MOMENT,
   SITE,
+  withTestBooking,
   workshopWith,
 } from './stripe-support';
 
@@ -64,6 +65,26 @@ describe('the scheduled cut-off sync, one tick a minute', () => {
     await tick(world, FIRST_LATE_MOMENT);
     const again = await tick(world, FIRST_LATE_MOMENT);
     expect(again.writeCalls).toBe(0);
+  });
+
+  it('a key refused on coupon and promotion code reads still closes the early link', async () => {
+    const world = await createWorld(
+      workshopWith(withTestBooking),
+      SITE,
+      LAST_EARLY_MOMENT,
+    );
+    const refuse = () => Promise.reject(new Error('403 permission denied'));
+    const gateway = Object.create(world.stripe) as FakeStripe;
+    gateway.getCoupon = refuse;
+    gateway.listActivePromoCodes = refuse;
+    gateway.listPromoCodes = refuse;
+    const result = await tick(world, FIRST_LATE_MOMENT, {
+      workshops: [workshopWith(withTestBooking)],
+      createGateway: () => gateway,
+    });
+    expect(result.writeCalls).toBeGreaterThan(0);
+    expect(open(world, 'success', 'early').kind).not.toBe('pay');
+    expect(open(world, 'success', 'standard').kind).toBe('pay');
   });
 
   it('one failing workshop does not stop the others, and the error names it', async () => {
