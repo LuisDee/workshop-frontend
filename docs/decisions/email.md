@@ -195,7 +195,7 @@ Each kind has its own claim and its own log rows, keyed `(session_id, kind, seq)
 
 ### The number, and how it reads after a refund
 
-`bookingNumber` (`src/record/derive.ts`) is the 1-based place of a session among the in-scope paid sessions, ordered by the first payment row of each with `compareRows`. A refund does not change anyone's number, so a retry or a late send gives the same N. `placesTaken` is the count `npm run attendees` prints as `Places:`, and the notice's second line uses it. After bookings 1, 2 and 3, a refund of booking 2 and a new booking, that booking reads "Booking 4 of 55" and "3 places taken now" (1, 3 and 4). A notice for a refunded booking is not sent (`refunded`). A refund sends no notice in this task.
+`bookingNumber` (`src/record/derive.ts`) is the 1-based place of a session among the in-scope paid sessions, ordered by when the first payment row of each was stored (`storedAt`), then `compareRows`, so a payment that arrives late takes the next number and a number already sent is never reused. A refund does not change anyone's number, so a retry or a late send gives the same N. `placesTaken` is the count `npm run attendees` prints as `Places:`, and the notice's second line uses it. After bookings 1, 2 and 3, a refund of booking 2 and a new booking, that booking reads "Booking 4 of 55" and "3 places taken now" (1, 3 and 4). A notice for a refunded booking is not sent (`refunded`). A refund sends no notice in this task.
 
 ### The recipients
 

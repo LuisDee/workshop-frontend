@@ -248,7 +248,9 @@ export function bookingNumber(
   sessionId: string,
 ): number | undefined {
   const first = new Map<string, PaymentRow>();
-  for (const row of [...rows].sort(compareRows)) {
+  const stored = (a: Row, b: Row) =>
+    a.storedAt - b.storedAt || compareRows(a, b);
+  for (const row of [...rows].sort(stored)) {
     if (row.kind !== 'payment' || !inScope(row, scope)) continue;
     if (!first.has(row.sessionId)) first.set(row.sessionId, row);
   }

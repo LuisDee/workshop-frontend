@@ -1,5 +1,6 @@
 import { fc, test } from '@fast-check/vitest';
 import { describe, expect, it } from 'vitest';
+import type { Row } from '../../src/record/row';
 import { bookingNumber, placesTaken } from '../../src/record/derive';
 import {
   SCOPE,
@@ -12,12 +13,26 @@ import {
 const paid = (sessionId: string, created: number, extra = {}) =>
   rowOf(sessionEvent({ sessionId, created, ...extra }));
 
+const stored = (row: Row, storedAt: number): Row => ({ ...row, storedAt });
+
 describe('the place of a booking among the paid bookings', () => {
-  it('numbers sessions from 1 in the order of their first payment', () => {
-    const rows = [paid('cs_b', 2000), paid('cs_a', 1000), paid('cs_c', 3000)];
+  it('numbers sessions from 1 in the order their first payment was stored', () => {
+    const rows = [
+      stored(paid('cs_b', 2000), 20),
+      stored(paid('cs_a', 1000), 10),
+      stored(paid('cs_c', 3000), 30),
+    ];
     expect(bookingNumber(rows, SCOPE, 'cs_a')).toBe(1);
     expect(bookingNumber(rows, SCOPE, 'cs_b')).toBe(2);
     expect(bookingNumber(rows, SCOPE, 'cs_c')).toBe(3);
+  });
+
+  it('keeps a number once given when an earlier payment arrives later', () => {
+    const b = stored(paid('cs_b', 2000), 10);
+    expect(bookingNumber([b], SCOPE, 'cs_b')).toBe(1);
+    const a = stored(paid('cs_a', 1000), 20);
+    expect(bookingNumber([b, a], SCOPE, 'cs_b')).toBe(1);
+    expect(bookingNumber([b, a], SCOPE, 'cs_a')).toBe(2);
   });
 
   it('counts a session once however many payment events it has', () => {
