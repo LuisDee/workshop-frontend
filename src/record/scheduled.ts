@@ -5,6 +5,7 @@ import { WORKSHOP_METADATA_KEY } from '../stripe/desired';
 import type { ReadGateway } from '../stripe/gateway';
 import { checkAccount, guardKey } from '../stripe/guarded';
 import { createRealRecordReader } from '../stripe/real-reader';
+import { contentFiles } from './content-files';
 import { createD1Ledger, type D1Like } from './d1-ledger';
 import { createD1RunLog } from './d1-run-log';
 import { runReconcile, type StripeRecordReader } from './reconcile';
@@ -26,11 +27,6 @@ export interface ReconcileOverrides {
   readonly makeReader?: (key: string, apiHost?: string) => StripeRecordReader;
   readonly log?: (line: Record<string, unknown>) => void;
 }
-
-const contentFiles = import.meta.glob('../content/workshops/*.json', {
-  eager: true,
-  import: 'default',
-});
 
 const keyOf = z.object({ stripeLookupKey: z.string().min(1) });
 
