@@ -8,7 +8,7 @@ import { apply, observe, sync as runSync } from '../../src/stripe/apply';
 import { driftOf } from '../../src/stripe/drift';
 import { desiredFrom, roleOfLink } from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
-import type { Desired } from '../../src/stripe/model';
+import type { Desired, ObservedCoupon } from '../../src/stripe/model';
 import { plan } from '../../src/stripe/plan';
 import { createRealGateway, type StripeClient } from '../../src/stripe/real';
 import {
@@ -40,8 +40,14 @@ const off: Desired = desiredFrom(
 );
 const COUPON = on.testBooking.couponId;
 
-/** The fixtures above always make these, and a missing one fails the next line. */
-const must = <T>(value: T | undefined): T => value as T;
+type EditableCoupon = {
+  -readonly [K in keyof ObservedCoupon]: ObservedCoupon[K];
+};
+
+const present = <T>(value: T | undefined, what: string): T => {
+  if (value === undefined) throw new Error(`fixture has no ${what}`);
+  return value;
+};
 
 const links = (fake: FakeStripe) => [...fake.state.links.values()];
 const testLinks = (fake: FakeStripe) =>
@@ -164,8 +170,9 @@ describe('the switch', () => {
 describe('what stripe:verify refuses', () => {
   it('a public link that allows promotion codes', async () => {
     const fake = await settled();
-    const standard = must(
+    const standard = present(
       publicLinks(fake).find((l) => roleOfLink(l) === 'standard'),
+      'standard link',
     );
     standard.allowPromotionCodes = true;
     expect(await drifts(fake)).toEqual([
@@ -186,7 +193,7 @@ describe('what stripe:verify refuses', () => {
       timesRedeemed: 0,
     });
     fake.state.promos.set('promo_zzz', {
-      ...(promos(fake)[0] ?? ({} as never)),
+      ...present(promos(fake)[0], 'promotion code'),
       id: 'promo_zzz',
     });
     const lines = await drifts(fake);
@@ -203,28 +210,28 @@ describe('what stripe:verify refuses', () => {
   it.each([
     [
       'not 100% off',
-      (c: { percentOff: number | null }) => (c.percentOff = 50),
+      (c: EditableCoupon) => (c.percentOff = 50),
       /percent_off file=100 stripe=50/,
     ],
     [
       'not limited to the product',
-      (c: { appliesToProducts: string[] }) => (c.appliesToProducts = []),
+      (c: EditableCoupon) => (c.appliesToProducts = []),
       /applies_to\.products file=workshop-beginner-heels-workshop stripe=every product/,
     ],
     [
       'with no cap',
-      (c: { maxRedemptions: number | null }) => (c.maxRedemptions = null),
+      (c: EditableCoupon) => (c.maxRedemptions = null),
       /max_redemptions file=10 stripe=none/,
     ],
     [
       'not made by the sync',
-      (c: { managed: boolean }) => (c.managed = false),
+      (c: EditableCoupon) => (c.managed = false),
       /managed_by file=workshop-sync stripe=none/,
     ],
   ])('a coupon %s, and sync makes it right again', async (_n, edit, line) => {
     const fake = await settled();
-    const coupon = must(fake.state.coupons.get(COUPON));
-    edit(coupon as never);
+    const coupon = present(fake.state.coupons.get(COUPON), 'coupon');
+    edit(coupon);
     expect((await drifts(fake)).join('\n')).toMatch(line);
     await sync(fake, on);
     expect(await drifts(fake)).toEqual([]);
@@ -239,7 +246,7 @@ describe('what stripe:verify refuses', () => {
 
   it('a test link with the wrong limit', async () => {
     const fake = await settled();
-    const test = must(testLinks(fake)[0]);
+    const test = present(testLinks(fake)[0], 'test link');
     test.limit = 500;
     expect(await drifts(fake)).toEqual([
       `link ${test.id} limit file=10 stripe=500`,
@@ -248,7 +255,7 @@ describe('what stripe:verify refuses', () => {
 
   it('a test link that lost its marker: it reads as a second public link, and the test link is missing', async () => {
     const fake = await settled();
-    const test = must(testLinks(fake)[0]);
+    const test = present(testLinks(fake)[0], 'test link');
     test.metadata = { workshop: KEY, tier: 'standard' };
     const lines = (await drifts(fake)).join('\n');
     expect(lines).toContain(`link ${test.id} active file=false stripe=true`);
@@ -265,14 +272,28 @@ describe('what stripe:verify refuses', () => {
   });
 });
 
+describe('a coupon observed with the right terms', () => {
+  it('plans nothing, and the same coupon read without its product list is rebuilt', async () => {
+    const fake = await settled();
+    const seen = await observe(fake, on);
+    expect(plan(on, seen)).toEqual([]);
+    const blind = {
+      ...seen,
+      coupon: present(seen.coupon, 'coupon'),
+    };
+    blind.coupon = { ...blind.coupon, appliesToProducts: [] };
+    expect(plan(on, blind).map((a) => a.kind)).toContain('deleteCoupon');
+  });
+});
+
 describe('a code that is done', () => {
   it('used up: no new code, no new test link, nothing to change', async () => {
     const fake = await settled();
-    const [code] = promos(fake);
-    for (let i = 0; i < 10; i += 1) fake.redeemPromo(code?.id ?? '');
-    const [test] = testLinks(fake);
-    fake.sell(test?.id ?? '', 10);
-    expect(test?.active).toBe(false);
+    const code = present(promos(fake)[0], 'promotion code');
+    for (let i = 0; i < 10; i += 1) fake.redeemPromo(code.id);
+    const test = present(testLinks(fake)[0], 'test link');
+    fake.sell(test.id, 10);
+    expect(test.active).toBe(false);
     expect(await planFor(fake, on)).toEqual([]);
     expect(await writesDuring(fake, () => sync(fake, on))).toBe(0);
     expect(promos(fake)).toHaveLength(1);
@@ -280,7 +301,7 @@ describe('a code that is done', () => {
 
   it('expired: no new code', async () => {
     const fake = await settled();
-    const code = must(promos(fake)[0]);
+    const code = present(promos(fake)[0], 'promotion code');
     code.active = false;
     const later = desiredFrom(
       workshopWith(withTestBooking),
@@ -295,7 +316,7 @@ describe('a code that is done', () => {
 
   it('switched off by hand with uses left: switched on again', async () => {
     const fake = await settled();
-    const code = must(promos(fake)[0]);
+    const code = present(promos(fake)[0], 'promotion code');
     code.active = false;
     await sync(fake, on);
     expect(fake.state.promos.get(code.id)?.active).toBe(true);
@@ -304,7 +325,7 @@ describe('a code that is done', () => {
 
   it('a test link switched off by hand with places left: switched on again, not remade', async () => {
     const fake = await settled();
-    const test = must(testLinks(fake)[0]);
+    const test = present(testLinks(fake)[0], 'test link');
     test.active = false;
     await sync(fake, on);
     expect(testLinks(fake)).toHaveLength(1);
@@ -313,7 +334,7 @@ describe('a code that is done', () => {
 
   it('a second active test link is closed, the oldest stays', async () => {
     const fake = await settled();
-    const test = must(testLinks(fake)[0]);
+    const test = present(testLinks(fake)[0], 'test link');
     const { id } = await fake.createLink({
       ...on.testBooking.link,
       priceId: test.priceId,
@@ -334,9 +355,9 @@ describe('capacity ignores the test link', () => {
     );
     const fake = await settled(want);
     const before = publicLinks(fake).map((l) => [l.id, l.limit, l.count]);
-    const [test] = testLinks(fake);
-    fake.sell(test?.id ?? '', 10);
-    expect(test?.active).toBe(false);
+    const test = present(testLinks(fake)[0], 'test link');
+    fake.sell(test.id, 10);
+    expect(test.active).toBe(false);
     expect(publicLinks(fake).map((l) => [l.id, l.limit, l.count])).toEqual(
       before,
     );
@@ -362,10 +383,11 @@ describe('capacity ignores the test link', () => {
       BEFORE,
     );
     const fake = await settled(want);
-    const standard = publicLinks(fake).find(
-      (l) => roleOfLink(l) === 'standard',
+    const standard = present(
+      publicLinks(fake).find((l) => roleOfLink(l) === 'standard'),
+      'standard link',
     );
-    fake.sell(standard?.id ?? '', 1);
+    fake.sell(standard.id, 1);
     await sync(fake, want);
     const places = await readPlaces(
       fake,
@@ -477,10 +499,12 @@ describe('stripe:sync and stripe:verify on the command line', () => {
       'test booking: the promotion code exists. Read it in the Stripe Dashboard under Coupons.',
     );
     expect(text).not.toContain(FAKE_PROMO_CODE);
-    const testLink = [...fake.state.links.values()].find(
-      (l) => roleOfLink(l) === 'test',
+    const testLink = present(
+      [...fake.state.links.values()].find((l) => roleOfLink(l) === 'test'),
+      'test link',
     );
-    expect(text).not.toContain(testLink?.url ?? 'no such address');
+    expect(testLink.url).not.toBe('');
+    expect(text).not.toContain(testLink.url);
     expect((await cli(['--apply'], fake)).text).toContain('write calls: 0');
   });
 
@@ -491,7 +515,7 @@ describe('stripe:sync and stripe:verify on the command line', () => {
     const standard = [...fake.state.links.values()].find(
       (l) => roleOfLink(l) === 'standard',
     );
-    must(standard).allowPromotionCodes = true;
+    present(standard, 'standard link').allowPromotionCodes = true;
     const found = await cli(['--check'], fake);
     expect(found.result.drifted).toBe(1);
     expect(found.text).toContain(

@@ -35,6 +35,17 @@ function recordingClient(calls: Call[]): StripeClient {
     promotionCodes: {
       update: record('promotionCodes.update'),
     },
+    coupons: {
+      retrieve: record('coupons.retrieve', {
+        id: 'test-lk-10',
+        percent_off: 100,
+        applies_to: { products: ['prod_1'] },
+        max_redemptions: 10,
+        times_redeemed: 0,
+        valid: true,
+        metadata: { managed_by: 'workshop-sync' },
+      }),
+    },
   };
   return stub as unknown as StripeClient;
 }
@@ -45,6 +56,15 @@ function setup() {
 }
 
 describe('the request bodies the real gateway sends', () => {
+  it('asks Stripe to expand applies_to when it reads a coupon, because Stripe leaves it out otherwise', async () => {
+    const { calls, gateway } = setup();
+    const coupon = await gateway.getCoupon('test-lk-10');
+    expect(calls).toEqual([
+      ['coupons.retrieve', 'test-lk-10', { expand: ['applies_to'] }],
+    ]);
+    expect(coupon?.appliesToProducts).toEqual(['prod_1']);
+  });
+
   it('creates a link with one fixed item, the limit, a redirect, the promotion box off and tax off', async () => {
     const { calls, gateway } = setup();
     await gateway.createLink({

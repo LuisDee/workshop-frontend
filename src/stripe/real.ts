@@ -366,7 +366,9 @@ export function createRealGateway(
     getCoupon: (id: string) =>
       call('getCoupon', async (): Promise<ObservedCoupon | undefined> => {
         try {
-          const c = await client.coupons.retrieve(id);
+          const c = await client.coupons.retrieve(id, {
+            expand: ['applies_to'],
+          });
           return {
             id: c.id,
             percentOff: c.percent_off,
