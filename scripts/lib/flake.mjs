@@ -208,7 +208,7 @@ function secondsPerTest(name) {
 export const VITEST_SECONDS_PER_FILE = Object.freeze({
   'tests/unit/flake-shards.test.ts': 440,
   'tests/unit/build-guard.test.ts': 244,
-  'tests/unit/home-limited-places.test.ts': 227,
+  'tests/unit/home-sale-states.test.ts': 227,
   'tests/unit/seo-build.test.ts': 340,
   'tests/unit/nightly-gates.test.ts': 182,
   'tests/unit/record-derive.test.ts': 110,

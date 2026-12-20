@@ -32,8 +32,21 @@ const pay = (page: Page) => page.getByRole('button', { name: /^Pay / });
 const screen = (page: Page) => page.getByRole('main');
 const line = (page: Page) => page.getByTestId('availability');
 const follow = (page: Page) => page.getByTestId('sold-out-follow');
-const limitedWords = (page: Page) =>
-  screen(page).getByText('Limited places', { exact: true });
+const placesWords = (page: Page) =>
+  screen(page).getByText(/places? left|limited places/i);
+/** No state of the line prints a count or a promise of places. Only sold out shows. */
+const expectLimited = async (page: Page) => {
+  await expect(line(page)).toHaveAttribute('data-state', 'limited');
+  await expect(line(page)).toBeHidden();
+};
+const expectLeft = async (page: Page) => {
+  await expect(line(page)).toHaveAttribute('data-state', 'left');
+  await expect(line(page)).toBeHidden();
+};
+const expectSoldOut = async (page: Page) => {
+  await expect(line(page)).toHaveAttribute('data-state', 'sold-out');
+  await expectSoldOut(page);
+};
 const { hosts } = (
   JSON.parse(
     readFileSync(
@@ -71,9 +84,6 @@ const settle = (page: Page) =>
       queueMicrotask(resolve);
     });
   });
-
-const leftText = (places: number) =>
-  places === 1 ? '1 place left' : `${String(places)} places left`;
 
 test.describe('journeys that start at the page and press the buy link', () => {
   test('paid: the buyer lands on the thanks address and is charged once', async ({
@@ -132,12 +142,12 @@ test.describe('journeys that start at the page and press the buy link', () => {
     expect((await control(page)).charges).toEqual([]);
   });
 
-  test('sold out: the page counts the places down and the buyer after the last one is refused', async ({
+  test('sold out: the page flips to sold out at the last place and the buyer after it is refused', async ({
     page,
   }) => {
     await leaveOneEarlyPlace(page);
     await page.goto('/');
-    await expect(line(page)).toHaveText(leftText(1));
+    await expectLeft(page);
     await page.getByTestId('buy-link').click();
     await pay(page).click();
     await expect(page).toHaveURL(/\/thanks\//);
@@ -147,7 +157,7 @@ test.describe('journeys that start at the page and press the buy link', () => {
       left: 0,
     });
     await page.goto('/');
-    await expect(line(page)).toHaveText('Sold out');
+    await expectSoldOut(page);
     await page.getByTestId('buy-link').click();
     await expect(screen(page)).toHaveAttribute('data-screen', 'sold-out');
     await expect(page.getByRole('button')).toHaveCount(0);
@@ -210,12 +220,12 @@ test.describe('journeys that start at the page and press the buy link', () => {
     ]);
   });
 
-  test('the places line counts the sales of both links', async ({ page }) => {
+  test('the live line follows the sales of both links', async ({ page }) => {
     await sell(page, 3, 'early');
     await sell(page, 1, 'standard');
     await page.clock.install({ time: new Date() });
     await page.goto('/');
-    await expect(line(page)).toHaveText(leftText(capacity - 4));
+    await expectLeft(page);
   });
 
   test('a buyer holding the early link after the cut-off is stopped with the message that points at the page', async ({
@@ -232,7 +242,7 @@ test.describe('journeys that start at the page and press the buy link', () => {
   });
 });
 
-test.describe('the page says limited places once', () => {
+test.describe('the page never prints a places count or a limited places promise', () => {
   test('with JavaScript on, when the availability answer fails', async ({
     page,
   }) => {
@@ -241,8 +251,8 @@ test.describe('the page says limited places once', () => {
     );
     await page.clock.install({ time: new Date() });
     await page.goto('/');
-    await expect(line(page)).toHaveText('Limited places');
-    await expect(limitedWords(page)).toHaveCount(1);
+    await expectLimited(page);
+    await expect(placesWords(page)).toHaveCount(0);
   });
 
   test('with JavaScript on, while the availability answer is awaited', async ({
@@ -250,15 +260,15 @@ test.describe('the page says limited places once', () => {
   }) => {
     await page.route(availabilityPath, () => undefined);
     await page.goto('/');
-    await expect(limitedWords(page)).toHaveCount(1);
+    await expect(placesWords(page)).toHaveCount(0);
   });
 
   test.describe('with JavaScript off', () => {
     test.use({ javaScriptEnabled: false });
 
-    test('the words appear exactly once', async ({ page }) => {
+    test('the words do not appear', async ({ page }) => {
       await page.goto('/');
-      await expect(limitedWords(page)).toHaveCount(1);
+      await expect(placesWords(page)).toHaveCount(0);
     });
   });
 });
@@ -277,7 +287,7 @@ test.describe('a sold out line points to the hosts', () => {
     );
     await page.clock.install({ time: new Date() });
     await page.goto('/');
-    await expect(line(page)).toHaveText('Sold out');
+    await expectSoldOut(page);
     await expect(follow(page)).toBeVisible();
     await expect(follow(page)).toHaveText(
       /^Follow \S.* on Instagram for the next workshop\.$/,
@@ -305,7 +315,7 @@ test.describe('a sold out line points to the hosts', () => {
     );
     await page.clock.install({ time: new Date() });
     await page.goto('/');
-    await expect(line(page)).toHaveText('Limited places');
+    await expectLimited(page);
     await expect(follow(page)).toBeHidden();
   });
 
@@ -317,7 +327,7 @@ test.describe('a sold out line points to the hosts', () => {
     await page.goto('/');
     await expect(follow(page)).toBeVisible();
     await page.clock.fastForward(31_000);
-    await expect(line(page)).toHaveText('Limited places');
+    await expectLimited(page);
     await expect(follow(page)).toBeHidden();
   });
 
@@ -327,7 +337,7 @@ test.describe('a sold out line points to the hosts', () => {
     );
     await page.clock.install({ time: new Date() });
     await page.goto('/');
-    await expect(line(page)).toHaveText('Sold out');
+    await expectSoldOut(page);
     await expect(follow(page)).toBeVisible();
     await expect(follow(page).getByRole('link')).toHaveCount(hosts.length);
   });
@@ -336,7 +346,7 @@ test.describe('a sold out line points to the hosts', () => {
     await control(page, { action: 'sell', places: 4 });
     await page.clock.install({ time: new Date() });
     await page.goto('/');
-    await expect(line(page)).toHaveText(leftText(capacity - 4));
+    await expectLeft(page);
     await expect(follow(page)).toBeHidden();
   });
 });
@@ -349,7 +359,7 @@ test.describe('the buy control needs no script', () => {
       page,
     }) => {
       await page.goto('/');
-      await expect(line(page)).toHaveText('Limited places');
+      await expectLimited(page);
       await page.getByTestId('buy-link').click();
       await expect(page).toHaveURL(toEndWith(checkoutPath));
       await expect(screen(page)).toHaveAttribute('data-screen', 'pay');
@@ -427,7 +437,7 @@ test.describe('the buy control needs no script', () => {
     }) => {
       await page.route(availabilityPath, handle);
       await page.goto('/');
-      await expect(line(page)).toHaveText('Limited places');
+      await expectLimited(page);
       await buy(page);
       await expect(screen(page)).toHaveAttribute('data-screen', 'pay');
     });
@@ -443,7 +453,7 @@ test.describe('the buy control needs no script', () => {
     });
     await page.goto('/');
     await expect.poll(() => asked).toBe(true);
-    await expect(line(page)).toHaveText('Limited places');
+    await expectLimited(page);
     await page.getByTestId('buy-link').click();
     await expect(page).toHaveURL(toEndWith(checkoutPath));
     await expect(screen(page)).toHaveAttribute('data-screen', 'pay');
@@ -451,11 +461,13 @@ test.describe('the buy control needs no script', () => {
 });
 
 test.describe('the availability line follows what the page may promise', () => {
-  test('a fresh known read shows the places left', async ({ page }) => {
+  test('a fresh known read with places left prints no count', async ({
+    page,
+  }) => {
     await control(page, { action: 'sell', places: 4 });
     await page.clock.install({ time: new Date() });
     await page.goto('/');
-    await expect(line(page)).toHaveText(leftText(capacity - 4));
+    await expectLeft(page);
   });
 
   test('a failed read keeps limited places and never says sold out', async ({
@@ -467,10 +479,10 @@ test.describe('the availability line follows what the page may promise', () => {
     );
     await page.clock.install({ time: new Date() });
     await page.goto('/');
-    await expect(line(page)).toHaveText('Limited places');
+    await expectLimited(page);
     await page.clock.fastForward(31_000);
-    await expect(line(page)).toHaveText('Limited places');
-    await expect(line(page)).not.toHaveText(/sold out/i);
+    await expectLimited(page);
+    await expect(line(page)).toBeHidden();
   });
 
   test('a known read older than 30 seconds goes back to limited places', async ({
@@ -479,11 +491,11 @@ test.describe('the availability line follows what the page may promise', () => {
     await control(page, { action: 'sell', places: 4 });
     await page.clock.install({ time: new Date() });
     await page.goto('/');
-    await expect(line(page)).toHaveText(leftText(capacity - 4));
+    await expectLeft(page);
     await page.clock.fastForward(25_000);
-    await expect(line(page)).toHaveText(leftText(capacity - 4));
+    await expectLeft(page);
     await page.clock.fastForward(10_000);
-    await expect(line(page)).toHaveText('Limited places');
+    await expectLimited(page);
   });
 
   test('a fresh known read at the limit says sold out', async ({ page }) => {
@@ -492,7 +504,7 @@ test.describe('the availability line follows what the page may promise', () => {
     );
     await page.clock.install({ time: new Date() });
     await page.goto('/');
-    await expect(line(page)).toHaveText('Sold out');
+    await expectSoldOut(page);
     await expect(page.getByTestId('buy-link')).toHaveAttribute(
       'href',
       checkoutPath,
@@ -511,7 +523,7 @@ test.describe('the availability line follows what the page may promise', () => {
     );
     await page.clock.install({ time: new Date() });
     await page.goto('/');
-    await expect(line(page)).toHaveText('Limited places');
+    await expectLimited(page);
   });
 
   test('an answer read more than 5 seconds in the future is limited places', async ({
@@ -526,7 +538,7 @@ test.describe('the availability line follows what the page may promise', () => {
     );
     await page.clock.install({ time: new Date() });
     await page.goto('/');
-    await expect(line(page)).toHaveText('Limited places');
+    await expectLimited(page);
   });
 
   test('an error status with a valid-looking body is still limited places', async ({
@@ -537,9 +549,9 @@ test.describe('the availability line follows what the page may promise', () => {
     );
     await page.clock.install({ time: new Date() });
     await page.goto('/');
-    await expect(line(page)).toHaveText('Limited places');
+    await expectLimited(page);
     await settle(page);
-    await expect(line(page)).toHaveText('Limited places');
+    await expectLimited(page);
   });
 
   test('an older answer that arrives late does not replace a newer one', async ({
@@ -563,10 +575,10 @@ test.describe('the availability line follows what the page may promise', () => {
     await page.evaluate(() => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    await expect(line(page)).toHaveText(leftText(3));
+    await expectLeft(page);
     await held[0]?.();
     await settle(page);
-    await expect(line(page)).toHaveText(leftText(3));
+    await expectLeft(page);
   });
 
   test('coming back to the tab asks again', async ({ page }) => {
@@ -579,14 +591,14 @@ test.describe('the availability line follows what the page may promise', () => {
     });
     await page.clock.install({ time: new Date() });
     await page.goto('/');
-    await expect(line(page)).toHaveText(leftText(capacity));
+    await expectLeft(page);
     await control(page, { action: 'sell', places: 2 });
     await page.clock.fastForward(31_000);
     pageAhead = 31_000;
-    await expect(line(page)).toHaveText('Limited places');
+    await expectLimited(page);
     await page.evaluate(() => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    await expect(line(page)).toHaveText(leftText(capacity - 2));
+    await expectLeft(page);
   });
 });

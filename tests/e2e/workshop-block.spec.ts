@@ -63,7 +63,7 @@ for (const javaScriptEnabled of [true, false]) {
         const when = page.getByTestId('workshop-when');
         await expect(when).toContainText('Saturday, January 23, 2027');
         await expect(when).toContainText('PST');
-        await expect(when).toHaveAttribute('datetime', /^2027-01-23T12:00/);
+        await expect(when).toHaveAttribute('datetime', /^2027-01-23T13:00/);
         for (const id of [
           'workshop-title',
           'workshop-when',
@@ -157,16 +157,15 @@ test.describe('accessibility', () => {
   }
 });
 
-test('the home page carries the same block with the buy link in its slot', async ({
+test('the home page for a draft workshop is on sale and says nothing of not being on sale', async ({
   page,
 }) => {
   await page.goto('/');
-  const block = page.getByRole('region', { name: file.title });
-  await expect(block.getByTestId('workshop-state')).toHaveText(
+  await expect(page.getByTestId('buy-link')).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText(
     'Tickets are not on sale yet',
   );
-  await expect(block.getByTestId('buy-link')).toBeVisible();
-  expect(plain(await block.getByTestId('workshop-price').innerText())).toMatch(
-    /^\$\d+\.\d{2} USD$/,
+  expect(plain(await page.getByTestId('price-today').innerText())).toMatch(
+    /^\$\d+ USD$/,
   );
 });

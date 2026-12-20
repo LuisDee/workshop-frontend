@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { Temporal } from 'temporal-polyfill';
 import { test, expect } from './fixtures';
 
 interface WorkshopFile {
@@ -7,8 +8,10 @@ interface WorkshopFile {
   hosts: string[];
   price: number;
   start: { at: string };
+  end: { at: string };
   earlyBird?: { price: number };
-  venue: { name: string };
+  venue: { name: string; city?: string };
+  whatToExpect: { title: string; description: string }[];
 }
 const file = JSON.parse(
   readFileSync('src/content/workshops/beginner-heels-workshop.json', 'utf8'),
@@ -17,10 +20,10 @@ if (file.earlyBird === undefined) {
   throw new Error('the workshop file needs an early bird for this page test');
 }
 const earlyPrice = file.earlyBird.price;
-const [, , startDay = ''] = file.start.at.slice(0, 10).split('-');
-const dayNumber = Number(startDay);
-const suffix = { 1: 'st', 2: 'nd', 3: 'rd' }[dayNumber % 10] ?? 'th';
-const dollars = (minorUnits: number) => `$${(minorUnits / 100).toFixed(2)}`;
+const day = Temporal.PlainDateTime.from(file.start.at);
+const longDate = `${day.toPlainDate().toLocaleString('en-GB', { weekday: 'long' })} ${String(day.day)} ${day.toPlainDate().toLocaleString('en-GB', { month: 'long' })} ${String(day.year)}`;
+const dollars = (minorUnits: number) => `$${String(minorUnits / 100)}`;
+const where = [file.venue.name, file.venue.city].filter(Boolean).join(', ');
 
 function checkFacts() {
   test('shows the title, date, hosts, price and venue from the content file', async ({
@@ -31,33 +34,34 @@ function checkFacts() {
       file.title,
     );
     const main = page.getByRole('main');
-    await expect(main).toContainText(`${String(dayNumber)}${suffix} Jan`);
-    await expect(main).toContainText(file.hosts.join(' & '));
+    await expect(main).toContainText(longDate);
+    await expect(main).toContainText(`with ${file.hosts.join(' & ')}`);
     await expect(main).toContainText(dollars(file.price));
     await expect(main).toContainText(dollars(earlyPrice));
-    await expect(main).toContainText(file.venue.name);
+    await expect(main).toContainText(where);
   });
 
-  test('the buy band leads with what the buyer pays today, the same as the pill and the checkout tier', async ({
+  test('shows every step with its title and paragraph', async ({ page }) => {
+    await page.goto('/');
+    const steps = page.getByTestId('expect-step');
+    await expect(steps).toHaveCount(file.whatToExpect.length);
+    for (const step of file.whatToExpect) {
+      const item = steps.filter({ hasText: step.title });
+      await expect(item).toContainText(step.description);
+    }
+  });
+
+  test('the ticket leads with what the buyer pays today, the same as the checkout tier', async ({
     page,
   }) => {
     await page.goto('/');
     const today = page.getByTestId('price-today');
     await expect(today).toBeVisible();
-    expect(
-      await today.evaluate(
-        (element) => element.parentElement?.firstElementChild === element,
-      ),
-      'the first thing in the band',
-    ).toBe(true);
-    const href = await page.getByTestId('buy-link-band').getAttribute('href');
+    const href = await page.getByTestId('buy-link').getAttribute('href');
     const tier = /tier=(early|standard)$/.exec(href ?? '')?.[1];
     const paid = dollars(tier === 'early' ? earlyPrice : file.price);
     await expect(today).toContainText(paid);
-    await expect(page.getByTestId('buy-link')).toContainText(paid);
-    await expect(page.getByTestId('workshop-price')).toBeVisible({
-      visible: tier === 'early',
-    });
+    await expect(page.getByTestId('sale-note')).toContainText(paid);
   });
 
   test('both buy controls are plain links to the checkout', async ({
@@ -68,12 +72,22 @@ function checkFacts() {
       `^/offline/checkout/${file.slug}\\?tier=(early|standard)$`,
     );
     const hrefs: (string | null)[] = [];
-    for (const id of ['buy-link', 'buy-link-band']) {
+    for (const id of ['buy-link', 'buy-link-ticket']) {
       const link = page.locator(`a[data-testid="${id}"]`);
       await expect(link).toHaveAttribute('href', address);
       hrefs.push(await link.getAttribute('href'));
     }
     expect(hrefs[0]).toBe(hrefs[1]);
+  });
+
+  test('shows no count of places and no top bar', async ({ page }) => {
+    await page.goto('/');
+    const text = await page.getByRole('main').innerText();
+    expect(text).not.toMatch(/places? left|limited places/i);
+    await expect(page.getByRole('banner')).toHaveCount(0);
+    await expect(
+      page.getByRole('contentinfo').getByText('Contact us'),
+    ).toHaveCount(0);
   });
 }
 
@@ -84,7 +98,7 @@ test.describe('front page', () => {
     test.use({ javaScriptEnabled: false });
     checkFacts();
 
-    test('the buy link is usable and no video has started', async ({
+    test('the buy link is usable, no video has started and the visitor-time row is not shown', async ({
       page,
     }) => {
       await page.goto('/');
@@ -96,76 +110,67 @@ test.describe('front page', () => {
           ).length,
       );
       expect(loaded).toBe(0);
+      await expect(page.getByTestId('your-time-row')).toBeHidden();
     });
   });
 });
 
-test.describe('the intro video sound', () => {
-  const state = (video: import('@playwright/test').Locator) =>
-    video.evaluate((v: HTMLVideoElement) => ({
-      muted: v.muted,
-      volume: v.volume,
-      paused: v.paused,
-    }));
-
-  test('is not muted, waits for a press, and has no sound button', async ({
-    page,
-  }) => {
-    await page.goto('/');
-    const video = page.getByTestId('intro-video');
-    await video.scrollIntoViewIfNeeded();
-    await expect(page.getByRole('button', { name: /sound/i })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /play|pause/i })).toHaveCount(
-      0,
-    );
-    await expect(video).toHaveAttribute('controls', '');
-    const before = await state(video);
-    expect(before.muted).toBe(false);
-    expect(before.volume).toBeGreaterThan(0);
-    expect(before.paused).toBe(true);
-
-    await page.mouse.click(2, 2);
-    await video.evaluate((v: HTMLVideoElement) => v.play());
-    const after = await state(video);
-    expect(after.paused).toBe(false);
-    expect(after.muted).toBe(false);
-    expect(after.volume).toBeGreaterThan(0);
-  });
-
-  test('the background footage has no sound control and is muted', async ({
-    page,
-  }) => {
+test.describe('the footage', () => {
+  test('is muted and has no sound control', async ({ page }) => {
     await page.goto('/');
     const loudLoops = await page.evaluate(
       () =>
-        [...document.querySelectorAll('video[data-loop]')].filter(
-          (v) => !(v as HTMLVideoElement).muted,
-        ).length,
+        [...document.querySelectorAll('video')].filter((v) => !v.muted).length,
     );
     expect(loudLoops).toBe(0);
+    await expect(page.getByRole('button', { name: /sound|mute/i })).toHaveCount(
+      0,
+    );
   });
 
   test.describe('with reduced motion', () => {
     test.use({ reducedMotion: 'reduce' });
 
-    test('it is paused and not muted', async ({ page }) => {
+    test('no clip plays', async ({ page }) => {
       await page.goto('/');
-      const video = page.getByTestId('intro-video');
-      await video.scrollIntoViewIfNeeded();
-      const before = await state(video);
-      expect(before.paused).toBe(true);
-      expect(before.muted).toBe(false);
+      await page.evaluate(
+        () =>
+          new Promise((done) => {
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                done(null);
+              });
+            });
+          }),
+      );
+      const playing = await page.evaluate(
+        () =>
+          [...document.querySelectorAll('video')].filter((v) => !v.paused)
+            .length,
+      );
+      expect(playing).toBe(0);
     });
   });
 });
 
-test.describe('the intro video with JavaScript off', () => {
-  test.use({ javaScriptEnabled: false });
+test.describe('the visitor time', () => {
+  test.use({ timezoneId: 'Asia/Tokyo' });
 
-  test('keeps its native controls and is not muted', async ({ page }) => {
-    const video = page.getByTestId('intro-video');
+  test('shows the visitor clock when it differs from the venue', async ({
+    page,
+  }) => {
     await page.goto('/');
-    await expect(video).toHaveAttribute('controls', '');
-    await expect(video).not.toHaveAttribute('muted', /.*/);
+    const row = page.getByTestId('your-time-row');
+    await expect(row).toBeVisible();
+    await expect(row).toContainText(/AM|PM/);
+  });
+});
+
+test.describe('the visitor time in the venue zone', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' });
+
+  test('is not shown', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByTestId('your-time-row')).toBeHidden();
   });
 });

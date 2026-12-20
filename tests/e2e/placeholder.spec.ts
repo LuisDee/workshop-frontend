@@ -16,67 +16,6 @@ const file = JSON.parse(
   readFileSync('src/content/workshops/beginner-heels-workshop.json', 'utf8'),
 ) as WorkshopFile;
 
-const months = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-const weekdays = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-];
-const symbols: Record<string, string> = { USD: '$', EUR: '€', GBP: '£' };
-
-function parts(at: string) {
-  const [date = '', time = ''] = at.split('T');
-  const [year = 0, month = 0, day = 0] = date.split('-').map(Number);
-  const [hour = 0, minute = 0] = time.split(':').map(Number);
-  return { year, month, day, hour, minute };
-}
-
-function longDate(at: string) {
-  const { year, month, day } = parts(at);
-  const weekday =
-    weekdays[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
-  return `${weekday ?? ''}, ${months[month - 1] ?? ''} ${String(day)}, ${String(year)}`;
-}
-
-function clockDigits(at: string) {
-  const { hour, minute } = parts(at);
-  const h = hour % 12 === 0 ? 12 : hour % 12;
-  return `${String(h)}:${String(minute).padStart(2, '0')}`;
-}
-
-function money(minorUnits: number, currency: string) {
-  const whole = String(Math.floor(minorUnits / 100)).replace(
-    /\B(?=(\d{3})+(?!\d))/g,
-    ',',
-  );
-  const cents = String(minorUnits % 100).padStart(2, '0');
-  return `${symbols[currency] ?? ''}${whole}.${cents}`;
-}
-
-const earlyBirdOpen =
-  file.earlyBird !== undefined &&
-  Date.now() <=
-    Temporal.PlainDateTime.from(file.earlyBird.deadline.at).toZonedDateTime(
-      file.earlyBird.deadline.zone,
-    ).epochMilliseconds;
-
 test('the page shows the workshop facts from the content file', async ({
   page,
 }) => {
@@ -86,16 +25,20 @@ test('the page shows the workshop facts from the content file', async ({
     /[\u202f\u2009\u00a0]/g,
     ' ',
   );
-  expect(text).toContain(longDate(file.start.at));
-  expect(text).toContain(file.start.zone);
-  expect(text).toContain(clockDigits(file.start.at));
-  expect(text).toContain(clockDigits(file.end.at));
+  const start = Temporal.PlainDateTime.from(file.start.at);
+  const end = Temporal.PlainDateTime.from(file.end.at);
+  const hour12 = (hour: number) => String(hour % 12 === 0 ? 12 : hour % 12);
   expect(text).toContain(
-    `${money(file.price, file.currency)} ${file.currency}`,
+    `${start.toPlainDate().toLocaleString('en-GB', { weekday: 'long' })} ${String(start.day)} ${start.toPlainDate().toLocaleString('en-GB', { month: 'long' })} ${String(start.year)}`,
   );
-  await expect(page.getByTestId('workshop-early-bird')).toHaveCount(
-    earlyBirdOpen ? 1 : 0,
-  );
+  expect(text).toContain(`${hour12(start.hour)} – ${hour12(end.hour)} PM`);
+  const dollars = (minor: number) => `$${String(minor / 100)}`;
+  expect(
+    text.includes(dollars(file.price)) ||
+      text.includes(dollars(file.earlyBird?.price ?? file.price)),
+    'the ticket price today',
+  ).toBe(true);
+  await expect(page.getByTestId('workshop-early-bird')).toHaveCount(1);
 });
 
 test('the page has no accessibility violations', async ({ page }) => {
