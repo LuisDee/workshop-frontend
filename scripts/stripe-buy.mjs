@@ -265,7 +265,10 @@ try {
       });
       const priceIds = new Set(prices.map((price) => price.id));
       const link = (await reader.listLinks()).find(
-        (candidate) => candidate.active && priceIds.has(candidate.priceId),
+        (candidate) =>
+          candidate.active &&
+          priceIds.has(candidate.priceId) &&
+          desired.roleOfLink(candidate) !== 'test',
       );
       if (link === undefined) {
         throw new Error(`no active payment link for ${workshop.slug}`);
