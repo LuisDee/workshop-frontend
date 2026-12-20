@@ -15,6 +15,10 @@ export function venuePlace(venue: Workshop['venue']): string {
     : `${name}, ${address}`;
 }
 
+export function venueLine(venue: Workshop['venue']): string {
+  return venue.city === undefined ? venue.name : `${venue.name}, ${venue.city}`;
+}
+
 export function workshopWhen(workshop: Workshop): WorkshopWhen {
   const zone = workshop.start.zone;
   const day = new Intl.DateTimeFormat('en-US', {
