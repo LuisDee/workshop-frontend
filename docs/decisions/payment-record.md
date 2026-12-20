@@ -21,7 +21,11 @@ An idempotent consumer in front of an insert-only ledger. State is derived by re
 | Event to row, parsed with zod at the edge | `src/record/classify.ts` |
 | Port and D1 adapter | `src/record/ledger.ts`, `src/record/d1-ledger.ts` |
 | Who is coming, and unmatched money | `src/record/derive.ts` |
+| The one insert path, for the webhook and for reconciliation | `src/record/ingest.ts` |
 | Handler and route | `src/record/webhook.ts`, `src/pages/api/stripe/webhook.ts` |
+| Reconciliation: reader port, plan, run | `src/record/reconcile.ts`, `src/stripe/real-reader.ts` |
+| Run log, status judge, status route | `migrations/0003_reconcile_runs.sql`, `src/record/run-log.ts`, `src/record/d1-run-log.ts`, `src/record/status.ts`, `src/record/status-handler.ts`, `src/pages/api/record/status.ts` |
+| Scheduled entry the Worker calls | `src/record/scheduled.ts` (`RECONCILE_CRON`, `runReconcileFromEnv`) |
 | Table and triggers | `migrations/0001_payment_events.sql` |
 | Mode and workshop label | `migrations/0002_payment_scope.sql` |
 | The endpoint as desired state, plan and sync | `src/stripe/webhook-endpoint.ts` |
@@ -67,6 +71,8 @@ A machine that cannot hold the secret never replaces an endpoint. An entry in an
 
 **API version.** Stripe cannot change it. A kept endpoint on another version is still an error that asks for a delete, unchanged from the first design.
 
+**One fallback key for money with no payment intent.** `groupResolver` in `derive.ts` falls back to `object:<id>` for a row that names no payment intent and no charge it can tie. It used to use `charge:<id>` when the row named a charge. That split one refund over two groups when an early copy named no charge and a later copy did, and listed it twice in `unmatched`. A test pins it (`lists one refund once when an early copy named no charge and a later copy named it`). So the two keys could be told apart; only the object key is right. The first payment row per session is the one shown, and a test fixes that for two rows with different buyer emails in both stored orders.
+
 ## Who counts as a place
 
 The record keeps everything Stripe says, and "who is coming" counts only this workshop. `ledgerView(rows, scope)` in `src/record/derive.ts` returns two things.
@@ -88,11 +94,61 @@ Tests: `tests/unit/record-scope.test.ts` runs the three repro sessions through t
 ## What the owner must switch on
 
 1. Create the D1 database `workshop-payments` and put its id in the Cloudflare config, then apply the migrations: `npx cf d1 migrations apply <database>` from the repository root. The migration folder is `migrations/`, the default, and both files apply in order.
-2. Give the sandbox restricted key these permissions: webhook endpoints write, events read, checkout sessions read. Until it has them `npm run stripe:endpoint` says which one is missing and exits 1. The link sync does not need them and is not affected.
+2. Give the sandbox restricted key these permissions: webhook endpoints write (for `stripe:endpoint`), and for reconciliation `event_read`, `checkout_session_read`, `charge_read` and `dispute_read` (see Reconciliation). Until it has them `npm run stripe:endpoint` says which one is missing and exits 1, and a reconciliation run reports the list it could not read as not healed. The link sync does not need them and is not affected.
 3. On the owner's laptop, where `pass` is set up, run `npm run stripe:endpoint -- --apply`. Never run it from CI.
 4. Put the secret on the Worker. The command prints it: `pass show stripe/workshop/sandbox-webhook-secret | head -n 1 | npx wrangler preview base-config secret put STRIPE_WEBHOOK_SECRET` for the sandbox, which the Preview reads, and `... | npx wrangler secret put STRIPE_WEBHOOK_SECRET` for live. The preview form comes from `owner-editing.md` and is not run. Checked against the Cloudflare docs on 2026-12-19, not run. `cf workers secrets update` takes the value as `--text`, which would put it in the process list.
-5. Task 6.16 adds an Instagram custom field with the key `instagram`. Until it ships, the Instagram column is empty.
+5. Apply migration `0003_reconcile_runs.sql` with the other two, and set `STRIPE_ACCOUNT_ID` and `APP_ENV` as Worker variables beside the `STRIPE_SECRET_KEY` secret. `src/worker.ts` calls `runReconcileFromEnv(env, controller.scheduledTime)` when `controller.cron` is `RECONCILE_CRON`, registered in `cloudflare.config.ts`.
+6. Task 6.16 adds an Instagram custom field with the key `instagram`. Until it ships, the Instagram column is empty.
+
+## Reconciliation
+
+**Idiom.** Reconciliation by polling the source of truth: Stripe lists what exists, and every fact is replayed through the one idempotent consumer, `recordEvent` in `src/record/ingest.ts`, the same code path as the webhook. The webhook and the poll cannot disagree about what a row is, and a fact stored twice is refused by the same guard (event id, or object key and type). The run reads the whole ledger once, plans in memory, and a healthy run makes no insert. A second run changes nothing.
+
+**What it reads.** `events.list` over the 30 days Stripe keeps, with the 12 handled types (the limit is 20); the completed checkout sessions of each of the workshop's payment links; refunds and disputes created since the earliest of those sessions. The links come from the same link listing the availability route uses, filtered by the workshop label.
+
+**Synthetic events.** A session, refund or dispute read directly is wrapped as an event: `recon:<type>:<object id>[:status]`, type `checkout.session.completed`, `refund.updated` or `charge.dispute.updated`, stamped with `observedAt`, the moment the run looked. A state read at T is newer than anything stored before T and older than anything that happens after, so a real event that arrives late still sorts on the right side of it, and the total order of `compareRows` stays the only judge. A synthetic row is skipped when the record already holds a row with the same object key under any event type. A real event of the same type that arrives later is then a duplicate. A real event of another type for the same state (`refund.created` after a synthetic `refund.updated`) adds a row and changes no answer. `charge.refunded` snapshots are not rebuilt: refund objects cover them, and the snapshot only speaks when no refund object exists.
+
+**Budget, one table (`BUDGET` in `reconcile.ts`).**
+
+| Limit | Value | Why |
+| --- | --- | --- |
+| `stripeCalls` | 20 | the link lookup (2) plus up to 3 pages each of events, refunds, disputes and of sessions per link |
+| `d1Queries` | 24 | 1 read, at most `inserts` appends, 1 run-log row |
+| `pagesPerList` | 3 | 300 objects a list; a list with more is `complete = false` |
+| `inserts` | 20 | the rest is left, in a fixed order (payments, failures, refunds, disputes), for the next run |
+
+20 + 24 stays under the 50 subrequests of a free Worker invocation. Cloudflare's two limit pages disagree on whether D1 queries count (`workers/platform/limits` against `d1/platform/limits`), so the sum is what is budgeted. The cut-off tick is a separate invocation on its own cron, so the two never share a limit. `tests/unit/record-reconcile.test.ts` counts the Stripe calls and the D1 queries of a worst case and of 0, 25, 49 and 50 buyers.
+
+**Two-part counting rule.** `stripePlaces` is the completed, not unpaid, sessions of the workshop's links as Stripe lists them. `recordPlaces` is how many of those the record holds as an attendee in any state. `unhealed` is: places Stripe has and the record lacks after the run, plus facts that are not a place (a refund, a dispute) that failed to store, were cut by the insert cap or could not be read, plus one for each list that did not reach its end. The status is `ok` only when `unhealed` is 0, the run is complete and the two place counts are equal.
+
+**Status.** `GET /api/record/status` answers `{ state, serverNow, lastRunAt, ageSeconds, stripePlaces, recordPlaces, unhealed, complete }`, no id, name, email or amount, never cached, 200 whenever the run log is readable and 500 when it is not. `state` is `never_ran`, `stale` (older than two periods plus 15 minutes, `status.ts`), `drift` or `ok`. The canary reads it and is red unless `ok`, which needs no key and no paid service. Every run writes a log row, even an empty one, so "ran on time" is visible. A run that cannot start (no key, wrong mode, wrong account, no link list) writes a row that says one fact is not healed, so the status shows drift within one period.
+
+**How far back it sees.** Events: 30 days, as Stripe documents. Sessions, refunds and disputes: the direct lists have no documented retention, so a gap older than 30 days is covered by those lists up to the page cap (300 a list). That is unverified against the real API, because the key cannot read them yet. Beyond the cap the run says so (`complete = false`) and does not claim to be whole.
+
+**Key permissions, one per call.** Read 2026-12-19 at https://docs.stripe.com/keys/permissions-reference: `GET /v1/events` needs `event_read`; `GET /v1/checkout/sessions` needs `checkout_session_read`; `GET /v1/refunds` needs `charge_read`; `GET /v1/disputes` needs `dispute_read`. The link lookup and account check are the ones the availability route already makes. Reconciliation makes no write call.
+
+**Unverified.** CPU time of one run on the free plan (10 ms limit) is not measured. It has not run against the real Stripe sandbox. One workshop in the content folder is assumed: with two, the run does not start, because the run log holds one latest row.
 
 ## Privacy
 
 For each payment we keep Stripe's ids, the amount, and the buyer's name, email and Instagram handle. `src/content/pages/privacy.json` says so.
+
+## Reading the hosted record from a laptop
+
+`npm run attendees` (task 6.17c) reads the hosted D1 database with one `fetch`: `POST https://api.cloudflare.com/client/v4/accounts/{account}/d1/database/{db}/query` with a bearer token. The request body is `SELECT_SQL` from `src/record/d1-ledger.ts` and nothing else.
+
+Why this way (read 2026-12-19)
+
+- The token is the read-only guarantee on the server. D1 release notes of 2025-02-04 and 2025-05-02 say the HTTP query endpoint needs D1 Edit to write, so a token with only the account permission **D1 Read** cannot change the record whatever the code does. The code adds a second guard: the reader has no write method, `assertSelectOnly` refuses more than one statement or any statement that is not a `SELECT` or `WITH` before the network call, and the answer must say `meta.changed_db` is false.
+- Response shape: `{success, errors[], result: [{results: [rows], success, meta: {changed_db, ...}}]}`. The reader checks it with zod at this boundary.
+- Limits page (modified 2026-11-30): 30 seconds per query and 50 MB per result. The reader times out at 30 seconds and the record is far under 50 MB.
+- `cf d1 query` makes the same call behind a CLI wrapper, so the command skips it. Wrangler is superseded by `cf`, and neither is needed.
+
+Scope and failures
+
+- No Stripe call is made. A place is matched by the `workshop` label every payment carries since 6.16, with no link ids (`{linkIds: [], workshop: stripeLookupKey}`). Payments made before 6.16 carry no label and are not listed.
+- Exit 0 only when at least one attendee prints. Exit 1 when it cannot answer: missing variable, token refused, database not found, migrations not applied, network, unreadable rows, an empty record, or a record with no place for the workshop. Exit 2 for bad arguments, an unknown slug, or a CSV path inside any git checkout or at a symbolic link.
+- A CSV path is resolved through the real path of its nearest existing parent, so `..` and symlinked folders cannot lead into the repository. A path that is itself a symbolic link, or sits under any folder holding a `.git` entry (another checkout or worktree), is refused too. The default is the Downloads folder in the home directory, mode 0600.
+- The token is never in an error message or in the output. Error text is fixed wording, and the reason (`auth`, `not-found`, `behind`, `network`, `shape`) picks it.
+
+What the owner must have set up: an API token with only D1 Read on the one account, and `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `ATTENDEES_DATABASE_ID` in `.env` (`docs/handover/after-a-sale.md`, "Set up once").

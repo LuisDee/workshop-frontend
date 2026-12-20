@@ -5,7 +5,9 @@ import Stripe from 'stripe';
 import { vi } from 'vitest';
 import { classify, type StripeEventLike } from '../../../src/record/classify';
 import { createD1Ledger } from '../../../src/record/d1-ledger';
+import { createD1RunLog } from '../../../src/record/d1-run-log';
 import type { Ledger } from '../../../src/record/ledger';
+import type { RunLog } from '../../../src/record/run-log';
 import type { Row } from '../../../src/record/row';
 import { ledgerView, type WorkshopScope } from '../../../src/record/derive';
 import { createWebhookHandler } from '../../../src/record/webhook';
@@ -73,6 +75,7 @@ export async function openDatabase(): Promise<TestDatabase> {
   const db = (await mf.getD1Database('DB')) as unknown as TestDatabase['db'];
   const reset = async () => {
     await db.prepare('DROP TABLE IF EXISTS payment_events').run();
+    await db.prepare('DROP TABLE IF EXISTS reconcile_runs').run();
     for (const file of migrationFiles()) {
       for (const statement of statementsOf(migrationSql(file))) {
         await db.prepare(statement).run();
@@ -143,6 +146,9 @@ export function harness(
 
 export const d1Ledger = (database: TestDatabase): Ledger =>
   createD1Ledger(database.db);
+
+export const d1RunLog = (database: TestDatabase): RunLog =>
+  createD1RunLog(database.db);
 
 export const rowOf = (event: StripeEventLike): Row => {
   const result = classify(event, NOW_MS);
@@ -308,5 +314,23 @@ export function disputeEvent(
         charge: options.charge === undefined ? null : options.charge,
       },
     },
+  };
+}
+
+export function memoryLedger(): Ledger & { readonly rows: Row[] } {
+  const rows: Row[] = [];
+  return {
+    rows,
+    append(row) {
+      const seen = rows.some(
+        (stored) =>
+          stored.eventId === row.eventId ||
+          (stored.objectKey === row.objectKey &&
+            stored.eventType === row.eventType),
+      );
+      if (!seen) rows.push(row);
+      return Promise.resolve(seen ? 'duplicate' : 'inserted');
+    },
+    all: () => Promise.resolve([...rows]),
   };
 }

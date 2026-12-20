@@ -85,7 +85,7 @@ function-form `cloudflare.config.ts` can return preview-specific settings"). The
 
 **What is true now.**
 - `cloudflare.config.ts` is the function form. A preview gets `triggers: []`. The production build keeps
-  `* * * * *` (read from the Build Output of a real `npm run build`: `triggers: [{type: scheduled, schedule: * * * * *}]`).
+  both crons: the minute sync `* * * * *` and `RECONCILE_CRON` from `src/record/cron.ts`. `tests/unit/preview-config.test.ts` checks both.
 - On the sandbox nothing closes the early link by itself. It closes when a person runs `npm run preview:deploy` after
   the early deadline. The sync step in that command moves the link to the standard tier, and the build that follows
   publishes the page for it. Until someone runs it, the early address keeps accepting payment on the sandbox. The

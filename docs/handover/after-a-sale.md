@@ -26,6 +26,56 @@ Run 2026-12-13 in the Stripe sandbox, which is a practice copy of your account w
 
 ## 1. See who paid
 
+### The command (first way)
+
+On the laptop, in the repository folder, run:
+
+```
+npm run attendees
+```
+
+It reads the payment record our site keeps in Cloudflare and prints one row per buyer for the workshop. With more than one workshop, add its name: `npm run attendees beginner-heels-workshop`. It only reads. It cannot change or delete anything, because the token you give it can only read.
+
+What each column means
+
+- **name, email, instagram**: what the buyer typed at checkout. Instagram is blank when they left it empty.
+- **paid**: what the buyer paid for this place.
+- **refunded**: how much of it went back to them.
+- **state**: `paid` means the money is with you. `part_refunded` means some of it went back. `refunded` means all of it went back. `disputed` means the buyer's bank is contesting the payment (see section 6). `failed` means the payment did not go through, so nobody is coming.
+- **session**: Stripe's reference for that checkout. Paste it into the Stripe search box to open the payment.
+
+The header says how many rows it read, when the newest event arrived, and which database it read. Check the newest time looks right after a sale.
+
+Money with no place
+
+Below the list there may be a block called **MONEY WITH NO PLACE**. It is money, not people. It is a refund or a dispute that the record cannot tie to a payment for this workshop, for example a refund on a payment made in the Dashboard, on a lesson, or whose payment message has not arrived. Nobody in that block is coming. Do not count it. If the block holds an amount you do not recognise, tell the owner.
+
+When it says it cannot answer (it then exits with an error, never an empty list)
+
+- "Missing in .env": one of the three values in "Set up once" is not set. The message names it.
+- "Cloudflare refused the API token": the token is wrong, expired or lacks the permission D1 Read.
+- "no database with that id": `ATTENDEES_DATABASE_ID` is wrong.
+- "Run the migrations: record is behind": the database lacks a newer table change. Tell the owner.
+- "Could not reach Cloudflare": check the internet and run it again.
+- "The record is empty": nobody has paid yet, or the payment messages from Stripe are not arriving. If you know someone paid, tell the owner.
+- "none is a place for <workshop>": the record has payments, but all are for something else. The message says how many.
+
+Save it as a spreadsheet
+
+Run `npm run attendees -- --csv`. It writes `attendees-<workshop>-<date>T<time>.csv` in your **Downloads** folder and says where. It never overwrites a file, so every run makes a new one. Add a path to choose another place: `npm run attendees -- --csv ~/Desktop/list.csv`. The command refuses any path inside a git checkout, and any path that is a symbolic link. Never copy this file into the repository or any project folder: it holds buyers' names and emails, and the repository is public.
+
+A name or handle that starts with `=`, `+`, `-` or `@` gets an apostrophe in front, so the spreadsheet shows it as text and never runs it. Every Instagram handle starts with `@`, so you will see `'@handle`. That is expected.
+
+Set up once (owner)
+
+1. In Cloudflare, open **Manage account**, then **Account API tokens**, then **Create token**. Give it only the account permission **D1 Read**, scoped to this one account. No other permission.
+2. Copy the account id and the id of the `workshop-payments` database from the Cloudflare dashboard.
+3. Put three lines in the `.env` file in the repository folder (it is never committed): `CLOUDFLARE_API_TOKEN=`, `CLOUDFLARE_ACCOUNT_ID=` and `ATTENDEES_DATABASE_ID=`, each followed by its value. `.env.example` lists the names.
+
+Places are matched by the workshop's label, which every payment carries since task 6.16. A payment made before then has no label and does not show up here. Use the Stripe steps below for those.
+
+### In Stripe (phone and Dashboard)
+
 Every buyer now gives a name and an email, and may add an Instagram handle. Every buyer becomes a Customer, and every payment carries the workshop's label. This was set up on 2026-12-19 for both links (standard and early bird) and checked in the sandbox with two test purchases (`docs/evidence/6.16/`).
 
 On your phone

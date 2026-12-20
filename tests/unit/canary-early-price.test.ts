@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { runCanary } from '../../src/canary/canary';
 import { BEFORE, workshopWith } from './stripe-support';
 
+const HEALTHY_RECORD =
+  '{"state":"ok","serverNow":2,"lastRunAt":1,"ageSeconds":1,"stripePlaces":0,"recordPlaces":0,"unhealed":0,"complete":true}';
 const HREF = 'https://buy.stripe.com/test_standard_link';
 
 function run(
@@ -24,7 +26,9 @@ function run(
             }
           : url.includes('/api/availability/')
             ? { status: 200, text: '{"kind":"known"}' }
-            : { status: 200, text: workshop.title },
+            : url.endsWith('/api/record/status')
+              ? { status: 200, text: HEALTHY_RECORD }
+              : { status: 200, text: workshop.title },
       ),
     readCheckout: () =>
       Promise.resolve({
@@ -58,7 +62,9 @@ describe('the canary on a workshop that is not selling', () => {
           ? { status: 200, text: page }
           : url.includes('/api/availability/')
             ? { status: 200, text: availability }
-            : { status: 200, text: cancelled.title },
+            : url.endsWith('/api/record/status')
+              ? { status: 200, text: HEALTHY_RECORD }
+              : { status: 200, text: cancelled.title },
       ),
     readCheckout: () => Promise.reject(new Error('checkout must not be read')),
   });

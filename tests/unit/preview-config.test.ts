@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import config from '../../cloudflare.config';
+import { RECONCILE_CRON } from '../../src/record/cron';
 
 interface Context {
   isPreview: boolean;
@@ -17,10 +18,12 @@ describe('cloudflare.config.ts as cf evaluates it', () => {
     expect(triggers).toHaveLength(0);
   });
 
-  it('keeps the one-minute cron for the production deploy', () => {
+  it('keeps both crons for the production deploy', () => {
     const triggers = resolve({ isPreview: false, mode: 'production' }).worker
       .triggers;
-    expect(JSON.stringify(triggers)).toContain('* * * * *');
-    expect(triggers).toHaveLength(1);
+    const text = JSON.stringify(triggers);
+    expect(text).toContain('* * * * *');
+    expect(text).toContain(RECONCILE_CRON);
+    expect(triggers).toHaveLength(2);
   });
 });

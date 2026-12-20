@@ -30,10 +30,24 @@ interface World {
   checkout: CheckoutObservation | 'hang';
   availability: TextResponse;
   thanks: TextResponse;
+  record: TextResponse | 'hang';
 }
 
 const pageWith = (href: string) =>
   `<html><a class="x" data-testid="buy-link" href="${href}">Buy</a></html>`;
+
+const recordAnswer = (changes: Record<string, unknown>) =>
+  JSON.stringify({
+    state: 'ok',
+    serverNow: 1_800_000_000,
+    lastRunAt: 1_799_999_000,
+    ageSeconds: 1000,
+    stripePlaces: 4,
+    recordPlaces: 4,
+    unhealed: 0,
+    complete: true,
+    ...changes,
+  });
 
 function green(): World {
   return {
@@ -52,6 +66,7 @@ function green(): World {
       }),
     },
     thanks: { status: 200, text: `<h1>Thank you</h1>${workshop.title}` },
+    record: { status: 200, text: recordAnswer({}) },
   };
 }
 
@@ -69,6 +84,11 @@ function run(world: World, now = afterEarly) {
         return Promise.resolve(world.availability);
       }
       if (url.endsWith('/thanks/')) return Promise.resolve(world.thanks);
+      if (url.endsWith('/api/record/status')) {
+        return world.record === 'hang'
+          ? never()
+          : Promise.resolve(world.record);
+      }
       return world.page === 'hang' ? never() : Promise.resolve(world.page);
     },
     readCheckout: () =>
@@ -203,6 +223,92 @@ describe('canary', () => {
     const world = green();
     world.thanks = { status: 200, text: 'hello' };
     expect(names(await run(world), 'thanks')).toBe(true);
+  });
+});
+
+describe('canary and the payment record', () => {
+  test('is red when the record never ran, and says so', async () => {
+    const world = green();
+    world.record = {
+      status: 200,
+      text: recordAnswer({
+        state: 'never_ran',
+        lastRunAt: null,
+        ageSeconds: null,
+        stripePlaces: null,
+        recordPlaces: null,
+        unhealed: null,
+        complete: null,
+      }),
+    };
+    const lines = await run(world);
+    expect(names(lines, 'record')).toBe(true);
+    expect(lines.join('\n')).toContain('never_ran');
+  });
+
+  test('is red when the last run is stale, and says how old it is', async () => {
+    const world = green();
+    world.record = {
+      status: 200,
+      text: recordAnswer({ state: 'stale', ageSeconds: 9000 }),
+    };
+    const lines = await run(world);
+    expect(names(lines, 'record')).toBe(true);
+    expect(lines.join('\n')).toContain('stale');
+    expect(lines.join('\n')).toContain('9000 s');
+  });
+
+  test('is red on drift, and names the counts and nothing personal', async () => {
+    const world = green();
+    world.record = {
+      status: 200,
+      text: recordAnswer({
+        state: 'drift',
+        stripePlaces: 5,
+        recordPlaces: 4,
+        unhealed: 2,
+        complete: false,
+      }),
+    };
+    const lines = await run(world);
+    const record = lines.filter((line) => line.startsWith('record:'));
+    expect(record).toHaveLength(1);
+    expect(record[0]).toContain('drift');
+    expect(record[0]).toContain('5 places in Stripe');
+    expect(record[0]).toContain('4 in the record');
+    expect(record[0]).toContain('2 not healed');
+  });
+
+  test('is red when the route is unreachable or hangs, and the other checks still run', async () => {
+    const world = green();
+    world.record = 'hang';
+    world.thanks = { status: 404, text: '' };
+    const lines = await run(world);
+    expect(names(lines, 'record')).toBe(true);
+    expect(names(lines, 'thanks')).toBe(true);
+  });
+
+  test('is red on a 500 from the route', async () => {
+    const world = green();
+    world.record = { status: 500, text: '{"state":"unreadable"}' };
+    expect(names(await run(world), 'record')).toBe(true);
+  });
+
+  test('is red when the answer is not a status', async () => {
+    for (const text of ['<html>', '{}', '{"state":"fine"}', 'null']) {
+      const world = green();
+      world.record = { status: 200, text };
+      expect(names(await run(world), 'record')).toBe(true);
+    }
+  });
+
+  test('still runs when an earlier check failed', async () => {
+    const world = green();
+    world.page = { status: 500, text: 'boom' };
+    world.record = { status: 200, text: recordAnswer({ state: 'stale' }) };
+    const lines = await run(world);
+    expect(names(lines, 'page')).toBe(true);
+    expect(names(lines, 'record')).toBe(true);
   });
 });
 

@@ -1,6 +1,7 @@
 import type { Workshop } from '../lib/content-schema';
 import { formatPrice, priceAt } from '../lib/price';
 import { isSelling, saleStateOf } from '../lib/sale-state';
+import { describeStatus, parseStatus } from '../record/status';
 import { inactiveMessage } from '../stripe/desired';
 
 export const FETCH_TIMEOUT_MS = 10_000;
@@ -218,6 +219,29 @@ export async function runCanary(input: CanaryInput): Promise<string[]> {
     );
   } else if (!squash(thanks.value.text).includes(want.title)) {
     failures.push(`thanks: expected the title "${want.title}", not found`);
+  }
+
+  const recordUrl = joinUrl(input.siteUrl, '/api/record/status');
+  const record = await attempt(() => input.fetch(recordUrl), timeoutMs);
+  if (!record.ok) {
+    failures.push(
+      `record: expected 200 from ${recordUrl}, got ${record.error}`,
+    );
+  } else if (record.value.status !== 200) {
+    failures.push(
+      `record: expected 200 from ${recordUrl}, got ${String(record.value.status)}`,
+    );
+  } else {
+    const status = parseStatus(record.value.text);
+    if (status === undefined) {
+      failures.push(
+        `record: expected a status answer from ${recordUrl}, got "${record.value.text.slice(0, 80)}"`,
+      );
+    } else if (status.state !== 'ok') {
+      failures.push(
+        `record: expected state "ok", got "${status.state}" (${describeStatus(status)})`,
+      );
+    }
   }
 
   return failures;
