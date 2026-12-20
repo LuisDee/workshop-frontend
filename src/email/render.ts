@@ -106,7 +106,7 @@ const layoutStyle = (): string => `
   a { color: ${NIGHT}; }
   @media (max-width: 480px) {
     .pad { padding-left: 20px !important; padding-right: 20px !important; }
-    .label, .value { display: block !important; width: 100% !important; }
+    .label, .value { display: block !important; width: 100% !important; box-sizing: border-box !important; }
   }
   @media (prefers-color-scheme: dark) {
     .outer { background-color: ${INK} !important; }
