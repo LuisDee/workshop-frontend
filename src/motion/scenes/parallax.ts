@@ -21,8 +21,8 @@ export const heroParallax: Scene = {
     const travel = { p: 0 };
     tl.fromTo(
       need(root, '[data-reel]'),
-      { yPercent: 0 },
-      { yPercent: REEL_TRAVEL_PERCENT, duration: 1 },
+      { yPercent: 0, scale: 1 },
+      { yPercent: REEL_TRAVEL_PERCENT, scale: 1, duration: 1 },
       0,
     ).to(
       travel,
