@@ -1,0 +1,123 @@
+{
+  "documents": [
+    {
+      "id": "refund",
+      "title": "Refund policy",
+      "description": "When a payment for a workshop is refunded.",
+      "layout": "terms",
+      "lead": "All ticket sales are final.",
+      "approved": false,
+      "entries": [
+        {
+          "heading": "No refunds",
+          "text": "Tickets are non-refundable and cannot be exchanged for another date or for credit."
+        },
+        {
+          "heading": "Transfers",
+          "text": "Your ticket is transferable. If you can no longer attend, you may give or resell it to another person. Message Steph or Deja on Instagram with the new attendee’s name and email at least 24 hours before the workshop so we can update the door list."
+        },
+        {
+          "heading": "Bought by mistake",
+          "text": "If you were charged twice or bought more tickets than you meant to, contact us within 48 hours of purchase and we will refund the extra tickets."
+        },
+        {
+          "heading": "If we cancel",
+          "text": "If we cancel the workshop, you receive a full refund. If we move it to a new date, your ticket stays valid, and you can ask for a refund if you cannot make the new date."
+        }
+      ]
+    },
+    {
+      "id": "privacy",
+      "title": "Privacy",
+      "description": "What we do with your information.",
+      "layout": "terms",
+      "lead": "We collect only what we need to run the workshop.",
+      "approved": false,
+      "entries": [
+        {
+          "heading": "What we collect",
+          "text": "Your name, your email address and, if you choose to give it, your Instagram handle."
+        },
+        {
+          "heading": "Payment",
+          "text": "Stripe takes your payment. We never see or store your card details."
+        },
+        {
+          "heading": "How we use it",
+          "text": "To confirm your place, send you workshop details and check you in on the day. We do not sell or share your details."
+        },
+        {
+          "heading": "Photos and video",
+          "text": "We film and photograph the workshop. The terms explain how that footage is used."
+        },
+        {
+          "heading": "Your choices",
+          "text": "Message Steph or Deja on Instagram to see, correct or delete the details we hold about you."
+        }
+      ]
+    },
+    {
+      "id": "terms",
+      "title": "Terms",
+      "description": "The terms for buying a place at a workshop.",
+      "layout": "terms",
+      "lead": "By booking a ticket you agree to the following.",
+      "approved": false,
+      "entries": [
+        {
+          "heading": "Filming and social media",
+          "text": "The workshop is photographed and filmed. By booking, you agree that Deja and Steph may use photos and video that include you on social media and to promote future workshops. If you would rather not appear, tell us before the session starts."
+        },
+        {
+          "heading": "Taking part",
+          "text": "Dance is physical. Take part within your own limits and tell us about any injury or condition before we begin."
+        },
+        {
+          "heading": "Tickets",
+          "text": "One ticket admits one person. Sales are final. See the refund policy for transfers and mistaken purchases."
+        },
+        {
+          "heading": "The room",
+          "text": "Be kind to the people around you. We may ask anyone who makes the room unsafe or unwelcoming to leave, without a refund."
+        },
+        {
+          "heading": "Changes",
+          "text": "We may change the running order or, if we must, the venue or date. We will email you if anything changes."
+        }
+      ]
+    },
+    {
+      "id": "faq",
+      "title": "Questions",
+      "description": "Answers to common questions about the workshop.",
+      "layout": "faq",
+      "approved": false,
+      "entries": [
+        {
+          "heading": "Do I need any dance experience?",
+          "text": "No. The workshop is made for beginners. We start from how to stand and walk in heels and build up from there."
+        },
+        {
+          "heading": "What should I wear and bring?",
+          "text": "Heels you can stand in comfortably, clothes you can move in, and water. Knee pads are useful if you have them."
+        },
+        {
+          "heading": "Can I take part without heels?",
+          "text": "Yes. You can dance in trainers or socks for all or part of the session and still learn everything."
+        },
+        {
+          "heading": "Where is it?",
+          "text": "Mihran K in Burbank. We send the full address and parking notes by email after you book."
+        },
+        {
+          "heading": "Will I be filmed?",
+          "text": "We film the choreography at the end and may share clips on social media. If you would rather not appear, tell us on the day and we will keep you out of shot."
+        },
+        {
+          "heading": "Can I get a refund?",
+          "text": "Tickets are non-refundable, but you can transfer your ticket to someone else. The refund policy has the details."
+        }
+      ]
+    }
+  ]
+}
