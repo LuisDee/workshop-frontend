@@ -1,10 +1,4 @@
-/**
- * What `npm run preview:deploy` tells the owner. The sync runs before the
- * build because the page bakes the links the sync writes, so a deploy that
- * fails afterwards leaves the sandbox account one step ahead of the Worker.
- *
- * @param {string} syncOutput stdout of `stripe-sync.mjs --apply`
- */
+/** @param {string} syncOutput */
 export function deployFailedAfterSync(syncOutput) {
   const wrote = /write calls: ([1-9]\d*)/.test(syncOutput);
   return [
@@ -21,6 +15,5 @@ export function deployFailedAfterSync(syncOutput) {
   ].join('\n');
 }
 
-/** A preview never runs `scheduled()`, so a person closes the early link. */
 export const SANDBOX_HAS_NO_CLOCK =
   'A preview runs no cron. The sandbox early link closes only when someone runs `npm run preview:deploy` after the early deadline. Its sync step closes the link and the deploy publishes the page that says so.';
