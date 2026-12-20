@@ -305,7 +305,9 @@ test('every gate step that costs time waits on has_work, so a skipped gate passe
     (step) =>
       step.uses?.includes('setup-node') === true ||
       step.run === 'npm ci' ||
-      /npm run|playwright install|gitleaks|GITLEAKS_RANGE/.test(step.run ?? ''),
+      /npm run|playwright install|gitleaks|GITLEAKS_RANGE|mailpit/.test(
+        step.run ?? '',
+      ),
   );
   expect(costly.length).toBeGreaterThanOrEqual(5);
   const ungated = costly.filter(
@@ -319,6 +321,38 @@ test('a skipped gate says why', () => {
     (step) => step.if === "steps.work.outputs.has_work != 'true'",
   );
   expect(why?.run).toContain('skipped');
+});
+
+test('the Mailpit step pins a release, checks its hash before it unpacks, and runs only for a gate that asks for it', () => {
+  const step = afterCheckout.find((s) => s.run?.includes('mailpit') === true);
+  expect(step?.if).toContain("steps.work.outputs.has_work == 'true'");
+  expect(step?.if).toContain("contains(matrix.setup, 'mailpit')");
+  const run = step?.run ?? '';
+  expect(run).toMatch(/releases\/download\/v\$\{MAILPIT_VERSION\}\//);
+  expect(run.indexOf('sha256sum --check --strict')).toBeGreaterThan(-1);
+  expect(run.indexOf('sha256sum --check --strict')).toBeLessThan(
+    run.indexOf('tar -xzf'),
+  );
+  const { env } = step as unknown as { env: Record<string, string> };
+  expect(env.MAILPIT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+  expect(env.MAILPIT_SHA256).toMatch(/^[0-9a-f]{64}$/);
+});
+
+test('the email catcher gate asks for Mailpit and reads the code it proves', () => {
+  const gate = GATES.find((g) => g.name === 'email-catcher');
+  expect(gate?.setup).toBe('mailpit');
+  expect(gate?.script).toBe('test:email');
+  expect(gate?.nightly).not.toBe(true);
+  expect(gate?.reads).toEqual(
+    expect.arrayContaining([
+      'src/email/**',
+      'src/record/**',
+      'src/scheduled.ts',
+      'migrations/**',
+      'tests/email/**',
+      'src/content/**',
+    ]),
+  );
 });
 
 test('diff-based gates compare a pull request with its base and a push with the commit before it', () => {

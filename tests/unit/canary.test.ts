@@ -294,6 +294,27 @@ describe('canary and the payment record', () => {
     expect(names(await run(world), 'record')).toBe(true);
   });
 
+  test('reads a status answer that carries the email counts, and one from before they existed', async () => {
+    for (const changes of [
+      { emailsPending: 4, emailsFailed: 1 },
+      { emailsPending: null, emailsFailed: null },
+      {},
+    ]) {
+      const world = green();
+      world.record = { status: 200, text: recordAnswer(changes) };
+      expect(await run(world)).toEqual([]);
+    }
+  });
+
+  test('stays green when emails are stuck, because the state is about the record', async () => {
+    const world = green();
+    world.record = {
+      status: 200,
+      text: recordAnswer({ emailsPending: 9, emailsFailed: 9 }),
+    };
+    expect(await run(world)).toEqual([]);
+  });
+
   test('is red when the answer is not a status', async () => {
     for (const text of ['<html>', '{}', '{"state":"fine"}', 'null']) {
       const world = green();

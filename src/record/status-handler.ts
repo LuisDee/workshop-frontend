@@ -1,10 +1,12 @@
 import { describeFailure } from './failure-reason';
 import type { RunLog } from './run-log';
-import { judge } from './status';
+import { judge, type EmailCounts } from './status';
 
 export interface StatusDeps {
   readonly runLog: RunLog;
   readonly now: () => number;
+  /** Counts of confirmation emails. Resolves null when email is off or unreadable. Never throws a body into the answer. */
+  readonly emails?: () => Promise<EmailCounts | null>;
   readonly log: (line: Record<string, unknown>) => void;
 }
 
@@ -12,6 +14,20 @@ const HEADERS = {
   'cache-control': 'no-store',
   'content-type': 'application/json',
 } as const;
+
+async function emailCounts(deps: StatusDeps): Promise<EmailCounts | null> {
+  if (deps.emails === undefined) return null;
+  try {
+    return await deps.emails();
+  } catch (error) {
+    deps.log({
+      event: 'record-status',
+      outcome: 'emails-unreadable',
+      reason: describeFailure(error),
+    });
+    return null;
+  }
+}
 
 /** Answers 200 with the judged state whenever the run log is readable, else 500. */
 export function createStatusHandler(deps: StatusDeps) {
@@ -24,10 +40,14 @@ export function createStatusHandler(deps: StatusDeps) {
     }
     try {
       const latest = await deps.runLog.latest();
-      return new Response(JSON.stringify(judge({ latest, now: deps.now() })), {
-        status: 200,
-        headers: HEADERS,
-      });
+      const emails = await emailCounts(deps);
+      return new Response(
+        JSON.stringify(judge({ latest, now: deps.now(), emails })),
+        {
+          status: 200,
+          headers: HEADERS,
+        },
+      );
     } catch (error) {
       deps.log({
         event: 'record-status',

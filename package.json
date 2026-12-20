@@ -30,6 +30,8 @@
     "check:phones": "node scripts/heavy.mjs node scripts/check-the-gates.mjs phones",
     "sabotage": "node scripts/heavy.mjs node scripts/sabotage.mjs",
     "test:unit": "vitest run",
+    "email:demo": "node scripts/email-demo.mjs",
+    "test:email": "vitest run --config vitest.email.config.ts",
     "test:contract:sandbox": "vitest run --config vitest.contract.config.ts",
     "test:e2e": "node scripts/heavy.mjs playwright test",
     "test": "npm run test:unit && npm run test:e2e",

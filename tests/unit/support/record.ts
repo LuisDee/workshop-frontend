@@ -74,6 +74,8 @@ export async function openDatabase(): Promise<TestDatabase> {
   );
   const db = (await mf.getD1Database('DB')) as unknown as TestDatabase['db'];
   const reset = async () => {
+    await db.prepare('DROP TABLE IF EXISTS email_log').run();
+    await db.prepare('DROP TABLE IF EXISTS email_outbox').run();
     await db.prepare('DROP TABLE IF EXISTS payment_events').run();
     await db.prepare('DROP TABLE IF EXISTS reconcile_runs').run();
     for (const file of migrationFiles()) {

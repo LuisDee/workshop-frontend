@@ -1,6 +1,7 @@
 import Stripe from 'stripe';
 import { UnreadableEvent } from './classify';
-import { LedgerFailure, recordEvent } from './ingest';
+import { describeFailure } from './failure-reason';
+import { LedgerFailure, paidSessionId, recordEvent } from './ingest';
 import type { Ledger } from './ledger';
 
 export interface WebhookDeps {
@@ -8,12 +9,45 @@ export interface WebhookDeps {
   readonly ledger: Ledger;
   readonly now: () => number;
   readonly log: (line: Record<string, unknown>) => void;
+  /** Runs after a payment is stored or seen again. Its failure never changes the answer to Stripe. */
+  readonly afterStored?: (event: { sessionId: string }) => void | Promise<void>;
+  /** Keeps the Worker alive for the hook after the answer is sent. */
+  readonly waitUntil?: (work: Promise<unknown>) => void;
 }
 
 const crypto = Stripe.createSubtleCryptoProvider();
 
 const reply = (status: number, body: string, headers: HeadersInit = {}) =>
   new Response(body, { status, headers });
+
+function startAfterStored(deps: WebhookDeps, event: Stripe.Event): void {
+  const { afterStored } = deps;
+  if (afterStored === undefined) return;
+  const sessionId = paidSessionId(event);
+  if (sessionId === undefined) return;
+  const work = (async () => {
+    await afterStored({ sessionId });
+  })().catch((error: unknown) => {
+    deps.log({
+      event: 'webhook',
+      outcome: 'after-stored-failed',
+      eventId: event.id,
+      sessionId,
+      reason: describeFailure(error),
+    });
+  });
+  try {
+    deps.waitUntil?.(work);
+  } catch (error) {
+    deps.log({
+      event: 'webhook',
+      outcome: 'wait-until-failed',
+      eventId: event.id,
+      sessionId,
+      reason: describeFailure(error),
+    });
+  }
+}
 
 export function createWebhookHandler(deps: WebhookDeps) {
   return async (request: Request): Promise<Response> => {
@@ -72,6 +106,7 @@ export function createWebhookHandler(deps: WebhookDeps) {
       eventId: event.id,
       eventType: event.type,
     });
+    if (outcome !== 'ignored') startAfterStored(deps, event);
     return reply(200, outcome);
   };
 }
