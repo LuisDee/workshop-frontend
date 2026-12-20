@@ -903,6 +903,25 @@ describe('the booking notice to the organisers', () => {
     ]);
   });
 
+  it.each(['accepted-then-throws', 'accepted-then-timeout'] as const)(
+    'delivers the notice once when the provider took it and the call still failed (%s)',
+    async (script) => {
+      await stack.pay({ sessionId: 'cs_1' });
+      stack.sender.script({ ok: true, providerId: 'c1' }, script);
+      await drainSession(stack.deps, 'cs_1');
+      stack.time.advance(POLICY.backoffSeconds[0]);
+      await drainSession(stack.deps, 'cs_1');
+      expect(notices()).toHaveLength(2);
+      expect(new Set(notices().map((c) => c.idempotencyKey)).size).toBe(1);
+      expect(
+        stack.sender.delivered.filter((m) =>
+          m.idempotencyKey.startsWith('organiser-notice:'),
+        ),
+      ).toHaveLength(1);
+      expect((await noticeLog('cs_1')).at(-1)).toEqual(['sent', null]);
+    },
+  );
+
   it('lets a notice that failed for good leave the confirmation sent', async () => {
     await stack.pay({ sessionId: 'cs_1' });
     stack.sender.script(
