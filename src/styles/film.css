@@ -593,8 +593,9 @@ section {
       scale: 1;
     }
   }
+  /* 0.01, not 0: a fully transparent title is not counted as the largest paint until it ends */
   .hero__card > * {
-    opacity: 0;
+    opacity: 0.01;
     transform: translateY(20px);
     animation: rise 1s var(--ease) 0.35s forwards;
   }

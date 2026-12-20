@@ -7,6 +7,18 @@ function startWhenReady(video: HTMLVideoElement) {
   else video.addEventListener('loadedmetadata', start, { once: true });
 }
 
+/**
+ * The first frame of a 2.6 MB clip would count as the page's largest paint.
+ * The poster shows until the page has loaded, then the clip starts.
+ */
+function afterLoad(run: () => void) {
+  const later = () => {
+    window.setTimeout(run, 1200);
+  };
+  if (document.readyState === 'complete') later();
+  else window.addEventListener('load', later, { once: true });
+}
+
 /** A clip hidden by the layout (the extra hero clips on a phone) is not fetched. */
 const LAPTOP = '(min-width: 1024px)';
 
@@ -19,7 +31,9 @@ export function playLoops() {
     .forEach((video) => {
       if (video.offsetParent === null) return;
       if (video.dataset.loop !== 'lazy') {
-        startWhenReady(video);
+        afterLoad(() => {
+          startWhenReady(video);
+        });
         return;
       }
       new IntersectionObserver(

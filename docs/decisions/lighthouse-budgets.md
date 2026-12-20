@@ -25,6 +25,10 @@ Rule: the median of three runs on `main`, plus about 15 percent, rounded up to a
 
 The main page has no video and no image today, so the media and image budgets are floors, not measurements. They are set above what the E4 front page ships (below) so that branch does not start red on bytes, and below the seeded 400 KB raw image fault, which pushes the image total over 300000 B. When a page with real media lands, rerun `node scripts/lighthouse-variance.mjs --runs 3` and set both from that measurement.
 
+## Film in indigo front page (task 3.5), measured 2026-12-20
+
+Local run of `npm run lighthouse` at this head, budgets unchanged: largest paint 917 ms (budget 950), layout shift 0, blocking time 0, script bytes 147,718 (budget 170,000), video bytes 0 (budget 1,000,000), image bytes 174,489 (budget 300,000). Two things hold the numbers. The title card starts at opacity 0.01 and not 0, because with 0 the simulated largest paint moved to 3.67 s (checked by changing only that value). The clips start 1.2 s after the load event, because the 2.6 MB hero clip started at load measured 2.6 MB of video and moved the largest paint to the clip's first frame. The poster paints first either way.
+
 ## E4 front page, for information only, not a budget
 
 Branch `task/3.1g-e4-front-page`, three runs with the same profile and the scripts of this branch, on a scratch checkout.
