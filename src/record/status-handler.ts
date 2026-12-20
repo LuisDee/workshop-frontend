@@ -1,3 +1,4 @@
+import { describeFailure } from './failure-reason';
 import type { RunLog } from './run-log';
 import { judge } from './status';
 
@@ -27,8 +28,12 @@ export function createStatusHandler(deps: StatusDeps) {
         status: 200,
         headers: HEADERS,
       });
-    } catch {
-      deps.log({ event: 'record-status', outcome: 'unreadable' });
+    } catch (error) {
+      deps.log({
+        event: 'record-status',
+        outcome: 'unreadable',
+        reason: describeFailure(error),
+      });
       return new Response(JSON.stringify({ state: 'unreadable' }), {
         status: 500,
         headers: HEADERS,
