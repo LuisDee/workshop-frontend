@@ -35,7 +35,7 @@ const names = new Intl.ListFormat('en-US', { type: 'conjunction' }).format(
     {hosts.map((host): astroHTML.JSX.Element => (
       <a
         href={host.instagram}
-        aria-label={host.label}
+        aria-label={`${host.name} ${handle(host.instagram)} on Instagram`}
         target="_blank"
         rel="noopener noreferrer"
       >
