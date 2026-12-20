@@ -471,3 +471,44 @@ describe('the every-minute cron', () => {
     ]);
   });
 });
+
+describe('a firing the Worker cannot tell apart', () => {
+  function counted() {
+    const ran: string[] = [];
+    const jobs: ScheduledJobs = {
+      reconcile: () => Promise.resolve(void ran.push('reconcile')),
+      cutoff: () => Promise.resolve(void ran.push('cutoff')),
+      email: () => Promise.resolve(void ran.push('email')),
+    };
+    return { ran, jobs };
+  }
+
+  it.each([
+    ['unset', undefined],
+    ['empty', ''],
+  ])(
+    'fails the run when RECONCILE_CRON is %s, for either cron, and runs no job',
+    async (_name, value) => {
+      const env = { RECONCILE_CRON: value } as unknown as WorkerEnv;
+      for (const cron of ['* * * * *', RECONCILE_CRON]) {
+        const { ran, jobs } = counted();
+        await expect(
+          runScheduled({ cron, scheduledTime: NOW_MS }, env, jobs),
+        ).rejects.toThrow(/RECONCILE_CRON/);
+        expect(ran).toEqual([]);
+      }
+    },
+  );
+
+  it('fails the run for a cron that is neither job, names it, and runs no job', async () => {
+    const { ran, jobs } = counted();
+    await expect(
+      runScheduled(
+        { cron: '5 4 * * *', scheduledTime: NOW_MS },
+        { RECONCILE_CRON } as WorkerEnv,
+        jobs,
+      ),
+    ).rejects.toThrow('5 4 * * *');
+    expect(ran).toEqual([]);
+  });
+});
