@@ -35,7 +35,7 @@ WHERE NOT EXISTS (
   WHERE event_id = ?1 OR (object_key = ?3 AND event_type = ?4)
 )`;
 
-const SELECT_SQL = `SELECT ${COLUMNS.join(', ')} FROM payment_events ORDER BY id`;
+export const SELECT_SQL = `SELECT ${COLUMNS.join(', ')} FROM payment_events ORDER BY id`;
 
 export interface D1Like {
   prepare(sql: string): {
@@ -128,6 +128,10 @@ function toRow(record: z.output<typeof stored>): Row {
   return { ...common, kind: record.kind };
 }
 
+export function parseStoredRows(records: readonly unknown[]): Row[] {
+  return records.map((record) => toRow(stored.parse(record)));
+}
+
 export function createD1Ledger(db: D1Like): Ledger {
   return {
     async append(row: Row): Promise<AppendResult> {
@@ -139,7 +143,7 @@ export function createD1Ledger(db: D1Like): Ledger {
     },
     async all(): Promise<Row[]> {
       const { results } = await db.prepare(SELECT_SQL).all();
-      return results.map((record) => toRow(stored.parse(record)));
+      return parseStoredRows(results);
     },
   };
 }
