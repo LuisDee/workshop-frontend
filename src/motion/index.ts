@@ -51,6 +51,7 @@ function bound(
 }
 
 function runFrozen(held: { name: string; progress: number }) {
+  document.documentElement.classList.add('frozen');
   gsap.globalTimeline.pause();
   document.querySelectorAll('video').forEach((video) => {
     video.autoplay = false;

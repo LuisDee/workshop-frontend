@@ -1249,3 +1249,12 @@ main:focus {
 .contact__people a:focus-visible {
   outline-offset: -2px;
 }
+
+/* A frozen scene is a still: the title card stands where its entrance ends */
+html.frozen .reel,
+html.frozen .hero__card > * {
+  animation: none;
+  opacity: 1;
+  scale: none;
+  transform: none;
+}
