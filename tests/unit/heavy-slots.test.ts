@@ -76,10 +76,15 @@ function writeWorker(): string {
   const file = path.join(dir, 'worker.mjs');
   writeFileSync(
     file,
-    `import { appendFileSync } from 'node:fs';
+    `import { appendFileSync, existsSync } from 'node:fs';
+import { dirname } from 'node:path';
 const [logFile, id, ms, code] = process.argv.slice(2);
 appendFileSync(logFile, 'start ' + id + ' pid ' + process.pid + '\\n');
-await new Promise((r) => setTimeout(r, Number(ms)));
+if (ms === 'gate') {
+  while (!existsSync(dirname(logFile) + '/go')) await new Promise((r) => setTimeout(r, 20));
+} else {
+  await new Promise((r) => setTimeout(r, Number(ms)));
+}
 appendFileSync(logFile, 'end ' + id + '\\n');
 process.exit(Number(code ?? 0));
 `,
@@ -121,8 +126,19 @@ describe('heavy slots', () => {
     const ports = await freePorts(2);
     const worker = writeWorker();
     const runs = [1, 2, 3, 4].map((id) =>
-      heavy([NODE, worker, log, String(id), '700'], ports),
+      heavy([NODE, worker, log, String(id), 'gate'], ports),
     );
+    await vi.waitFor(
+      () => {
+        expect(started()).toHaveLength(2);
+        expect(runs.filter((run) => WAITING.test(run.stderr()))).toHaveLength(
+          2,
+        );
+      },
+      { timeout: 20_000 },
+    );
+    expect(started()).toHaveLength(2);
+    writeFileSync(path.join(dir, 'go'), '');
     expect(await Promise.all(runs.map((run) => run.done))).toEqual([
       0, 0, 0, 0,
     ]);
@@ -139,7 +155,7 @@ describe('heavy slots', () => {
     const waiting = runs
       .map((run) => run.stderr())
       .filter((text) => text !== '');
-    expect(waiting.length).toBeGreaterThanOrEqual(1);
+    expect(waiting).toHaveLength(2);
     for (const text of waiting) {
       expect(text.trim().split('\n')).toHaveLength(1);
       expect(text).toMatch(WAITING);
