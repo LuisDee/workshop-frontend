@@ -22,7 +22,7 @@ Text colours over footage and glass: `#E2DBE8` (facts, early-bird line, fine pri
 
 Indigo glow, behind type and glass only, never over footage: `rgba(75,76,207,.86)`, `rgba(75,76,207,.34)`, `rgba(75,76,207,.5)`, `rgba(75,76,207,.46)`, `rgba(110,104,224,.5)`, `rgba(110,104,224,.4)`, `rgba(200,180,255,.5)`, `rgba(200,180,255,.46)`, `rgba(200,180,255,.34)`, `rgba(200,180,255,.3)`, `rgba(200,180,255,.26)`. The placement of each glow is in `film.css` (`.statement::before`, `.expect::before`, `.tickets::before`, `.contact::before`).
 
-Neutral dark fades on footage, the only layer over a video: hero `rgba(10,9,16,.18)` to `0` at 14%, `0` to 40% (46% from 1024px), `.74` at 68% (`.7` at 76%), `.96` at 92% (`.97` at 96%), `--ink` at 100%. Tickets footage: `--ink` to `0` at 14%, `.2` at 60%, `--ink` at 100%; from 1024px a side fade `0` at 62%, `.86` at 90%, `--ink` at 100%.
+Neutral dark fades on footage, the only layer over a video: hero `rgba(10,9,16,.18)` to `0` at 14%, `0` to 26% on phones (46% from 1024px), `.74` at 54% on phones (`.7` at 76%; the phone stops moved up from 40% and 68% on 2026-12-20 because the title sat on bright footage at 1.3:1), `.96` at 92% (`.97` at 96%), `--ink` at 100%. Tickets footage: `--ink` to `0` at 14%, `.2` at 60%, `--ink` at 100%; from 1024px a side fade `0` at 62%, `.86` at 90%, `--ink` at 100%.
 
 Film grain: a fixed, pointer-transparent noise layer at `opacity .42`, `mix-blend-mode: overlay`, z-index 40, on every page.
 

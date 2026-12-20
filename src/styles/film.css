@@ -271,8 +271,8 @@ video {
     180deg,
     rgba(10, 9, 16, 0.18) 0,
     rgba(10, 9, 16, 0) 14%,
-    rgba(10, 9, 16, 0) 40%,
-    rgba(10, 9, 16, 0.74) 68%,
+    rgba(10, 9, 16, 0) 26%,
+    rgba(10, 9, 16, 0.74) 54%,
     rgba(10, 9, 16, 0.96) 92%,
     var(--ink) 100%
   );
@@ -1235,6 +1235,9 @@ main:focus {
   outline-offset: -2px;
 }
 
+html.frozen {
+  scroll-behavior: auto;
+}
 html.frozen .reel,
 html.frozen .hero__card > * {
   animation: none;
