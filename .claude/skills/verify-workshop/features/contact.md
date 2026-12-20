@@ -4,7 +4,7 @@ summary: Covers the contact region on `/`, with one Instagram link per host and 
 
 # Contact
 
-The page at `/` has a contact region headed "Contact us" with one Instagram pill per host. There is no email link: the owner dropped the placeholder address on 2026-12-13, so `contact.email` is optional in the schema and absent from `src/content/site.json`. Every word and link comes from `contact` in that file. Source: `src/components/Contact.astro`, mounted in `src/pages/index.astro`, styled by `src/styles/e4.css`. WhatsApp is not shown (open, Q32). The footer "Contact us" link goes to `/#contact` while no email is set.
+The page at `/` has a contact region headed "Contact us" with one Instagram link per host. There is no email link: the owner dropped the placeholder address on 2026-12-13, so `contact.email` is optional in the schema and absent from `src/content/site.json`. Every word and link comes from `contact` in that file. Source: `src/components/Contact.astro`, mounted in `src/pages/index.astro`, styled by `src/styles/film.css`. WhatsApp is not shown (open, Q32). The footer has no Contact link.
 
 ## Sub-features
 
@@ -30,7 +30,7 @@ Preconditions:
 - **Journey.** Open `/` in desktop Chromium and in WebKit with `devices['iPhone 17']`. Status 200, two links in the `contact` region with the hrefs from `site.json` in order (each host), no `mailto:` anywhere, `target` `_blank` and `rel` `noopener noreferrer` on the host links, no horizontal overflow, no console error, no request to another origin. Save `evidence/contact-drive.json` and `evidence/contact-<desktop|iphone-17>.png`.
 - **Seeded fault.** `node scripts/sabotage.mjs --only missing-host-link` prints `CAUGHT`: one host link is not rendered and the spec fails.
 
-Evidence: the spec run exit 0, 4 passed (re-run 2026-12-13 after the email was dropped, with the E4 page). The earlier journey wrote `evidence/contact-drive.json`; re-run it for the new two-link region.
+Evidence: the spec run exit 0, 4 passed (re-run 2026-12-13 after the email was dropped, with the Film in indigo page). The earlier journey wrote `evidence/contact-drive.json`; re-run it for the new two-link region.
 
 Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.23.4, `OFFLINE=true`: `npm run test:e2e -- tests/e2e/contact.spec.ts --project=offline-desktop --workers=2` exit 0, 2 passed, and `phone-iphone-17` exit 0, 2 passed. Table: `docs/evidence/7.8/README.md`.
 
@@ -38,4 +38,4 @@ Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.
 
 - Read the console before the screenshot. WebKit logs a style-src refusal on a screenshot (see `placeholder.md`).
 - Never Read a full-size screenshot. Ask a subagent to describe a copy scaled to 1000 px.
-- To show an email later, add `email` (a `mailto:` link) to `site.json`. The component then renders it above the pills and the footer link uses it.
+- To show an email later, add `email` (a `mailto:` link) to `site.json`. The component then renders it above the links.

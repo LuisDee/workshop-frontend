@@ -9,7 +9,7 @@ A buyer can find the refund, privacy and terms pages and the FAQ from the footer
 ## Sub-features
 
 - `policy-footer` the footer on `/` and on each policy page lists every `POLICY_LINKS` entry, linking to `/refund/`, `/privacy/`, `/terms/` and `/faq/`. The order is the order of `POLICY_LINKS`; the page files have no `order` field, and a unit test fails when a page file and a `POLICY_LINKS` entry do not pair up (slug equals id, href is `/<id>/`).
-- `policy-page` each page has one h1, a banner, a main and a contentinfo landmark (from the layout, with a skip link), the title and description from its file, and no sideways scroll.
+- `policy-page` each page has one h1, a main and a contentinfo landmark and no banner (from the layout, with a skip link), the title and description from its file, and no sideways scroll.
 - `policy-marker` every placeholder block shows the `OWNER TO CONFIRM` mark. No price, date, venue or capacity from the workshop file appears on these pages.
 - `policy-no-js` with JavaScript off the whole text and every mark are present.
 - `policy-guard` `APP_ENV=production npm run build` exits non-zero with `owner text guard: N placeholder(s) remain` while a placeholder remains. A development build passes.

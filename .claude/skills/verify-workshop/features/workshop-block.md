@@ -6,10 +6,12 @@ summary: Covers the facts block on `/` and the offline `/offline/workshop-block/
 
 The block at the top of `/` tells a visitor what, when, where and how much, and whether places are left. Everything is built into the HTML from `src/content/workshops/` through `workshopBlockView` in `src/lib/workshop-block.ts`; no script is needed. Sources: `src/components/WorkshopBlock.astro`, `src/pages/index.astro`. The buy control is a plain link placed in the block's `buy` slot and is owned by the buy-flow task, not by this block.
 
+> Since task 3.5 `/` no longer renders this block. It is rendered only at `/offline/workshop-block/<state>/`; the front page shows the same facts in the hero and the ticket card (`film-indigo-front-page.md`). The checks below hold for the block route.
+
 ## Sub-features
 
 - `block-facts` `workshop-title`, `workshop-when` (a `<time>` whose `datetime` is the content file's start), `workshop-zone` (the IANA zone name), `workshop-venue` ("address to be confirmed" while the file says so) and `workshop-price` (amount with the currency code, `$65.00 USD`).
-- `block-when-zone` the time range carries the venue zone's short name (`PST`) and reads the same whatever the browser locale and time zone.
+- `block-when-zone` the time range carries the venue zone's short name (`PST`; the front page words it `Time (PST)`) and reads the same whatever the browser locale and time zone.
 - `block-early-bird` while `priceAt` says early, `workshop-price` always shows the standard price, so it never goes stale, and `workshop-early-bird` is one sentence: early price, deadline with zone, then the standard price. After the deadline only the standard price shows. `workshop-price-note` says the checkout shows the final price.
 - `block-states` `workshop-state` reads `Limited places` (open or unknown places), `N places left` (known, 10 or fewer), `Sold out` (file status or a known count of zero), `Tickets are not on sale yet`, `This workshop is cancelled`, `Ticket sales have closed`. It never shows a count it does not know and never says sold out from an unknown read. On `/` an on-sale block leaves the paragraph out (`live` prop), because the live availability line in the buy slot owns the wording; the offline routes keep it.
 - `block-offline-routes` with `OFFLINE=true` the build also prerenders `/offline/workshop-block/<state>/` for `open`, `few-left`, `sold-out`, `unknown`, `draft`, `cancelled`, `closed`, from the real workshop file with fixed places and time. An `OFFLINE=false` build has none of them.
