@@ -1,11 +1,14 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { createServer } from 'vite';
+import { judgeStatusRoute, readStartReport } from './lib/dev-server.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const READY_MS = 120_000;
+const READY_MS = Number(process.env.DEV_SERVER_READY_MS ?? 120_000);
 const POLL_MS = 500;
 const LOG_TAIL = 4000;
 
@@ -32,13 +35,57 @@ function sleep(ms) {
 }
 
 /**
+ * astro's own commands, run from the project root. `astro dev --background`
+ * hands the server to a detached process, so `stop` is the only way to reach it.
+ * @param {string[]} args
+ * @returns {Promise<{ code: number | null; output: string }>}
+ */
+function astro(args) {
+  return new Promise((resolve) => {
+    const child = spawn('npx', ['astro', 'dev', ...args, '--json'], {
+      cwd: root,
+      detached: true,
+      env: { ...process.env, CI: '1' },
+    });
+    let output = '';
+    for (const stream of [child.stdout, child.stderr]) {
+      stream.on('data', (chunk) => {
+        output += String(chunk);
+      });
+    }
+    child.on('error', (error) => {
+      resolve({ code: null, output: `${output}${error.message}` });
+    });
+    child.on('close', (code) => {
+      resolve({ code, output });
+    });
+  });
+}
+
+/** @returns {string} */
+function serverLog() {
+  try {
+    return readFileSync(path.join(root, '.astro/dev.log'), 'utf8').slice(
+      -LOG_TAIL,
+    );
+  } catch {
+    return '';
+  }
+}
+
+/**
  * @param {string} url
- * @returns {Promise<{ status: number; body: string } | undefined>}
+ * @returns {Promise<{ status: number; body: string; contentType: string | null; cacheControl: string | null } | undefined>}
  */
 async function get(url) {
   try {
     const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-    return { status: response.status, body: await response.text() };
+    return {
+      status: response.status,
+      body: await response.text(),
+      contentType: response.headers.get('content-type'),
+      cacheControl: response.headers.get('cache-control'),
+    };
   } catch {
     return undefined;
   }
@@ -57,84 +104,156 @@ export async function pagesThatDoNotAnswer(base) {
       `/ answered ${home === undefined ? 'nothing' : `${String(home.status)} with no HTML`}`,
     );
   }
-  const status = await get(`${base}/api/record/status`);
-  /** @type {unknown} */
-  let parsed;
+  const vite = await createServer({
+    root,
+    appType: 'custom',
+    server: { middlewareMode: true },
+    logLevel: 'error',
+    optimizeDeps: { noDiscovery: true },
+  });
   try {
-    parsed = JSON.parse(status?.body ?? '');
-  } catch {
-    parsed = undefined;
-  }
-  const state =
-    typeof parsed === 'object' && parsed !== null && 'state' in parsed
-      ? parsed.state
-      : undefined;
-  if (typeof state !== 'string') {
-    found.push(
-      `/api/record/status answered ${status === undefined ? 'nothing' : `${String(status.status)} with no state`}`,
+    /** @type {typeof import('../src/record/status')} */
+    const { parseStatus } = await vite.ssrLoadModule('/src/record/status.ts');
+    const verdict = judgeStatusRoute(
+      (await get(`${base}/api/record/status`)) ?? {
+        status: null,
+        body: null,
+        contentType: null,
+        cacheControl: null,
+      },
+      parseStatus,
     );
+    if (verdict.healthy) {
+      process.stdout.write(`dev server: ${verdict.say}\n`);
+    } else {
+      found.push(`/api/record/status ${verdict.say}`);
+    }
+  } finally {
+    await vite.close();
   }
   return found;
 }
+
+const run = {
+  /** @type {number | undefined} */ pid: undefined,
+  stopped: false,
+  leaked: false,
+  /** @type {number | undefined} */ signalled: undefined,
+};
+
+/** @param {number} pid */
+function groupIsAlive(pid) {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function stopServer() {
+  if (run.pid === undefined || run.stopped) return;
+  run.stopped = true;
+  const pid = run.pid;
+  spawnSync('npx', ['astro', 'dev', 'stop', '--json'], {
+    cwd: root,
+    timeout: 30_000,
+  });
+  for (let waited = 0; groupIsAlive(pid) && waited < 3000; waited += 100) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+  }
+  if (groupIsAlive(pid)) {
+    process.kill(-pid, 'SIGKILL');
+    run.leaked = true;
+    process.stderr.write(
+      `astro dev stop left processes of group ${String(pid)} running, so they were killed\n`,
+    );
+  }
+}
+
+for (const [name, number] of /** @type {const} */ ([
+  ['SIGINT', 2],
+  ['SIGTERM', 15],
+  ['SIGHUP', 1],
+])) {
+  process.on(name, () => {
+    run.signalled = 128 + number;
+    if (run.pid !== undefined) process.exit(run.signalled);
+  });
+}
+process.on('exit', stopServer);
 
 /**
  * @param {number} port
  * @returns {Promise<number>}
  */
 async function main(port) {
-  const base = `http://127.0.0.1:${String(port)}`;
-  let log = '';
-  const life = { exited: false };
-  const server = spawn(
-    'npx',
-    ['astro', 'dev', '--port', String(port), '--host', '127.0.0.1'],
-    {
-      cwd: root,
-      detached: true,
-      env: { ...process.env, ASTRO_DEV_BACKGROUND: '0', CI: '1' },
-    },
-  );
-  for (const stream of [server.stdout, server.stderr]) {
-    stream.on('data', (chunk) => {
-      log = (log + String(chunk)).slice(-LOG_TAIL);
-    });
+  const started = await astro([
+    '--background',
+    '--port',
+    String(port),
+    '--host',
+    '127.0.0.1',
+  ]);
+  const report = readStartReport(started.output);
+  if (report !== undefined && !report.existing) run.pid = report.pid;
+  if (run.signalled !== undefined) {
+    stopServer();
+    return run.signalled;
   }
-  server.on('exit', () => {
-    life.exited = true;
-  });
-  const stop = () => {
-    if (server.pid !== undefined && !life.exited) {
-      try {
-        process.kill(-server.pid, 'SIGTERM');
-      } catch (error) {
-        if (/** @type {NodeJS.ErrnoException} */ (error).code !== 'ESRCH')
-          throw error;
-      }
-    }
-  };
-  process.on('exit', stop);
-  try {
-    const deadline = Date.now() + READY_MS;
-    while (Date.now() < deadline && !life.exited) {
-      if ((await get(`${base}/`)) !== undefined) break;
-      await sleep(POLL_MS);
-    }
-    const found = life.exited
-      ? ['the dev server exited']
-      : await pagesThatDoNotAnswer(base);
-    if (found.length === 0) {
-      process.stdout.write('dev server answered / and /api/record/status\n');
-      return 0;
-    }
+  if (report === undefined) {
     process.stderr.write(
-      `${found.join('\n')}\n--- end of the dev server output ---\n${log}\n`,
+      `astro dev --background did not report a server (exit ${String(started.code)})\n${started.output}\n--- end of the dev server output ---\n${serverLog()}\n`,
     );
     return 1;
-  } finally {
-    stop();
   }
+  if (report.existing) {
+    process.stderr.write(
+      `a dev server was already running at ${report.url} (pid ${String(report.pid)}), so this check did not start one and asked it nothing. Stop it with astro dev stop and run the check again.\n`,
+    );
+    return 1;
+  }
+  const base = `http://127.0.0.1:${String(port)}`;
+  if (new URL(report.url).port !== String(port)) {
+    process.stderr.write(
+      `asked for port ${String(port)}, but the dev server came up at ${report.url}, so the port was held. Nothing was asked of it.\n`,
+    );
+    return 1;
+  }
+  const deadline = Date.now() + READY_MS;
+  let up = false;
+  while (Date.now() < deadline) {
+    if ((await get(`${base}/`)) !== undefined) {
+      up = true;
+      break;
+    }
+    try {
+      process.kill(report.pid, 0);
+    } catch {
+      break;
+    }
+    await sleep(POLL_MS);
+  }
+  const found = up
+    ? await pagesThatDoNotAnswer(base)
+    : [`the dev server did not answer within ${String(READY_MS)} ms`];
+  if (found.length === 0) {
+    process.stdout.write(
+      'dev server: / answered HTML and /api/record/status answered as the status handler\n',
+    );
+    return 0;
+  }
+  process.stderr.write(
+    `${found.join('\n')}\n--- end of the dev server output ---\n${serverLog()}\n`,
+  );
+  return 1;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  process.exit(await main(await freePort()));
+  try {
+    process.exitCode = await main(await freePort());
+  } finally {
+    stopServer();
+  }
+  process.exit(run.signalled ?? (run.leaked ? 1 : process.exitCode));
 }
