@@ -125,10 +125,12 @@ describe('the scheduled entry the Worker calls', () => {
       'utf8',
     );
     const worker = readFileSync(path.join(root, 'src/worker.ts'), 'utf8');
+    const scheduled = readFileSync(path.join(root, 'src/scheduled.ts'), 'utf8');
     expect(config).toContain(
       'triggers.scheduled({ schedule: RECONCILE_CRON })',
     );
-    expect(worker).toMatch(/controller\.cron === RECONCILE_CRON/);
+    expect(worker).toContain('runScheduled(controller, env)');
+    expect(scheduled).toMatch(/controller\.cron === RECONCILE_CRON/);
   });
 
   it('sends the link lookup and the record lists to the same Stripe address', async () => {

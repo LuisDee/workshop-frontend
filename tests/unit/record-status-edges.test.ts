@@ -91,7 +91,24 @@ describe('reading a status answer back', () => {
   };
 
   it('returns the status for a well-formed answer', () => {
-    expect(parseStatus(JSON.stringify(status))).toEqual(status);
+    const withEmails = { ...status, emailsPending: 2, emailsFailed: 1 };
+    expect(parseStatus(JSON.stringify(withEmails))).toEqual(withEmails);
+  });
+
+  it('reads an answer from before the email counts existed, with both counts null', () => {
+    expect(parseStatus(JSON.stringify(status))).toEqual({
+      ...status,
+      emailsPending: null,
+      emailsFailed: null,
+    });
+  });
+
+  it('refuses an email count that is not a whole number', () => {
+    for (const bad of [-1, 1.5, 'two']) {
+      expect(
+        parseStatus(JSON.stringify({ ...status, emailsPending: bad })),
+      ).toBeUndefined();
+    }
   });
 
   it('returns undefined for text that is not JSON, without throwing', () => {
@@ -121,6 +138,8 @@ describe('the one-line description of a status', () => {
         recordPlaces: null,
         unhealed: null,
         complete: null,
+        emailsPending: null,
+        emailsFailed: null,
       }),
     ).toBe(
       'no run yet, ? places in Stripe, ? in the record, ? not healed, complete ?',
@@ -138,6 +157,8 @@ describe('the one-line description of a status', () => {
         recordPlaces: 4,
         unhealed: 1,
         complete: false,
+        emailsPending: null,
+        emailsFailed: null,
       }),
     ).toBe(
       'last run 120 s ago, 5 places in Stripe, 4 in the record, 1 not healed, complete false',
@@ -152,9 +173,36 @@ describe('the one-line description of a status', () => {
         recordPlaces: 0,
         unhealed: 0,
         complete: true,
+        emailsPending: null,
+        emailsFailed: null,
       }),
     ).toBe(
       'last run 60 s ago, 0 places in Stripe, 0 in the record, 0 not healed, complete true',
     );
+  });
+});
+
+describe('the email counts in the one-line description', () => {
+  const base = {
+    state: 'ok',
+    serverNow: NOW,
+    lastRunAt: NOW - 60,
+    ageSeconds: 60,
+    stripePlaces: 1,
+    recordPlaces: 1,
+    unhealed: 0,
+    complete: true,
+  } as const;
+
+  it('adds the counts when email is on', () => {
+    expect(describeStatus({ ...base, emailsPending: 2, emailsFailed: 1 })).toBe(
+      'last run 60 s ago, 1 places in Stripe, 1 in the record, 0 not healed, complete true, emails 2 pending, 1 failed',
+    );
+  });
+
+  it('adds nothing when email is off', () => {
+    expect(
+      describeStatus({ ...base, emailsPending: null, emailsFailed: null }),
+    ).not.toContain('emails');
   });
 });

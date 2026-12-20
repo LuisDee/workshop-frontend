@@ -22,6 +22,15 @@ export interface RecordStatus {
   readonly recordPlaces: number | null;
   readonly unhealed: number | null;
   readonly complete: boolean | null;
+  /** Confirmation emails still to send, null when email is off or unreadable. */
+  readonly emailsPending: number | null;
+  /** Confirmation emails given up on after every attempt, same null rule. */
+  readonly emailsFailed: number | null;
+}
+
+export interface EmailCounts {
+  readonly pending: number;
+  readonly failed: number;
 }
 
 export const STATUS_KEYS = [
@@ -33,13 +42,18 @@ export const STATUS_KEYS = [
   'recordPlaces',
   'unhealed',
   'complete',
+  'emailsPending',
+  'emailsFailed',
 ] as const satisfies readonly (keyof RecordStatus)[];
 
 export function judge(input: {
   readonly latest: Run | null;
   readonly now: number;
+  readonly emails?: EmailCounts | null;
 }): RecordStatus {
   const { latest, now } = input;
+  const emailsPending = input.emails?.pending ?? null;
+  const emailsFailed = input.emails?.failed ?? null;
   if (latest === null) {
     return {
       state: 'never_ran',
@@ -50,6 +64,8 @@ export function judge(input: {
       recordPlaces: null,
       unhealed: null,
       complete: null,
+      emailsPending,
+      emailsFailed,
     };
   }
   const ageSeconds = now - latest.ranAt;
@@ -68,6 +84,8 @@ export function judge(input: {
     recordPlaces: latest.recordPlaces,
     unhealed: latest.unhealed,
     complete: latest.complete,
+    emailsPending,
+    emailsFailed,
   };
 }
 
@@ -82,6 +100,8 @@ const statusSchema = z.object({
   recordPlaces: count,
   unhealed: count,
   complete: z.boolean().nullable(),
+  emailsPending: count.optional().transform((value) => value ?? null),
+  emailsFailed: count.optional().transform((value) => value ?? null),
 });
 
 export function parseStatus(text: string): RecordStatus | undefined {
@@ -100,5 +120,9 @@ export function describeStatus(status: RecordStatus): string {
     status.ageSeconds === null
       ? 'no run yet'
       : `last run ${String(status.ageSeconds)} s ago`;
-  return `${age}, ${String(status.stripePlaces ?? '?')} places in Stripe, ${String(status.recordPlaces ?? '?')} in the record, ${String(status.unhealed ?? '?')} not healed, complete ${String(status.complete ?? '?')}`;
+  const record = `${age}, ${String(status.stripePlaces ?? '?')} places in Stripe, ${String(status.recordPlaces ?? '?')} in the record, ${String(status.unhealed ?? '?')} not healed, complete ${String(status.complete ?? '?')}`;
+  if (status.emailsPending === null && status.emailsFailed === null) {
+    return record;
+  }
+  return `${record}, emails ${String(status.emailsPending ?? '?')} pending, ${String(status.emailsFailed ?? '?')} failed`;
 }
