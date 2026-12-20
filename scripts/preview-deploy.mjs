@@ -1,5 +1,11 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -10,6 +16,7 @@ import {
   SANDBOX_HAS_NO_CLOCK,
   deployFailedAfterSync,
 } from './lib/preview-deploy-notes.mjs';
+import { judgeStatusAnswer, statusUrlFor } from './lib/preview-health.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SECRET_ENTRY = 'stripe/workshop/sandbox-restricted';
@@ -44,6 +51,38 @@ function requireTestKey(key, prefix, label) {
 function previewName(argv) {
   const at = argv.indexOf('--preview-name');
   return at === -1 ? 'sandbox' : (argv[at + 1] ?? 'sandbox');
+}
+
+const PROBE_MS = 10_000;
+const PROBE_WAITS_MS = [10_000, 30_000];
+
+/** @param {string} url */
+async function askStatus(url) {
+  try {
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(PROBE_MS),
+    });
+    return { status: response.status, body: await response.text() };
+  } catch {
+    return { status: null, body: null };
+  }
+}
+
+/** @param {string} name */
+async function probeDeployedStatus(name) {
+  /** @type {unknown} */
+  const site = JSON.parse(
+    readFileSync(path.join(root, 'src/content/site.json'), 'utf8'),
+  );
+  const { sandboxUrl } = /** @type {{ sandboxUrl: string }} */ (site);
+  const url = statusUrlFor(sandboxUrl, name);
+  let verdict = judgeStatusAnswer(await askStatus(url));
+  for (const wait of PROBE_WAITS_MS) {
+    if (verdict.healthy) break;
+    await new Promise((resolve) => setTimeout(resolve, wait));
+    verdict = judgeStatusAnswer(await askStatus(url));
+  }
+  return verdict;
 }
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'preview-deploy-'));
@@ -118,5 +157,15 @@ if (status !== 0 && syncOutput !== null) {
     `\n${deployFailedAfterSync(syncOutput, `npm run preview:deploy -- --preview-name ${previewName(process.argv)}`)}\n`,
   );
 }
-if (status === 0) process.stdout.write(`\n${SANDBOX_HAS_NO_CLOCK}\n`);
+if (status === 0) {
+  const verdict = await probeDeployedStatus(previewName(process.argv.slice(2)));
+  process.stdout.write(`\n${scrub(verdict.say)}\n`);
+  if (!verdict.healthy) {
+    process.stderr.write(
+      'The deploy exited 0 but the preview is not healthy.\n',
+    );
+    status = 1;
+  }
+  process.stdout.write(`\n${SANDBOX_HAS_NO_CLOCK}\n`);
+}
 process.exitCode = status;
