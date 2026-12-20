@@ -16,6 +16,7 @@
     "format:check": "prettier --check .",
     "typecheck": "astro check && tsc --noEmit",
     "filmstrip": "node scripts/filmstrip.mjs",
+    "check:dev": "node scripts/heavy.mjs node scripts/check-dev-server.mjs",
     "check:credit": "node scripts/check-credit.mjs",
     "check:features": "node scripts/check-features.mjs",
     "attendees": "node scripts/attendees.mjs",
