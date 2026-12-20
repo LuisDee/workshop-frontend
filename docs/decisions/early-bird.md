@@ -69,6 +69,41 @@ takes up to 15 minutes to propagate.
 workerd, the delay of a real cron run, and the permission list above. `astro preview` invokes the handler locally
 (`/cdn-cgi/local/scheduled`); it fails there for want of the secret, which is the expected stop.
 
+## Decision 2026-12-20 (task 6.19b): the sandbox preview has no cron, and says so
+
+**What broke.** PR 103 put `triggers.scheduled` in `cloudflare.config.ts`. `cf previews deploy` builds with
+`isPreview` set and then refuses any `worker.triggers` at upload ("Preview uploads from Build Output don't support the
+`triggers` field"), after `preview:deploy` had already synced Stripe. The sandbox could not be deployed, and no hosted
+check deployed anything, so nothing caught it.
+
+**Sources, read 2026-12-20.** Cloudflare, Worker Previews resources, https://developers.cloudflare.com/workers/previews/resources/
+("Cron Triggers target production. Previews do not create separate scheduled invocations, and the scheduler does not
+call a Preview's `scheduled()` handler today"; do not add Cron Triggers to a preview). Cloudflare, Develop, build, and
+deploy, https://developers.cloudflare.com/cf/projects/ (`cf previews deploy` builds with `isPreview` set "so a
+function-form `cloudflare.config.ts` can return preview-specific settings"). The refusal text is in
+`node_modules/cf/dist` (`cf` 1.1.0, read): it throws when `workerConfig.triggers?.length` is not zero.
+
+**What is true now.**
+- `cloudflare.config.ts` is the function form. A preview gets `triggers: []`. The production build keeps
+  `* * * * *` (read from the Build Output of a real `npm run build`: `triggers: [{type: scheduled, schedule: * * * * *}]`).
+- On the sandbox nothing closes the early link by itself. It closes when a person runs `npm run preview:deploy` after
+  the early deadline. The sync step in that command moves the link to the standard tier, and the build that follows
+  publishes the page for it. Until someone runs it, the early address keeps accepting payment on the sandbox. The
+  command prints this after a good deploy. Production is unchanged: the Worker's cron closes the link, with the window
+  described above.
+- The sandbox Worker has no scheduled ticks, so the generation fence of 2026-12-19 has nothing to halt there. It still
+  guards production.
+- The sync runs before the build because the page bakes the links the sync writes. A deploy that fails after the sync
+  therefore leaves the sandbox account ahead of the Worker, and this cannot be reordered away. The script now says so on
+  stderr: whether the sync wrote, that the live sandbox still serves the previous build, and to run
+  `npm run preview:deploy` again. The rerun repeats the sync as a no-op and retries the deploy.
+- `tests/unit/preview-config.test.ts` resolves the config with `isPreview: true` and fails on any trigger, and checks
+  the production cron is still there. It runs in hosted CI with no Cloudflare account and no key. It failed on the PR 103
+  config before the fix. `tests/unit/preview-deploy-notes.test.ts` pins what the script prints after a failed deploy.
+
+**Not verified here.** A real `cf previews deploy` of this branch. The overseer runs it as the proof. Other upload
+refusals `cf` may add later are not predicted by the config test; the failure message covers them.
+
 ## Decision 2026-12-13 (task 6.15): a second Payment Link, no code box
 
 The owner chose a second link at the early price. This replaces the promo-code design below, which stays as the record
