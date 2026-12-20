@@ -232,8 +232,11 @@ async function drainIntents(
     const now = deps.now();
     const chosen = pick(intents)
       .filter((intent) => {
-        const { state } = foldIntent(eventsOf(grouped, intent), now);
-        return state === 'due' || state === 'failed';
+        const folded = foldIntent(eventsOf(grouped, intent), now);
+        return (
+          folded.state === 'due' ||
+          (folded.state === 'failed' && !folded.recorded)
+        );
       })
       .slice(0, DRAIN_BATCH);
     for (const intent of chosen) {

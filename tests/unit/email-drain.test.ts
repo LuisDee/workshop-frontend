@@ -683,6 +683,19 @@ describe('a batch', () => {
     expect(new Set(keysCalled()).size).toBe(total);
   });
 
+  it('does not spend a batch slot on a finished failure, so a newer payment still gets its email', async () => {
+    for (let i = 0; i < DRAIN_BATCH; i += 1) {
+      await stack.pay({ sessionId: `cs_old_${String(i).padStart(3, '0')}` });
+      stack.sender.script({ ok: false, retryable: false, reason: 'http-403' });
+    }
+    const first = await drainDue(stack.deps);
+    expect(first.failed).toBe(DRAIN_BATCH);
+    await stack.pay({ sessionId: 'cs_new', email: 'late@example.com' });
+    const second = await drainDue(stack.deps);
+    expect(second.sent).toBe(1);
+    expect(sent().map((m) => m.to)).toEqual(['late@example.com']);
+  });
+
   it('drains one session and leaves the others alone', async () => {
     await stack.pay({ sessionId: 'cs_1' });
     await stack.pay({ sessionId: 'cs_2', email: 'bo@example.com' });
