@@ -1,5 +1,6 @@
 import { bindings, defineConfig, triggers } from 'cf/config';
 import { RECONCILE_CRON } from './src/record/cron.ts';
+import { paymentDatabase } from './src/record/databases.ts';
 
 export default defineConfig(({ isPreview }) => ({
   worker: {
@@ -20,7 +21,7 @@ export default defineConfig(({ isPreview }) => ({
     env: {
       STRIPE_SECRET_KEY: bindings.secret(),
       STRIPE_WEBHOOK_SECRET: bindings.secret(),
-      DB: bindings.d1({ name: 'workshop-payments' }),
+      DB: bindings.d1(paymentDatabase(isPreview)),
     },
   },
 }));
