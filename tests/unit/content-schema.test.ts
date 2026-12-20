@@ -617,7 +617,6 @@ describe('site schema', () => {
     themeColor: '#111111',
     contact: {
       emailLabel: 'Contact us',
-      whatsapp: 'https://wa.me/15555550100',
       hosts,
       ...changes,
     },
@@ -632,35 +631,14 @@ describe('site schema', () => {
   });
 
   it.each([
-    [
-      'a WhatsApp link on another host',
-      ['contact', 'whatsapp'],
-      'https://example.com/x',
-    ],
-    [
-      'a WhatsApp host that continues',
-      ['contact', 'whatsapp'],
-      'https://wa.me.evil.com/1',
-    ],
-    [
-      'a WhatsApp host with a prefix',
-      ['contact', 'whatsapp'],
-      'https://notwa.me/1',
-    ],
-    ['a WhatsApp link over http', ['contact', 'whatsapp'], 'http://wa.me/1'],
-    [
-      'a WhatsApp scheme with a prefix',
-      ['contact', 'whatsapp'],
-      'nothttps://wa.me/1',
-    ],
-    [
-      'a WhatsApp scheme with a suffix',
-      ['contact', 'whatsapp'],
-      'httpsx://wa.me/1',
-    ],
-  ] as const)('rejects %s', (_name, path, value) => {
-    const result = siteSchema.safeParse(edit(withContact({}), path, value));
-    expect(result.error?.issues.map((issue) => issue.path)).toEqual([path]);
+    ['a whatsapp field', { whatsapp: 'https://wa.me/1' }],
+    ['a phone field', { phone: '+1 650 0100' }],
+  ])('refuses %s in the contact object', (_name, extra) => {
+    const result = siteSchema.safeParse(withContact(extra));
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([
+      ['contact'],
+    ]);
   });
 
   it.each([

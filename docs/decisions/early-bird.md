@@ -157,7 +157,7 @@ buyer reaches the dead early link and its message, never a lower price than the 
 the job rebuilds and deploys after each sync, so the HTML switches at the first successful run. Correctness lives in
 Stripe, not in the rebuild.
 
-**One pool of 50.** A link's limit counts only its own sessions. Let `sold` be the sum of `count` over every link of
+**One pool of places.** A link's limit counts only its own sessions. Let `sold` be the sum of `count` over every link of
 the workshop, active or not, and `R = capacity - sold`. Each active link gets `limit = its own count + share`, and the
 shares sum to `R`. Before the cut-off the standard link gets a share of 1 when `R >= 2` and 0 otherwise, and the early
 link gets the rest, so **the early link takes the last place**. After the cut-off the standard link gets `R`. A link

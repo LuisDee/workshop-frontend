@@ -4,7 +4,7 @@ summary: Covers the contact region on `/`, with one Instagram link per host and 
 
 # Contact
 
-The page at `/` has a contact region headed "Contact us" with one Instagram link per host. There is no email link: the owner dropped the placeholder address on 2026-12-13, so `contact.email` is optional in the schema and absent from `src/content/site.json`. Every word and link comes from `contact` in that file. Source: `src/components/Contact.astro`, mounted in `src/pages/index.astro`, styled by `src/styles/film.css`. WhatsApp is not shown (open, Q32). The footer has no Contact link.
+The page at `/` has a contact region headed "Contact us" with one Instagram link per host. There is no email link: the owner dropped the placeholder address on 2026-12-13, so `contact.email` is optional in the schema and absent from `src/content/site.json`. Every word and link comes from `contact` in that file. Source: `src/components/Contact.astro`, mounted in `src/pages/index.astro`, styled by `src/styles/film.css`. There is no WhatsApp route (owner, 2026-12-20). The footer has no Contact link.
 
 ## Sub-features
 

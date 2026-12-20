@@ -17,6 +17,7 @@ import {
   d1RunLog,
   harness,
   openDatabase,
+  sessionEvent,
   type TestDatabase,
 } from './support/record';
 import { StrictStripe, emptyWorld, stripeHas } from './support/stripe-reader';
@@ -44,6 +45,8 @@ describe('the judgement of the record', () => {
       recordPlaces: null,
       unhealed: null,
       complete: null,
+      emailsPending: null,
+      emailsFailed: null,
     });
   });
 
@@ -57,7 +60,26 @@ describe('the judgement of the record', () => {
       recordPlaces: 3,
       unhealed: 0,
       complete: true,
+      emailsPending: null,
+      emailsFailed: null,
     });
+  });
+
+  it('carries the email counts and leaves the state alone, however many emails are stuck', () => {
+    const emails = { pending: 3, failed: 2 };
+    expect(judge({ latest: run(), now: NOW, emails })).toMatchObject({
+      state: 'ok',
+      emailsPending: 3,
+      emailsFailed: 2,
+    });
+    expect(judge({ latest: null, now: NOW, emails })).toMatchObject({
+      state: 'never_ran',
+      emailsPending: 3,
+      emailsFailed: 2,
+    });
+    expect(
+      judge({ latest: run({ unhealed: 1 }), now: NOW, emails }).state,
+    ).toBe('drift');
   });
 
   it('is ok at the last second it may be old and stale one second later', () => {
@@ -168,6 +190,66 @@ describe('the status route', () => {
       stripePlaces: 2,
       recordPlaces: 2,
     });
+  });
+
+  it('answers with the email counts, and nothing that names a buyer or an email', async () => {
+    const hook = harness(d1Ledger(database));
+    await hook.deliver(
+      sessionEvent({
+        sessionId: 'cs_mail_1',
+        name: 'Ana Dancer',
+        email: 'ana@example.test',
+        instagram: '@ana.dances',
+      }),
+    );
+    await d1RunLog(database).append(run({ ranAt: NOW_S }));
+    const response = await createStatusHandler({
+      runLog: d1RunLog(database),
+      now: () => NOW_S + 30,
+      emails: () => Promise.resolve({ pending: 1, failed: 0 }),
+      log: () => undefined,
+    })(new Request('https://example.test/api/record/status'));
+    const text = await response.text();
+    expect(JSON.parse(text)).toMatchObject({
+      state: 'ok',
+      emailsPending: 1,
+      emailsFailed: 0,
+    });
+    for (const leak of ['Ana', 'example.test', '@', 'cs_mail', 'pi_']) {
+      expect(text).not.toContain(leak);
+    }
+  });
+
+  it('says null for both counts when email is off, and when the counts cannot be read, and still answers 200', async () => {
+    await d1RunLog(database).append(run({ ranAt: NOW_S }));
+    const lines: Record<string, unknown>[] = [];
+    const answer = async (emails?: () => Promise<never>) =>
+      createStatusHandler({
+        runLog: d1RunLog(database),
+        now: () => NOW_S + 30,
+        ...(emails === undefined ? {} : { emails }),
+        log: (line) => lines.push(line),
+      })(new Request('https://example.test/api/record/status'));
+    const off = await answer();
+    expect(await off.json()).toMatchObject({
+      state: 'ok',
+      emailsPending: null,
+      emailsFailed: null,
+    });
+    const broken = await answer(() =>
+      Promise.reject(
+        new Error('no such table: email_log for ana@example.test'),
+      ),
+    );
+    expect(broken.status).toBe(200);
+    const text = await broken.text();
+    expect(JSON.parse(text)).toMatchObject({
+      state: 'ok',
+      emailsPending: null,
+      emailsFailed: null,
+    });
+    expect(JSON.stringify(lines)).not.toContain('ana@');
+    expect(lines).toMatchObject([{ outcome: 'emails-unreadable' }]);
   });
 
   it('answers 500 when the run log cannot be read', async () => {

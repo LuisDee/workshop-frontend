@@ -21,6 +21,7 @@ export default defineConfig(({ isPreview }) => ({
     env: {
       STRIPE_SECRET_KEY: bindings.secret(),
       STRIPE_WEBHOOK_SECRET: bindings.secret(),
+      RECONCILE_CRON: bindings.text(RECONCILE_CRON),
       DB: bindings.d1(paymentDatabase(isPreview)),
     },
   },

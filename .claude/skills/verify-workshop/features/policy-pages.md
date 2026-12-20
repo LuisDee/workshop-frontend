@@ -21,7 +21,7 @@ A buyer finds the refund, privacy and terms text and the FAQ from the footer of 
 
 - A visitor scrolls to the footer of the home page and taps Refund policy, Privacy policy, Terms or FAQ. A pop-up opens over the page.
 - The same visitor with JavaScript off, or opening `/refund/` directly, reads the plain page.
-- The FAQ answers sit in `<details>` rows, one open at a time, and the plain pages end with the contact block from `src/content/site.json`.
+- The FAQ answers sit in `<details>` rows, one open at a time, and the plain pages end with the contact block from `src/content/site.json`, with email when present and the two Instagram links and no WhatsApp.
 - The owner opens a document, sees the `OWNER TO CONFIRM` mark, replaces the wording in `src/content/policies.json` and sets `approved` to `true`. The mark goes away.
 
 ## Driving it with Playwright

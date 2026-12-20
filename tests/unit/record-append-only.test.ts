@@ -34,6 +34,8 @@ describe('nothing in src changes or removes a stored payment', () => {
   it('looks at the files it is meant to look at', () => {
     expect(files).toContain('src/record/d1-ledger.ts');
     expect(files).toContain('src/pages/api/stripe/webhook.ts');
+    expect(files).toContain('src/email/store.ts');
+    expect(files).toContain('src/email/drain.ts');
   });
 
   it('has no UPDATE, DELETE, REPLACE or DROP statement in any source file', () => {
@@ -64,8 +66,9 @@ describe('only the webhook and the scheduled reconciliation write the payment re
   const importing = (needle: RegExp) =>
     files.filter((file) => needle.test(read(file))).sort();
 
-  it('builds the database ledger in the webhook route and the scheduled reconciliation, and nowhere else', () => {
+  it('builds the database ledger in the webhook route, the scheduled reconciliation and the email runtime, which only reads it, and nowhere else', () => {
     expect(importing(/createD1Ledger/)).toEqual([
+      'src/email/runtime.ts',
       'src/pages/api/stripe/webhook.ts',
       'src/record/d1-ledger.ts',
       'src/record/scheduled.ts',
@@ -94,6 +97,7 @@ describe('only the webhook and the scheduled reconciliation write the payment re
 
   it('appends anything at all only in the ingest function and the run log writers', () => {
     expect(importing(/\.append\(/)).toEqual([
+      'src/email/drain.ts',
       'src/record/ingest.ts',
       'src/record/reconcile.ts',
       'src/record/scheduled.ts',
@@ -121,5 +125,50 @@ describe('the migration is the only place the record is shaped', () => {
       expect(sql).toContain(trigger);
     }
     expect(sql.match(/RAISE\(ABORT, 'append-only'\)/g)).toHaveLength(3);
+  });
+});
+
+describe('the email outbox is insert-only too', () => {
+  const sql = read('migrations/0004_email_outbox.sql');
+
+  it('has the triggers that refuse an update, a delete and a replace on both tables', () => {
+    for (const table of ['email_outbox', 'email_log']) {
+      for (const trigger of [
+        `BEFORE UPDATE ON ${table}`,
+        `BEFORE DELETE ON ${table}`,
+        `BEFORE INSERT ON ${table}`,
+      ]) {
+        expect(sql).toContain(trigger);
+      }
+    }
+    expect(sql.match(/RAISE\(ABORT, 'append-only'\)/g)).toHaveLength(6);
+  });
+
+  it('gives payment_events no column for the email', () => {
+    expect(sql).not.toMatch(/ALTER\s+TABLE\s+payment_events/i);
+  });
+
+  it('keeps the unique keys that make one email per session and kind', () => {
+    expect(sql).toContain('UNIQUE (session_id, kind)');
+    expect(sql).toContain('UNIQUE (session_id, kind, seq)');
+  });
+
+  it('writes the outbox only in the migration trigger and the log only in the email store', () => {
+    const files = sourceFiles('src');
+    const naming = (needle: RegExp) =>
+      files.filter((file) => needle.test(read(file))).sort();
+    expect(naming(/INSERT\s+INTO\s+email_outbox/i)).toEqual([]);
+    expect(naming(/INSERT\s+INTO\s+email_log/i)).toEqual([
+      'src/email/store.ts',
+    ]);
+    expect(
+      naming(/\b(FROM|INTO|UPDATE|TABLE)\s+email_(outbox|log)\b/i),
+    ).toEqual(['src/email/store.ts']);
+  });
+
+  it('never builds the database email store inside the drain, the renderer or the fold', () => {
+    for (const file of ['drain', 'render', 'state']) {
+      expect(read(`src/email/${file}.ts`)).not.toMatch(/createD1EmailStore/);
+    }
   });
 });

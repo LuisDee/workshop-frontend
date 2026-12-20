@@ -7,7 +7,7 @@ Scope: a sole seller in California, United States, selling an in-person dance wo
 - California law does not name the fields. Stripe does. Its website checklist asks for a clear description of what is sold, the price currency, and "multiple contact methods" such as email and phone, not only a contact form. It also asks for a refund policy and a privacy policy. Source: https://docs.stripe.com/get-started/checklist/website
 - Stripe re-checks the site after activation, so the page must keep showing these items. Source: same page.
 - A price must include every mandatory fee, except government taxes. Source: Civ. Code 1770(a)(29), https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=CIV&sectionNum=1770
-- Whether a sole seller must publish a postal address is `unconfirmed`. Show the trading name, an email address, and a phone or WhatsApp number. Add a postal address only if the owner agrees.
+- Whether a sole seller must publish a postal address is `unconfirmed`. Show the trading name and the Instagram accounts (owner, 2026-12-20: no phone or WhatsApp number). Add a postal address only if the owner agrees.
 - A seller that takes payment online must deliver within 30 days, or within the time stated, or else send a delay notice with a refund offer, a substitute, or a full refund. The workshop date is the stated time. Source: Bus. & Prof. Code 17538, https://leginfo.legislature.ca.gov/faces/codes_displaySection.xhtml?lawCode=BPC&sectionNum=17538
 
 ## 2. Refund and cancellation terms
@@ -54,7 +54,7 @@ Scope: a sole seller in California, United States, selling an in-person dance wo
 ## For the owner to confirm
 
 1. Is the seller a sole proprietor, with no company?
-2. May the page show an email address and a phone or WhatsApp number?
+2. May the page show only Instagram accounts as contact (owner, 2026-12-20: no phone or WhatsApp number)?
 3. May the page show a postal address, or should it stay off?
 4. Will the workshop be the only product, with no goods sold?
 5. Is the all-in price in USD, with no extra fee added at checkout?
@@ -72,7 +72,7 @@ Scope: a sole seller in California, United States, selling an in-person dance wo
 2. The privacy policy states its effective date, the categories of data collected, and how visitors learn of changes.
 3. The privacy policy names Stripe and Cal.com as third parties that collect data.
 4. The privacy policy states how the site answers "do not track".
-5. The footer shows the trading name, an email address, and a phone or WhatsApp number as links.
+5. The footer shows the trading name and the Instagram links (owner, 2026-12-20: no phone or WhatsApp number).
 6. The price shows the currency, and the value matches the content file.
 7. The refund policy page exists and is linked from the footer and from beside the buy control.
 8. The refund policy states what happens when the seller cancels or moves the workshop.

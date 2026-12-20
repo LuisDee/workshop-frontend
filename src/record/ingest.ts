@@ -23,3 +23,14 @@ export async function recordEvent(
     throw new LedgerFailure(error);
   }
 }
+
+/**
+ * The checkout session a stored event paid for, or undefined when the event
+ * is not a payment (a refund, a dispute, an unpaid session, an unhandled type).
+ */
+export function paidSessionId(event: StripeEventLike): string | undefined {
+  const classified = classify(event, 0);
+  return classified.action === 'record' && classified.row.kind === 'payment'
+    ? classified.row.sessionId
+    : undefined;
+}

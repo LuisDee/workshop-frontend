@@ -11,7 +11,7 @@ cancelled, closed, sold-out, few-left and on-sale. Precedence, first match wins:
    because the Stripe cap may overshoot). `left <= 10` is few-left with `left`. Otherwise on sale.
 
 **Where 10 comes from.** There is no standard. Ticketing vendors show either an absolute count or a share of
-capacity, about 20 percent. This workshop has capacity 50, so 10 is 20 percent of it. `FEW_LEFT_THRESHOLD` is an
+capacity, about 20 percent. This workshop has capacity 55, so 10 is about 18 percent of it. `FEW_LEFT_THRESHOLD` is an
 absolute count, so a second workshop with another capacity shows the same count until someone changes it.
 
 **Unknown places.** When the availability endpoint fails, `knownPlaces` returns unknown for anything that is not a

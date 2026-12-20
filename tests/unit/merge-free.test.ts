@@ -73,6 +73,7 @@ test('two branches that each add a gate, a fault and a lint block merge with no 
     'scripts/lib',
     'eslint/shared.mjs',
     'src/content/workshops',
+    'migrations',
   ]) {
     cpSync(path.join(ROOT, shared), path.join(dir, shared), {
       recursive: true,

@@ -17,6 +17,11 @@ const REQUIRED_CHECKS = [
   ['script', 'credit: a commit message crediting a model is refused'],
   ['script', 'features: a page change with no feature file is refused'],
   ['rule', 'facts: price typed outside the content file'],
+  ['command', 'email: outbox unique key removed'],
+  ['command', 'email: idempotency key varies per attempt'],
+  ['command', 'email: send without claiming first'],
+  ['command', 'email: refunded payment still sent'],
+  ['command', 'email: catcher accepted in production'],
 ] as const;
 
 const REQUIRED_PHONES = ['fixed bar covers the title and buy link'];
@@ -36,6 +41,9 @@ function copyOfChecks() {
     path.join(repo, 'src/content/workshops'),
     { recursive: true },
   );
+  cpSync(here('migrations'), path.join(repo, 'migrations'), {
+    recursive: true,
+  });
   return path.join(repo, 'scripts/faults/checks');
 }
 

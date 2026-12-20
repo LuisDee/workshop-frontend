@@ -2,10 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { RECONCILE_PERIOD_SECONDS } from '../../src/record/status';
-import {
-  RECONCILE_CRON,
-  runReconcileFromEnv,
-} from '../../src/record/scheduled';
+import { RECONCILE_CRON } from '../../src/record/cron';
+import { runReconcileFromEnv } from '../../src/record/scheduled';
 import { BUDGET } from '../../src/record/reconcile';
 import type { ReadGateway } from '../../src/stripe/gateway';
 import type { ObservedLink } from '../../src/stripe/model';
@@ -125,10 +123,13 @@ describe('the scheduled entry the Worker calls', () => {
       'utf8',
     );
     const worker = readFileSync(path.join(root, 'src/worker.ts'), 'utf8');
+    const scheduled = readFileSync(path.join(root, 'src/scheduled.ts'), 'utf8');
     expect(config).toContain(
       'triggers.scheduled({ schedule: RECONCILE_CRON })',
     );
-    expect(worker).toMatch(/controller\.cron === RECONCILE_CRON/);
+    expect(worker).toContain('runScheduled(controller, env)');
+    expect(config).toContain('RECONCILE_CRON: bindings.text(RECONCILE_CRON)');
+    expect(scheduled).toMatch(/controller\.cron === env\.RECONCILE_CRON/);
   });
 
   it('sends the link lookup and the record lists to the same Stripe address', async () => {

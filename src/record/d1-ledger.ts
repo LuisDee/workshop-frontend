@@ -139,7 +139,9 @@ export function createD1Ledger(db: D1Like): Ledger {
         .prepare(INSERT_SQL)
         .bind(...bindings(row))
         .run();
-      return result.meta.changes === 1 ? 'inserted' : 'duplicate';
+      // The insert fires a trigger that writes the email intent, and D1 counts
+      // that row too, so a stored payment reports more than one change.
+      return result.meta.changes > 0 ? 'inserted' : 'duplicate';
     },
     async all(): Promise<Row[]> {
       const { results } = await db.prepare(SELECT_SQL).all();
