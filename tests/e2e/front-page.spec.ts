@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { Temporal } from 'temporal-polyfill';
 import { test, expect } from './fixtures';
+import { stepTitled } from './expect-helpers';
 
 interface WorkshopFile {
   slug: string;
@@ -46,7 +47,7 @@ function checkFacts() {
     const steps = page.getByTestId('expect-step');
     await expect(steps).toHaveCount(file.whatToExpect.length);
     for (const step of file.whatToExpect) {
-      const item = steps.filter({ hasText: step.title });
+      const item = stepTitled(page, step.title);
       await expect(item).toContainText(step.description);
     }
   });

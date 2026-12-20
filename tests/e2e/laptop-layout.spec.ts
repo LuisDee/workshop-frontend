@@ -43,6 +43,11 @@ for (const size of LAPTOPS) {
       });
       await page.goto('/');
       await page.waitForFunction(() => window.__motion !== undefined);
+      await page.evaluate(() =>
+        Promise.all(
+          document.getAnimations().map((animation) => animation.finished),
+        ),
+      );
 
       expect(
         await page.evaluate(sideways),

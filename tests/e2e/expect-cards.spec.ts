@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures';
-import { scanSteps } from './expect-helpers';
+import { progressOfStep, scanSteps, stepTitled } from './expect-helpers';
 
 interface WorkshopFile {
   whatToExpect: { title: string; description: string }[];
@@ -36,12 +36,12 @@ for (const [index, step] of steps.entries()) {
   test(`what to expect, step ${String(index + 1)} "${step.title}", frozen: lit, and its words stay inside the window`, async ({
     page,
   }) => {
-    const progress = index / (steps.length - 1);
+    await page.goto('/?freeze=expect:0');
+    await page.waitForFunction(() => window.__motion?.frozen === 'expect');
+    const progress = await progressOfStep(page, index);
     await page.goto(`/?freeze=expect:${String(progress)}`);
     await page.waitForFunction(() => window.__motion?.frozen === 'expect');
-    const item = page
-      .getByTestId('expect-step')
-      .filter({ hasText: step.title });
+    const item = stepTitled(page, step.title);
     await item.scrollIntoViewIfNeeded();
     await expect(item).toContainText(step.title);
     const weight = await item.evaluate((element) =>

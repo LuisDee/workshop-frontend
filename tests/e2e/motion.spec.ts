@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
+import { stepTitled } from './expect-helpers';
 
 interface WorkshopFile {
   whatToExpect: { title: string; description: string }[];
@@ -63,10 +64,15 @@ test.describe('the page content without motion', () => {
       ).toBeVisible();
       await expect(stepsOf(page)).toHaveCount(steps.length);
       for (const step of steps) {
-        const item = stepsOf(page).filter({ hasText: step.title });
+        const item = stepTitled(page, step.title);
         await expect(item.getByText(step.description)).toBeVisible();
         expect(await hiddenBy(item)).toBeUndefined();
       }
+      await page.evaluate(() =>
+        Promise.all(
+          document.getAnimations().map((animation) => animation.finished),
+        ),
+      );
       for (const content of [
         page.getByRole('heading', { name: 'What to expect' }),
         page.getByRole('region', { name: 'Contact us' }),
@@ -167,7 +173,7 @@ test('a frozen hero scene holds the footage frame 22% of its height down', async
   const card = await page.evaluate(
     () => document.querySelector<HTMLElement>('[data-card]')?.style.translate,
   );
-  expect(card).toMatch(/^0 -\d/);
+  expect(card).toMatch(/^0(px)? -\d/);
 });
 
 test('a frozen tickets scene holds the footage scaled inside its frame', async ({
