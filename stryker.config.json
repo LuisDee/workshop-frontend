@@ -10,7 +10,7 @@
     "src/stripe/{desired,plan,render,apply}.ts",
     "src/availability/read.ts",
     "src/availability/handler.ts",
-    "src/record/{classify,derive,webhook}.ts"
+    "src/record/{classify,derive,webhook,ingest,reconcile,status,status-handler,scheduled,d1-ledger,d1-run-log,reader,attendees-render}.ts"
   ],
   "reporters": ["clear-text", "html", "json"],
   "htmlReporter": {
