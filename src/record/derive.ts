@@ -166,6 +166,7 @@ export function ledgerView(
 
   const moneyRows = new Map<string, Row[]>();
   for (const row of sorted) {
+    if (row.kind === 'payment' || row.kind === 'payment_failed') continue;
     const key = groupOf(row);
     moneyRows.set(key, [...(moneyRows.get(key) ?? []), row]);
   }
