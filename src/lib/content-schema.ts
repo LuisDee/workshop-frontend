@@ -100,6 +100,12 @@ export const workshopSchema = z
     tone: text,
     capacity: z.number().int().positive(),
     waiverRequired: z.boolean().default(true),
+    testBooking: z
+      .strictObject({
+        enabled: z.boolean(),
+        limit: z.number().int().positive(),
+      })
+      .default({ enabled: true, limit: 10 }),
     paymentMethods: z
       .array(z.enum(paymentMethods))
       .min(1)
