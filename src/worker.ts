@@ -7,6 +7,9 @@ import {
   workshopSchema,
 } from './lib/content-schema';
 import { createRealGateway, createStripeClient } from './stripe/real';
+import { RECONCILE_CRON } from './record/cron';
+import { runReconcileFromEnv } from './record/scheduled';
+import type { ReconcileEnv } from './record/scheduled';
 import { runCutoffSync } from './stripe/scheduled';
 import site from './content/site.json';
 
@@ -15,14 +18,26 @@ const files = import.meta.glob<unknown>('./content/workshops/*.json', {
   import: 'default',
 });
 
-interface WorkerEnv {
+interface WorkerEnv extends ReconcileEnv {
   readonly APP_ENV?: string;
   readonly STRIPE_SECRET_KEY?: string;
 }
 
+interface ScheduledController {
+  readonly cron: string;
+  readonly scheduledTime: number;
+}
+
 export default {
   fetch: handle,
-  async scheduled(_controller: unknown, env: WorkerEnv): Promise<void> {
+  async scheduled(
+    controller: ScheduledController,
+    env: WorkerEnv,
+  ): Promise<void> {
+    if (controller.cron === RECONCILE_CRON) {
+      await runReconcileFromEnv(env, controller.scheduledTime);
+      return;
+    }
     const environment = env.APP_ENV ?? 'development';
     if (!isAppEnvironment(environment)) {
       throw new Error(

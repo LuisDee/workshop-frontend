@@ -261,6 +261,34 @@ describe('who is coming, read from the rows', () => {
     ]);
   });
 
+  it.each([
+    ['completed, then async_payment_succeeded', false],
+    ['async_payment_succeeded stored first', true],
+  ])(
+    'shows the buyer of the earliest payment row when two rows name one session (%s)',
+    (_name, reversed) => {
+      const first = rowOf(
+        sessionEvent({
+          sessionId: 'cs_two',
+          email: 'first@example.test',
+          created: NOW_S - 30,
+        }),
+      );
+      const second = rowOf(
+        sessionEvent({
+          sessionId: 'cs_two',
+          type: 'checkout.session.async_payment_succeeded',
+          email: 'second@example.test',
+          created: NOW_S - 20,
+        }),
+      );
+      const rows = reversed ? [second, first] : [first, second];
+      expect(attendees(rows)).toMatchObject([
+        { sessionId: 'cs_two', email: 'first@example.test' },
+      ]);
+    },
+  );
+
   it('lists nobody for an empty record', () => {
     expect(attendees([])).toEqual([]);
   });
@@ -304,6 +332,30 @@ describe('how refunds and disputes find their payment', () => {
       refundOf({ refundId: 're_2', amount: 500 }),
     ];
     expect(viewIn(rows).unmatched.map((u) => u.amount)).toEqual([1000, 500]);
+  });
+
+  it('lists one refund once when an early copy named no charge and a later copy named it', () => {
+    const rows = [
+      refundOf({ refundId: 're_1', amount: 1000, created: NOW_S - 20 }),
+      refundOf({
+        refundId: 're_1',
+        charge: 'ch_1',
+        amount: 1000,
+        status: 'pending',
+        type: 'refund.updated',
+        created: NOW_S - 10,
+      }),
+    ];
+    expect(viewIn(rows).unmatched).toEqual([
+      {
+        kind: 'refund',
+        objectId: 're_1',
+        paymentIntent: null,
+        chargeId: 'ch_1',
+        amount: 1000,
+        status: 'pending',
+      },
+    ]);
   });
 
   it('finds the payment for a refund that names a charge, through a dispute that names both', () => {

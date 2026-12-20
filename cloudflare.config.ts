@@ -1,11 +1,15 @@
 import { bindings, defineConfig, triggers } from 'cf/config';
+import { RECONCILE_CRON } from './src/record/cron.ts';
 
 export default defineConfig({
   worker: {
     name: 'workshop-frontend',
     entrypoint: './src/worker.ts',
     compatibilityDate: '2026-12-12',
-    triggers: [triggers.scheduled({ schedule: '* * * * *' })],
+    triggers: [
+      triggers.scheduled({ schedule: '* * * * *' }),
+      triggers.scheduled({ schedule: RECONCILE_CRON }),
+    ],
     assets: {
       notFoundHandling: '404-page',
       runWorkerFirst: ['/offline/*', '/api/*'],
