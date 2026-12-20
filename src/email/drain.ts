@@ -195,7 +195,9 @@ async function attemptIntent(
   }
   const rendered = spec.render(context);
   if (rendered === undefined) {
-    await finish(outcomeSeq, 'failed', 'failed', { reason: 'no-payment-row' });
+    await finish(outcomeSeq, 'failed', 'failed', {
+      reason: 'no-booking-number',
+    });
     return;
   }
   const result = await sendWithTimeout(run, {
