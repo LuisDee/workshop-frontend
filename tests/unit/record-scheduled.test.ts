@@ -146,7 +146,7 @@ describe('the scheduled entry the Worker calls', () => {
           () => 'ran',
           (error: unknown) => (error as Error).message,
         );
-      expect(outcome).not.toMatch(/RECONCILE_CRON|matches no job/);
+      expect(outcome).not.toMatch(/RECONCILE_CRON|neither the reconcile cron/);
     }
     await expect(
       worker.scheduled(
