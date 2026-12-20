@@ -132,3 +132,23 @@ Tests: `tests/unit/record-scope.test.ts` runs the three repro sessions through t
 ## Privacy
 
 For each payment we keep Stripe's ids, the amount, and the buyer's name, email and Instagram handle. `src/content/pages/privacy.json` says so.
+
+## Reading the hosted record from a laptop
+
+`npm run attendees` (task 6.17c) reads the hosted D1 database with one `fetch`: `POST https://api.cloudflare.com/client/v4/accounts/{account}/d1/database/{db}/query` with a bearer token. The request body is `SELECT_SQL` from `src/record/d1-ledger.ts` and nothing else.
+
+Why this way (read 2026-12-19)
+
+- The token is the read-only guarantee on the server. D1 release notes of 2025-02-04 and 2025-05-02 say the HTTP query endpoint needs D1 Edit to write, so a token with only the account permission **D1 Read** cannot change the record whatever the code does. The code adds a second guard: the reader has no write method, `assertSelectOnly` refuses more than one statement or any statement that is not a `SELECT` or `WITH` before the network call, and the answer must say `meta.changed_db` is false.
+- Response shape: `{success, errors[], result: [{results: [rows], success, meta: {changed_db, ...}}]}`. The reader checks it with zod at this boundary.
+- Limits page (modified 2026-11-30): 30 seconds per query and 50 MB per result. The reader times out at 30 seconds and the record is far under 50 MB.
+- `cf d1 query` makes the same call behind a CLI wrapper, so the command skips it. Wrangler is superseded by `cf`, and neither is needed.
+
+Scope and failures
+
+- No Stripe call is made. A place is matched by the `workshop` label every payment carries since 6.16, with no link ids (`{linkIds: [], workshop: stripeLookupKey}`). Payments made before 6.16 carry no label and are not listed.
+- Exit 0 only when at least one attendee prints. Exit 1 when it cannot answer: missing variable, token refused, database not found, migrations not applied, network, unreadable rows, an empty record, or a record with no place for the workshop. Exit 2 for bad arguments, an unknown slug, or a CSV path inside any git checkout or at a symbolic link.
+- A CSV path is resolved through the real path of its nearest existing parent, so `..` and symlinked folders cannot lead into the repository. A path that is itself a symbolic link, or sits under any folder holding a `.git` entry (another checkout or worktree), is refused too. The default is the Downloads folder in the home directory, mode 0600.
+- The token is never in an error message or in the output. Error text is fixed wording, and the reason (`auth`, `not-found`, `behind`, `network`, `shape`) picks it.
+
+What the owner must have set up: an API token with only D1 Read on the one account, and `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `ATTENDEES_DATABASE_ID` in `.env` (`docs/handover/after-a-sale.md`, "Set up once").
