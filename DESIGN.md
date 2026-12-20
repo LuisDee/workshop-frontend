@@ -2,59 +2,94 @@
 
 This file is the contract for colour, type, spacing and motion (AGENTS.md rule 6). Change it first, then the code.
 
-## Temporary: E4 front page
+## Film in indigo
 
-Task 3.1g. Recorded 2026-12-13. The owner picked mock-up E4 as a stand-in front page so a real URL exists. It is not the final design. The final design system replaces this section. Values below come from `lab/src/e.css`, `e1.css`, `e4.css`, `e4.js` and `shared.js` on `task/3.1d-steph-lab` (head b512d4d).
+Task 3.5. Recorded 2026-12-20. The owner and Steph chose the comp "Film in indigo" and asked for it on the real stack. It replaces the E4 front page. The comp is the reference; every value below is read from it. One stylesheet, `src/styles/film.css`, holds all of it, and `Layout.astro` loads it, so the front page, `/thanks`, `/cancelled`, the 404 page and the four policy pages wear the same type and colour.
+
+The page is footage edge to edge with the title set on it like a title card. Indigo light sits behind type and glass only. No colour is ever laid over footage: only the neutral dark fades below, for legibility.
 
 ### Colour
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--ink` | `#0b0912` | page background, body text on light |
-| `--night` | `#16102a` | unused by E4 sections, kept for the glow |
-| `--lilac` | `#cdbcf5` | the buy band, small labels |
-| `--lilac-deep` | `#8f72dd` | glow behind What to expect |
-| `--white` | `#fff` | text on dark |
-| `--chrome` | vertical gradient `#fff 0%, #d5d8e3 30%, #7c8091 49%, #f2f4fb 55%, #b3b7c6 78%, #eceef6 100%` | reserved |
+| `--ink` | `#0A0910` | page background, text on a lilac key |
+| `--text` | `#F5F0EA` | body text, warm off-white |
+| `--soft` | `#C4BAD9` | secondary text on the page (the comp's second `--soft` wins) |
+| `--lilac` | `#D9C4F2` | the word "Workshop" in the title, the pressed Buy key |
+| `--line` | `rgba(217,196,242,.2)` | hairline rules on the page (the comp's second `--line` wins) |
 
-Band swashes: `#b79be8`, `#e2d8fa`, `#9b7fe0`. Scrim over the hero video: radial `rgba(8,5,18,.74)` to `.55` at 60% to `0`.
+Text colours over footage and glass: `#E2DBE8` (facts, early-bird line, fine print), `#D3CBDC` (hero note), `#EDE7F2` (step descriptions). The pressed Buy key: gradient `#BDA0EA`, `#D9C4F2` at 48%, `#EADDFB`, text `#1B1230`.
 
-Glass (the card and pill surface): fill `linear-gradient(150deg, rgba(255,255,255,.26), .07 at 46%, .16)` over `rgba(16,11,32,.46)`, `backdrop-filter: blur(20px) saturate(1.5)`, 1px border `rgba(255,255,255,.38)`, inset rim light, drop shadow `0 14px 34px rgba(5,3,14,.35)`. The light variant (big buy button) is `rgba(255,255,255,.82/.5/.7)` over `rgba(205,188,245,.4)` with ink text. The sticky pill is glass over `rgba(12,8,26,.78)`.
+Indigo glow, behind type and glass only, never over footage: `rgba(75,76,207,.86)`, `rgba(75,76,207,.34)`, `rgba(75,76,207,.5)`, `rgba(75,76,207,.46)`, `rgba(110,104,224,.5)`, `rgba(110,104,224,.4)`, `rgba(200,180,255,.5)`, `rgba(200,180,255,.46)`, `rgba(200,180,255,.34)`, `rgba(200,180,255,.3)`, `rgba(200,180,255,.26)`. The placement of each glow is in `film.css` (`.statement::before`, `.expect::before`, `.tickets::before`, `.contact::before`).
+
+Neutral dark fades on footage, the only layer over a video: hero `rgba(10,9,16,.18)` to `0` at 14%, `0` to 40% (46% from 1024px), `.74` at 68% (`.7` at 76%), `.96` at 92% (`.97` at 96%), `--ink` at 100%. Tickets footage: `--ink` to `0` at 14%, `.2` at 60%, `--ink` at 100%; from 1024px a side fade `0` at 62%, `.86` at 90%, `--ink` at 100%.
+
+Film grain: a fixed, pointer-transparent noise layer at `opacity .42`, `mix-blend-mode: overlay`, z-index 40, on every page.
 
 ### Type
 
-- Display: Anton 400, uppercase, `letter-spacing: .005em`, bundled from `@fontsource/anton` (latin, woff2). Fallback `Impact, 'Arial Narrow', sans-serif`.
-- Text: Inter variable 100 to 900, bundled from `@fontsource-variable/inter` (latin, woff2). Fallback `system-ui, sans-serif`.
-- Hero title: `min(15.5vw, 12vh)` on phones, `min(9vw, 14vh)` from 900px, line height .95.
-- What to expect step titles while pinned: `min(14.5vw, 8svh, 13cqi)` on phones, where `cqi` is the width of the step column, so the longest word ("progressions") always fits beside the dots rail; a word that still cannot fit breaks (`overflow-wrap: anywhere`). From 900px `min(7vw, 11svh)`.
-- Section titles: `clamp(34px, 9vw, 48px)` (The workshop), `clamp(30px, 8vw, 42px)` (Contact us), line height .95 to 1.
-- Big buy button: Anton 30px, `letter-spacing: .04em`. Sticky pill: Inter 800 15px, `letter-spacing: .08em`, uppercase.
-- Body 17px / 1.55. Facts 16px 700. Eyebrow labels 12 to 15px, 700 to 800, uppercase, `letter-spacing: .08em` to `.14em`.
+- Display: Instrument Serif 400, normal and italic, self-hosted from `public/fonts/` (latin subset). Fallback `"Times New Roman", serif`. Headings, the price, the step titles, the contact names, the dialog heading. SIL Open Font Licence 1.1, text in `public/fonts/OFL-instrument-serif.txt`.
+- Text: Inter Tight, variable weight 400 to 600, self-hosted from `public/fonts/` (latin subset). Fallback `system-ui, sans-serif`. SIL Open Font Licence 1.1, text in `public/fonts/OFL-inter-tight.txt`.
+- The first screen uses all three files, so all three are preloaded. Nothing else is.
+- Body `1.0625rem / 1.55`, weight 400, `-webkit-font-smoothing: antialiased`.
+- Hero title `clamp(3.25rem, 14.6vw, 4.25rem)`, line height .92, `letter-spacing -.02em`; from 1024px `7rem`, line height .88. "Heels" is italic, the last word is `--lilac`.
+- Section titles `clamp(2.75rem, 11vw, 3.5rem)`, line height .98, `letter-spacing -.015em`; from 1024px `4.5rem`.
+- Statement `clamp(2.5rem, 10.6vw, 3.25rem)`; from 1024px `5.25rem`, line height .96.
+- Price `5rem / 1`. Step titles `1.625rem`; from 1024px `2.25rem`. Contact names `2rem`; from 1024px `2.5rem`.
+- Buy button: Inter Tight 600, `1.0625rem`, `min-height 56px`, padding `0 34px`.
 
 ### Spacing and shape
 
-- Page gutter `--pad`: 18px, 48px from 900px.
-- Sticky pill height `--pill-h`: 64px plus the bottom safe-area inset. The body and the last section keep that much room at the bottom.
-- Radii: pill 999px, big buy 22px, cards 20px, What to expect plate 28px, intro video 26px.
-- Hero is one screen (`100svh`, min 520px). The buy band is at least `70svh`. Content column max 960px.
-- Breakpoint: 900px. The sticky pill sits bottom centre on phones and top right from 900px.
+- Gutter `--gutter`: 24px, 48px from 1024px. Content width `min(100% - 2 * gutter, 76rem)`.
+- Breakpoint: 1024px. Below it the hero shows one video and the layout is one column. From it the hero shows three videos side by side, the steps are three across, tickets put footage left and the ticket right, contact is two columns.
+- Hero is `100svh`, at least `40rem`. Section spacing: statement `112px` above (`176px` from 1024px), expect `120px` (`200px`), tickets `120px` (`160px`), contact `120px` above and `112px` below.
+- Radii: Buy pill 999px, ticket card 28px, dialog 28px, dialog close 999px.
+- Focus: `2px solid --text`, offset 4px, on `:focus-visible`.
+
+### Glass
+
+Buy button (`.btn`): clear glass over footage. A neutral dark base layer `rgba(10,9,16,.3)` sits under a white sheen (`radial-gradient` top light, then a vertical `.14 / .03 / .13`), `backdrop-filter: blur(12px) saturate(190%) brightness(1.05)`, a lit rim (`::before`, a 1px mask ring from `.95` to `.08` to `.75`), a specular sweep (`::after`, `blur(4px)`, top half), inset highlights and a deep drop shadow. Hover brightens the sheen. Pressed (`:active` only, never a script) is a solid lilac key with ink text, moved down 2px, the sweep gone. The exact rules are in `film.css` under `.btn`, copied from the comp.
+
+Ticket card: `rgba(14,11,22,.5)`, 1px border `rgba(245,240,234,.26)`, `backdrop-filter: blur(26px) saturate(125%)`.
+
+Dialog sheet and its close button (`.sheet`, `.sheet__x`): a white sheen over `rgba(28,22,56,.46)`, border `rgba(245,240,234,.28)`, `backdrop-filter: blur(30px) saturate(140%)`; backdrop `rgba(10,9,16,.5)` with `blur(3px)`. Rules copied from the comp. Port fix: the sheet also carries `-webkit-backdrop-filter` and a raised fill (`rgba(28,22,56,.62)` on phones) so the page behind never reads through at WebKit, where the comp's blur did not show.
+
+### Sale states
+
+The page content for each state is one table in `src/lib/sale-view.ts`, `Record<SaleState, ...>`. A missing state fails to compile. `isSelling` and the link come from `sale-state.ts` and the payment port, unchanged.
+
+| State | Hero control | Hero note | Ticket card |
+| --- | --- | --- | --- |
+| `early` | Buy now, the checkout link | `$50 early bird, until 31 December EST`, from the file | Pay today, `$50 USD`, the early-bird sentence, rows, Buy now, "The checkout shows the final price." |
+| `on-sale` | Buy now, the checkout link | `$65 a ticket` | Pay today, `$65 USD`, rows, Buy now, fine print |
+| `draft` | as `early` or `on-sale`, whichever price is open | as that state | as that state. `isSelling('draft')` is true, so a draft workshop shows a live Buy |
+| `sold-out` | "Sold out", a flat status pill, no link | "Follow Steph and Deja on Instagram for the next workshop." | the figure reads "Sold out", no Buy, no early line |
+| `cancelled` | "Cancelled", flat pill | "This workshop is cancelled" | the figure reads "Cancelled", no Buy |
+| `over` | "Sales closed", flat pill | "Ticket sales have closed" | the figure reads "Sales closed", no Buy |
+
+The comp also draws "On sale soon" (`[data-sale=soon]`: a transparent pill with a hairline border and no press). No `SaleState` produces it. The CSS is carried and unused. Whether `draft` should mean "on sale soon" is the owner's decision.
+
+No state prints a count of places left.
+
+### Dialogs
+
+Refund policy, Privacy policy, Terms and FAQ open as frosted glass over the page, on a native `<dialog>` and `showModal()`. They close on the close button, on Escape and on a press on the dim backdrop. Focus returns to the link that opened them. The footer links are plain `<a href>` to `/refund/`, `/privacy/`, `/terms/`, `/faq/`; script only intercepts them to open the dialog. The text of the dialogs and of those pages is one file, `src/content/policies.json`. Phones: a bottom sheet (`inset: auto 12px 12px`, at most `min(84svh, 44rem)`). From 1024px: centred, `38rem` wide.
 
 ### Motion
 
-All scroll scenes are scrubbed GSAP timelines on `src/motion/registry.ts`. A scene can be held with `?freeze=<name>:<0..1>`. With `prefers-reduced-motion: reduce` no scene runs, no video plays and no smooth scroll starts.
+All scroll scenes are timelines on `src/motion/registry.ts`, scrubbed by ScrollTrigger, with Lenis smooth scroll (`lerp .12`) on the GSAP ticker. A scene can be held with `?freeze=<name>:<0..1>`. With `prefers-reduced-motion: reduce` no scene runs, no video plays, no smooth scroll starts, and the hero entrance does not animate.
 
 | Scene | Track | Motion |
 | --- | --- | --- |
-| `hero-parallax` | hero, top of hero to top of viewport leaving | video `yPercent` 0 to 22 and `scale` 1 to 1.12, ease none |
-| `band-parallax` | buy band, enters to leaves | swashes `yPercent` -18 to 18, 22 to -22, -10 to 26, ease none |
-| `rise-band`, `rise-intro`, `rise-lead`, `rise-contact` | the section, top at 90% to top at 55% of the viewport | children `y` 46 to 0 and `opacity` 0 to 1, stagger .12 of the scene, ease `power3.out` |
-| `expect` | a track of `(steps x 70 + 100)svh`, section pinned for the whole track | six steps, 3 time units apart. Step title letters rise out of a mask (`yPercent` 110 to 0, .6, stagger .02, `power3.out`) and leave (0 to -110, .5, stagger .015, `power3.in`) 2 units after entering. Step number fades in from `x` -16. Glow moves to a new spot per step (1.2). A vertical rail of six dots in the plate's own 40px right gutter (text never enters it) lights the current step. Scrub smoothing .6 s |
-| `buy-pill` | the big buy button, fully visible to leaving | sticky pill `autoAlpha` 1 to 0 and back, a jump of 4% of the scene at each end |
+| `hero-parallax` | hero, top to bottom leaving the top | the footage frame moves down by up to 22% of its height; the title card moves up by `110px * (1 - e^(-.1 * scrolled / 110))` |
+| `expect-drift` | the "What to expect" heading, entering to leaving | `y` -16px to 16px |
+| `tickets-parallax` | the tickets footage frame, entering to leaving | the video, scaled 1.17, travels `yPercent` -8 to 8 |
+| `expect` | the six-step list | One step is lit at a time. Each step has a weight `--w` from 0 to 1. The lit title is the one on a line 40% of the way down the screen. A lit step opens to show its paragraph; the weights add up to 1, so the list keeps one height. Progress 0 puts the first step on the line, 1 puts the last. Steps that share a row (from 1024px) take turns within 5% of the viewport height either side of that row |
 
-Smooth scroll: Lenis, `lerp: .12`, driven by the GSAP ticker, lag smoothing off. Pill fade is `opacity .25s`.
+The hero entrance is CSS only: the footage fades and settles over 1.6s and the title card rises over 1s, under `prefers-reduced-motion: no-preference`.
 
-Media: the hero loop plays muted from its poster only when script runs. The What to expect loop loads when it nears the viewport. The intro video is `preload="none"` with a poster and the browser's native controls, with no custom button. It never autoplays and is not muted: it plays with sound on the visitor's first press of play. The intro is the only clip with an audio track; the hero and floor loops are silent and have no sound control.
+Media: the hero loop (three clips from 1024px, one below it), the tickets loop and the heels clip are muted H.264, have a poster, and play only when script runs and motion is allowed. Nothing autoplays without script. The tickets loop loads when it nears the viewport. No clip has an audio track.
 
 ### Without script or with reduced motion
 
-Every section is plain content. What to expect is an ordered list of the six steps on a glass plate. The rail, the pin and the glow exist only while a scene runs.
+Every section is plain content. The step list shows all six titles with their paragraphs open. The "Your time" row is hidden. The parallax scenes do not move anything. The footer links reach the plain pages.
