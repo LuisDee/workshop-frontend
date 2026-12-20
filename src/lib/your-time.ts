@@ -25,7 +25,6 @@ export const zoneAbbreviation = (zone: string, epoch: number): string =>
     .formatToParts(epoch * 1000)
     .find((part) => part.type === 'timeZoneName')?.value ?? zone;
 
-/** "1 – 5 PM", or "11 AM – 1 PM" when the two ends sit on either side of noon. */
 export function timeRange(
   startEpoch: number,
   endEpoch: number,
@@ -49,10 +48,6 @@ export function timeRange(
     : `${from.clock} ${from.period} – ${to.clock} ${to.period}`;
 }
 
-/**
- * The visitor's own time for the workshop, or undefined when it reads the
- * same as in the venue's zone (the row is then not worth showing).
- */
 export function yourTime(input: YourTimeInput): string | undefined {
   const { startEpoch, endEpoch, venueZone, viewerZone } = input;
   if (

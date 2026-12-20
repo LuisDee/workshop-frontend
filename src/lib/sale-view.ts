@@ -14,23 +14,19 @@ export type Figure =
   | { readonly kind: 'price'; readonly money: Money }
   | { readonly kind: 'word'; readonly text: string };
 
-/** What a sale state needs from the workshop file to word itself. */
 export interface Words {
   readonly tier: 'early' | 'standard';
   readonly price: Money;
   readonly early: Money | undefined;
-  /** "31 December EST", the day the early price ends in the deadline's own zone. */
   readonly earlyUntil: string | undefined;
 }
 
 export interface SaleView {
-  /** buy is the checkout link. status is a flat pill with no link. */
   readonly control: 'buy' | 'status';
   readonly label: string;
   readonly note: (words: Words) => string | undefined;
   readonly priceLabel: string;
   readonly figure: (words: Words) => Figure;
-  /** The early-bird sentence and the fine print belong to a card that sells. */
   readonly sells: boolean;
 }
 
@@ -62,7 +58,6 @@ const closed = (label: string, note: SaleView['note']): SaleView => ({
   sells: false,
 });
 
-/** One row for every sale state. A state left out does not compile. */
 export const SALE_VIEWS: Record<SaleState, SaleView> = {
   draft: OPEN,
   early: OPEN,
@@ -93,7 +88,6 @@ export interface FrontPageView {
   readonly rows: readonly Row[];
 }
 
-/** "Saturday 23 January 2027", built from parts so the ICU version cannot add a comma. */
 function longDate(epoch: number, zone: string): string {
   const parts = new Intl.DateTimeFormat('en-GB', {
     timeZone: zone,
@@ -107,7 +101,6 @@ function longDate(epoch: number, zone: string): string {
   return `${get('weekday')} ${get('day')} ${get('month')} ${get('year')}`;
 }
 
-/** Splits "Beginner Heels Workshop" into its three set pieces: plain, italic, lilac. */
 export function titleParts(title: string): FrontPageView['title'] {
   const words = title.split(/\s+/);
   if (words.length < 3) return { before: title, italic: '', after: '' };

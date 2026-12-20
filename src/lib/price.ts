@@ -35,7 +35,6 @@ export function formatPrice(minorUnits: number, currency: string): string {
   return formatter.format(minorUnits / 10 ** digits);
 }
 
-/** A whole-unit price drops its cents: $50, not $50.00. A price with cents keeps them. */
 export function formatPriceShort(minorUnits: number, currency: string): string {
   const probe = new Intl.NumberFormat(LOCALE, { style: 'currency', currency });
   const digits = probe.resolvedOptions().maximumFractionDigits ?? 2;

@@ -9,10 +9,6 @@ function need(root: Element, selector: string): HTMLElement {
 const CARD_AHEAD_PX = 110;
 const CARD_RATE = 0.1;
 
-/**
- * The footage frame trails the page (down by up to 22% of its height) and
- * the title card runs a little ahead of it, easing out at 110px.
- */
 export const heroParallax: Scene = {
   name: 'hero-parallax',
   track: '[data-scene="hero-parallax"]',
@@ -45,7 +41,6 @@ export const heroParallax: Scene = {
   },
 };
 
-/** The "What to expect" heading lags the page by up to 16px. */
 export const expectDrift: Scene = {
   name: 'expect-drift',
   track: '[data-scene="expect-drift"]',
@@ -60,7 +55,6 @@ export const expectDrift: Scene = {
 
 const MEDIA_TRAVEL = 8;
 
-/** The footage moves inside its frame: 8% of its height each way, scaled up so the frame stays full. */
 export const ticketsParallax: Scene = {
   name: 'tickets-parallax',
   track: '[data-scene="tickets-parallax"]',
