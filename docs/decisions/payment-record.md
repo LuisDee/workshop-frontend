@@ -25,7 +25,7 @@ An idempotent consumer in front of an insert-only ledger. State is derived by re
 | Handler and route | `src/record/webhook.ts`, `src/pages/api/stripe/webhook.ts` |
 | Reconciliation: reader port, plan, run | `src/record/reconcile.ts`, `src/stripe/real-reader.ts` |
 | Run log, status judge, status route | `migrations/0003_reconcile_runs.sql`, `src/record/run-log.ts`, `src/record/d1-run-log.ts`, `src/record/status.ts`, `src/record/status-handler.ts`, `src/pages/api/record/status.ts` |
-| Scheduled entry the Worker calls | `src/record/scheduled.ts` (`RECONCILE_CRON`, `runReconcileFromEnv`) |
+| Scheduled entry the Worker calls | `src/record/scheduled.ts` (`runReconcileFromEnv`), the schedule in `src/record/cron.ts` |
 | Table and triggers | `migrations/0001_payment_events.sql` |
 | Mode and workshop label | `migrations/0002_payment_scope.sql` |
 | The endpoint as desired state, plan and sync | `src/stripe/webhook-endpoint.ts` |
@@ -108,7 +108,7 @@ Tests: `tests/unit/record-scope.test.ts` runs the three repro sessions through t
 2. Give the sandbox restricted key these permissions: webhook endpoints write (for `stripe:endpoint`), and for reconciliation `event_read`, `checkout_session_read`, `charge_read` and `dispute_read` (see Reconciliation). Until it has them `npm run stripe:endpoint` says which one is missing and exits 1, and a reconciliation run reports the list it could not read as not healed. The link sync does not need them and is not affected.
 3. On the owner's laptop, where `pass` is set up, run `npm run stripe:endpoint -- --apply`. Never run it from CI.
 4. Put the secret on the Worker. The command prints it: `pass show stripe/workshop/sandbox-webhook-secret | head -n 1 | npx wrangler preview base-config secret put STRIPE_WEBHOOK_SECRET` for the sandbox, which the Preview reads, and `... | npx wrangler secret put STRIPE_WEBHOOK_SECRET` for live. The preview form comes from `owner-editing.md` and is not run. Checked against the Cloudflare docs on 2026-12-19, not run. `cf workers secrets update` takes the value as `--text`, which would put it in the process list.
-5. Apply migration `0003_reconcile_runs.sql` with the other two, and set `STRIPE_ACCOUNT_ID` and `APP_ENV` as Worker variables beside the `STRIPE_SECRET_KEY` secret. `src/worker.ts` calls `runReconcileFromEnv(env, controller.scheduledTime)` when `controller.cron` is `RECONCILE_CRON`, registered in `cloudflare.config.ts`.
+5. Apply migration `0003_reconcile_runs.sql` with the other two, and set `STRIPE_ACCOUNT_ID` and `APP_ENV` as Worker variables beside the `STRIPE_SECRET_KEY` secret. `src/worker.ts` calls `runReconcileFromEnv(env, controller.scheduledTime)` when `controller.cron` equals `env.RECONCILE_CRON`. `cloudflare.config.ts` registers the schedule and passes it to the Worker as a text binding, because the Worker may not import a file the config imports.
 6. Task 6.16 adds an Instagram custom field with the key `instagram`. Until it ships, the Instagram column is empty.
 
 ## Reconciliation
