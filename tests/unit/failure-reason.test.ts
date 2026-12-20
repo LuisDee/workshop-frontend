@@ -26,6 +26,14 @@ describe('describing a failure for the log', () => {
     expect(message).toContain('[redacted]');
   });
 
+  it('redacts a webhook secret and the tail of a key whole', () => {
+    const webhook = ['whsec', 'Zk9QpLmN3xYtRv7WbC2s'].join('_');
+    const key = ['rk', 'live', 'Q7xLmN3pRv9WbC2sTy8Uh'].join('_');
+    const { message } = describeFailure(new Error(`bad ${webhook} and ${key}`));
+    expect(message).not.toMatch(/whsec_|rk_live|Zk9Q|Uh8|\.\.\./);
+    expect(message).toContain('[redacted]');
+  });
+
   it('caps the message at 120 characters on one line', () => {
     const { message } = describeFailure(new Error(`a\nb ${'x'.repeat(500)}`));
     expect(message.length).toBeLessThanOrEqual(120);
