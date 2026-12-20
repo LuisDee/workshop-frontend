@@ -16,6 +16,31 @@ const file = JSON.parse(
   readFileSync('src/content/workshops/beginner-heels-workshop.json', 'utf8'),
 ) as WorkshopFile;
 
+const early = file.earlyBird;
+if (early === undefined) {
+  throw new Error('the workshop file needs an early bird for this page test');
+}
+const earlyOpen =
+  Date.now() <=
+  Temporal.PlainDateTime.from(early.deadline.at).toZonedDateTime(
+    early.deadline.zone,
+  ).epochMilliseconds;
+const tier = earlyOpen ? 'early' : 'standard';
+const owed = earlyOpen ? early.price : file.price;
+const dollars = (minor: number) => `$${String(minor / 100)}`;
+const zoneName =
+  new Intl.DateTimeFormat('en-US', {
+    timeZone: file.start.zone,
+    timeZoneName: 'short',
+  })
+    .formatToParts(
+      Temporal.PlainDateTime.from(file.start.at).toZonedDateTime(
+        file.start.zone,
+      ).epochMilliseconds,
+    )
+    .find((part) => part.type === 'timeZoneName')?.value ?? file.start.zone;
+const zoneRow = `Time (${zoneName})`;
+
 test('the page shows the workshop facts from the content file', async ({
   page,
 }) => {
@@ -32,13 +57,17 @@ test('the page shows the workshop facts from the content file', async ({
     `${start.toPlainDate().toLocaleString('en-GB', { weekday: 'long' })} ${String(start.day)} ${start.toPlainDate().toLocaleString('en-GB', { month: 'long' })} ${String(start.year)}`,
   );
   expect(text).toContain(`${hour12(start.hour)} – ${hour12(end.hour)} PM`);
-  const dollars = (minor: number) => `$${String(minor / 100)}`;
-  expect(
-    text.includes(dollars(file.price)) ||
-      text.includes(dollars(file.earlyBird?.price ?? file.price)),
-    'the ticket price today',
-  ).toBe(true);
-  await expect(page.getByTestId('workshop-early-bird')).toHaveCount(1);
+  const price = page.getByTestId('price-today');
+  await expect(price).toHaveAttribute('data-tier', tier);
+  expect((await price.innerText()).replace(/\s+/g, ' ').trim()).toBe(
+    `${dollars(owed)} ${file.currency}`,
+  );
+  const sentence = page.getByTestId('workshop-early-bird');
+  await expect(sentence).toHaveCount(1);
+  const words = (await sentence.innerText()).replace(/\s+/g, ' ');
+  expect(words).toContain(`${dollars(early.price)}.00 ${file.currency}`);
+  expect(words).toContain(`${dollars(file.price)}.00 ${file.currency}`);
+  await expect(page.getByRole('main').getByText(zoneRow)).toHaveCount(1);
 });
 
 test('the page has no accessibility violations', async ({ page }) => {
