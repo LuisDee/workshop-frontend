@@ -4,16 +4,21 @@ import { BASE } from './gates.mjs';
 import {
   allTestFiles,
   changedTestFiles,
+  parseShardWeights,
   RUNS,
   shardFromEnv,
   shardOfFiles,
 } from './lib/flake.mjs';
 
-/** @param {string[]} args */
-function run(args) {
+/**
+ * @param {string[]} args
+ * @param {Record<string, string>} [env]
+ */
+function run(args, env = {}) {
   const [command = '', ...rest] = args;
   return spawnSync(command, rest, {
     encoding: 'utf8',
+    env: { ...process.env, ...env },
     maxBuffer: 64 * 1024 * 1024,
   });
 }
@@ -28,6 +33,20 @@ try {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(2);
 }
+/** @type {number[] | null} */
+let weights = null;
+if (shard !== null && (process.env.GATE_WEIGHTS ?? '') !== '') {
+  try {
+    weights = parseShardWeights(process.env.GATE_WEIGHTS ?? '', shard.total);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(2);
+  }
+} else if (shard !== null) {
+  console.log(
+    'test:flake: no GATE_WEIGHTS, shards are cut by equal test count',
+  );
+}
 const tag =
   shard === null
     ? ''
@@ -35,24 +54,29 @@ const tag =
 
 /** @param {string[]} files */
 function runPlaywright(files) {
-  const result = run([
-    'npx',
-    'playwright',
-    'test',
-    ...files,
-    '--repeat-each',
-    String(RUNS),
-    '--retries',
-    '0',
-    '--max-failures',
-    '1',
-    ...(shard === null
-      ? []
-      : [
-          `--shard=${String(shard.index)}/${String(shard.total)}`,
-          '--pass-with-no-tests',
-        ]),
-  ]);
+  const env =
+    weights === null ? {} : { PWTEST_SHARD_WEIGHTS: weights.join(':') };
+  const result = run(
+    [
+      'npx',
+      'playwright',
+      'test',
+      ...files,
+      '--repeat-each',
+      String(RUNS),
+      '--retries',
+      '0',
+      '--max-failures',
+      '1',
+      ...(shard === null
+        ? []
+        : [
+            `--shard=${String(shard.index)}/${String(shard.total)}`,
+            '--pass-with-no-tests',
+          ]),
+    ],
+    env,
+  );
   const output = `${result.stdout}${result.stderr}`;
   process.stdout.write(output);
   if (result.status === 0) {
