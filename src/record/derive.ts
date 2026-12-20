@@ -235,3 +235,28 @@ export function ledgerView(
     ),
   };
 }
+
+/** Places taken now: every attendee whose payment did not fail or get fully refunded. */
+export function placesTaken(view: LedgerView): number {
+  return view.attendees.filter(
+    (attendee) => attendee.state !== 'failed' && attendee.state !== 'refunded',
+  ).length;
+}
+
+/**
+ * The 1-based place of a session among the paid sessions in scope, ordered by
+ * the first payment row of each. A refund does not change it.
+ */
+export function bookingNumber(
+  rows: readonly Row[],
+  scope: WorkshopScope,
+  sessionId: string,
+): number | undefined {
+  const first = new Map<string, PaymentRow>();
+  for (const row of [...rows].sort(compareRows)) {
+    if (row.kind !== 'payment' || !inScope(row, scope)) continue;
+    if (!first.has(row.sessionId)) first.set(row.sessionId, row);
+  }
+  const position = [...first.keys()].indexOf(sessionId);
+  return position === -1 ? undefined : position + 1;
+}
