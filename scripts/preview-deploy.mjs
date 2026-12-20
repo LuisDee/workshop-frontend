@@ -114,7 +114,9 @@ try {
   rmSync(scratch, { recursive: true, force: true });
 }
 if (status !== 0 && syncOutput !== null) {
-  process.stderr.write(`\n${deployFailedAfterSync(syncOutput)}\n`);
+  process.stderr.write(
+    `\n${deployFailedAfterSync(syncOutput, `npm run preview:deploy -- --preview-name ${previewName(process.argv)}`)}\n`,
+  );
 }
 if (status === 0) process.stdout.write(`\n${SANDBOX_HAS_NO_CLOCK}\n`);
 process.exitCode = status;

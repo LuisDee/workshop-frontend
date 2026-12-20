@@ -45,7 +45,7 @@ and the deadline; task 6.17 records them. Refunding or keeping them is the owner
 - The Worker's key needs, at most: read on products, prices, payment links and promotion codes, write on payment links, write on prices (to archive the early price). It does not need to create products, prices or links. The owner grants this on the live key. Not checked against a real key.
 
 What this costs, in plain words.
-- After any `stripe:sync --apply`, the early link no longer closes at its deadline until the Worker is deployed from the same file. `preview:deploy` does both. A hand sync alone leaves the Worker failing every minute, loudly, until a deploy. The stamp covers the whole file, so a change to a text only field fences the Worker too.
+- After any `stripe:sync --apply`, the early link no longer closes at its deadline until the Worker is deployed from the same file. On production, deploy the Worker. On the sandbox the Worker has no cron (see 2026-12-20), so a person reruns `preview:deploy`. A hand sync alone leaves the Worker failing every minute, loudly, until a deploy. The stamp covers the whole file, so a change to a text only field fences the Worker too.
 - The first deploy of this Worker needs `stripe:sync --apply` first. Until then the product has no stamp and every tick fails.
 - A Worker write already in flight when the laptop stamps can still land once. The next tick of that Worker is fenced and the next tick of the new Worker repairs it. `formal/sync-planner/Fence.tla` checks this bound.
 - If the laptop sync dies after the stamp and before it opens the new link, the old link stays closed and the old Worker is fenced, so the page's link says closed until the sync is run again.
@@ -95,11 +95,11 @@ function-form `cloudflare.config.ts` can return preview-specific settings"). The
   guards production.
 - The sync runs before the build because the page bakes the links the sync writes. A deploy that fails after the sync
   therefore leaves the sandbox account ahead of the Worker, and this cannot be reordered away. The script now says so on
-  stderr: whether the sync wrote, that the live sandbox still serves the previous build, and to run
-  `npm run preview:deploy` again. The rerun repeats the sync as a no-op and retries the deploy.
+  stderr: whether the sync wrote, that a build already live is unchanged, and the command to run again, with the
+  preview name. The rerun repeats the sync as a no-op and retries the deploy.
 - `tests/unit/preview-config.test.ts` resolves the config with `isPreview: true` and fails on any trigger, and checks
   the production cron is still there. It runs in hosted CI with no Cloudflare account and no key. It failed on the PR 103
-  config before the fix. `tests/unit/preview-deploy-notes.test.ts` pins what the script prints after a failed deploy.
+  config before the fix. `tests/unit/preview-deploy-notes.test.ts` pins the text of the helper the script prints after a failed deploy. It does not run the script.
 
 **Not verified here.** A real `cf previews deploy` of this branch. The overseer runs it as the proof. Other upload
 refusals `cf` may add later are not predicted by the config test; the failure message covers them.
