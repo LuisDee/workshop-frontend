@@ -1,5 +1,5 @@
 import { bindings, defineConfig, triggers } from 'cf/config';
-import { RECONCILE_CRON } from './src/record/cron';
+import { RECONCILE_CRON } from './src/record/cron.ts';
 
 export default defineConfig({
   worker: {
