@@ -69,6 +69,17 @@ for (const link of POLICY_LINKS) {
       await expect(opener).toBeFocused();
     });
 
+    test('a press that starts in the glass and ends outside keeps it open', async ({
+      page,
+    }) => {
+      const { dialog } = await open(page);
+      await dialog.getByRole('heading', { name: doc.title }).hover();
+      await page.mouse.down();
+      await page.mouse.move(2, 2);
+      await page.mouse.up();
+      await expect(dialog).toBeVisible();
+    });
+
     test('a press inside the glass keeps it open', async ({ page }) => {
       const { dialog } = await open(page);
       await dialog.getByRole('heading', { name: doc.title }).click();

@@ -152,6 +152,18 @@ for (const built of pages) {
       ).toHaveCount(0);
     });
 
+    test('links back to the home page unless it is the home page', async ({
+      page,
+    }) => {
+      test.skip(built.canonicalPath === '/', 'this is the home page');
+      await page.goto(built.visit);
+      await expect(
+        page
+          .getByRole('main')
+          .getByRole('link', { name: /workshop|home|ticket/i }),
+      ).toHaveAttribute('href', '/');
+    });
+
     test('has a skip link that is first in the page and moves focus into main', async ({
       page,
     }) => {

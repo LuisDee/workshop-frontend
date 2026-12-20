@@ -22,10 +22,14 @@ for (const link of document.querySelectorAll<HTMLAnchorElement>(
 for (const dialog of document.querySelectorAll<HTMLDialogElement>(
   'dialog.sheet',
 )) {
+  let pressedOnBackdrop = false;
+  dialog.addEventListener('pointerdown', (event) => {
+    pressedOnBackdrop = event.target === dialog;
+  });
   dialog.addEventListener('click', (event) => {
     const target = event.target;
     if (
-      target === dialog ||
+      (target === dialog && pressedOnBackdrop) ||
       (target instanceof Element && target.closest('[data-close]'))
     ) {
       dialog.close();
