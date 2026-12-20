@@ -6,6 +6,10 @@ import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import Stripe from 'stripe';
 import { loadEnv } from 'vite';
+import {
+  SANDBOX_HAS_NO_CLOCK,
+  deployFailedAfterSync,
+} from './lib/preview-deploy-notes.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SECRET_ENTRY = 'stripe/workshop/sandbox-restricted';
@@ -44,6 +48,7 @@ function previewName(argv) {
 
 const scratch = mkdtempSync(path.join(tmpdir(), 'preview-deploy-'));
 let status = 1;
+let syncOutput = null;
 try {
   const secret = fromPass(SECRET_ENTRY);
   requireTestKey(secret, 'rk_test_', SECRET_ENTRY);
@@ -67,6 +72,7 @@ try {
   if (synced.status !== 0) {
     throw new Error('stripe sync failed; nothing was deployed');
   }
+  syncOutput = synced.stdout;
 
   const secretsFile = path.join(scratch, 'secrets.json');
   writeFileSync(
@@ -107,4 +113,10 @@ try {
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }
+if (status !== 0 && syncOutput !== null) {
+  process.stderr.write(
+    `\n${deployFailedAfterSync(syncOutput, `npm run preview:deploy -- --preview-name ${previewName(process.argv)}`)}\n`,
+  );
+}
+if (status === 0) process.stdout.write(`\n${SANDBOX_HAS_NO_CLOCK}\n`);
 process.exitCode = status;
