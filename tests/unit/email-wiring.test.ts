@@ -334,7 +334,7 @@ describe('the email runtime', () => {
     await h.deliver(event);
     await settle();
     expect(sender.delivered).toHaveLength(1);
-    expect(sender.delivered[0]).toMatchObject({ to: 'ana@example.com' });
+    expect(sender.delivered[0]).toMatchObject({ to: ['ana@example.com'] });
     await h.deliver(event);
     await h.deliver(
       paid({ sessionId: 'cs_1', eventId: 'evt_twin', paymentIntent: 'pi_1' }),

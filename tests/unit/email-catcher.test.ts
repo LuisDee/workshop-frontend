@@ -34,6 +34,18 @@ afterEach(() => {
 });
 
 describe('the Mailpit request', () => {
+  it('lists every recipient in one request', async () => {
+    const s = sender(json(200, { ID: 'abc' }));
+    await s.send({
+      ...MESSAGE,
+      to: ['steph@example.com', 'deja@example.com'],
+    });
+    expect(s.calls).toHaveLength(1);
+    expect(s.calls[0]?.body).toMatchObject({
+      To: [{ Email: 'steph@example.com' }, { Email: 'deja@example.com' }],
+    });
+  });
+
   it('posts to /api/v1/send with the Mailpit body', async () => {
     const s = sender(json(200, { ID: 'abc' }));
     await s.send(MESSAGE);
@@ -46,7 +58,7 @@ describe('the Mailpit request', () => {
       headers: { 'content-type': 'application/json' },
       body: {
         From: { Email: FROM },
-        To: [{ Email: MESSAGE.to }],
+        To: [{ Email: 'ana@example.com' }],
         Subject: MESSAGE.subject,
         HTML: MESSAGE.html,
         Text: MESSAGE.text,

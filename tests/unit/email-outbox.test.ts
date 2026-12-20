@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { EMAIL_KIND, type EmailLogEvent } from '../../src/email/ports';
+import { type EmailLogEvent } from '../../src/email/ports';
 import { createD1EmailStore } from '../../src/email/store';
 import { recordEvent } from '../../src/record/ingest';
 import {
@@ -53,9 +53,12 @@ const count = async (table: string) =>
       .first<{ n: number }>()
   )?.n;
 
-const logRow = (seq: number, event: EmailLogEvent['event'] = 'claimed') => ({
+const logRow = (
+  seq: number,
+  event: EmailLogEvent['event'] = 'claimed',
+): EmailLogEvent => ({
   sessionId: 'cs_1',
-  kind: EMAIL_KIND,
+  kind: 'confirmation',
   seq,
   event,
   at: 1000,
@@ -68,17 +71,22 @@ describe('the intent to email is written with the payment', () => {
     await recordEvent(ledger(), bookingEvent({ sessionId: 'cs_1' }), NOW_MS);
     expect(await outbox()).toEqual([
       { session_id: 'cs_1', kind: 'confirmation', created_at: NOW_MS / 1000 },
+      {
+        session_id: 'cs_1',
+        kind: 'organiser-notice',
+        created_at: NOW_MS / 1000,
+      },
     ]);
   });
 
-  it('is one row when the same event arrives twice', async () => {
+  it('is one row of each kind when the same event arrives twice', async () => {
     const event = bookingEvent({ sessionId: 'cs_1', eventId: 'evt_a' });
     expect(await recordEvent(ledger(), event, NOW_MS)).toBe('inserted');
     expect(await recordEvent(ledger(), event, NOW_MS)).toBe('duplicate');
-    expect(await count('email_outbox')).toBe(1);
+    expect(await count('email_outbox')).toBe(2);
   });
 
-  it('is one row for two different events of one payment', async () => {
+  it('is one row of each kind for two different events of one payment', async () => {
     await recordEvent(
       ledger(),
       bookingEvent({ sessionId: 'cs_1', eventId: 'evt_a' }),
@@ -96,13 +104,13 @@ describe('the intent to email is written with the payment', () => {
       ),
     ).toBe('inserted');
     expect(await count('payment_events')).toBe(2);
-    expect(await count('email_outbox')).toBe(1);
+    expect(await count('email_outbox')).toBe(2);
   });
 
-  it('is one row each for two payments', async () => {
+  it('is one row of each kind for each of two payments', async () => {
     await recordEvent(ledger(), bookingEvent({ sessionId: 'cs_1' }), NOW_MS);
     await recordEvent(ledger(), bookingEvent({ sessionId: 'cs_2' }), NOW_MS);
-    expect(await count('email_outbox')).toBe(2);
+    expect(await count('email_outbox')).toBe(4);
   });
 
   it('is not written when the payment row is refused', async () => {
@@ -216,17 +224,160 @@ describe('payments stored before the migration', () => {
   });
 });
 
-describe('the unique key on the outbox', () => {
-  it('refuses a second intent for one session and kind', async () => {
+describe('migration 0005 on a database that already holds email rows', () => {
+  const MIGRATION = '0005_email_organiser_notice.sql';
+
+  async function atMigration0004() {
+    await database.db.prepare('DROP TABLE IF EXISTS email_log').run();
+    await database.db.prepare('DROP TABLE IF EXISTS email_outbox').run();
+    await database.db.prepare('DROP TABLE IF EXISTS payment_events').run();
+    await database.db.prepare('DROP TABLE IF EXISTS reconcile_runs').run();
+    for (const file of migrationFiles().filter((f) => f < MIGRATION)) {
+      for (const statement of statementsOf(migrationSql(file))) {
+        await database.db.prepare(statement).run();
+      }
+    }
+  }
+  const apply0005 = async () => {
+    for (const statement of statementsOf(migrationSql(MIGRATION))) {
+      await database.db.prepare(statement).run();
+    }
+  };
+  const triggerNames = async () =>
+    (
+      await database.db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'trigger'")
+        .all()
+    ).results
+      .map((row) => (row as { name: string }).name)
+      .sort();
+
+  it('loses no row, keeps every id, and explains every old booking as skipped for good', async () => {
+    await atMigration0004();
+    await recordEvent(ledger(), bookingEvent({ sessionId: 'cs_1' }), 5_000_000);
+    await recordEvent(ledger(), bookingEvent({ sessionId: 'cs_2' }), 6_000_000);
+    await store().append(logRow(1));
+    await store().append(logRow(2, 'sent'));
+    const outboxBefore = await rowsIn('email_outbox');
+    const logBefore = await rowsIn('email_log');
+    const paymentsBefore = await rowsIn('payment_events');
+
+    await apply0005();
+
+    const outboxAfter = (await rowsIn('email_outbox')) as { kind: string }[];
+    expect(outboxAfter.slice(0, outboxBefore.length)).toEqual(outboxBefore);
+    expect(
+      outboxAfter.slice(outboxBefore.length).map((row) => row.kind),
+    ).toEqual(['organiser-notice', 'organiser-notice']);
+    expect((await rowsIn('email_log')).slice(0, logBefore.length)).toEqual(
+      logBefore,
+    );
+    expect(await rowsIn('payment_events')).toEqual(paymentsBefore);
+
+    const skipped = (await store().events()).filter(
+      (event) => event.kind === 'organiser-notice',
+    );
+    expect(skipped).toHaveLength(2);
+    for (const event of skipped) {
+      expect(event).toMatchObject({
+        seq: 1,
+        event: 'skipped',
+        reason: 'before-notice',
+        providerId: null,
+      });
+      expect(event.at).toBeGreaterThan(1_700_000_000);
+    }
+    expect(skipped.map((event) => event.sessionId).sort()).toEqual([
+      'cs_1',
+      'cs_2',
+    ]);
+  });
+
+  it('keeps the numbering going, so the next row is not a reused id', async () => {
+    await atMigration0004();
     await recordEvent(ledger(), bookingEvent({ sessionId: 'cs_1' }), NOW_MS);
+    await apply0005();
+    await recordEvent(ledger(), bookingEvent({ sessionId: 'cs_2' }), NOW_MS);
+    const ids = (
+      (await rowsIn('email_outbox')) as { id: number; session_id: string }[]
+    ).map((row) => row.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids).toEqual([...ids].sort((a, b) => a - b));
+  });
+
+  it('is applied with the same triggers as before, and the intent trigger writes both kinds', async () => {
+    await atMigration0004();
+    const before = await triggerNames();
+    await apply0005();
+    expect(await triggerNames()).toEqual(before);
+    await recordEvent(ledger(), bookingEvent({ sessionId: 'cs_new' }), NOW_MS);
+    expect(
+      (await outbox()).map((row) => (row as { kind: string }).kind),
+    ).toEqual(['confirmation', 'organiser-notice']);
+    expect(await store().events()).toEqual([]);
+  });
+});
+
+describe('the organiser notice rows', () => {
+  it('lands with the payment once, and a replayed event adds nothing', async () => {
+    const event = bookingEvent({ sessionId: 'cs_1', eventId: 'evt_a' });
+    await recordEvent(ledger(), event, NOW_MS);
+    await recordEvent(ledger(), event, NOW_MS);
+    await recordEvent(
+      ledger(),
+      bookingEvent({
+        sessionId: 'cs_1',
+        eventId: 'evt_b',
+        type: 'checkout.session.async_payment_succeeded',
+      }),
+      NOW_MS,
+    );
+    expect(await store().intents()).toEqual([
+      { sessionId: 'cs_1', kind: 'confirmation', createdAt: NOW_MS / 1000 },
+      { sessionId: 'cs_1', kind: 'organiser-notice', createdAt: NOW_MS / 1000 },
+    ]);
+  });
+
+  it('refuses a kind outside the two, in both tables', async () => {
     await expect(
       database.db
         .prepare(
-          "INSERT INTO email_outbox (session_id, kind, created_at) VALUES ('cs_1', 'confirmation', 1)",
+          "INSERT INTO email_outbox (session_id, kind, created_at) VALUES ('cs_1', 'refund-notice', 1)",
         )
         .run(),
     ).rejects.toThrow();
-    expect(await count('email_outbox')).toBe(1);
+    await expect(
+      database.db
+        .prepare(
+          "INSERT INTO email_log (session_id, kind, seq, event, at) VALUES ('cs_1', 'refund-notice', 1, 'claimed', 1)",
+        )
+        .run(),
+    ).rejects.toThrow();
+  });
+
+  it('stores a log row of its own for the notice, apart from the confirmation', async () => {
+    const s = store();
+    const notice = { ...logRow(1), kind: 'organiser-notice' as const };
+    expect(await s.append(logRow(1))).toBe('inserted');
+    expect(await s.append(notice)).toBe('inserted');
+    expect(await s.append({ ...notice, event: 'sent' })).toBe('taken');
+    expect(await count('email_log')).toBe(2);
+  });
+});
+
+describe('the unique key on the outbox', () => {
+  it('refuses a second intent for one session and kind', async () => {
+    await recordEvent(ledger(), bookingEvent({ sessionId: 'cs_1' }), NOW_MS);
+    for (const kind of ['confirmation', 'organiser-notice']) {
+      await expect(
+        database.db
+          .prepare(
+            `INSERT INTO email_outbox (session_id, kind, created_at) VALUES ('cs_1', '${kind}', 1)`,
+          )
+          .run(),
+      ).rejects.toThrow();
+    }
+    expect(await count('email_outbox')).toBe(2);
   });
 });
 
@@ -262,7 +413,8 @@ describe('the email log', () => {
   it('reads the stored intents back', async () => {
     await recordEvent(ledger(), bookingEvent({ sessionId: 'cs_1' }), NOW_MS);
     expect(await store().intents()).toEqual([
-      { sessionId: 'cs_1', kind: EMAIL_KIND, createdAt: NOW_MS / 1000 },
+      { sessionId: 'cs_1', kind: 'confirmation', createdAt: NOW_MS / 1000 },
+      { sessionId: 'cs_1', kind: 'organiser-notice', createdAt: NOW_MS / 1000 },
     ]);
   });
 });
@@ -276,6 +428,44 @@ describe('both tables are insert-only', () => {
   beforeEach(async () => {
     await recordEvent(ledger(), bookingEvent({ sessionId: 'cs_1' }), NOW_MS);
     await store().append(logRow(1));
+    await store().append({ ...logRow(1), kind: 'organiser-notice' });
+  });
+
+  it.each(Object.keys(rows))(
+    '%s refuses to change a notice row, one at a time, with the old row intact',
+    async (table) => {
+      const before = await rowsIn(table);
+      await expect(
+        database.db
+          .prepare(
+            `UPDATE ${table} SET ${table === 'email_outbox' ? 'created_at' : 'at'} = 0 WHERE kind = 'organiser-notice'`,
+          )
+          .run(),
+      ).rejects.toThrow(/append-only/);
+      await expect(
+        database.db
+          .prepare(`DELETE FROM ${table} WHERE kind = 'organiser-notice'`)
+          .run(),
+      ).rejects.toThrow(/append-only/);
+      expect(await rowsIn(table)).toEqual(before);
+    },
+  );
+
+  it('refuses a REPLACE of a notice row in either table, with the old row intact', async () => {
+    const outboxBefore = await outbox();
+    const logBefore = await store().events();
+    for (const sql of [
+      "INSERT OR REPLACE INTO email_outbox (session_id, kind, created_at) VALUES ('cs_1', 'organiser-notice', 99)",
+      "REPLACE INTO email_outbox (id, session_id, kind, created_at) VALUES (2, 'cs_9', 'organiser-notice', 99)",
+      "INSERT OR REPLACE INTO email_log (session_id, kind, seq, event, at) VALUES ('cs_1', 'organiser-notice', 1, 'sent', 99)",
+      "REPLACE INTO email_log (id, session_id, kind, seq, event, at) VALUES (2, 'cs_9', 'organiser-notice', 7, 'sent', 99)",
+    ]) {
+      await expect(database.db.prepare(sql).run()).rejects.toThrow(
+        /append-only/,
+      );
+    }
+    expect(await outbox()).toEqual(outboxBefore);
+    expect(await store().events()).toEqual(logBefore);
   });
 
   it.each(Object.keys(rows))(
