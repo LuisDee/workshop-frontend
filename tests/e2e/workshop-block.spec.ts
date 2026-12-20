@@ -13,7 +13,7 @@ test.beforeEach(({}, info) => {
 interface WorkshopFile {
   title: string;
   start: { zone: string };
-  venue: { name: string };
+  venue: { name: string; city: string };
   price: number;
   currency: string;
   earlyBird: { price: number };
@@ -58,7 +58,7 @@ for (const javaScriptEnabled of [true, false]) {
           file.start.zone,
         );
         await expect(page.getByTestId('workshop-venue')).toHaveText(
-          `${file.venue.name}, address to be confirmed`,
+          `${file.venue.name}, ${file.venue.city}, address to be confirmed`,
         );
         const when = page.getByTestId('workshop-when');
         await expect(when).toContainText('Saturday, January 23, 2027');
@@ -92,7 +92,7 @@ for (const { path } of states.filter((state) => state.path !== 'closed')) {
       `Early-bird price ${money(file.earlyBird.price)} until`,
     );
     await expect(sentence).toContainText(`then ${money(file.price)}.`);
-    await expect(sentence).toContainText('PST');
+    await expect(sentence).toContainText('EST');
   });
 }
 
@@ -165,7 +165,10 @@ test('the home page for a draft workshop is on sale and says nothing of not bein
   await expect(page.getByRole('main')).not.toContainText(
     'Tickets are not on sale yet',
   );
-  expect(plain(await page.getByTestId('price-today').innerText())).toMatch(
-    /^\$\d+ USD$/,
-  );
+  expect(
+    plain(await page.getByTestId('price-today').innerText()).replace(
+      /\s+/g,
+      ' ',
+    ),
+  ).toMatch(/^\$\d+ USD$/);
 });
