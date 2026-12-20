@@ -236,6 +236,7 @@ describe('the printed attendee list', () => {
           state: 'refunded',
         }),
       ],
+      testBookings: [],
       unmatched: [],
     };
     expect(renderAttendees(view, options)).toBe(
@@ -256,7 +257,7 @@ describe('the printed attendee list', () => {
 
   it('prints none when no event is stored, and prints an empty list with only its header', () => {
     const text = renderAttendees(
-      { attendees: [], unmatched: [] },
+      { attendees: [], testBookings: [], unmatched: [] },
       { ...options, newestStoredAt: null },
     );
     expect(text).toBe(
@@ -285,6 +286,7 @@ describe('the printed attendee list', () => {
       attendees: states.map((state, index) =>
         person({ sessionId: `cs_${String(index)}`, state }),
       ),
+      testBookings: [],
       unmatched: [],
     };
     expect(renderAttendees(view, options)).toContain('\nPlaces: 3\n');
@@ -293,6 +295,7 @@ describe('the printed attendee list', () => {
         person({ state: 'refunded' }),
         person({ sessionId: 'cs_f', state: 'failed' }),
       ],
+      testBookings: [],
       unmatched: [],
     };
     expect(renderAttendees(onlyGone, options)).toContain('\nPlaces: 0\n');
@@ -301,6 +304,7 @@ describe('the printed attendee list', () => {
   it('prints the money with no place after the list, apart by a blank line, when there is some', () => {
     const view: LedgerView = {
       attendees: [person({})],
+      testBookings: [],
       unmatched: [
         {
           kind: 'refund',
@@ -359,7 +363,11 @@ describe('the printed attendee list', () => {
     expect(printable('plain, text')).toBe('plain, text');
     expect(printable(null)).toBe('');
     const text = renderAttendees(
-      { attendees: [person({ name: 'Eve\u202eX' })], unmatched: [] },
+      {
+        attendees: [person({ name: 'Eve\u202eX' })],
+        testBookings: [],
+        unmatched: [],
+      },
       options,
     );
     expect(text).toContain('Eve X');
@@ -378,5 +386,64 @@ describe('the attendee CSV amounts', () => {
     expect(rows[1]).toContain(',1.500,0.250,kwd,');
     expect(rows[2]).toContain(',65.00,2.50,usd,');
     expect(rows[3]).toContain(',6500,250,jpy,');
+  });
+});
+
+describe('test bookings in the attendees printout', () => {
+  const options = {
+    slug: 'w',
+    label: 'w',
+    databaseId: 'db',
+    rowCount: 3,
+    newestStoredAt: null,
+    rowsOfOtherProducts: 0,
+    formatMoney: (n: number) => String(n),
+    currencyOfObject: () => 'usd',
+  };
+  const person = {
+    sessionId: 'cs_paid',
+    name: 'Paid Person',
+    email: 'p@example.test',
+    instagram: null,
+    paidAmount: 6500,
+    refundedAmount: 0,
+    currency: 'usd',
+    link: null,
+    state: 'paid',
+  } as const;
+
+  it('prints them under their own heading, outside the count', () => {
+    const out = renderAttendees(
+      {
+        attendees: [person],
+        testBookings: [
+          {
+            sessionId: 'cs_free',
+            name: 'Free Person',
+            email: 'f@example.test',
+            instagram: null,
+            currency: 'usd',
+            link: 'plink_test',
+          },
+        ],
+        unmatched: [],
+      },
+      options,
+    );
+    expect(out).toContain('Places: 1\n');
+    const [counted, test] = out.split(
+      'TEST BOOKINGS (not counted, they hold no place)',
+    );
+    expect(counted).toContain('Paid Person');
+    expect(counted).not.toContain('Free Person');
+    expect(test).toContain('Free Person');
+  });
+
+  it('prints no heading when there are none', () => {
+    const out = renderAttendees(
+      { attendees: [person], testBookings: [], unmatched: [] },
+      options,
+    );
+    expect(out).not.toContain('TEST BOOKINGS');
   });
 });

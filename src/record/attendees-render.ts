@@ -54,6 +54,25 @@ export function renderUnmatched(
   ];
 }
 
+export function renderTestBookings(
+  testBookings: LedgerView['testBookings'],
+): string[] {
+  if (testBookings.length === 0) return [];
+  return [
+    '',
+    'TEST BOOKINGS (not counted, they hold no place)',
+    ...table(
+      ['name', 'email', 'instagram', 'session'],
+      testBookings.map((b) => [
+        printable(b.name),
+        printable(b.email),
+        printable(b.instagram),
+        printable(b.sessionId),
+      ]),
+    ),
+  ];
+}
+
 export function renderAttendees(
   view: LedgerView,
   options: RenderOptions,
@@ -78,6 +97,7 @@ export function renderAttendees(
         printable(a.sessionId),
       ]),
     ),
+    ...renderTestBookings(view.testBookings),
     ...renderUnmatched(view.unmatched, options),
   ];
   return `${lines.join('\n')}\n`;
