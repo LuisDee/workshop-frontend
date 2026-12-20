@@ -43,8 +43,10 @@ if (element && url) {
   const render = () => {
     const line = availabilityLine(read, Date.now());
     element.dataset.state = line.kind;
-    element.textContent = availabilityText(line);
-    if (follow) follow.hidden = line.kind !== 'sold-out';
+    const soldOut = line.kind === 'sold-out';
+    element.textContent = soldOut ? availabilityText(line) : '';
+    element.hidden = !soldOut;
+    if (follow) follow.hidden = !soldOut;
     element.dataset.read = 'true';
   };
 

@@ -21,7 +21,6 @@ export interface Words {
   readonly early: Money | undefined;
   /** "31 December EST", the day the early price ends in the deadline's own zone. */
   readonly earlyUntil: string | undefined;
-  readonly follow: string;
 }
 
 export interface SaleView {
@@ -68,7 +67,7 @@ export const SALE_VIEWS: Record<SaleState, SaleView> = {
   draft: OPEN,
   early: OPEN,
   'on-sale': OPEN,
-  'sold-out': closed('Sold out', (words) => words.follow),
+  'sold-out': closed('Sold out', () => undefined),
   cancelled: closed('Cancelled', () => availabilityText({ kind: 'cancelled' })),
   over: closed('Sales closed', () => availabilityText({ kind: 'closed' })),
 };
@@ -121,11 +120,7 @@ export function titleParts(title: string): FrontPageView['title'] {
   return { before: first, italic: second, after: rest.join(' ') };
 }
 
-export function frontPageView(
-  workshop: Workshop,
-  now: Date,
-  followHosts: readonly string[],
-): FrontPageView {
+export function frontPageView(workshop: Workshop, now: Date): FrontPageView {
   const sale = saleStateOf(workshop, now);
   const view = SALE_VIEWS[sale];
   const quote = priceAt(workshop, now);
@@ -148,7 +143,6 @@ export function frontPageView(
           }).format(
             earlyBird.deadline.epoch * 1000,
           )} ${zoneAbbreviation(earlyBird.deadline.zone, earlyBird.deadline.epoch)}`,
-    follow: `Follow ${new Intl.ListFormat('en-US', { type: 'conjunction' }).format(followHosts)} on Instagram for the next workshop.`,
   };
   const zone = workshop.start.zone;
   const date = longDate(workshop.start.epoch, zone);

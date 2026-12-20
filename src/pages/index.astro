@@ -37,11 +37,8 @@ const seo = {
   now: buildClock(SOURCE_DATE_EPOCH, new Date()),
 };
 const head = headTags(seo);
-const page = frontPageView(
-  workshop,
-  seo.now,
-  siteEntry.data.contact.hosts.map((host) => host.name),
-);
+const page = frontPageView(workshop, seo.now);
+const hosts = siteEntry.data.contact.hosts;
 const block = workshopBlockView(workshop, unknownPlaces, seo.now);
 const buyHref = isSelling(page.sale)
   ? await payments.checkoutUrl(workshop.slug, priceAt(workshop, seo.now).tier)
@@ -83,7 +80,7 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
   </Fragment>
 
   <section class="hero" data-scene="hero-parallax">
-    <div class="reel" aria-hidden="true" data-reel>
+    <div class="reel" aria-hidden="true" data-reel data-testid="hero-reel">
       <video
         muted
         loop
@@ -119,7 +116,7 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
         <source src="/media/film/floor.h264.mp4" type="video/mp4" />
       </video>
     </div>
-    <div class="hero__card" data-card>
+    <div class="hero__card" data-card data-testid="hero-card">
       <div>
         <h1 id="workshop-title" data-testid="workshop-title">
           {titleParts.before}{' '}
@@ -152,6 +149,36 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
             {page.heroNote}
           </p>
         )}
+        {buyHref !== undefined && (
+          <p
+            class="hero__note"
+            data-testid="availability"
+            data-state="limited"
+            data-availability-url={payments.availabilityUrl(workshop.slug)}
+            hidden
+          />
+        )}
+        <p
+          class="hero__note"
+          data-testid="sold-out-follow"
+          hidden={page.sale !== 'sold-out'}
+        >
+          Follow{' '}
+          {hosts.map((host, index): astroHTML.JSX.Element => (
+            <Fragment>
+              {index > 0 && (index === hosts.length - 1 ? ' and ' : ', ')}
+              <a
+                href={host.instagram}
+                aria-label={host.label}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {host.name}
+              </a>
+            </Fragment>
+          ))}{' '}
+          on Instagram for the next workshop.
+        </p>
       </div>
     </div>
   </section>
@@ -175,7 +202,7 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
     </h2>
     <ol class="cells" data-scene="expect" data-testid="expect-steps">
       {workshop.whatToExpect.map((step): astroHTML.JSX.Element => (
-        <li data-step>
+        <li data-step data-testid="expect-step">
           <span class="step__t" data-testid="expect-title">
             {step.title}
           </span>
@@ -191,6 +218,7 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
     <h2 id="tickets-h">Tickets</h2>
     <div class="tickets__film" aria-hidden="true" data-scene="tickets-parallax">
       <video
+        data-testid="tickets-video"
         muted
         loop
         playsinline
@@ -216,7 +244,7 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
         <p class="ticket__price ticket__price--word">{page.figure.text}</p>
       )}
       {page.view.sells && block.earlyBird && (
-        <p class="ticket__early" data-testid="early-bird">
+        <p class="ticket__early" data-testid="workshop-early-bird">
           {block.earlyBird}
         </p>
       )}
@@ -232,6 +260,7 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
         <div
           hidden
           data-your-time-row
+          data-testid="your-time-row"
           data-start={workshop.start.epoch}
           data-end={workshop.end.epoch}
           data-zone={workshop.start.zone}
@@ -334,6 +363,7 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
   </script>
   <script>
     import '../motion/index';
+    import '../availability/client';
     import '../ui/dialogs';
     import '../ui/your-time';
   </script>
