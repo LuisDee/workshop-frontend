@@ -1000,14 +1000,14 @@ describe('the booking notice to the organisers', () => {
     expect(confirmations()).toHaveLength(1);
   });
 
-  it('skips a notice for a payment older than six hours, and sends at six hours', async () => {
+  it('skips a notice for a payment older than 48 hours, and sends at 48 hours', async () => {
     await stack.pay({
       sessionId: 'cs_old',
-      created: NOW_S - POLICY.retryWindowSeconds - 1,
+      created: NOW_S - POLICY.maxAgeSeconds - 1,
     });
     await stack.pay({
       sessionId: 'cs_edge',
-      created: NOW_S - POLICY.retryWindowSeconds,
+      created: NOW_S - POLICY.maxAgeSeconds,
     });
     await drainDue(stack.deps);
     expect(await noticeLog('cs_old')).toEqual([
@@ -1017,7 +1017,7 @@ describe('the booking notice to the organisers', () => {
     expect(notices().map((c) => c.idempotencyKey)).toEqual([
       'organiser-notice:cs_edge',
     ]);
-    expect(confirmations()).toHaveLength(2);
+    expect(confirmations()).toHaveLength(1);
   });
 
   it('skips a notice for a refund, a dispute and another product', async () => {

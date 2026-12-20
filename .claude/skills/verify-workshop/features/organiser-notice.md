@@ -12,7 +12,7 @@ Each paid booking sends the organisers one short email, "Booking 12 of 55". It i
 - `notice-message` subject `Booking N of C: <title>`, C from the content file. Body: places taken now (same count as `npm run attendees`), name, Instagram or "not given", ticket, paid, paid at in Los Angeles. No buyer address, no image, no link.
 - `notice-hostile-input` a name or handle with HTML, `Bcc:` after a line break, bidi controls or 5000 characters is escaped and cut. The subject carries none of it.
 - `notice-independence` a failing or retrying notice never delays or fails the confirmation, and the reverse. Never to the buyer, and the confirmation never to the organisers.
-- `notice-skips` no recipients, a booking from before 0005, a payment older than 6 hours, a refund, a dispute and another product each write a final `skipped` row and send nothing.
+- `notice-skips` no recipients, a booking from before 0005, a payment older than 48 hours, a refund, a dispute and another product each write a final `skipped` row and send nothing.
 
 ## How to get to it (user POV)
 

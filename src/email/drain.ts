@@ -63,7 +63,6 @@ function earliestPayment(
 
 function skipReason(
   run: Run,
-  intent: Intent,
   row: PaymentRow,
   view: LedgerView,
   firstAttempt: boolean,
@@ -74,7 +73,7 @@ function skipReason(
   }
   if (
     firstAttempt &&
-    run.deps.now() - row.eventCreated > KINDS[intent.kind].maxAgeSeconds
+    run.deps.now() - row.eventCreated > POLICY.maxAgeSeconds
   ) {
     return 'too-old';
   }
@@ -175,7 +174,7 @@ async function attemptIntent(
     workshop: deps.workshop.stripeLookupKey,
   };
   const view = ledgerView(rows, scope);
-  const skip = skipReason(run, intent, payment, view, events.length === 0);
+  const skip = skipReason(run, payment, view, events.length === 0);
   if (skip !== null) {
     await finish(outcomeSeq, 'skipped', 'skipped', { reason: skip });
     return;

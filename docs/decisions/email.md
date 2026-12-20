@@ -183,12 +183,12 @@ I have not run either. They change hosted databases.
 
 ### What is per kind
 
-One table in `src/email/kinds.ts` holds, for each kind: the idempotency key (`confirmation:<session id>`, `organiser-notice:<session id>`), the age limit, who receives it, and the render function. The drain reads the table and does not branch on kind. A confirmation has one recipient, the buyer. A notice goes to the whole organiser list in one provider request.
+One table in `src/email/kinds.ts` holds, for each kind: the idempotency key (`confirmation:<session id>`, `organiser-notice:<session id>`), who receives it, and the render function. The drain reads the table and does not branch on kind. A confirmation has one recipient, the buyer. A notice goes to the whole organiser list in one provider request.
 
 | | Confirmation | Organiser notice |
 | --- | --- | --- |
 | Recipients | the buyer's address | `ORGANISER_EMAILS` |
-| Age limit before the first attempt | 48 hours | 6 hours (the retry window, so switching the mode on cannot send a burst of old notices) |
+| Age limit before the first attempt | 48 hours | 48 hours, the same. A booking the reconciliation catches after a long webhook outage is still noticed. Old bookings are not noticed, because 0005 marks each `before-notice` and an empty list gives `no-recipients` until the owner sets it |
 | Skip reasons | `refunded`, `disputed`, `other-product`, `too-old`, `no-address`, `invalid-address` | `refunded`, `disputed`, `other-product`, `too-old`, `no-recipients`, `before-notice` |
 
 Each kind has its own claim and its own log rows, keyed `(session_id, kind, seq)`. A notice that fails, retries or crashes does not delay or fail the confirmation, and the reverse, because the drain already isolates each intent. One run takes at most 25 intents of each kind (`DRAIN_BATCH`), so a pile of notices cannot starve confirmations.

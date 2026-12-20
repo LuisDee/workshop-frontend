@@ -1,7 +1,7 @@
 import type { Site, Workshop } from '../lib/content-schema';
 import type { PaymentRow } from '../record/row';
 import type { EmailAddress } from './config';
-import { POLICY, type EmailKind, type SkipReason } from './ports';
+import { type EmailKind, type SkipReason } from './ports';
 import {
   renderConfirmation,
   renderOrganiserNotice,
@@ -37,7 +37,6 @@ export interface KindContext {
 
 export interface KindSpec {
   readonly idempotencyKey: (sessionId: string) => string;
-  readonly maxAgeSeconds: number;
   readonly recipients: (context: KindContext) => readonly string[] | SkipReason;
   readonly render: (context: KindContext) => RenderedEmail | undefined;
 }
@@ -45,7 +44,6 @@ export interface KindSpec {
 export const KINDS: Readonly<Record<EmailKind, KindSpec>> = {
   confirmation: {
     idempotencyKey: (sessionId) => `confirmation:${sessionId}`,
-    maxAgeSeconds: POLICY.maxAgeSeconds,
     recipients: ({ payment }) => {
       const address = payment.buyerEmail;
       if (address === null || address === '') return 'no-address';
@@ -56,7 +54,6 @@ export const KINDS: Readonly<Record<EmailKind, KindSpec>> = {
   },
   'organiser-notice': {
     idempotencyKey: (sessionId) => `organiser-notice:${sessionId}`,
-    maxAgeSeconds: POLICY.retryWindowSeconds,
     recipients: ({ organisers }) =>
       organisers.length === 0 ? 'no-recipients' : organisers,
     render: ({ workshop, payment, bookingNumber, placesTaken }) =>
