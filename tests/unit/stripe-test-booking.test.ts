@@ -1,0 +1,501 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { run } from '../../src/stripe/cli';
+import { readPlaces } from '../../src/availability/read';
+import { apply, observe, sync as runSync } from '../../src/stripe/apply';
+import { driftOf } from '../../src/stripe/drift';
+import { desiredFrom, roleOfLink } from '../../src/stripe/desired';
+import { FakeStripe } from '../../src/stripe/fake';
+import type { Desired } from '../../src/stripe/model';
+import { plan } from '../../src/stripe/plan';
+import { createRealGateway, type StripeClient } from '../../src/stripe/real';
+import {
+  renderDrift,
+  renderPlan,
+  renderTestBooking,
+} from '../../src/stripe/render';
+import {
+  BEFORE,
+  FAKE_PROMO_CODE,
+  planFor,
+  siteFileWith,
+  SITE,
+  workshopInput,
+  sync,
+  withTestBooking,
+  workshopWith,
+  writesDuring,
+} from './stripe-support';
+
+const KEY = 'beginner-heels-2027-01-23';
+const PRODUCT = 'workshop-beginner-heels-workshop';
+
+const on: Desired = desiredFrom(workshopWith(withTestBooking), SITE, BEFORE);
+const off: Desired = desiredFrom(
+  workshopWith({ testBooking: { enabled: false, limit: 10 } }),
+  SITE,
+  BEFORE,
+);
+const COUPON = on.testBooking.couponId;
+
+/** The fixtures above always make these, and a missing one fails the next line. */
+const must = <T>(value: T | undefined): T => value as T;
+
+const links = (fake: FakeStripe) => [...fake.state.links.values()];
+const testLinks = (fake: FakeStripe) =>
+  links(fake).filter((l) => roleOfLink(l) === 'test');
+const publicLinks = (fake: FakeStripe) =>
+  links(fake).filter((l) => roleOfLink(l) !== 'test');
+const promos = (fake: FakeStripe) => [...fake.state.promos.values()];
+const activePromo = (fake: FakeStripe) => promos(fake).filter((p) => p.active);
+
+async function settled(want: Desired = on) {
+  const fake = new FakeStripe();
+  await sync(fake, want);
+  return fake;
+}
+
+const drifts = async (fake: FakeStripe, want: Desired = on) => {
+  const seen = await observe(fake, want);
+  return driftOf(plan(want, seen), seen, want).map(renderDrift);
+};
+
+describe('a clean account with the switch on', () => {
+  it('gets one coupon, one capped code that expires at the start, and one test link', async () => {
+    const fake = await settled();
+    expect(await fake.getCoupon(COUPON)).toEqual({
+      id: COUPON,
+      percentOff: 100,
+      appliesToProducts: [PRODUCT],
+      maxRedemptions: 10,
+      timesRedeemed: 0,
+      valid: true,
+      managed: true,
+    });
+    expect(promos(fake)).toEqual([
+      {
+        id: expect.any(String) as string,
+        active: true,
+        couponId: COUPON,
+        expiresAt: on.testBooking.promoExpiresAt,
+        maxRedemptions: 10,
+        timesRedeemed: 0,
+      },
+    ]);
+    const [test] = testLinks(fake);
+    expect(testLinks(fake)).toHaveLength(1);
+    expect(test).toMatchObject({
+      active: true,
+      limit: 10,
+      allowPromotionCodes: true,
+      metadata: { workshop: KEY, test_booking: 'true' },
+      customerCreation: 'always',
+      nameRequired: true,
+    });
+    const standard = publicLinks(fake).find(
+      (l) => roleOfLink(l) === 'standard',
+    );
+    expect(test?.priceId).toBe(standard?.priceId);
+  });
+
+  it('keeps both public links without a promotion code box', async () => {
+    const fake = await settled();
+    expect(publicLinks(fake)).toHaveLength(2);
+    for (const l of publicLinks(fake)) {
+      expect(l.allowPromotionCodes).toBe(false);
+    }
+  });
+
+  it('plans nothing and writes nothing the second time', async () => {
+    const fake = await settled();
+    expect(await planFor(fake, on)).toEqual([]);
+    expect(await writesDuring(fake, () => sync(fake, on))).toBe(0);
+    expect(await drifts(fake)).toEqual([]);
+  });
+
+  it('converges after a crash at any single write, with no second coupon, code or test link', async () => {
+    const clean = await settled();
+    const writes = clean.writeCalls;
+    for (let crashAt = 0; crashAt < writes; crashAt += 1) {
+      const fake = new FakeStripe();
+      fake.crashAfter(crashAt);
+      await expect(runSync(fake, on)).rejects.toThrow(/crashed/);
+      fake.crashAfter(Infinity);
+      await runSync(fake, on);
+      expect(await planFor(fake, on)).toEqual([]);
+      expect(fake.state.coupons.size).toBe(1);
+      expect(promos(fake)).toHaveLength(1);
+      expect(testLinks(fake)).toHaveLength(1);
+    }
+  });
+});
+
+describe('the switch', () => {
+  it('turns the test link and the code off, and leaves the coupon', async () => {
+    const fake = await settled();
+    await sync(fake, off);
+    expect(testLinks(fake).every((l) => !l.active)).toBe(true);
+    expect(activePromo(fake)).toEqual([]);
+    expect(fake.state.coupons.has(COUPON)).toBe(true);
+    expect(await planFor(fake, off)).toEqual([]);
+  });
+
+  it('turns them on again with the same code, making no new one', async () => {
+    const fake = await settled();
+    const [first] = promos(fake);
+    await sync(fake, off);
+    await sync(fake, on);
+    expect(promos(fake).map((p) => p.id)).toEqual([first?.id]);
+    expect(activePromo(fake)).toHaveLength(1);
+    expect(testLinks(fake)).toHaveLength(1);
+    expect(testLinks(fake)[0]?.active).toBe(true);
+  });
+
+  it('makes nothing on a clean account with the switch off', async () => {
+    const fake = await settled(off);
+    expect(fake.state.coupons.size).toBe(0);
+    expect(promos(fake)).toEqual([]);
+    expect(testLinks(fake)).toEqual([]);
+  });
+});
+
+describe('what stripe:verify refuses', () => {
+  it('a public link that allows promotion codes', async () => {
+    const fake = await settled();
+    const standard = must(
+      publicLinks(fake).find((l) => roleOfLink(l) === 'standard'),
+    );
+    standard.allowPromotionCodes = true;
+    expect(await drifts(fake)).toEqual([
+      `link ${standard.id} allow_promotion_codes file=false stripe=true`,
+    ]);
+    await sync(fake, on);
+    expect(standard.allowPromotionCodes).toBe(false);
+  });
+
+  it('a second active promotion code, of the coupon or of another', async () => {
+    const fake = await settled();
+    fake.state.promos.set('promo_stray', {
+      id: 'promo_stray',
+      active: true,
+      couponId: 'someone-elses',
+      expiresAt: null,
+      maxRedemptions: null,
+      timesRedeemed: 0,
+    });
+    fake.state.promos.set('promo_zzz', {
+      ...(promos(fake)[0] ?? ({} as never)),
+      id: 'promo_zzz',
+    });
+    const lines = await drifts(fake);
+    expect(lines).toEqual([
+      'promo_code promo_stray active file=false stripe=true',
+      'promo_code promo_zzz active file=false stripe=true',
+    ]);
+    await sync(fake, on);
+    expect(activePromo(fake)).toHaveLength(1);
+    expect(activePromo(fake)[0]?.id).not.toBe('promo_zzz');
+    expect(fake.state.promos.get('promo_stray')?.active).toBe(false);
+  });
+
+  it.each([
+    [
+      'not 100% off',
+      (c: { percentOff: number | null }) => (c.percentOff = 50),
+      /percent_off file=100 stripe=50/,
+    ],
+    [
+      'not limited to the product',
+      (c: { appliesToProducts: string[] }) => (c.appliesToProducts = []),
+      /applies_to\.products file=workshop-beginner-heels-workshop stripe=every product/,
+    ],
+    [
+      'with no cap',
+      (c: { maxRedemptions: number | null }) => (c.maxRedemptions = null),
+      /max_redemptions file=10 stripe=none/,
+    ],
+    [
+      'not made by the sync',
+      (c: { managed: boolean }) => (c.managed = false),
+      /managed_by file=workshop-sync stripe=none/,
+    ],
+  ])('a coupon %s, and sync makes it right again', async (_n, edit, line) => {
+    const fake = await settled();
+    const coupon = must(fake.state.coupons.get(COUPON));
+    edit(coupon as never);
+    expect((await drifts(fake)).join('\n')).toMatch(line);
+    await sync(fake, on);
+    expect(await drifts(fake)).toEqual([]);
+    expect(await fake.getCoupon(COUPON)).toMatchObject({
+      percentOff: 100,
+      appliesToProducts: [PRODUCT],
+      maxRedemptions: 10,
+      managed: true,
+    });
+    expect(activePromo(fake)).toHaveLength(1);
+  });
+
+  it('a test link with the wrong limit', async () => {
+    const fake = await settled();
+    const test = must(testLinks(fake)[0]);
+    test.limit = 500;
+    expect(await drifts(fake)).toEqual([
+      `link ${test.id} limit file=10 stripe=500`,
+    ]);
+  });
+
+  it('a test link that lost its marker: it reads as a second public link, and the test link is missing', async () => {
+    const fake = await settled();
+    const test = must(testLinks(fake)[0]);
+    test.metadata = { workshop: KEY, tier: 'standard' };
+    const lines = (await drifts(fake)).join('\n');
+    expect(lines).toContain(`link ${test.id} active file=false stripe=true`);
+    expect(lines).toMatch(/link test .* exists file=yes stripe=missing/);
+  });
+
+  it('a missing coupon, code and test link', async () => {
+    expect(await drifts(new FakeStripe())).toEqual(
+      expect.arrayContaining([
+        `coupon ${COUPON} exists file=yes stripe=missing`,
+        `promo_code of coupon ${COUPON} exists file=yes stripe=missing`,
+      ]),
+    );
+  });
+});
+
+describe('a code that is done', () => {
+  it('used up: no new code, no new test link, nothing to change', async () => {
+    const fake = await settled();
+    const [code] = promos(fake);
+    for (let i = 0; i < 10; i += 1) fake.redeemPromo(code?.id ?? '');
+    const [test] = testLinks(fake);
+    fake.sell(test?.id ?? '', 10);
+    expect(test?.active).toBe(false);
+    expect(await planFor(fake, on)).toEqual([]);
+    expect(await writesDuring(fake, () => sync(fake, on))).toBe(0);
+    expect(promos(fake)).toHaveLength(1);
+  });
+
+  it('expired: no new code', async () => {
+    const fake = await settled();
+    const code = must(promos(fake)[0]);
+    code.active = false;
+    const later = desiredFrom(
+      workshopWith(withTestBooking),
+      SITE,
+      new Date((on.testBooking.promoExpiresAt - 10) * 1000),
+    );
+    code.expiresAt = later.testBooking.asOf - 1;
+    const plans = plan(later, await observe(fake, later));
+    expect(plans.map((a) => a.kind)).not.toContain('createPromo');
+    expect(plans.map((a) => a.kind)).not.toContain('setPromoActive');
+  });
+
+  it('switched off by hand with uses left: switched on again', async () => {
+    const fake = await settled();
+    const code = must(promos(fake)[0]);
+    code.active = false;
+    await sync(fake, on);
+    expect(fake.state.promos.get(code.id)?.active).toBe(true);
+    expect(promos(fake)).toHaveLength(1);
+  });
+
+  it('a test link switched off by hand with places left: switched on again, not remade', async () => {
+    const fake = await settled();
+    const test = must(testLinks(fake)[0]);
+    test.active = false;
+    await sync(fake, on);
+    expect(testLinks(fake)).toHaveLength(1);
+    expect(testLinks(fake)[0]?.active).toBe(true);
+  });
+
+  it('a second active test link is closed, the oldest stays', async () => {
+    const fake = await settled();
+    const test = must(testLinks(fake)[0]);
+    const { id } = await fake.createLink({
+      ...on.testBooking.link,
+      priceId: test.priceId,
+      limit: 10,
+    });
+    await sync(fake, on);
+    expect(fake.state.links.get(test.id)?.active).toBe(true);
+    expect(fake.state.links.get(id)?.active).toBe(false);
+  });
+});
+
+describe('capacity ignores the test link', () => {
+  it('ten test bookings leave every place for sale and the plan unchanged', async () => {
+    const want = desiredFrom(
+      workshopWith({ ...withTestBooking, capacity: 55 }),
+      SITE,
+      BEFORE,
+    );
+    const fake = await settled(want);
+    const before = publicLinks(fake).map((l) => [l.id, l.limit, l.count]);
+    const [test] = testLinks(fake);
+    fake.sell(test?.id ?? '', 10);
+    expect(test?.active).toBe(false);
+    expect(publicLinks(fake).map((l) => [l.id, l.limit, l.count])).toEqual(
+      before,
+    );
+    expect(await planFor(fake, want)).toEqual([]);
+    const places = await readPlaces(
+      fake,
+      { lookupKey: KEY },
+      { timeoutMs: 1000, now: () => BEFORE, log: () => undefined },
+    );
+    expect(places).toMatchObject({
+      kind: 'known',
+      limit: 55,
+      count: 0,
+      left: 55,
+      soldOut: false,
+    });
+  });
+
+  it('a paid sale on a public link still moves the places, with the test link beside it', async () => {
+    const want = desiredFrom(
+      workshopWith({ ...withTestBooking, capacity: 55 }),
+      SITE,
+      BEFORE,
+    );
+    const fake = await settled(want);
+    const standard = publicLinks(fake).find(
+      (l) => roleOfLink(l) === 'standard',
+    );
+    fake.sell(standard?.id ?? '', 1);
+    await sync(fake, want);
+    const places = await readPlaces(
+      fake,
+      { lookupKey: KEY },
+      { timeoutMs: 1000, now: () => BEFORE, log: () => undefined },
+    );
+    expect(places).toMatchObject({ kind: 'known', count: 1, left: 54 });
+  });
+});
+
+describe('the promotion code value never leaves the adapter', () => {
+  const stripeCode = {
+    id: 'promo_real',
+    code: FAKE_PROMO_CODE,
+    active: true,
+    promotion: { type: 'coupon', coupon: COUPON },
+    expires_at: 1800734400,
+    max_redemptions: 10,
+    times_redeemed: 0,
+    metadata: {},
+  };
+  const client = {
+    promotionCodes: {
+      list: () => ({
+        autoPagingToArray: () => Promise.resolve([stripeCode]),
+      }),
+    },
+  } as unknown as StripeClient;
+  const gateway = createRealGateway(
+    ['rk', 'test', 'NOVALUENOVALUE1234567890'].join('_'),
+    client,
+  );
+
+  it('reads a code with no value field at all', async () => {
+    const [seen] = await gateway.listActivePromoCodes();
+    expect(seen).toEqual({
+      id: 'promo_real',
+      active: true,
+      couponId: COUPON,
+      expiresAt: 1800734400,
+      maxRedemptions: 10,
+      timesRedeemed: 0,
+    });
+    expect(
+      JSON.stringify(await gateway.listPromoCodes({ coupon: COUPON })),
+    ).not.toContain(FAKE_PROMO_CODE);
+  });
+
+  it('prints the plan, the drift and the test booking lines without it', async () => {
+    const fake = await settled();
+    const seen = await observe(fake, on);
+    const everything = [
+      ...renderPlan(plan(on, seen)),
+      ...renderPlan(plan(off, seen)),
+      ...renderTestBooking(on, seen),
+      ...driftOf(plan(off, seen), seen, off).map(renderDrift),
+      JSON.stringify(seen),
+    ].join('\n');
+    expect(everything).not.toContain(FAKE_PROMO_CODE);
+    expect(renderTestBooking(on, seen).join('\n')).toContain(
+      'Read it in the Stripe Dashboard under Coupons',
+    );
+  });
+
+  it('applies the whole plan on a clean account without a code in any call or result', async () => {
+    const fake = new FakeStripe();
+    const done = await apply(fake, plan(on, await observe(fake, on)));
+    expect(JSON.stringify(done) + fake.calls.join()).not.toContain(
+      FAKE_PROMO_CODE,
+    );
+    expect(done.map((d) => d.action.kind)).toEqual(
+      expect.arrayContaining(['createCoupon', 'createPromo', 'createTestLink']),
+    );
+  });
+});
+
+describe('stripe:sync and stripe:verify on the command line', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'workshops-'));
+  writeFileSync(
+    path.join(dir, 'one.json'),
+    JSON.stringify({ ...workshopInput, ...withTestBooking }),
+  );
+  const site = siteFileWith({ sandboxUrl: 'https://sandbox.workers.example' });
+  const env = {
+    STRIPE_SECRET_KEY: ['rk', 'test', 'CLICLICLI1234567890'].join('_'),
+  };
+
+  async function cli(argv: string[], fake: FakeStripe) {
+    const lines: string[] = [];
+    const result = await run({
+      argv,
+      env,
+      workshopsDir: dir,
+      siteFile: site,
+      now: BEFORE,
+      createGateway: () => fake,
+      out: (line) => lines.push(line),
+    });
+    return { text: lines.join('\n'), result };
+  }
+
+  it('says the code exists and where to read it, and prints no value or test link address', async () => {
+    const fake = new FakeStripe();
+    const { text } = await cli(['--apply'], fake);
+    expect(text).toContain('+ coupon');
+    expect(text).toContain('+ promo code');
+    expect(text).toContain('+ link test');
+    expect(text).toContain(
+      'test booking: the promotion code exists. Read it in the Stripe Dashboard under Coupons.',
+    );
+    expect(text).not.toContain(FAKE_PROMO_CODE);
+    const testLink = [...fake.state.links.values()].find(
+      (l) => roleOfLink(l) === 'test',
+    );
+    expect(text).not.toContain(testLink?.url ?? 'no such address');
+    expect((await cli(['--apply'], fake)).text).toContain('write calls: 0');
+  });
+
+  it('verify exits with drift when a public link allows promotion codes', async () => {
+    const fake = new FakeStripe();
+    await cli(['--apply'], fake);
+    expect((await cli(['--check'], fake)).result.drifted).toBe(0);
+    const standard = [...fake.state.links.values()].find(
+      (l) => roleOfLink(l) === 'standard',
+    );
+    must(standard).allowPromotionCodes = true;
+    const found = await cli(['--check'], fake);
+    expect(found.result.drifted).toBe(1);
+    expect(found.text).toContain(
+      'allow_promotion_codes file=false stripe=true',
+    );
+  });
+});
