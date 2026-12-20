@@ -9,12 +9,12 @@
     "hosts": [
       {
         "name": "Steph",
-        "label": "Steph Smith on Instagram",
+        "label": "Steph @smithayy_ on Instagram",
         "instagram": "https://www.instagram.com/smithayy_"
       },
       {
         "name": "Deja",
-        "label": "Deja Douglas on Instagram",
+        "label": "Deja @dejadouglas23 on Instagram",
         "instagram": "https://www.instagram.com/dejadouglas23"
       }
     ]

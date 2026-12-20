@@ -68,11 +68,6 @@ test.describe('the page content without motion', () => {
         await expect(item.getByText(step.description)).toBeVisible();
         expect(await hiddenBy(item)).toBeUndefined();
       }
-      await page.evaluate(() =>
-        Promise.all(
-          document.getAnimations().map((animation) => animation.finished),
-        ),
-      );
       for (const content of [
         page.getByRole('heading', { name: 'What to expect' }),
         page.getByRole('region', { name: 'Contact us' }),
@@ -80,7 +75,7 @@ test.describe('the page content without motion', () => {
         page.getByTestId('buy-link'),
       ]) {
         await expect(content).toBeVisible();
-        expect(await hiddenBy(content)).toBeUndefined();
+        await expect.poll(() => hiddenBy(content)).toBeUndefined();
       }
     });
   });
