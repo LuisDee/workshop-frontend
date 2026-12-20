@@ -31,9 +31,7 @@ export type EmailConfig =
     };
 
 export interface Organisers {
-  /** Empty when the value is unset or any entry is unusable. */
   readonly organisers: readonly EmailAddress[];
-  /** Names the entry number, never the value. */
   readonly organiserProblem: string | null;
 }
 

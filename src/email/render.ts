@@ -219,7 +219,10 @@ ${links.map((link) => `<a href="${escapeHtml(link.href)}" style="color:${NIGHT};
 
 export interface NoticeInput {
   readonly workshop: Workshop;
-  readonly payment: PaymentRow;
+  readonly payment: Pick<
+    PaymentRow,
+    'amount' | 'currency' | 'buyerName' | 'instagram' | 'eventCreated'
+  >;
   readonly bookingNumber: number;
   readonly placesTaken: number;
 }
@@ -232,7 +235,6 @@ function ticketOf(workshop: Workshop, amount: number): string {
 
 const NOT_GIVEN = 'not given';
 
-/** Goes to the organisers. It never carries the buyer's email address. */
 export function renderOrganiserNotice(input: NoticeInput): RenderedEmail {
   const { workshop, payment } = input;
   const name = cleanBuyerText(payment.buyerName);

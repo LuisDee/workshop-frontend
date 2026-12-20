@@ -236,17 +236,12 @@ export function ledgerView(
   };
 }
 
-/** Places taken now: every attendee whose payment did not fail or get fully refunded. */
 export function placesTaken(view: LedgerView): number {
   return view.attendees.filter(
     (attendee) => attendee.state !== 'failed' && attendee.state !== 'refunded',
   ).length;
 }
 
-/**
- * The 1-based place of a session among the paid sessions in scope, ordered by
- * the first payment row of each. A refund does not change it.
- */
 export function bookingNumber(
   rows: readonly Row[],
   scope: WorkshopScope,

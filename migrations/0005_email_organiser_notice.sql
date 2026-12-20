@@ -87,7 +87,6 @@ BEGIN
   SELECT RAISE(ABORT, 'append-only');
 END;
 
--- Bookings made before this migration are explained and never noticed later, so turning the notice on sends no burst of old ones.
 INSERT INTO email_outbox (session_id, kind, created_at)
 SELECT session_id, 'organiser-notice', created_at
 FROM email_outbox

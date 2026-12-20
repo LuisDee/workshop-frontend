@@ -31,17 +31,14 @@ export interface KindContext {
   readonly site: Site;
   readonly payment: PaymentRow;
   readonly organisers: readonly EmailAddress[];
-  /** Undefined when the session has no place among the workshop's bookings. */
   readonly bookingNumber: number | undefined;
   readonly placesTaken: number;
 }
 
 export interface KindSpec {
   readonly idempotencyKey: (sessionId: string) => string;
-  /** A first attempt older than this is skipped, so turning email on sends no burst. */
   readonly maxAgeSeconds: number;
   readonly recipients: (context: KindContext) => readonly string[] | SkipReason;
-  /** Undefined when the facts the message needs are missing. */
   readonly render: (context: KindContext) => RenderedEmail | undefined;
 }
 
