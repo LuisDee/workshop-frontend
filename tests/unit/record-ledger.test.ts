@@ -47,6 +47,7 @@ describe('the migrations', () => {
       '0001_payment_events.sql',
       '0002_payment_scope.sql',
       '0003_reconcile_runs.sql',
+      '0004_email_outbox.sql',
     ]);
     expect(statementsOf(migrationSql('0002_payment_scope.sql'))).toEqual([
       'ALTER TABLE payment_events ADD COLUMN mode TEXT;',
