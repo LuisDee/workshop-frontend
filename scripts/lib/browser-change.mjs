@@ -14,9 +14,20 @@ export const BROWSER_FREE = [
   'tests/contract/**',
 ];
 
-const MARKDOWN_VISIBLE = ['src/**', '.claude/skills/**'];
+const MARKDOWN_VISIBLE = [
+  'src/**',
+  '.claude/skills/**',
+  'public/**',
+  'tests/e2e/**',
+];
 
 export const BROWSER_DRIVERS = [
+  'src/record/content-files.ts',
+  'src/record/d1-ledger.ts',
+  'src/record/derive.ts',
+  'src/record/events.ts',
+  'src/record/ledger.ts',
+  'src/record/row.ts',
   'scripts/gates.mjs',
   'scripts/gates/**',
   'scripts/lib/**',

@@ -6,6 +6,7 @@ import {
   SETTING_NAMES,
   WEBHOOK_ENTRY_MISSING,
   webhookSecretFrom,
+  passFailureNotFound,
   valuesToHide,
   hideValues,
   loadSettings,
@@ -210,6 +211,14 @@ describe('the webhook signing secret from its raw pass entry', () => {
     ).toContain(ENTRY);
   });
 
+  it('refuses a first line that is not a signing secret and never prints it', () => {
+    const message = errorOf(() =>
+      webhookSecretFrom(ENTRY, read('rk_test_fake_value\n'), () => undefined),
+    );
+    expect(message).toContain(ENTRY);
+    expect(message).not.toContain('rk_test_fake_value');
+  });
+
   it('is the entry stripe:endpoint writes', async () => {
     const { SANDBOX_SECRET_ENTRY } =
       await import('../../src/stripe/pass-store');
@@ -247,5 +256,42 @@ describe('the names a settings entry may carry', () => {
           !['STRIPE_SECRET_KEY', 'STRIPE_ACCOUNT_ID', 'APP_ENV'].includes(name),
       );
     expect([...SETTING_NAMES].sort()).toEqual(declared.sort());
+  });
+});
+
+describe('telling a missing pass entry from another pass failure', () => {
+  const ENTRY = 'stripe/workshop/sandbox-webhook-secret';
+
+  it('returns null when the entry is not in the store', () => {
+    expect(
+      passFailureNotFound(
+        ENTRY,
+        `Error: ${ENTRY} is not in the password store.\n`,
+      ),
+    ).toBeNull();
+  });
+
+  it.each([
+    ['gpg decryption failed', 'gpg: decryption failed: No secret key fake'],
+    ['no agent or locked', 'gpg: can not connect to the agent fake'],
+  ])('stops the deploy and names only the entry: %s', (_name, stderr) => {
+    const message = errorOf(() => passFailureNotFound(ENTRY, stderr));
+    expect(message).toContain(ENTRY);
+    expect(message).not.toContain(stderr);
+  });
+
+  it('stops the deploy when stderr is empty', () => {
+    expect(errorOf(() => passFailureNotFound(ENTRY, ''))).toContain(ENTRY);
+  });
+
+  it('does not take another entry being missing for this one', () => {
+    expect(
+      errorOf(() =>
+        passFailureNotFound(
+          ENTRY,
+          'Error: other/entry is not in the password store.',
+        ),
+      ),
+    ).toContain(ENTRY);
   });
 });

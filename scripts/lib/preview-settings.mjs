@@ -118,5 +118,21 @@ export function webhookSecretFrom(entry, read, notice) {
   }
   const secret = text.split(/\r?\n/)[0]?.trim() ?? '';
   if (secret === '') throw new Error(`pass entry ${entry} is empty`);
+  if (!secret.startsWith('whsec_')) {
+    throw new Error(
+      `pass entry ${entry} does not hold a webhook signing secret`,
+    );
+  }
   return { STRIPE_WEBHOOK_SECRET: secret };
+}
+
+/**
+ * @param {string} entry @param {string} stderr
+ * @returns {null}
+ */
+export function passFailureNotFound(entry, stderr) {
+  if (stderr.trim() === `Error: ${entry} is not in the password store.`) {
+    return null;
+  }
+  throw new Error(`pass could not read entry ${entry}`);
 }
