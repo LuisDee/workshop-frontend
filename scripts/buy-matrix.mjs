@@ -715,7 +715,7 @@ const waiverReal = async (k) => {
   });
   const ids = new Set(prices.map((p) => p.id));
   const link = (await k.reader.listLinks()).find(
-    (l) => l.active && ids.has(l.priceId),
+    (l) => l.active && ids.has(l.priceId) && k.desired.roleOfLink(l) !== 'test',
   );
   if (link === undefined)
     throw new Error('the real workshop has no active link');
@@ -1289,7 +1289,7 @@ try {
     for (const price of prices) scratch.prices.add(price.id);
     const ids = new Set(prices.map((p) => p.id));
     const link = (await reader.listLinks()).find(
-      (l) => l.active && ids.has(l.priceId),
+      (l) => l.active && ids.has(l.priceId) && desired.roleOfLink(l) !== 'test',
     );
     if (link !== undefined) scratch.links.add(link.id);
     if (result.code !== 0 || link === undefined) {

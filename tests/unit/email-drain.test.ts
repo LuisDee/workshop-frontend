@@ -20,6 +20,7 @@ import {
   disputeEvent,
   openDatabase,
   refundEvent,
+  sessionEvent,
   type TestDatabase,
 } from './support/record';
 import {
@@ -808,6 +809,33 @@ describe('the booking notice to the organisers', () => {
     );
     expect(bySession(2)?.text).toContain(`Booking 2 of ${capacity}`);
     expect(bySession(2)?.html).toContain(`Booking 2 of ${capacity}`);
+  });
+
+  it('numbers the real bookings around a free test booking 1 and 2, and still tells the organisers about the test', async () => {
+    await recordEvent(stack.ledger, bookingEvent(bookingAt(1)), NOW_MS);
+    const free = sessionEvent({
+      sessionId: 'cs_free',
+      paymentStatus: 'no_payment_required',
+      paymentIntent: null,
+      amount: 0,
+      workshop: WORKSHOP.stripeLookupKey,
+      created: NOW_S - 10_000 + 150,
+    });
+    expect(await recordEvent(stack.ledger, free, NOW_MS + 1)).toBe('inserted');
+    await recordEvent(stack.ledger, bookingEvent(bookingAt(2)), NOW_MS + 2);
+    await drainDue(stack.deps);
+    const noticeOf = (id: string) =>
+      notices().find((c) => c.idempotencyKey === `organiser-notice:${id}`);
+    const capacity = String(WORKSHOP.capacity);
+    expect(noticeOf('cs_1')?.subject).toBe(
+      `Booking 1 of ${capacity}: ${WORKSHOP.title}`,
+    );
+    expect(noticeOf('cs_2')?.subject).toBe(
+      `Booking 2 of ${capacity}: ${WORKSHOP.title}`,
+    );
+    expect(noticeOf('cs_free')?.subject).toMatch(
+      /test booking, holds no place/i,
+    );
   });
 
   it('gives the same number on a late send, after an earlier booking was refunded, and counts places from the attendee list', async () => {

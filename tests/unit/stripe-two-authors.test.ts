@@ -11,8 +11,9 @@ import {
   BEFORE,
   SITE,
   stateOf,
+  testBookingModes,
+  testBookingWorkshop,
   workshopInput,
-  workshopWith,
 } from './stripe-support';
 
 const KEY = ['sk', 'test', 'twoauthors0001'].join('_');
@@ -23,11 +24,12 @@ const zone = workshopInput.earlyBird.deadline.zone;
 
 interface Case {
   readonly name: string;
+  readonly testBooking: boolean;
   readonly change: Record<string, unknown>;
   readonly syncAt: Date;
 }
 
-const cases: readonly Case[] = [
+const base = [
   { name: 'price 6500 to 7000', change: { price: 7000 }, syncAt: BEFORE },
   { name: 'capacity 50 to 40', change: { capacity: 40 }, syncAt: BEFORE },
   {
@@ -42,7 +44,15 @@ const cases: readonly Case[] = [
     change: { status: 'cancelled' },
     syncAt: BEFORE,
   },
-];
+] as const;
+
+const cases: readonly Case[] = testBookingModes.flatMap((mode) =>
+  base.map((c) => ({
+    ...c,
+    name: `${c.name}, ${mode.name}`,
+    testBooking: mode.enabled,
+  })),
+);
 
 interface Tick {
   readonly file: 'old' | 'new';
@@ -58,7 +68,10 @@ const WRITES = [
   'setPriceActive',
   'createLink',
   'updateLink',
-  'deactivatePromoCode',
+  'createCoupon',
+  'deleteCoupon',
+  'createPromoCode',
+  'setPromoCodeActive',
 ] as const;
 
 /** The laptop's gateway: after every write it makes, `after` runs. */
@@ -69,7 +82,9 @@ function interleaved(fake: FakeStripe, after: () => Promise<void>) {
     'getProduct',
     'listPrices',
     'listLinks',
+    'getCoupon',
     'listActivePromoCodes',
+    'listPromoCodes',
   ] as const) {
     g[name] = (...args: unknown[]) =>
       (fake[name] as (...a: unknown[]) => unknown)(...args);
@@ -96,9 +111,13 @@ const activeByTier = (fake: FakeStripe) => {
   return found;
 };
 
-async function run(change: Record<string, unknown>, syncAt: Date) {
-  const before = workshopWith({});
-  const after = workshopWith(change);
+async function run(
+  change: Record<string, unknown>,
+  syncAt: Date,
+  testBooking: boolean,
+) {
+  const before = testBookingWorkshop(testBooking);
+  const after = testBookingWorkshop(testBooking, change);
   const world = await createWorld(before, SITE, BEFORE);
   const fake = world.stripe;
   const newStamp = await generationOf(after, SITE);
@@ -156,14 +175,14 @@ async function run(change: Record<string, unknown>, syncAt: Date) {
   return { fake, ticks, baked, reference: reference.stripe };
 }
 
-describe.each(cases)('$name', ({ change, syncAt }) => {
+describe.each(cases)('$name', ({ change, syncAt, testBooking }) => {
   it('leaves the links the page was built with live, however the Worker ticks fall', async () => {
-    const { fake, baked } = await run(change, syncAt);
+    const { fake, baked } = await run(change, syncAt, testBooking);
     expect(activeByTier(fake)).toEqual(baked);
   });
 
   it('a Worker holding the old file writes nothing, before or after the stamp', async () => {
-    const { ticks } = await run(change, syncAt);
+    const { ticks } = await run(change, syncAt, testBooking);
     const old = ticks.filter((t) => t.file === 'old');
     expect(old.some((t) => !t.stamped)).toBe(true);
     expect(old.some((t) => t.stamped)).toBe(true);
@@ -174,14 +193,14 @@ describe.each(cases)('$name', ({ change, syncAt }) => {
   });
 
   it('a Worker never creates a product, price or link, with either file', async () => {
-    const { ticks } = await run(change, syncAt);
+    const { ticks } = await run(change, syncAt, testBooking);
     expect(
       ticks.flatMap((t) => t.writes).filter((w) => w.startsWith('create')),
     ).toEqual([]);
   });
 
   it('ends where a fresh laptop sync of the new file ends', async () => {
-    const { fake, reference } = await run(change, syncAt);
+    const { fake, reference } = await run(change, syncAt, testBooking);
     expect(stateOf(fake)).toEqual(stateOf(reference));
   });
 });

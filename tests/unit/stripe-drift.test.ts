@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../../src/stripe/cli';
+import { desiredFrom, roleOfLink } from '../../src/stripe/desired';
 import { driftOf } from '../../src/stripe/drift';
 import { FakeStripe } from '../../src/stripe/fake';
 import { readOnly } from '../../src/stripe/gateway';
@@ -18,6 +19,7 @@ import {
   SITE,
   siteFileWith,
   stamped,
+  testBookingWorkshop,
   sync,
   workshopInput,
 } from './stripe-support';
@@ -188,13 +190,14 @@ const cases: [string, (fake: FakeStripe) => void, RegExp][] = [
     (f) =>
       void f.state.promos.set('promo_x', {
         id: 'promo_x',
-        code: 'EARLY20270123',
         active: true,
         couponId: 'c1',
+        workshop: null,
         expiresAt: 1798790399,
-        workshop: KEY,
+        maxRedemptions: null,
+        timesRedeemed: 0,
       }),
-    /promo_code EARLY20270123 active file=false stripe=true/,
+    /promo_code promo_x active file=false stripe=true/,
   ],
 ];
 
@@ -245,6 +248,41 @@ describe('stripe:verify on one hand edit', () => {
     const found = await cli(['--check'], fake);
     expect(found.text).toMatch(/link plink_\d+ limit file=2 stripe=1/);
     expect(found.text).toMatch(/link plink_\d+ limit file=48 stripe=49/);
+  });
+});
+
+describe('stripe:verify with the test booking on', () => {
+  it('reports a test link whose limit was removed, and apply restores it', async () => {
+    const workshop = testBookingWorkshop(true);
+    const dir = mkdtempSync(path.join(tmpdir(), 'drift-test-booking-'));
+    writeFileSync(
+      path.join(dir, 'one.json'),
+      JSON.stringify({
+        ...workshopInput,
+        testBooking: { enabled: true, limit: 10 },
+      }),
+    );
+    const fake = new FakeStripe();
+    await sync(
+      fake,
+      await stamped(desiredFrom(workshop, SITE, BEFORE), workshop),
+    );
+    const link = only(
+      [...fake.state.links.values()].filter((l) => roleOfLink(l) === 'test'),
+    );
+    expect(link.limit).toBe(10);
+    link.limit = null;
+    const found = await run({
+      argv: ['--check', '--site-url', SITE],
+      env,
+      workshopsDir: dir,
+      siteFile: siteFileWith({}),
+      now: BEFORE,
+      createGateway: () => fake,
+      out: () => undefined,
+    });
+    expect(found.drifted).toBeGreaterThan(0);
+    expect(found.writeCalls).toBe(0);
   });
 });
 

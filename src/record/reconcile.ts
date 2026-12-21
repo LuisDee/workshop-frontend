@@ -1,6 +1,6 @@
 import { StripePermissionDenied } from '../stripe/gateway';
 import { classify, type StripeEventLike } from './classify';
-import { ledgerView, type WorkshopScope } from './derive';
+import { isTestBooking, ledgerView, type WorkshopScope } from './derive';
 import { HANDLED_EVENTS } from './events';
 import { recordEvent } from './ingest';
 import type { Ledger } from './ledger';
@@ -290,7 +290,7 @@ export function planHeal(
       continue;
     }
     if (classified.action === 'ignore') continue;
-    stripePlaceIds.add(session.id);
+    if (!isTestBooking(classified.row)) stripePlaceIds.add(session.id);
     admit(event, true);
   }
   for (const refund of observed.refunds) {
