@@ -50,6 +50,8 @@ Link is an account setting on the default payment method configuration, not a fi
 - The key needs Payment Method Configurations Read and Write (`payment_method_configurations_read`, `payment_method_configurations_write`). Without them both commands say Link was not checked, never that it is off, and carry on with the workshops.
 
 
+This supersedes the "Link stays for now" paragraph above and the owner's earlier plan to switch Link off in the Dashboard. Once the sync has run, the matrix row `link-offered` (`scripts/buy-matrix.mjs`) should expect Link not to be shown. On 2026-12-21 task 6.29b renamed it `link-not-offered` and changed it to expect Link absent.
+
 ## Link off, live account (2026-12-21)
 
 Decision for the live job: it does not touch Link. Sandbox behaviour above stays as merged.
@@ -63,4 +65,3 @@ I read Stripe's current reference on 2026-12-21 (API version `2026-12-16.endive`
 - Turn off Link, https://support.stripe.com/questions/how-to-turn-off-link. Only the Dashboard payment method settings.
 
 So a link cannot exclude Link, and the only lever is the organiser's default configuration, which changes every checkout she runs. Under `--live` the sync neither reads nor writes any payment method configuration. It prints `link: left to the organiser (Dashboard > Settings > Payment methods)`, and verify shows that line as information, not drift. The restricted live key needs no Payment method configurations permission. The owner of the account turns Link off herself if she wants it off.
-This supersedes the "Link stays for now" paragraph above and the owner's earlier plan to switch Link off in the Dashboard. Once the sync has run, the matrix row `link-offered` (`scripts/buy-matrix.mjs`) should expect Link not to be shown. On 2026-12-21 task 6.29b renamed it `link-not-offered` and changed it to expect Link absent.
