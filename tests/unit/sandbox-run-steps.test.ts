@@ -20,6 +20,21 @@ describe('step buy', () => {
     expect(state.paid).toMatchObject({ sessionId: 'cs_test_1', amount: 6500 });
   });
 
+  it('fills the card name on the paid path', async () => {
+    const page = fakePage();
+    const { ctx } = fakeCtx({ pages: [fakePage(), page] });
+    await (await plan('buy')).run(ctx);
+    expect(page.events).toContain('pagefill input[name=billingName]');
+  });
+
+  it('fails loudly when a paid checkout has no card name field', async () => {
+    const { ctx, state } = fakeCtx({
+      pages: [fakePage(), fakePage({ billingName: false })],
+    });
+    await expect((await plan('buy')).run(ctx)).rejects.toThrow(/billingName/);
+    expect(state.paid).toBeUndefined();
+  });
+
   it('masks the email and name fields in the checkout screenshot', async () => {
     const { ctx, shots } = fakeCtx({ pages: [fakePage(), fakePage()] });
     await (await plan('buy')).run(ctx);
@@ -228,6 +243,26 @@ describe('step free-booking', () => {
     const out = await (await plan('free-booking')).run(ctx);
     expect(out.pass).toBe(false);
     expect(out.saw).toMatch(/did not reach \$0\.00/);
+  });
+
+  it('completes on a free checkout that has no card name field, filling email and full name only', async () => {
+    const page = fakePage({
+      body: 'Total due today $0.00',
+      billingName: false,
+    });
+    const { ctx } = fakeCtx({
+      pages: [page],
+      stripe: freeStripe(),
+      rows: [payment({ sessionId: 'cs_test_1', amount: 0, test: true })],
+      mails: [testNotice],
+      outbox: [{ kind: 'organiser-notice', event: 'sent', seq: 1 }],
+    });
+    const out = await (await plan('free-booking')).run(ctx);
+    expect(out.pass).toBe(true);
+    const filled = page.events.filter((e) => e.startsWith('pagefill'));
+    expect(filled).toContain('pagefill input[name=email]');
+    expect(filled).toContain('pagefill #individualName');
+    expect(filled).not.toContain('pagefill input[name=billingName]');
   });
 
   it('fails when a notice with the right subject exists but this session has no sent notice row', async () => {

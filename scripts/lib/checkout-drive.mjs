@@ -107,6 +107,17 @@ export async function fillBuyer(page, email) {
 }
 
 /**
+ * What a zero-total checkout still shows: the card block is gone, so there is
+ * no billing name, only the email and the full name.
+ * @param {import('playwright').Page} page
+ * @param {string} email
+ */
+export async function fillFreeBuyer(page, email) {
+  await page.fill('input[name=email]', email);
+  await page.fill('#individualName', 'Test Buyer');
+}
+
+/**
  * @param {import('playwright').Page} page
  * @param {string} part
  */

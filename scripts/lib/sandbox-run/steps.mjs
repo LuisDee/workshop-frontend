@@ -2,6 +2,7 @@ import {
   CARD,
   WAIT,
   fillBuyer,
+  fillFreeBuyer,
   linkNotOffered,
   pageText,
   pressPay,
@@ -602,7 +603,7 @@ async function freeBooking(ctx) {
         [shot],
       );
     }
-    await fillBuyer(page, email);
+    await fillFreeBuyer(page, email);
     await tickWaiverIfRequired(page, ctx.workshop);
     await pressPay(page);
     await page.waitForURL(`${ctx.site}/thanks/?session_id=*`, {

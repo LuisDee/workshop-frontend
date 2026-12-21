@@ -56,6 +56,7 @@ export interface PageOptions {
   waiverBoxes?: number;
   promoInputVisible?: boolean;
   promoLabelVisible?: boolean;
+  billingName?: boolean;
 }
 
 export function fakePage(o: PageOptions = {}) {
@@ -75,7 +76,12 @@ export function fakePage(o: PageOptions = {}) {
       events.push('selectOption');
       return Promise.resolve();
     },
-    fill: () => Promise.resolve(),
+    fill: (sel: string) => {
+      if (sel === 'input[name=billingName]' && o.billingName === false)
+        return Promise.reject(new Error(`page.fill: no ${sel}`));
+      events.push(`pagefill ${sel}`);
+      return Promise.resolve();
+    },
     url: () => o.sessionUrl ?? `${SITE}/thanks/?session_id=cs_test_1`,
     frames: () => [
       {
