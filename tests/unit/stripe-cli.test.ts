@@ -52,7 +52,7 @@ describe('stripe:sync run', () => {
   it('dry run plans every object, prints the diff and writes nothing', async () => {
     const { text, fake } = await sync([], sandbox);
     expect(text).toContain('dry run');
-    expect(text).toContain('account=acct_1UlmcvDGJ9tJxXeB');
+    expect(text).toContain('account=acct_1Uot77PUNjop5cR2');
     expect(text).toContain('+ product  workshop-beginner-heels-workshop');
     expect(text).toContain(
       '+ price  USD 65.00  lookup_key=beginner-heels-2027-01-23',
@@ -215,7 +215,7 @@ describe('stripe:sync refusals', () => {
   it('refuses a key from another account after one read and makes no other call', async () => {
     const fake = new FakeStripe('acct_someoneelse');
     await expect(sync(['--apply'], sandbox, fake)).rejects.toThrow(
-      /acct_someoneelse.*pinned to acct_1UlmcvDGJ9tJxXeB/,
+      /acct_someoneelse.*pinned to acct_1Uot77PUNjop5cR2/,
     );
     expect(fake.calls).toEqual(['account']);
   });

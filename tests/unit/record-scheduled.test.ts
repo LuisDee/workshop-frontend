@@ -35,7 +35,7 @@ vi.mock('@astrojs/cloudflare/handler', () => ({
 }));
 
 const KEY = fakeKey('sk_test_', 'scheduledReconcile0001');
-const ACCOUNT = 'acct_1UlmcvDGJ9tJxXeB';
+const ACCOUNT = 'acct_1Uot77PUNjop5cR2';
 
 const link = (id: string, workshop: string) =>
   ({ id, metadata: { workshop } }) as unknown as ObservedLink;

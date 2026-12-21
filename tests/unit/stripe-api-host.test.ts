@@ -3,7 +3,7 @@ import { checkEnvironment, type EnvironmentConfig } from '../../src/env/guard';
 import { parseEnvironment } from '../../src/env/parse';
 import { fakeKey } from './fake-keys';
 
-const PINNED = 'acct_1UlmcvDGJ9tJxXeB';
+const PINNED = 'acct_1Uot77PUNjop5cR2';
 const BODY = 'FAKEFAKE1234wxyz';
 const TEST_KEY = fakeKey('sk_test_', BODY);
 const LIVE_KEY = fakeKey('sk_live_', BODY);
