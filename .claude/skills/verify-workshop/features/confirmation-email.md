@@ -9,8 +9,8 @@ A buyer who pays gets one email with the workshop details. The webhook stores th
 ## Sub-features
 
 - `email-one-per-payment` the same event twice, two events for one payment, the webhook and the reconciliation both seeing it, two racing drains and a stale claim each end in one email.
-- `email-message` subject `Booking confirmed: <title>`, an HTML part and a text part with title, date and time in Los Angeles, venue name, address line, amount paid and the Instagram contacts from `site.json`. No remote images.
-- `email-hostile-input` a buyer name or Instagram handle with HTML, a line break plus `Bcc:`, 5000 characters or right-to-left text arrives as text. Cut at 80 characters, one `To`, no `Bcc`.
+- `email-message` subject `You're in! <title>`, in Steph's design (task 6.30): an HTML part and a hand-written text part with the first name (`Hi there!` when there is none), title, date as `Saturday, January 23rd, 2027`, time and zone, venue and city, address, amount paid, an Apple Maps link built from the address (left out while the address is to be confirmed), what to bring, before you arrive, and a footer that says replies are not read and links Steph and Deja on Instagram from `site.json`. No email address, no reply-to, no images. One remote request: her Google Fonts stylesheet link.
+- `email-hostile-input` a buyer name with HTML, a line break plus `Bcc:`, 5000 characters or right-to-left text arrives as text, and only the first word of the name is used. Cut at 80 characters, one `To`, no `Bcc`.
 - `email-skips` a refund, a dispute, another product, no address, a bad address or a payment older than 48 hours sends nothing and logs why.
 - `email-retry` five attempts, backoff 1, 5, 15 and 60 minutes, the first attempt in `waitUntil`, the cron for the rest.
 - `email-status` `/api/record/status` shows counts only, never an address.
@@ -23,7 +23,8 @@ A buyer who pays gets one email with the workshop details. The webhook stores th
 ## Driving it offline
 
 - **Journey.** `npm run email:demo -- --once`, then `npm run test:email`. The first runs the real webhook handler, a Miniflare D1 with the real migrations and the catcher adapter against a real Mailpit, with an event signed by a secret made for the run. The second sends signed events and reads the inbox over Mailpit's REST API, with `html-check` and `link-check`. Run on 2026-12-20.
-- **Screenshots.** `node scripts/email-preview.mjs` renders the real message at the `iPhone 17` width and at desktop width, light and dark, into `docs/evidence/6.20/`, with computed contrast and overflow checks.
+- **Screenshots.** `node scripts/email-preview.mjs` renders the real message (Steph's design, 6.30) at the `iPhone 17` width and at desktop width, light and dark, into `docs/evidence/6.20/`, with computed contrast and overflow checks.
+- Task 6.30 (Steph's design): the unit tests and snapshots cover the new message; `npm run test:email` and the screenshots were not rerun on that branch (no Mailpit or browser suites there), so hosted checks and the overseer's test send are the proof.
 - Not driven: a send through Resend. Nothing in the repository holds a key. The overseer sends once to `delivered@resend.dev` and once to the owner's inbox after the merge.
 
 ## Gotchas
