@@ -78,7 +78,7 @@ export function parseWorkshop(o: Overrides): Workshop | undefined {
             deadline: { at: o.deadline, zone },
           },
         }),
-    whatToExpect: ['Warm up'],
+    whatToExpect: [{ title: 'Warm up', description: 'Get ready to move.' }],
     tone: 'Calm',
     capacity: 50,
     stripeLookupKey: 'sample',

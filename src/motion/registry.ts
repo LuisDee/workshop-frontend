@@ -1,8 +1,8 @@
 export interface Scene {
   name: string;
   track: string;
-  start?: string;
-  end?: string;
+  start?: string | ((root: HTMLElement) => string);
+  end?: string | ((root: HTMLElement) => string);
   scrub?: number | boolean;
   once?: boolean;
   rest?: number;

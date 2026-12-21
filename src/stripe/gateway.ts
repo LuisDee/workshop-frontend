@@ -1,3 +1,4 @@
+import type { LinkAtCheckout } from './link-setting';
 import type {
   LinkChanges,
   LinkSettings,
@@ -49,6 +50,11 @@ export interface StripeGateway {
   updateLink(id: string, changes: LinkChanges): Promise<void>;
   listActivePromoCodes(): Promise<ObservedPromo[]>;
   deactivatePromoCode(id: string): Promise<void>;
+  getLinkAtCheckout(): Promise<LinkAtCheckout>;
+  switchLinkOff(
+    configId: string,
+    others: Readonly<Record<string, string>>,
+  ): Promise<void>;
 }
 
 export type ReadGateway = Pick<
@@ -61,6 +67,7 @@ export type ReadGateway = Pick<
   | 'listActivePromoCodes'
   | 'listProducts'
   | 'listCoupons'
+  | 'getLinkAtCheckout'
 >;
 
 export function readOnly(gateway: StripeGateway): ReadGateway {
@@ -73,6 +80,7 @@ export function readOnly(gateway: StripeGateway): ReadGateway {
     listActivePromoCodes: () => gateway.listActivePromoCodes(),
     listProducts: () => gateway.listProducts(),
     listCoupons: () => gateway.listCoupons(),
+    getLinkAtCheckout: () => gateway.getLinkAtCheckout(),
   };
 }
 

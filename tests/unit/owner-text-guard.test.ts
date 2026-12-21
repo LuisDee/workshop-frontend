@@ -37,7 +37,7 @@ describe('npm run build with owner text still to confirm', () => {
     expect(status).not.toBe(0);
     expect(output).toContain('owner text guard');
     expect(output).toMatch(/placeholder\(s\) remain \(OWNER TO CONFIRM\) in /);
-    expect(output).toContain('refund.json');
+    expect(output).toContain('policies.json');
     expect(output).toContain('rule "account-pinned" broken');
   }, 120_000);
 

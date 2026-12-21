@@ -196,8 +196,12 @@ standard buyer paid, and the total was 2 of 2. So an open session does not add a
 has taken effect (seen at the press, seconds after the write). Not measured: a press that lands inside the milliseconds
 of the write itself. Evidence: `docs/evidence/6.15/open-session/README.md`.
 
-**Cut-off instant.** One content value, `earlyBird.deadline`, default 2026-12-31 23:59:59 Los Angeles time. The owner
-answers sheet Q36 (start or end of 1 January, Pacific) and the value changes in the file only.
+**Cut-off instant.** One content value, `earlyBird.deadline`. Owner decision of 2026-12-20 (task 3.5): the early bird
+ends 31 December 2026 at 11:59:59 PM Eastern (`America/New_York`), which is 2027-01-01T04:59:59Z. It was 23:59:59 Pacific
+(2027-01-01T07:59:59Z), so the cut-off moved three hours earlier. The page words it "until Thursday, December 31, 2026
+at 11:59 PM EST" because `formatInstant` uses the deadline's own zone, not the venue's. The value changes in the file
+only. After a change, `npm run stripe:sync -- --apply` must run so the Stripe product carries the new generation stamp
+and the new `earlyEnds` value, then the site deploys.
 
 **Open.** The Dashboard labels for the restricted key do not change: Payment Links write was already needed.
 
@@ -259,9 +263,10 @@ The buy link stays a plain `<a href>`. Docs read on 2026-12-12. Nothing was crea
 | Buyer with an open session | Re-priced to 65.00 when they press pay, nothing charged, a second press pays 65.00 (section 6) | Say the checkout shows the final price |
 
 - **Time zone.** The deadline is one instant. The content file holds it with a zone name, like `start`, and the sync
-  script turns it into Unix seconds for `redeem_by` and `expires_at`. The page formats it in the venue zone with the
-  zone shown. "Until 1 January 2027" is ambiguous. This file assumes the last early minute is 31 December 23:59 in the
-  venue zone, so `redeem_by` is 23:59:59 that day. The owner confirms the zone and the end.
+  script turns it into Unix seconds for `redeem_by` and `expires_at`. The page formats it in the deadline's own zone with the
+  zone shown. "Until 1 January 2027" is ambiguous. This file assumed the last early minute is 31 December 23:59 in the
+  venue zone, so `redeem_by` is 23:59:59 that day. The owner has since chosen Eastern time, which is not the venue zone,
+  so the deadline carries its own zone (see "Cut-off instant").
 - **Which price to show.** `priceAt(workshop, now)` is a pure function of the file and `now` (task 6.1). The no-JS
   HTML states both prices and the deadline in a sentence that stays true after it. A script marks the live price. A
   scheduled build at the deadline refreshes the static page. The checkout never depends on either.

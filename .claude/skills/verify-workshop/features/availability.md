@@ -17,7 +17,7 @@ summary: Covers `GET /api/availability/<slug>`, with places left, sold out, clos
 
 ## How to get to it (user POV)
 
-- The visitor never types this address. The page script reads it to show "N places left" and falls back to "limited places" on `unknown` (task 6.7).
+- The visitor never types this address. The page script reads it only to flip the hero to Sold out; the page prints no places count (task 3.5).
 - The buy control stays a plain link and does not depend on this endpoint.
 
 ## Driving it with Playwright

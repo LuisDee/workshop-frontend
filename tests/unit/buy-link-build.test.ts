@@ -84,7 +84,7 @@ describe('the sentence with both prices and the deadline', () => {
     const text = sentence(copy().read('index.html'));
     expect(text).toContain(`$${major(file.earlyBird.price)} ${file.currency}`);
     expect(text).toContain(`$${major(file.price)} ${file.currency}`);
-    expect(text).toContain('PST');
+    expect(text).toContain('EST');
   });
 
   test('is word for word the same on both sides of the cut-off', () => {

@@ -10,7 +10,7 @@ describe('workshopWhen', () => {
       startTime: '12:00 PM',
       endTime: '4:00 PM',
       zone: 'America/Los_Angeles',
-      place: 'Playground LA, 1 Example Street',
+      place: 'Example Studio, 1 Example Street',
     });
   });
 
@@ -18,9 +18,9 @@ describe('workshopWhen', () => {
     const when = workshopWhen(
       workshopWith({
         status: 'draft',
-        venue: { name: 'Playground LA', address: 'to be confirmed' },
+        venue: { name: 'Example Studio', address: 'to be confirmed' },
       }),
     );
-    expect(when.place).toBe('Playground LA, address to be confirmed');
+    expect(when.place).toBe('Example Studio, address to be confirmed');
   });
 });

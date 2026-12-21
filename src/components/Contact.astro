@@ -6,45 +6,41 @@ if (!site) {
   throw new Error('src/content/site.json is missing');
 }
 const { email, emailLabel, hosts } = site.data.contact;
+const handle = (profile: string) => `@${profile.split('/').pop() ?? ''}`;
+const names = new Intl.ListFormat('en-US', { type: 'conjunction' }).format(
+  hosts.map((host) => host.name),
+);
 ---
 
 <section
   id="contact"
-  class="contact"
+  class="contact wrap"
   data-testid="contact"
-  data-scene="rise-contact"
   aria-labelledby="contact-h"
 >
-  <h2 id="contact-h" data-rise>
-    {emailLabel}
-  </h2>
-  {email && (
-    <a class="mail" data-rise href={email}>
-      {email.replace('mailto:', '')}
-    </a>
-  )}
-  <ul>
-    {hosts.map((host): astroHTML.JSX.Element => (
-      <li data-rise>
-        <a
-          class="glass"
-          href={host.instagram}
-          aria-label={host.label}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {host.name}
+  <div>
+    <h2 id="contact-h">{emailLabel}</h2>
+    <p class="contact__follow">
+      Follow {names} on Instagram for the next workshop.
+    </p>
+    {email && (
+      <p class="contact__follow">
+        <a class="mail" href={email}>
+          {email.replace('mailto:', '')}
         </a>
-      </li>
+      </p>
+    )}
+  </div>
+  <div class="contact__people">
+    {hosts.map((host): astroHTML.JSX.Element => (
+      <a
+        href={host.instagram}
+        aria-label={host.label}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        {host.name} <span>{handle(host.instagram)}</span>
+      </a>
     ))}
-  </ul>
+  </div>
 </section>
-
-<style>
-  #contact a {
-    display: inline-block;
-    min-width: 24px;
-    min-height: 24px;
-    padding: 0.5rem;
-  }
-</style>

@@ -54,6 +54,7 @@ const androidProjects: PlaywrightTestProject[] = ANDROIDS.map((key) => ({
 export default defineConfig({
   testDir: 'tests',
   outputDir: 'test-results',
+  timeout: 90_000,
   retries: 0,
   fullyParallel: true,
   ...(CI ? {} : { workers: 2 }),

@@ -73,7 +73,7 @@ test.describe('the page reports what breaks, and the buy link never depends on i
   test('a healthy page load reports nothing', async ({ page }) => {
     const seen = await watch(page);
     await page.goto('/');
-    await expect(page.getByTestId('availability')).toBeVisible();
+    await expect(page.getByTestId('availability')).toBeAttached();
     await quiet(page);
     expect(seen.requests).toHaveLength(0);
   });
