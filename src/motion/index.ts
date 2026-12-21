@@ -56,7 +56,7 @@ function runFrozen(held: { name: string; progress: number }) {
   document.querySelectorAll('video').forEach((video) => {
     video.autoplay = false;
     video.pause();
-    video.currentTime = 0;
+    video.preload = 'none';
   });
   const found = present();
   for (const { scene, root } of found) scene.prepare?.(root);
