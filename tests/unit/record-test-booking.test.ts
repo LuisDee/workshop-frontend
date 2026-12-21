@@ -8,7 +8,10 @@ import {
   vi,
 } from 'vitest';
 import { drainDue } from '../../src/email/drain';
-import { renderConfirmation } from '../../src/email/render';
+import {
+  renderConfirmation,
+  renderOrganiserNotice,
+} from '../../src/email/render';
 import { classify, type StripeEventLike } from '../../src/record/classify';
 import { isTestBooking } from '../../src/record/derive';
 import { recordEvent } from '../../src/record/ingest';
@@ -253,5 +256,34 @@ describe('the confirmation email for a test booking', () => {
     });
     expect(text).not.toMatch(/test booking/i);
     expect(text).toContain('is confirmed');
+  });
+});
+
+describe('the organiser notice for a test booking', () => {
+  const notice = (event: ReturnType<typeof sessionEvent>) =>
+    renderOrganiserNotice({
+      workshop: WORKSHOP,
+      payment: rowOf(event) as PaymentRow,
+      bookingNumber: 3,
+      placesTaken: 2,
+    });
+
+  it('says in the subject, the text and the HTML that it is a test booking that holds no place', () => {
+    const { subject, text, html } = notice(freeSession({ sessionId: 'cs_f' }));
+    for (const part of [subject, text, html]) {
+      expect(part).toMatch(/test booking, holds no place/i);
+    }
+  });
+
+  it('says nothing of the kind for a paid booking', () => {
+    const { subject, text, html } = notice(
+      sessionEvent({ sessionId: 'cs_p', paymentLink: TEST_LINK }),
+    );
+    for (const part of [subject, text, html]) {
+      expect(part).not.toMatch(/test booking/i);
+    }
+    expect(subject).toBe(
+      `Booking 3 of ${String(WORKSHOP.capacity)}: ${WORKSHOP.title}`,
+    );
   });
 });

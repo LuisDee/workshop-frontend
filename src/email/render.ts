@@ -225,10 +225,7 @@ ${links.map((link) => `<a href="${escapeHtml(link.href)}" style="color:${NIGHT};
 
 export interface NoticeInput {
   readonly workshop: Workshop;
-  readonly payment: Pick<
-    PaymentRow,
-    'amount' | 'currency' | 'buyerName' | 'instagram' | 'eventCreated'
-  >;
+  readonly payment: PaymentRow;
   readonly bookingNumber: number;
   readonly placesTaken: number;
 }
@@ -245,7 +242,10 @@ export function renderOrganiserNotice(input: NoticeInput): RenderedEmail {
   const { workshop, payment } = input;
   const name = cleanBuyerText(payment.buyerName);
   const instagram = cleanBuyerText(payment.instagram);
-  const headline = `Booking ${String(input.bookingNumber)} of ${String(workshop.capacity)}`;
+  const testBooking = isTestBooking(payment);
+  const headline = testBooking
+    ? 'Test booking, holds no place'
+    : `Booking ${String(input.bookingNumber)} of ${String(workshop.capacity)}`;
   const taken = `${String(input.placesTaken)} places taken now`;
   const paidAt = plainSpaces(
     formatInstant({
