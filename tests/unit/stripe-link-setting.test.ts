@@ -114,6 +114,28 @@ describe('stripe:sync and Link at Checkout', () => {
     expect(applied.text).not.toContain('link: off');
     expect(fake.state.linkSetting.value).toBe('on');
   });
+
+  it('says plainly that Link is still on when the key can read but not write, and exits nonzero', async () => {
+    const fake = linkOn();
+    fake.linkWriteDenied = true;
+    const applied = await cli(['--apply'], fake);
+    expect(applied.text).toContain('link is still ON');
+    expect(applied.text).toContain('payment_method_configurations_write');
+    expect(applied.text).not.toContain('NOT checked');
+    expect(applied.text).not.toContain('link: off');
+    expect(applied.text).not.toContain('applied switchLinkOff');
+    expect(applied.text).toContain('buy link standard: https://buy.stripe.com');
+    expect(fake.state.linkSetting.value).toBe('on');
+    expect(applied.drifted).toBe(1);
+  });
+
+  it('a dry run with a key that cannot write still exits clean', async () => {
+    const fake = linkOn();
+    fake.linkWriteDenied = true;
+    const dry = await cli([], fake);
+    expect(dry.text).not.toContain('link is still ON');
+    expect(dry.drifted).toBe(0);
+  });
 });
 
 async function linkOnAfterSync() {

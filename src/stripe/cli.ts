@@ -17,6 +17,7 @@ import {
 } from './gateway';
 import {
   LINK_NOT_CHECKED,
+  type LinkAtCheckout,
   linkDrift,
   planLinkSetting,
   renderLinkSwitch,
@@ -181,28 +182,37 @@ async function linkStep(
   out: (line: string) => void,
 ): Promise<{ step: LinkStep; drifted: number }> {
   out('\naccount payment methods');
+  let state: LinkAtCheckout;
   try {
-    const state = await readOnly(gateway).getLinkAtCheckout();
-    const switchOff = planLinkSetting(state);
-    if (switchOff === undefined || state.kind === 'none') {
-      out(state.kind === 'none' ? '  link: not offered' : '  link: off');
-      return { step: 'checked', drifted: 0 };
-    }
-    if (mode === 'check') {
-      out(`  ${renderDrift(linkDrift(switchOff))}`);
-      return { step: 'checked', drifted: 1 };
-    }
-    out(`  ${renderLinkSwitch(switchOff)}`);
-    if (mode === 'apply') {
-      await gateway.switchLinkOff(switchOff.configId, state.others);
-      out(`  applied ${switchOff.kind} ${switchOff.configId}`);
-    }
-    return { step: 'checked', drifted: 0 };
+    state = await readOnly(gateway).getLinkAtCheckout();
   } catch (error) {
     if (!(error instanceof StripePermissionDenied)) throw error;
     out(`  ${LINK_NOT_CHECKED}`);
     return { step: 'not checked', drifted: 0 };
   }
+  const switchOff = planLinkSetting(state);
+  if (switchOff === undefined || state.kind === 'none') {
+    out(state.kind === 'none' ? '  link: not offered' : '  link: off');
+    return { step: 'checked', drifted: 0 };
+  }
+  if (mode === 'check') {
+    out(`  ${renderDrift(linkDrift(switchOff))}`);
+    return { step: 'checked', drifted: 1 };
+  }
+  out(`  ${renderLinkSwitch(switchOff)}`);
+  if (mode === 'apply') {
+    try {
+      await gateway.switchLinkOff(switchOff.configId, state.others);
+    } catch (error) {
+      if (!(error instanceof StripePermissionDenied)) throw error;
+      out(
+        '  link is still ON: the key cannot write payment method configurations (needs payment_method_configurations_write)',
+      );
+      return { step: 'checked', drifted: 1 };
+    }
+    out(`  applied ${switchOff.kind} ${switchOff.configId}`);
+  }
+  return { step: 'checked', drifted: 0 };
 }
 
 async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
@@ -274,8 +284,8 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
       out(`  ${renderBuyLink(tier, link?.url)}`);
     }
   }
-  await linkStep(gateway, flags.apply ? 'apply' : 'dry run', out);
+  const link = await linkStep(gateway, flags.apply ? 'apply' : 'dry run', out);
   const writeCalls = gateway.writeCalls - writesBefore;
   out(`\nwrite calls: ${String(writeCalls)}`);
-  return { writeCalls, drifted: 0 };
+  return { writeCalls, drifted: link.drifted };
 }

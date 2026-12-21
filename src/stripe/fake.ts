@@ -46,6 +46,7 @@ export class FakeStripe implements StripeGateway {
     },
   };
   linkReadDenied = false;
+  linkWriteDenied = false;
   private clock = 1_700_000_000;
   private serial = 0;
   private writesLeft = Infinity;
@@ -314,6 +315,14 @@ export class FakeStripe implements StripeGateway {
 
   switchLinkOff(configId: string, others: Readonly<Record<string, string>>) {
     this.write('switchLinkOff');
+    if (this.linkWriteDenied) {
+      return Promise.reject(
+        new StripePermissionDenied(
+          'switchLinkOff',
+          'payment_method_configurations_write',
+        ),
+      );
+    }
     const setting = this.state.linkSetting;
     if (setting.configId !== configId) {
       throw new Error(`fake: no payment method configuration ${configId}`);
