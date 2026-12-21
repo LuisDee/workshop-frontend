@@ -5,8 +5,8 @@ export default {
   edits: [
     {
       file: 'src/layouts/Layout.astro',
-      from: '    <title>{title}</title>\n',
-      to: '    <title>{title}</title>\n    <link rel="stylesheet" href="https://fonts.example.net/seeded.css" />\n',
+      from: '    <title>{pageTitle(title, site.data.name)}</title>\n',
+      to: '    <title>{pageTitle(title, site.data.name)}</title>\n    <link rel="stylesheet" href="https://fonts.example.net/seeded.css" />\n',
     },
   ],
 };
