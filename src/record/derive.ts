@@ -286,6 +286,7 @@ export function bookingNumber(
     if (row.kind !== 'payment' || !inScope(row, scope)) continue;
     if (!first.has(row.sessionId)) first.set(row.sessionId, row);
   }
+  for (const [id, row] of first) if (isTestBooking(row)) first.delete(id);
   const position = [...first.keys()].indexOf(sessionId);
   return position === -1 ? undefined : position + 1;
 }

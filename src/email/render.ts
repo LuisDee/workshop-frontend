@@ -226,7 +226,8 @@ ${links.map((link) => `<a href="${escapeHtml(link.href)}" style="color:${NIGHT};
 export interface NoticeInput {
   readonly workshop: Workshop;
   readonly payment: PaymentRow;
-  readonly bookingNumber: number;
+  /** Absent for a free test booking, which takes no number. */
+  readonly bookingNumber: number | undefined;
   readonly placesTaken: number;
 }
 
@@ -243,6 +244,9 @@ export function renderOrganiserNotice(input: NoticeInput): RenderedEmail {
   const name = cleanBuyerText(payment.buyerName);
   const instagram = cleanBuyerText(payment.instagram);
   const testBooking = isTestBooking(payment);
+  if (!testBooking && input.bookingNumber === undefined) {
+    throw new Error('a paid booking needs its number');
+  }
   const headline = testBooking
     ? 'Test booking, holds no place'
     : `Booking ${String(input.bookingNumber)} of ${String(workshop.capacity)}`;

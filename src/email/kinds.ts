@@ -1,5 +1,6 @@
 import type { Site, Workshop } from '../lib/content-schema';
 import type { PaymentRow } from '../record/row';
+import { isTestBooking } from '../record/derive';
 import type { EmailAddress } from './config';
 import { type EmailKind, type SkipReason } from './ports';
 import {
@@ -57,7 +58,7 @@ export const KINDS: Readonly<Record<EmailKind, KindSpec>> = {
     recipients: ({ organisers }) =>
       organisers.length === 0 ? 'no-recipients' : organisers,
     render: ({ workshop, payment, bookingNumber, placesTaken }) =>
-      bookingNumber === undefined
+      bookingNumber === undefined && !isTestBooking(payment)
         ? undefined
         : renderOrganiserNotice({
             workshop,

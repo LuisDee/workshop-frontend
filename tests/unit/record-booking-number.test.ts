@@ -56,6 +56,26 @@ describe('the place of a booking among the paid bookings', () => {
     expect(bookingNumber(rows, SCOPE, 'cs_unknown')).toBeUndefined();
   });
 
+  it('does not number a free test booking, and counts only real bookings around it', () => {
+    const free = (sessionId: string) =>
+      rowOf(
+        sessionEvent({
+          sessionId,
+          paymentStatus: 'no_payment_required',
+          paymentIntent: null,
+          amount: 0,
+        }),
+      );
+    const rows = [
+      stored(paid('cs_a', 1000), 10),
+      stored(free('cs_free'), 20),
+      stored(paid('cs_b', 3000), 30),
+    ];
+    expect(bookingNumber(rows, SCOPE, 'cs_a')).toBe(1);
+    expect(bookingNumber(rows, SCOPE, 'cs_b')).toBe(2);
+    expect(bookingNumber(rows, SCOPE, 'cs_free')).toBeUndefined();
+  });
+
   it('keeps every number after an earlier booking is refunded, while the places drop', () => {
     const rows = [paid('cs_1', 1000), paid('cs_2', 2000), paid('cs_3', 3000)];
     const refunded = [
