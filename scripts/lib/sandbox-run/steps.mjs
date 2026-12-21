@@ -30,6 +30,7 @@ import { row } from './output.mjs';
  * @property {{ sessionId: string; email: string; amount: number; tier: string }} [paid]
  * @property {string} [buyStartedAt]
  * @property {number | undefined} [bookingNumber]
+ * @property {{ sessionId: string; takenBefore: number }} [refunded] set by the refund step
  */
 
 /**
@@ -599,6 +600,7 @@ async function refund(ctx) {
   }
   const after = taken(ctx, found);
   const down = after === before - 1;
+  ctx.state.refunded = { sessionId: paid.sessionId, takenBefore: before };
   return row(
     'refund',
     down,
@@ -640,30 +642,73 @@ async function places(ctx) {
   const body = res.ok ? /** @type {never} */ (await res.json()) : {};
   if (!res.ok)
     problems.push(`availability endpoint answered ${String(res.status)}`);
-  else if (body.kind === 'known' && body.count !== derived) {
-    problems.push(
-      `availability says ${String(body.count)} taken, the record derives ${String(derived)}`,
-    );
+  problems.push(
+    ...placesProblems({
+      body,
+      attendees: view.attendees,
+      derived,
+      refunded: ctx.state.refunded,
+    }),
+  );
+  const refundedSeen = ctx.state.refunded;
+  if (refundedSeen !== undefined) {
+    const door = ctx.lib.buildDoorList(rows, {
+      label: w.stripeLookupKey,
+      capacity: w.capacity,
+      price: w.price,
+      earlyBirdPrice: w.earlyBird?.price ?? null,
+      currency: w.currency,
+      zone: w.start.zone,
+    });
+    const mine = door.bookings.find((b) => b.email === ctx.state.paid?.email);
+    if (mine?.state !== 'refunded')
+      problems.push(
+        `the door list shows this run's refunded buyer as "${mine?.state ?? 'absent'}", expected refunded`,
+      );
   }
-  const door = ctx.lib.buildDoorList(rows, {
-    label: w.stripeLookupKey,
-    capacity: w.capacity,
-    price: w.price,
-    earlyBirdPrice: w.earlyBird?.price ?? null,
-    currency: w.currency,
-    zone: w.start.zone,
-  });
-  if (door.taken !== derived)
-    problems.push(
-      `door list counts ${String(door.taken)}, the view ${String(derived)}`,
-    );
   return row(
     'places',
     problems.length === 0,
     problems.length === 0
-      ? `${seen}; availability endpoint kind ${String(body.kind)}${body.kind === 'known' ? ` with ${String(body.count)} taken` : ''}; record derives ${String(derived)} taken and the door list agrees`
+      ? `${seen}; availability endpoint kind ${String(body.kind)}${body.kind === 'known' ? ` with ${String(body.count)} taken, equal to the ${String(countedAnyState(view.attendees))} attendees the record holds in any state` : ''}; record derives ${String(derived)} places taken${refundedSeen === undefined ? '' : `, down from ${String(refundedSeen.takenBefore)} before the refund; the door list shows the refunded buyer as refunded`}`
       : problems.join('; '),
   );
+}
+
+/**
+ * Stripe's link `count` is the completed sessions and never drops on a refund
+ * (docs/decisions/capacity.md), so it is compared with the attendees the
+ * record holds in any state, refunded included. Failed attempts are not
+ * completed sessions and are left out.
+ * @param {readonly { state: string }[]} attendees
+ */
+function countedAnyState(attendees) {
+  return attendees.filter((a) => a.state !== 'failed').length;
+}
+
+/**
+ * @param {object} input
+ * @param {{ kind?: string; count?: number }} input.body
+ * @param {readonly { state: string }[]} input.attendees
+ * @param {number} input.derived places taken as the record derives them
+ * @param {{ takenBefore: number } | undefined} input.refunded
+ * @returns {string[]}
+ */
+export function placesProblems({ body, attendees, derived, refunded }) {
+  /** @type {string[]} */
+  const problems = [];
+  const anyState = countedAnyState(attendees);
+  if (body.kind === 'known' && body.count !== anyState) {
+    problems.push(
+      `availability says ${String(body.count)} taken, the record holds ${String(anyState)} attendees in any state`,
+    );
+  }
+  if (refunded !== undefined && derived >= refunded.takenBefore) {
+    problems.push(
+      `places taken in the record is ${String(derived)}, it was ${String(refunded.takenBefore)} before the refund, so places left did not go up`,
+    );
+  }
+  return problems;
 }
 
 /** @param {Ctx} ctx @returns {Promise<import('./output.mjs').Row>} */
