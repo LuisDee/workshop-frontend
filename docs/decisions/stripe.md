@@ -74,8 +74,8 @@ old sandbox account.
 | Drift check (read only) | Products, Prices, Payment Links, Coupons, Promotion Codes, Accounts | Read |
 | Availability endpoint | Payment Links | Read |
 | Sandbox buy-flow check (6.8), sandbox only | Checkout Sessions | Read |
-| Record reader (`events.list`, `checkout.sessions.list`, `refunds.list`, `disputes.list`) | Events, Checkout Sessions, Charges and Refunds, Payment Disputes | Read |
-| Notification-hook script (`npm run stripe:endpoint`: `webhookEndpoints` list, create, update, delete) | Webhook Endpoints and Event Destinations | Write |
+| Record reader (`events.list`, `checkout.sessions.list`, `refunds.list`, `disputes.list`) | Events, Checkout Sessions, Charges and Refunds, Payment Disputes, Payment Links, Accounts | Read |
+| Notification-hook script (`npm run stripe:endpoint`: `webhookEndpoints` list, create, update, delete) | Webhook Endpoints and Event Destinations (Write), Accounts (Read) | Write |
 
 - The 6.8 key reads `GET /v1/checkout/sessions/{id}` (read). Other resources its checks need are **unconfirmed**.
 - Everything else stays None. None of these is on Stripe's elevated-risk list (money movement, Connect, key
