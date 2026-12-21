@@ -25,6 +25,7 @@ const REQUIRED_CHECKS = [
   ['command', 'door list: audience check removed'],
   ['command', 'door list: address check removed'],
   ['command', 'door list: missing value let through'],
+  ['command', 'stripe sync: link wanted on at checkout'],
   ['command', 'door list: index redirects a stranger'],
 ] as const;
 

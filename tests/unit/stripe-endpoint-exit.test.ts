@@ -61,6 +61,22 @@ beforeAll(async () => {
       send(200, { id: PINNED, object: 'account' });
     } else if (url.startsWith('/v1/webhook_endpoints')) {
       send(403, noPermission);
+    } else if (url.startsWith('/v1/payment_method_configurations')) {
+      send(200, {
+        object: 'list',
+        has_more: false,
+        url,
+        data: [
+          {
+            id: 'pmc_default',
+            object: 'payment_method_configuration',
+            is_default: true,
+            application: null,
+            card: { display_preference: { preference: 'on', value: 'on' } },
+            link: { display_preference: { preference: 'off', value: 'off' } },
+          },
+        ],
+      });
     } else if (/^\/v1\/(products|coupons)\//.test(url)) {
       send(404, notFound);
     } else {
