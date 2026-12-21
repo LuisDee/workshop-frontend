@@ -258,6 +258,12 @@ describe('the name, the address and the venue on the built pages', () => {
     );
   });
 
+  test('the thanks page gives the short zone name, not the zone id', () => {
+    const html = before.read('thanks/index.html');
+    expect(html).toContain('PST');
+    expect(html).not.toContain('America/Los_Angeles');
+  });
+
   test('no email address and no mailto link on any public page', () => {
     const leaks = [
       'index.html',
