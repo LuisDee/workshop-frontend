@@ -8,16 +8,22 @@ AGENTS.md rule 4 keeps live keys off laptops and previews, and rule 3 says Strip
 
 The workflow is `.github/workflows/live-setup.yml`. Its only trigger is a manual start with one text box, `confirm`.
 
-1. It starts only when `confirm` is exactly `create live links` and both the person who started it and the person who re-ran it are `LuisDee`. A re-run by anyone else ends at once too. Any other start ends at once. The job never asks for the `live` environment and never reads the secret.
+1. It starts only when `confirm` is exactly `create live links`, the run is on `main`, and both the person who started it and the person who re-ran it are `LuisDee`. A re-run by anyone else ends at once too. Any other start, including one from another branch, ends at once. The job never asks for the `live` environment and never reads the secret.
 2. The `live` environment holds the one secret, `STRIPE_LIVE_SETUP_KEY`. Its rules ask you to approve each run, and only `main` can use it.
 3. The job checks out the repository and runs `npm ci`. Neither step can see the key.
 4. `npm run stripe:verify -- --live` prints what differs between Stripe and the workshop file. On a fresh account it reports drift. The job carries on after drift (exit code 2) and stops on any other failure.
 5. `npm run stripe:sync -- --live --apply --archive-strays` creates the products, prices and Payment Links, then archives strays (below).
 6. `npm run stripe:verify -- --live` runs again. It must report `in sync`, or the job fails.
 
-The sync step also archives every active product, price, Payment Link and promotion code in the account that our sync did not make. Ours means a product whose id starts `workshop-`, a price on one of those products, a Payment Link that carries the `workshop` label, and a promotion code that carries it. The job archives and never deletes. A coupon cannot be archived in Stripe, so the job only lists the ids of coupons it left in place. It prints one line per object with ids only, then `strays archived: N`. A second run finds nothing new.
+The sync step also archives leftovers, but only copies of our own workshops. It archives an active product that our sync did not make when its name equals the title of one of our workshops (capitals and spaces ignored), with its active prices and the Payment Links that use only those prices. It archives and never deletes.
 
-Before the sync, the job prints five account checks: the account id, whether charges are enabled, whether payouts are enabled, the business name and whether a bank is on file (yes or no). It prints nothing personal: no bank numbers, address, email, phone or owner details. Read these lines in the log before you approve the run and before you trust the result. A `no` does not stop the job; it is there for you to see. The key needs read access to **Accounts** for this, and the setup steps below already list it.
+It never archives anything else. A product, price or Payment Link that belongs to anything other than a workshop copy, every promotion code and every coupon stays as it is. The job prints each of them as `left alone: <id> <type>` (ids only; the types are product, price, link, promo and coupon). Check that list: it is the account's other business, and the job did not touch it.
+
+Before the first archive, the job prints the whole list as `will archive: <id> <type>`, one line per object, ahead of every write. Then it archives and prints `archived: <id> <type>` for each, and `strays archived: N`. The job does not pause between the list and the archive, because you approve the run up front. A second run finds nothing new.
+
+The job refuses to start until the real site address is in `src/content/site.json` (`url`). Until then the file holds a placeholder, and the job stops before it writes anything with an error that names the host. It also refuses an address that is not `https`, one that ends in `.example`, `.test` or `.invalid`, `localhost`, and any `workers.dev` address. Buyers return to this address after they pay, so a wrong one would send them nowhere.
+
+Before the sync, the job prints five account checks: the account id, whether charges are enabled, whether payouts are enabled, the business name and whether a bank is on file (yes, no, or `unknown (key cannot read it)` when the key has no right to read it). It prints nothing personal: no bank numbers, address, email, phone or owner details. Read these lines in the log before you approve the run and before you trust the result. A `no` does not stop the job; it is there for you to see. The key needs read access to **Accounts** for this, and the setup steps below already list it.
 
 Every line the sync script prints passes through the key scrub before it reaches the log. The job has `contents: read` and nothing else. It uploads no artifact and uses no cache. Two runs never overlap.
 
@@ -34,7 +40,7 @@ Every line the sync script prints passes through the key scrub before it reaches
    - Deployment branches: **Selected branches**, only `main`.
    - Required reviewers: the owner.
    - One environment secret, `STRIPE_LIVE_SETUP_KEY`, left empty for now.
-3. Steph creates a restricted live key in her Stripe Dashboard, under **Developers**, then **API keys**, then **Create restricted key**. The job needs read access to **Accounts** and write access to **Products**, **Prices**, **Payment Links** and **Promotion Codes**, and read access to **Coupons** (write is also fine; the sync script already needs it), and no other permission. This is the set the sync script ran with in the sandbox (`docs/decisions/stripe.md`). She pastes the key into the `live` environment secret herself. She does not send it in a chat, an email or a file.
+3. Steph creates a restricted live key (it starts `rk_live_`; the job refuses a full secret key, `sk_live_`, and names only the prefix) in her Stripe Dashboard, under **Developers**, then **API keys**, then **Create restricted key**. The job needs read access to **Accounts** and write access to **Products**, **Prices**, **Payment Links** and **Promotion Codes**, and read access to **Coupons** (write is also fine; the sync script already needs it), and no other permission. This is the set the sync script ran with in the sandbox (`docs/decisions/stripe.md`). She pastes the key into the `live` environment secret herself. She does not send it in a chat, an email or a file.
 4. The owner opens the **Actions** tab, picks **Live set-up**, chooses **Run workflow** on `main`, types `create live links` and starts it. The owner then approves the run when GitHub asks.
 5. The owner reads the result (below).
 6. Steph or the owner deletes `STRIPE_LIVE_SETUP_KEY` from the `live` environment. Steph also revokes the restricted key in Stripe.
@@ -45,11 +51,13 @@ Open the run and read the three Stripe steps.
 
 - First verify and sync: the lines `account id`, `charges enabled`, `payouts enabled`, `business name` and `bank on file` come first and hold nothing personal. Read them before you approve. Charges and payouts should say `yes`, and a bank should be on file, or Steph is paid nothing.
 - First verify: `drift: N fields differ from the workshop file` is expected. It lists what the sync will create.
-- Sync: each line starting `applied` is one object made, and each line starting `stray` is one object archived or left in place. The last lines print the buy link for each tier and `write calls: N`.
+- Sync: each line starting `applied` is one object made, and each line starting `will archive`, `archived` or `left alone` is one object the job will archive, archived or left in place. The last lines print the buy link for each tier and `write calls: N`.
 - Second verify: it must end with `in sync`. A green job means Stripe now matches the workshop file.
 
 The failures you may meet:
 
+- `--live needs a restricted key (rk_live_), got sk_live_`: the secret holds a full key. Make a restricted key and replace it. Nothing was written.
+- `--live needs the real https site address, but the site file has <host>`: put the real address in `src/content/site.json` on `main` first. Nothing was written.
 - `the key belongs to acct_..., but production is pinned to acct_...`: the key is from another account. Nothing was written.
 - A permission error naming a Stripe permission: the restricted key lacks it. Add it in Stripe and start the job again. The sync converges, so a second run is safe.
 - The job never appears to start: `confirm` was mistyped, or someone else started it. The run shows as skipped.
