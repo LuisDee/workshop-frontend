@@ -61,6 +61,29 @@ describe('--live needs a real site address', () => {
     },
   );
 
+  it.each([
+    ['https://127.0.0.1'],
+    ['https://10.0.0.5'],
+    ['https://[::1]'],
+    ['https://shop'],
+  ])(
+    'refuses an IP-address host and a dotless host under --live: %s, with no gateway made',
+    async (url) => {
+      for (const argv of [
+        ['--live', '--apply'],
+        ['--live', '--check'],
+      ]) {
+        const { outcome, fake, made } = liveRun(url, argv);
+        await expect(outcome).rejects.toThrow(
+          /--live needs the real https site address/,
+        );
+        expect(made()).toBe(0);
+        expect(fake.writeCalls).toBe(0);
+        expect(fake.calls).toEqual([]);
+      }
+    },
+  );
+
   it('names the host and never a key', async () => {
     const { outcome } = liveRun('https://workshop.example');
     const error = await outcome.catch((e: unknown) => String(e));
