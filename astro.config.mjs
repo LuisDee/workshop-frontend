@@ -36,7 +36,9 @@ export default defineConfig({
   integrations: [
     environmentGuard(),
     fakeCheckout(),
-    sitemap(),
+    sitemap({
+      filter: (page) => !new URL(page).pathname.startsWith('/admin/'),
+    }),
     shareImage(),
     offlineWorkshopBlock(),
   ],

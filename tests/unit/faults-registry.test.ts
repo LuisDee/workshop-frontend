@@ -22,6 +22,9 @@ const REQUIRED_CHECKS = [
   ['command', 'email: send without claiming first'],
   ['command', 'email: refunded payment still sent'],
   ['command', 'email: catcher accepted in production'],
+  ['command', 'door list: audience check removed'],
+  ['command', 'door list: address check removed'],
+  ['command', 'door list: missing value let through'],
 ] as const;
 
 const REQUIRED_PHONES = ['fixed bar covers the title and buy link'];
