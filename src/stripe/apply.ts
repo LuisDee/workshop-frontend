@@ -117,6 +117,7 @@ export async function apply(
             id: action.id,
             productId: action.productId,
             maxRedemptions: action.maxRedemptions,
+            workshop: action.workshop,
           })
         ).id;
       case 'deleteCoupon':
@@ -128,6 +129,7 @@ export async function apply(
             couponId: action.couponId,
             maxRedemptions: action.maxRedemptions,
             expiresAt: action.expiresAt,
+            workshop: action.workshop,
           })
         ).id;
       case 'createLink':

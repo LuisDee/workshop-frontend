@@ -192,6 +192,7 @@ const cases: [string, (fake: FakeStripe) => void, RegExp][] = [
         id: 'promo_x',
         active: true,
         couponId: 'c1',
+        workshop: null,
         expiresAt: 1798790399,
         maxRedemptions: null,
         timesRedeemed: 0,

@@ -47,6 +47,7 @@ export interface StripeGateway {
     id: string;
     productId: string;
     maxRedemptions: number;
+    workshop: string;
   }): Promise<{ id: string }>;
   deleteCoupon(id: string): Promise<void>;
   listActivePromoCodes(): Promise<ObservedPromo[]>;
@@ -55,6 +56,7 @@ export interface StripeGateway {
     couponId: string;
     maxRedemptions: number;
     expiresAt: number;
+    workshop: string;
   }): Promise<{ id: string }>;
   setPromoCodeActive(id: string, active: boolean): Promise<void>;
 }

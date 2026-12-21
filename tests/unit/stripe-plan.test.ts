@@ -82,6 +82,7 @@ const promo = (over: Partial<ObservedPromo> = {}): ObservedPromo => ({
   id: 'promo_a',
   active: true,
   couponId: 'c1',
+  workshop: null,
   expiresAt: 1798790399,
   maxRedemptions: null,
   timesRedeemed: 0,

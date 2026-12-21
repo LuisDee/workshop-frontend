@@ -59,6 +59,7 @@ describe('promotion codes in the fake', () => {
       id: 'promo_1',
       active,
       couponId: 'c1',
+      workshop: null,
       expiresAt: 100,
       maxRedemptions: null,
       timesRedeemed: 0,
@@ -84,7 +85,12 @@ describe('promotion codes in the fake', () => {
   it('makes a 100% coupon and a code of it, with no value to name', async () => {
     const fake = new FakeStripe();
     await fake.createProduct({ id: 'prod', name: 'W' });
-    await fake.createCoupon({ id: 'c1', productId: 'prod', maxRedemptions: 3 });
+    await fake.createCoupon({
+      id: 'c1',
+      productId: 'prod',
+      maxRedemptions: 3,
+      workshop: 'lk',
+    });
     expect(await fake.getCoupon('c1')).toEqual({
       id: 'c1',
       percentOff: 100,
@@ -93,17 +99,20 @@ describe('promotion codes in the fake', () => {
       timesRedeemed: 0,
       valid: true,
       managed: true,
+      workshop: 'lk',
     });
     const { id } = await fake.createPromoCode({
       couponId: 'c1',
       maxRedemptions: 3,
       expiresAt: 100,
+      workshop: 'lk',
     });
     expect(await fake.listPromoCodes({ coupon: 'c1' })).toEqual([
       {
         id,
         active: true,
         couponId: 'c1',
+        workshop: 'lk',
         expiresAt: 100,
         maxRedemptions: 3,
         timesRedeemed: 0,
@@ -114,23 +123,44 @@ describe('promotion codes in the fake', () => {
   it('refuses a second coupon with the same id, and a code allowing more than its coupon', async () => {
     const fake = new FakeStripe();
     await fake.createProduct({ id: 'prod', name: 'W' });
-    await fake.createCoupon({ id: 'c1', productId: 'prod', maxRedemptions: 3 });
+    await fake.createCoupon({
+      id: 'c1',
+      productId: 'prod',
+      maxRedemptions: 3,
+      workshop: 'lk',
+    });
     expect(() =>
-      fake.createCoupon({ id: 'c1', productId: 'prod', maxRedemptions: 3 }),
+      fake.createCoupon({
+        id: 'c1',
+        productId: 'prod',
+        maxRedemptions: 3,
+        workshop: 'lk',
+      }),
     ).toThrow(/already exists/);
     expect(() =>
-      fake.createPromoCode({ couponId: 'c1', maxRedemptions: 4, expiresAt: 1 }),
+      fake.createPromoCode({
+        couponId: 'c1',
+        maxRedemptions: 4,
+        expiresAt: 1,
+        workshop: 'lk',
+      }),
     ).toThrow(/more than its coupon/);
   });
 
   it('closes a code when it is used up and will not open it again', async () => {
     const fake = new FakeStripe();
     await fake.createProduct({ id: 'prod', name: 'W' });
-    await fake.createCoupon({ id: 'c1', productId: 'prod', maxRedemptions: 1 });
+    await fake.createCoupon({
+      id: 'c1',
+      productId: 'prod',
+      maxRedemptions: 1,
+      workshop: 'lk',
+    });
     const { id } = await fake.createPromoCode({
       couponId: 'c1',
       maxRedemptions: 1,
       expiresAt: 100,
+      workshop: 'lk',
     });
     fake.redeemPromo(id);
     expect(fake.state.promos.get(id)?.active).toBe(false);
@@ -140,11 +170,17 @@ describe('promotion codes in the fake', () => {
   it('takes the codes of a coupon with it when the coupon is deleted', async () => {
     const fake = new FakeStripe();
     await fake.createProduct({ id: 'prod', name: 'W' });
-    await fake.createCoupon({ id: 'c1', productId: 'prod', maxRedemptions: 1 });
+    await fake.createCoupon({
+      id: 'c1',
+      productId: 'prod',
+      maxRedemptions: 1,
+      workshop: 'lk',
+    });
     await fake.createPromoCode({
       couponId: 'c1',
       maxRedemptions: 1,
       expiresAt: 1,
+      workshop: 'lk',
     });
     await fake.deleteCoupon('c1');
     expect(await fake.getCoupon('c1')).toBeUndefined();

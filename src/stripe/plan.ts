@@ -178,13 +178,15 @@ export function couponTermsWrong(
   coupon: NonNullable<Observed['coupon']>,
   productId: string,
   limit: number,
+  workshop: string,
 ): boolean {
   return (
     coupon.percentOff !== 100 ||
     coupon.appliesToProducts.length !== 1 ||
     coupon.appliesToProducts[0] !== productId ||
     coupon.maxRedemptions !== limit ||
-    !coupon.managed
+    !coupon.managed ||
+    coupon.workshop !== workshop
   );
 }
 
@@ -199,6 +201,7 @@ function planTestBooking(
   const owned = observed.promos
     .filter((p) => p.couponId === spec.couponId)
     .sort(byId);
+  const tagged = owned.filter((p) => p.workshop === desired.workshop);
   const testLinks = observed.links
     .filter(
       (l) =>
@@ -230,9 +233,12 @@ function planTestBooking(
       id: spec.couponId,
       productId: desired.product.id,
       maxRedemptions: spec.limit,
+      workshop: desired.workshop,
     });
-    actions.push(...newPromo(spec));
-  } else if (couponTermsWrong(coupon, desired.product.id, spec.limit)) {
+    actions.push(...newPromo(spec, desired.workshop));
+  } else if (
+    couponTermsWrong(coupon, desired.product.id, spec.limit, desired.workshop)
+  ) {
     for (const promo of owned.filter((p) => p.active)) {
       actions.push({ kind: 'setPromoActive', promo, active: false });
     }
@@ -242,14 +248,21 @@ function planTestBooking(
       id: spec.couponId,
       productId: desired.product.id,
       maxRedemptions: spec.limit,
+      workshop: desired.workshop,
     });
-    actions.push(...newPromo(spec));
-  } else if (owned.length === 0) {
-    actions.push(...newPromo(spec));
+    actions.push(...newPromo(spec, desired.workshop));
+  } else if (tagged.length === 0) {
+    for (const promo of owned.filter((p) => p.active)) {
+      actions.push({ kind: 'setPromoActive', promo, active: false });
+    }
+    actions.push(...newPromo(spec, desired.workshop));
   } else {
-    const [keep, ...extras] = owned.filter((p) => p.active);
+    for (const promo of owned.filter((p) => p.active && !tagged.includes(p))) {
+      actions.push({ kind: 'setPromoActive', promo, active: false });
+    }
+    const [keep, ...extras] = tagged.filter((p) => p.active);
     if (keep === undefined) {
-      const revive = owned.find((p) => !usedUp(p) && !expired(p, spec.asOf));
+      const revive = tagged.find((p) => !usedUp(p) && !expired(p, spec.asOf));
       if (revive !== undefined) {
         actions.push({ kind: 'setPromoActive', promo: revive, active: true });
       }
@@ -301,12 +314,13 @@ function planTestBooking(
   return actions;
 }
 
-const newPromo = (spec: Desired['testBooking']): Action[] => [
+const newPromo = (spec: Desired['testBooking'], workshop: string): Action[] => [
   {
     kind: 'createPromo',
     couponId: spec.couponId,
     maxRedemptions: spec.limit,
     expiresAt: spec.promoExpiresAt,
+    workshop,
   },
 ];
 

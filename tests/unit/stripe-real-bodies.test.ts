@@ -48,7 +48,7 @@ function recordingClient(calls: Call[]): StripeClient {
         max_redemptions: 10,
         times_redeemed: 0,
         valid: true,
-        metadata: { managed_by: 'workshop-sync' },
+        metadata: { managed_by: 'workshop-sync', workshop: 'lk' },
       }),
     },
   };
@@ -67,6 +67,7 @@ describe('the request bodies the real gateway sends', () => {
       id: 'test-lk-10',
       productId: 'prod_1',
       maxRedemptions: 10,
+      workshop: 'lk',
     });
     expect(calls).toEqual([
       [
@@ -77,7 +78,7 @@ describe('the request bodies the real gateway sends', () => {
           duration: 'once',
           applies_to: { products: ['prod_1'] },
           max_redemptions: 10,
-          metadata: { managed_by: 'workshop-sync' },
+          metadata: { managed_by: 'workshop-sync', workshop: 'lk' },
         },
       ],
     ]);
@@ -90,6 +91,7 @@ describe('the request bodies the real gateway sends', () => {
       couponId: 'test-lk-10',
       maxRedemptions: 10,
       expiresAt: 1_800_000_000,
+      workshop: 'lk',
     });
     expect(calls).toHaveLength(1);
     const body = calls[0]?.[1] as Record<string, unknown>;
@@ -98,6 +100,7 @@ describe('the request bodies the real gateway sends', () => {
       promotion: { type: 'coupon', coupon: 'test-lk-10' },
       max_redemptions: 10,
       expires_at: 1_800_000_000,
+      metadata: { workshop: 'lk' },
     });
     expect(body).not.toHaveProperty('code');
     expect(JSON.stringify(body)).not.toContain('FAKE-NOT-A-REAL-CODE');

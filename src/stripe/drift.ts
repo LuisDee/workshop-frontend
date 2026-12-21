@@ -99,6 +99,11 @@ function couponDrift(
   }
   if (!coupon.managed)
     lines.push(drift(object, 'managed_by', 'workshop-sync', 'none'));
+  if (coupon.workshop !== desired.workshop) {
+    lines.push(
+      drift(object, 'metadata.workshop', desired.workshop, coupon.workshop),
+    );
+  }
   return lines;
 }
 
@@ -281,6 +286,19 @@ export function driftOf(
             action.promo.active,
           ),
         );
+        if (
+          action.promo.couponId === desired.testBooking.couponId &&
+          action.promo.workshop !== desired.workshop
+        ) {
+          lines.push(
+            drift(
+              `promo_code ${action.promo.id}`,
+              'metadata.workshop',
+              desired.workshop,
+              action.promo.workshop,
+            ),
+          );
+        }
         break;
       case 'createCoupon':
         if (!actions.some((a) => a.kind === 'deleteCoupon')) {

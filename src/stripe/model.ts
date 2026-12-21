@@ -102,6 +102,8 @@ export interface ObservedPromo {
   expiresAt: number | null;
   maxRedemptions: number | null;
   timesRedeemed: number;
+  /** The workshop key on the code's metadata, or null when it carries none. */
+  workshop: string | null;
 }
 
 export interface ObservedCoupon {
@@ -112,6 +114,8 @@ export interface ObservedCoupon {
   timesRedeemed: number;
   valid: boolean;
   managed: boolean;
+  /** The workshop key on the coupon's metadata, or null when it carries none. */
+  workshop: string | null;
 }
 
 export interface Observed {
@@ -174,6 +178,7 @@ export type Action =
       readonly id: string;
       readonly productId: string;
       readonly maxRedemptions: number;
+      readonly workshop: string;
     }
   | { readonly kind: 'deleteCoupon'; readonly coupon: ObservedCoupon }
   | {
@@ -181,6 +186,7 @@ export type Action =
       readonly couponId: string;
       readonly maxRedemptions: number;
       readonly expiresAt: number;
+      readonly workshop: string;
     }
   | {
       readonly kind: 'createTestLink';

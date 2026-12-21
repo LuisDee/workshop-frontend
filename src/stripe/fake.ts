@@ -266,6 +266,7 @@ export class FakeStripe implements StripeGateway {
     id: string;
     productId: string;
     maxRedemptions: number;
+    workshop: string;
   }) {
     this.write('createCoupon');
     if (this.state.coupons.has(input.id)) {
@@ -282,6 +283,7 @@ export class FakeStripe implements StripeGateway {
       timesRedeemed: 0,
       valid: true,
       managed: true,
+      workshop: input.workshop,
     });
     return Promise.resolve({ id: input.id });
   }
@@ -320,6 +322,7 @@ export class FakeStripe implements StripeGateway {
     couponId: string;
     maxRedemptions: number;
     expiresAt: number;
+    workshop: string;
   }) {
     this.write('createPromoCode');
     const coupon = this.state.coupons.get(input.couponId);
@@ -339,6 +342,7 @@ export class FakeStripe implements StripeGateway {
       id,
       active: true,
       couponId: input.couponId,
+      workshop: input.workshop,
       expiresAt: input.expiresAt,
       maxRedemptions: input.maxRedemptions,
       timesRedeemed: 0,

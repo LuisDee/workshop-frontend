@@ -5,7 +5,12 @@ import {
   type NewLink,
   type StripeGateway,
 } from './gateway';
-import { GENERATION_KEY, MANAGED_BY_KEY, MANAGED_BY_VALUE } from './desired';
+import {
+  GENERATION_KEY,
+  MANAGED_BY_KEY,
+  MANAGED_BY_VALUE,
+  WORKSHOP_METADATA_KEY,
+} from './desired';
 import type {
   CustomField,
   LinkChanges,
@@ -44,6 +49,7 @@ const fromStripePromo = (p: Stripe.PromotionCode): ObservedPromo => ({
   expiresAt: p.expires_at,
   maxRedemptions: p.max_redemptions,
   timesRedeemed: p.times_redeemed,
+  workshop: p.metadata?.[WORKSHOP_METADATA_KEY] ?? null,
 });
 
 const asMethods = (types: readonly string[]) =>
@@ -376,6 +382,7 @@ export function createRealGateway(
             timesRedeemed: c.times_redeemed,
             valid: c.valid,
             managed: c.metadata?.[MANAGED_BY_KEY] === MANAGED_BY_VALUE,
+            workshop: c.metadata?.[WORKSHOP_METADATA_KEY] ?? null,
           };
         } catch (error) {
           if (missing(error)) return undefined;
@@ -387,6 +394,7 @@ export function createRealGateway(
       id: string;
       productId: string;
       maxRedemptions: number;
+      workshop: string;
     }) =>
       write('createCoupon', async () => ({
         id: (
@@ -396,7 +404,10 @@ export function createRealGateway(
             duration: 'once',
             applies_to: { products: [input.productId] },
             max_redemptions: input.maxRedemptions,
-            metadata: { [MANAGED_BY_KEY]: MANAGED_BY_VALUE },
+            metadata: {
+              [MANAGED_BY_KEY]: MANAGED_BY_VALUE,
+              [WORKSHOP_METADATA_KEY]: input.workshop,
+            },
           })
         ).id,
       })),
@@ -428,6 +439,7 @@ export function createRealGateway(
       couponId: string;
       maxRedemptions: number;
       expiresAt: number;
+      workshop: string;
     }) =>
       write('createPromoCode', async () => ({
         id: (
@@ -435,6 +447,7 @@ export function createRealGateway(
             promotion: { type: 'coupon', coupon: input.couponId },
             max_redemptions: input.maxRedemptions,
             expires_at: input.expiresAt,
+            metadata: { [WORKSHOP_METADATA_KEY]: input.workshop },
           })
         ).id,
       })),

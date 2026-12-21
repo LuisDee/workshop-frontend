@@ -79,12 +79,14 @@ describe('a clean account with the switch on', () => {
       timesRedeemed: 0,
       valid: true,
       managed: true,
+      workshop: KEY,
     });
     expect(promos(fake)).toEqual([
       {
         id: expect.any(String) as string,
         active: true,
         couponId: COUPON,
+        workshop: KEY,
         expiresAt: on.testBooking.promoExpiresAt,
         maxRedemptions: 10,
         timesRedeemed: 0,
@@ -104,6 +106,12 @@ describe('a clean account with the switch on', () => {
       (l) => roleOfLink(l) === 'standard',
     );
     expect(test?.priceId).toBe(standard?.priceId);
+  });
+
+  it('tags the coupon and the code with the workshop key, as the test link is', async () => {
+    const fake = await settled();
+    expect(await fake.getCoupon(COUPON)).toMatchObject({ workshop: KEY });
+    expect(promos(fake)).toEqual([expect.objectContaining({ workshop: KEY })]);
   });
 
   it('keeps both public links without a promotion code box', async () => {
@@ -188,6 +196,7 @@ describe('what stripe:verify refuses', () => {
       id: 'promo_stray',
       active: true,
       couponId: 'someone-elses',
+      workshop: null,
       expiresAt: null,
       maxRedemptions: null,
       timesRedeemed: 0,
@@ -242,6 +251,31 @@ describe('what stripe:verify refuses', () => {
       managed: true,
     });
     expect(activePromo(fake)).toHaveLength(1);
+  });
+
+  it('a coupon with no workshop tag, and sync tags it', async () => {
+    const fake = await settled();
+    present(fake.state.coupons.get(COUPON), 'coupon').workshop = null;
+    expect((await drifts(fake)).join('\n')).toContain(
+      `coupon ${COUPON} metadata.workshop file=${KEY} stripe=none`,
+    );
+    await sync(fake, on);
+    expect(await drifts(fake)).toEqual([]);
+    expect(await fake.getCoupon(COUPON)).toMatchObject({ workshop: KEY });
+  });
+
+  it('a code with no workshop tag, and sync replaces it with a tagged one', async () => {
+    const fake = await settled();
+    const code = present(promos(fake)[0], 'promotion code');
+    code.workshop = null;
+    expect((await drifts(fake)).join('\n')).toContain(
+      `promo_code ${code.id} metadata.workshop file=${KEY} stripe=none`,
+    );
+    await sync(fake, on);
+    expect(await drifts(fake)).toEqual([]);
+    expect(activePromo(fake)).toEqual([
+      expect.objectContaining({ workshop: KEY }),
+    ]);
   });
 
   it('a test link with the wrong limit', async () => {
@@ -356,6 +390,8 @@ describe('capacity ignores the test link', () => {
     const fake = await settled(want);
     const before = publicLinks(fake).map((l) => [l.id, l.limit, l.count]);
     const test = present(testLinks(fake)[0], 'test link');
+    const code = present(promos(fake)[0], 'promotion code');
+    for (let i = 0; i < 10; i += 1) fake.redeemPromo(code.id);
     fake.sell(test.id, 10);
     expect(test.active).toBe(false);
     expect(publicLinks(fake).map((l) => [l.id, l.limit, l.count])).toEqual(
@@ -364,7 +400,7 @@ describe('capacity ignores the test link', () => {
     expect(await planFor(fake, want)).toEqual([]);
     const places = await readPlaces(
       fake,
-      { lookupKey: KEY },
+      { lookupKey: KEY, testCouponId: want.testBooking.couponId },
       { timeoutMs: 1000, now: () => BEFORE, log: () => undefined },
     );
     expect(places).toMatchObject({
@@ -427,6 +463,7 @@ describe('the promotion code value never leaves the adapter', () => {
       id: 'promo_real',
       active: true,
       couponId: COUPON,
+      workshop: null,
       expiresAt: 1800734400,
       maxRedemptions: 10,
       timesRedeemed: 0,

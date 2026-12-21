@@ -395,6 +395,7 @@ export function gatewayContract(label: string, make: () => ContractRun) {
           id: names.couponId,
           productId: names.product,
           maxRedemptions: 4,
+          workshop: names.lookupKey,
         });
         expect(await g().getCoupon(names.couponId)).toEqual({
           id: names.couponId,
@@ -404,6 +405,7 @@ export function gatewayContract(label: string, make: () => ContractRun) {
           timesRedeemed: 0,
           valid: true,
           managed: true,
+          workshop: names.lookupKey,
         });
       });
 
@@ -413,12 +415,14 @@ export function gatewayContract(label: string, make: () => ContractRun) {
           id: names.couponId,
           productId: names.product,
           maxRedemptions: 4,
+          workshop: names.lookupKey,
         });
         const expiresAt = Math.floor(Date.now() / 1000) + 3600;
         const made = await g().createPromoCode({
           couponId: names.couponId,
           maxRedemptions: 4,
           expiresAt,
+          workshop: names.lookupKey,
         });
         expect(await g().listPromoCodes({ coupon: names.couponId })).toEqual([
           {
@@ -428,6 +432,7 @@ export function gatewayContract(label: string, make: () => ContractRun) {
             expiresAt,
             maxRedemptions: 4,
             timesRedeemed: 0,
+            workshop: names.lookupKey,
           },
         ]);
       });
@@ -438,6 +443,7 @@ export function gatewayContract(label: string, make: () => ContractRun) {
           id: names.couponId,
           productId: names.product,
           maxRedemptions: 1,
+          workshop: names.lookupKey,
         });
         await g().deleteCoupon(names.couponId);
         expect((await g().getCoupon(names.couponId))?.valid ?? false).toBe(
