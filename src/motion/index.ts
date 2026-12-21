@@ -57,12 +57,6 @@ function runFrozen(held: { name: string; progress: number }) {
     video.autoplay = false;
     video.pause();
     video.preload = 'none';
-    if (video.poster !== '') {
-      video.style.backgroundImage = `url("${video.poster}")`;
-      video.style.backgroundSize = 'cover';
-      video.style.backgroundPosition = 'center';
-      video.removeAttribute('poster');
-    }
   });
   const found = present();
   for (const { scene, root } of found) scene.prepare?.(root);
