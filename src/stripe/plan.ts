@@ -165,6 +165,9 @@ export function closingSteps(
   return actions.slice(0, last + 1);
 }
 
+const escapeRegExp = (text: string) =>
+  text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
 
 const usedUp = (p: ObservedPromo) =>
@@ -190,6 +193,14 @@ export function couponTermsWrong(
   );
 }
 
+export function ownsPromo(promo: ObservedPromo, workshop: string): boolean {
+  if (promo.workshop !== null) return promo.workshop === workshop;
+  return (
+    promo.couponManaged ||
+    new RegExp(`^test-${escapeRegExp(workshop)}-\\d+$`).test(promo.couponId)
+  );
+}
+
 /** The free test booking: one coupon, one promotion code, one link. */
 function planTestBooking(
   desired: Desired,
@@ -211,7 +222,11 @@ function planTestBooking(
     .sort(oldestFirst);
 
   for (const promo of observed.promos) {
-    if (promo.couponId !== spec.couponId && promo.active) {
+    if (
+      promo.active &&
+      promo.couponId !== spec.couponId &&
+      ownsPromo(promo, desired.workshop)
+    ) {
       actions.push({ kind: 'setPromoActive', promo, active: false });
     }
   }
