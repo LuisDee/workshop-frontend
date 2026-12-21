@@ -108,27 +108,35 @@ export async function findStrays(
 }
 
 /**
- * Prints what it will archive as one block, then archives it, then prints
- * what it left alone. Never deletes, never touches a promotion code or coupon.
+ * Prints what it will archive as one block, then archives it (only when
+ * apply is true), then prints what it left alone. Never deletes, never
+ * touches a promotion code or coupon.
  */
 export async function archiveStrays(
   gateway: StripeGateway,
   ourNames: readonly string[],
   out: (line: string) => void,
+  apply = true,
 ): Promise<number> {
   const { archive, leftAlone } = await findStrays(gateway, ourNames);
   for (const stray of archive) out(`will archive: ${stray.id} ${stray.kind}`);
-  for (const stray of archive) {
-    if (stray.kind === 'link') {
-      await gateway.updateLink(stray.id, { active: false });
-    } else if (stray.kind === 'price') {
-      await gateway.setPriceActive(stray.id, false);
-    } else {
-      await gateway.setProductActive(stray.id, false);
+  if (apply) {
+    for (const stray of archive) {
+      if (stray.kind === 'link') {
+        await gateway.updateLink(stray.id, { active: false });
+      } else if (stray.kind === 'price') {
+        await gateway.setPriceActive(stray.id, false);
+      } else {
+        await gateway.setProductActive(stray.id, false);
+      }
+      out(`archived: ${stray.id} ${stray.kind}`);
     }
-    out(`archived: ${stray.id} ${stray.kind}`);
   }
   for (const stray of leftAlone) out(`left alone: ${stray.id} ${stray.kind}`);
-  out(`strays archived: ${String(archive.length)}`);
+  out(
+    apply
+      ? `strays archived: ${String(archive.length)}`
+      : `strays to archive: ${String(archive.length)}`,
+  );
   return archive.length;
 }

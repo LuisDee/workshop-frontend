@@ -376,24 +376,13 @@ describe('stripe:sync --archive-strays', () => {
     expect(active()).toEqual(before);
   });
 
-  it('is refused without --apply, before any gateway exists', async () => {
+  it('without --apply it is a dry run: it lists and writes nothing', async () => {
     const fake = seeded();
-    let made = 0;
-    await expect(
-      run({
-        argv: ['--archive-strays'],
-        env,
-        workshopsDir,
-        siteFile,
-        now: BEFORE,
-        createGateway: () => {
-          made += 1;
-          return fake;
-        },
-        out: () => undefined,
-      }),
-    ).rejects.toThrow('--archive-strays only works with --apply');
-    expect(made).toBe(0);
-    expect(fake.calls).toEqual([]);
+    const { text, result } = await go(fake, ['--archive-strays']);
+    expect(text).toContain('will archive: prod_copy product');
+    expect(text).not.toContain('archived: ');
+    expect(result.writeCalls).toBe(0);
+    expect(fake.writeCalls).toBe(0);
+    expect(fake.state.products.get('prod_copy')?.active).toBe(true);
   });
 });

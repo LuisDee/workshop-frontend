@@ -8,18 +8,30 @@ AGENTS.md rule 4 keeps live keys off laptops and previews, and rule 3 says Strip
 
 The workflow is `.github/workflows/live-setup.yml`. Its only trigger is a manual start with one text box, `confirm`.
 
-1. It starts only when `confirm` is exactly `create live links`, the run is on `main`, and both the person who started it and the person who re-ran it are `LuisDee`. A re-run by anyone else ends at once too. Any other start, including one from another branch, ends at once. The job never asks for the `live` environment and never reads the secret.
-2. The `live` environment holds the one secret, `STRIPE_LIVE_SETUP_KEY`. Its rules ask you to approve each run, and only `main` can use it.
-3. The job checks out the repository and runs `npm ci`. Neither step can see the key.
+The job has two parts, `plan` and `apply`. Both use the `live` environment, so GitHub asks the owner to approve twice. The `plan` part writes nothing. The owner reads its log between the two approvals.
+
+1. It starts only when `confirm` is exactly `create live links`, the run is on `main`, and both the person who started it and the person who re-ran it are `LuisDee`. A re-run by anyone else ends at once too. Any other start, including one from another branch, ends at once. Both parts carry this condition.
+2. The `live` environment holds the one secret, `STRIPE_LIVE_SETUP_KEY`. Its rules ask you to approve each part of each run, and only `main` can use it.
+3. `plan` checks out the repository and runs `npm ci`. Neither step can see the key.
 4. `npm run stripe:verify -- --live` prints what differs between Stripe and the workshop file. On a fresh account it reports drift. The job carries on after drift (exit code 2) and stops on any other failure.
-5. `npm run stripe:sync -- --live --apply --archive-strays` creates the products, prices and Payment Links, then archives strays (below).
-6. `npm run stripe:verify -- --live` runs again. It must report `in sync`, or the job fails.
+5. `npm run stripe:sync -- --live --archive-strays` (no `--apply`) is the dry run. It prints every write the sync would make, with ids and kinds only, the `will archive:` and `left alone:` lists, and one line, `plan digest: <64 hex characters>`. It writes nothing.
+6. `plan` passes the digest to `apply` and prints it again.
+7. You read the plan and approve `apply`.
+8. `apply` runs the same dry run again against the account as it is now and compares its digest with the one from `plan`. If they differ, `apply` stops before any write and says `refused: the plan changed since the plan job`. Nothing was written. Start the job again and read the new plan.
+9. When the digests match, `npm run stripe:sync -- --live --apply --archive-strays` creates the products, prices and Payment Links, then archives strays (below).
+10. `npm run stripe:verify -- --live` runs again. It must report `in sync`, or the job fails.
+
+## The plan digest
+
+The digest is a SHA-256 hash of the lines that say what the sync would write: one line for each create, change or deactivation of a product, price, coupon, promotion code or Payment Link, and one `will archive:` line for each stray. The lines are sorted and their spacing is normalised. The account check lines, the `left alone:` lines, the buy links and every timestamp are left out, so a change in any of those does not change the digest. Nothing in it is personal.
+
+The digest is how the second approval stays tied to the plan you read. If anyone changes the account between the two approvals, or the workshop file changes, the plan changes, the hash differs and `apply` refuses. A refusal costs nothing: it wrote nothing, and a new run starts from a new plan.
 
 The sync step also archives leftovers, but only copies of our own workshops. It archives an active product that our sync did not make when its name equals the title of one of our workshops (capitals and spaces ignored), with its active prices and the Payment Links that use only those prices. A price that any other Payment Link still uses stays, and so does its product, and a link goes only when every price it uses goes. Those stay listed as `left alone`. It archives and never deletes.
 
 It never archives anything else. A product, price or Payment Link that belongs to anything other than a workshop copy, every promotion code and every coupon stays as it is. The job prints each of them as `left alone: <id> <type>` (ids only; the types are product, price, link, promo and coupon). Check that list: it is the account's other business, and the job did not touch it.
 
-Before the first archive, the job prints the whole list as `will archive: <id> <type>`, one line per object, ahead of every write. Then it archives and prints `archived: <id> <type>` for each, and `strays archived: N`. The job does not pause between the list and the archive, because you approve the run up front. A second run finds nothing new.
+The `plan` part prints the whole list as `will archive: <id> <type>`, one line per object, and `strays to archive: N`, without archiving. The `apply` part prints the same list again, ahead of every write, then archives and prints `archived: <id> <type>` for each, and `strays archived: N`. A second run finds nothing new.
 
 The job refuses to start until the real site address is in `src/content/site.json` (`url`). Until then the file holds a placeholder, and the job stops before it writes anything with an error that names the host. It also refuses an address that is not `https`, one that ends in `.example`, `.test` or `.invalid`, `localhost`, any `workers.dev` address, any IP address (`127.0.0.1`, `10.x`, `::1`) and any host without a dot (`shop`). Buyers return to this address after they pay, so a wrong one would send them nowhere.
 
@@ -49,14 +61,17 @@ Every line the sync script prints passes through the key scrub before it reaches
 
 ## How to read the result
 
-Open the run and read the three Stripe steps.
+Open the run. Read `plan` first, then decide whether to approve `apply`.
 
-- First verify and sync: the lines `account id`, `charges enabled`, `payouts enabled`, `business name` and `bank on file` come first and hold nothing personal. Read them before you approve. Charges and payouts should say `yes`, and a bank should be on file, or Steph is paid nothing.
-- First verify: `drift: N fields differ from the workshop file` is expected. It lists what the sync will create.
-- Sync: each line starting `applied` is one object made, and each line starting `will archive`, `archived` or `left alone` is one object the job will archive, archived or left in place. The last lines print the buy link for each tier and `write calls: N`.
-- Second verify: it must end with `in sync`. A green job means Stripe now matches the workshop file.
+- `plan`, verify and dry run: the lines `account id`, `charges enabled`, `payouts enabled`, `business name` and `bank on file` come first and hold nothing personal. Read them before you approve. Charges and payouts should say `yes`, and a bank should be on file, or Steph is paid nothing.
+- `plan`, verify: `drift: N fields differ from the workshop file` is expected. It lists what the sync will create.
+- `plan`, dry run: the lines starting `+`, `~` and `-` are the writes the sync would make, the lines `will archive` and `left alone` are the strays, and `plan digest` is the hash. Read them all before you approve `apply`.
+- `apply`, sync: each line starting `applied` is one object made, and each line starting `will archive`, `archived` or `left alone` is one object the job will archive, archived or left in place. The last lines print the buy link for each tier and `write calls: N`.
+- `apply`, verify: it must end with `in sync`. A green job means Stripe now matches the workshop file.
 
 The failures you may meet:
+
+- `refused: the plan changed since the plan job`: the account or the workshop file changed between your two approvals. Nothing was written. Start the job again and read the new plan.
 
 - `--live needs a restricted key (rk_live_), got sk_live_`: the secret holds a full key. Make a restricted key and replace it. Nothing was written.
 - `--live needs the real https site address, but the site file has <host>`: put the real address in `src/content/site.json` on `main` first. Nothing was written.

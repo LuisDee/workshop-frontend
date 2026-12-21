@@ -16,11 +16,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  live-setup:
+  plan:
     if: ${{ inputs.confirm == 'create live links' && github.actor == 'LuisDee' && github.triggering_actor == 'LuisDee' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: live
+    outputs:
+      digest: ${{ steps.digest.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,6 +39,53 @@ jobs:
           status=0
           npm run stripe:verify -- --live || status=$?
           if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then exit "$status"; fi
+      - name: Plan, no writes. Print every write the sync would make
+        env:
+          APP_ENV: production
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_LIVE_SETUP_KEY }}
+        run: |
+          set -o pipefail
+          npm run stripe:sync -- --live --archive-strays | tee "$RUNNER_TEMP/plan.log"
+      - name: Pass the plan digest to the apply job
+        id: digest
+        run: |
+          digest=$(sed -n 's/^plan digest: \([0-9a-f]\{64\}\)$/\1/p' "$RUNNER_TEMP/plan.log")
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || { echo "no plan digest in the dry run"; exit 1; }
+          echo "plan digest: $digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+  apply:
+    needs: plan
+    if: ${{ inputs.confirm == 'create live links' && github.actor == 'LuisDee' && github.triggering_actor == 'LuisDee' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: live
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Plan again, no writes
+        env:
+          APP_ENV: production
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_LIVE_SETUP_KEY }}
+        run: |
+          set -o pipefail
+          npm run stripe:sync -- --live --archive-strays | tee "$RUNNER_TEMP/plan.log"
+      - name: Refuse when the plan differs from the one the owner read
+        env:
+          PLAN_DIGEST: ${{ needs.plan.outputs.digest }}
+        run: |
+          digest=$(sed -n 's/^plan digest: \([0-9a-f]\{64\}\)$/\1/p' "$RUNNER_TEMP/plan.log")
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || { echo "no plan digest in the dry run"; exit 1; }
+          if [ "$digest" != "$PLAN_DIGEST" ]; then
+            echo "refused: the plan changed since the plan job (plan $PLAN_DIGEST, now $digest). Nothing was written. Start the job again and read the new plan."
+            exit 1
+          fi
+          echo "plan matches: $digest"
       - name: Create the live products, prices and Payment Links, then archive strays we did not make
         env:
           APP_ENV: production

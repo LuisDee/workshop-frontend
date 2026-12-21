@@ -4,6 +4,7 @@ export const SECRET_NAME = 'STRIPE_LIVE_SETUP_KEY';
 const SECRET_REFERENCE = `secrets.${SECRET_NAME}`;
 
 interface Step {
+  id?: string;
   name?: string;
   uses?: string;
   run?: string;
@@ -13,6 +14,8 @@ interface Step {
 }
 interface Job {
   if?: string;
+  needs?: unknown;
+  outputs?: Record<string, string>;
   environment?: string | { name?: string };
   permissions?: unknown;
   steps?: Step[];
@@ -37,27 +40,71 @@ const FIRST_VERIFY = [
   'if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then exit "$status"; fi',
 ].join('\n');
 
-const EXPECTED_RUNS = [
-  'npm ci',
-  FIRST_VERIFY,
-  'npm run stripe:sync -- --live --apply --archive-strays',
-  'npm run stripe:verify -- --live',
+const DRY_RUN = [
+  'set -o pipefail',
+  'npm run stripe:sync -- --live --archive-strays | tee "$RUNNER_TEMP/plan.log"',
+].join('\n');
+
+const READ_DIGEST = [
+  `digest=$(sed -n 's/^plan digest: \\([0-9a-f]\\{64\\}\\)$/\\1/p' "$RUNNER_TEMP/plan.log")`,
+  '[[ "$digest" =~ ^[0-9a-f]{64}$ ]] || { echo "no plan digest in the dry run"; exit 1; }',
 ];
+
+const PASS_DIGEST = [
+  ...READ_DIGEST,
+  'echo "plan digest: $digest"',
+  'echo "digest=$digest" >> "$GITHUB_OUTPUT"',
+].join('\n');
+
+const COMPARE_DIGEST = [
+  ...READ_DIGEST,
+  'if [ "$digest" != "$PLAN_DIGEST" ]; then',
+  '  echo "refused: the plan changed since the plan job (plan $PLAN_DIGEST, now $digest). Nothing was written. Start the job again and read the new plan."',
+  '  exit 1',
+  'fi',
+  'echo "plan matches: $digest"',
+].join('\n');
+
+const APPLY = 'npm run stripe:sync -- --live --apply --archive-strays';
+const FINAL_VERIFY = 'npm run stripe:verify -- --live';
+
+/** Exact run text of every step, in order, per job. */
+const EXPECTED_RUNS: Readonly<Record<string, readonly string[]>> = {
+  plan: ['npm ci', FIRST_VERIFY, DRY_RUN, PASS_DIGEST],
+  apply: ['npm ci', DRY_RUN, COMPARE_DIGEST, APPLY, FINAL_VERIFY],
+};
+const JOB_NAMES = Object.keys(EXPECTED_RUNS);
+const SECRET_STEPS_PER_JOB: Readonly<Record<string, number>> = {
+  plan: 2,
+  apply: 3,
+};
+const SECRET_STEP_COUNT = Object.values(SECRET_STEPS_PER_JOB).reduce(
+  (a, b) => a + b,
+  0,
+);
 
 const ALLOWED_ACTIONS: Readonly<Record<string, readonly string[]>> = {
   'actions/checkout': ['persist-credentials'],
   'actions/setup-node': ['node-version-file'],
 };
 
-const ALLOWED_STEP_KEYS = ['name', 'uses', 'with', 'run', 'env'];
+const ALLOWED_STEP_KEYS = ['id', 'name', 'uses', 'with', 'run', 'env'];
 const ALLOWED_JOB_KEYS = [
   'if',
+  'needs',
+  'outputs',
   'runs-on',
   'timeout-minutes',
   'environment',
   'steps',
 ];
 const ALLOWED_TOP_KEYS = ['name', 'on', 'permissions', 'concurrency', 'jobs'];
+const DIGEST_OUTPUT = '${{ steps.digest.outputs.digest }}';
+const DIGEST_INPUT = '${{ needs.plan.outputs.digest }}';
+const STRIPE_ENV = JSON.stringify({
+  APP_ENV: 'production',
+  STRIPE_SECRET_KEY: `\${{ ${SECRET_REFERENCE} }}`,
+});
 
 const only = (keys: string[], allowed: readonly string[]) =>
   keys.every((key) => allowed.includes(key));
@@ -65,6 +112,9 @@ const normal = (text: string) => text.replace(/\s+/g, ' ');
 const jobsOf = (w: Workflow) => Object.values(w.jobs ?? {});
 const stepsOf = (w: Workflow) => jobsOf(w).flatMap((j) => j.steps ?? []);
 const actionOf = (uses: string) => uses.replace(/@.*$/, '');
+const runsOf = (job: Job | undefined) =>
+  (job?.steps ?? []).flatMap((s) => (s.run ? [s.run.trim()] : []));
+const readsSecret = (s: Step) => JSON.stringify(s).includes(SECRET_NAME);
 
 export const RULES: readonly Rule[] = [
   {
@@ -90,9 +140,15 @@ export const RULES: readonly Rule[] = [
     },
   },
   {
-    name: 'the job runs only for the confirm phrase, the owner and main',
+    name: 'there are exactly two jobs, plan and apply',
     holds: (w) =>
-      jobsOf(w).length === 1 &&
+      JSON.stringify(Object.keys(w.jobs ?? {}).sort()) ===
+      JSON.stringify([...JOB_NAMES].sort()),
+  },
+  {
+    name: 'every job runs only for the confirm phrase, the owner and main',
+    holds: (w) =>
+      jobsOf(w).length > 0 &&
       jobsOf(w).every((j) => {
         const condition = normal(j.if ?? '')
           .replace(/^\$\{\{\s*|\s*\}\}$/g, '')
@@ -109,8 +165,9 @@ export const RULES: readonly Rule[] = [
       }),
   },
   {
-    name: 'the job uses the environment live',
+    name: 'every job uses the environment live',
     holds: (w) =>
+      jobsOf(w).length > 0 &&
       jobsOf(w).every((j) =>
         typeof j.environment === 'string'
           ? j.environment === 'live'
@@ -118,12 +175,36 @@ export const RULES: readonly Rule[] = [
       ),
   },
   {
-    name: 'the job runs on a GitHub-hosted runner and sets nothing else',
+    name: 'every job runs on a GitHub-hosted runner and sets nothing else',
     holds: (w) =>
+      jobsOf(w).length > 0 &&
       jobsOf(w).every(
         (j) =>
           j['runs-on'] === 'ubuntu-latest' &&
           only(Object.keys(j), ALLOWED_JOB_KEYS),
+      ),
+  },
+  {
+    name: 'apply needs plan, and plan needs nothing',
+    holds: (w) => {
+      const needs = w.jobs?.apply?.needs;
+      return (
+        (needs === 'plan' ||
+          (Array.isArray(needs) &&
+            needs.length === 1 &&
+            needs[0] === 'plan')) &&
+        w.jobs?.plan?.needs === undefined
+      );
+    },
+  },
+  {
+    name: 'plan hands its digest to apply and sets no other output',
+    holds: (w) =>
+      JSON.stringify(w.jobs?.plan?.outputs) ===
+        JSON.stringify({ digest: DIGEST_OUTPUT }) &&
+      w.jobs?.apply?.outputs === undefined &&
+      (w.jobs?.plan?.steps ?? []).some(
+        (s) => s.id === 'digest' && !readsSecret(s),
       ),
   },
   {
@@ -161,34 +242,67 @@ export const RULES: readonly Rule[] = [
       ),
   },
   {
-    name: 'only the three Stripe steps read the secret, each as production, and none can fail quietly',
+    name: 'only the five Stripe steps read the secret, each as production, and none can fail quietly',
     holds: (w, text) => {
       const steps = stepsOf(w);
-      const reading = steps.filter((s) =>
-        JSON.stringify(s).includes(SECRET_NAME),
-      );
+      const reading = steps.filter(readsSecret);
       const references = text.match(/secrets\b[^\s}]*/gi) ?? [];
       return (
-        reading.length === 3 &&
-        references.length === 3 &&
+        reading.length === SECRET_STEP_COUNT &&
+        references.length === SECRET_STEP_COUNT &&
         references.every((reference) => reference === SECRET_REFERENCE) &&
         reading.every(
           (s) =>
-            JSON.stringify(s.env) ===
-              JSON.stringify({
-                APP_ENV: 'production',
-                STRIPE_SECRET_KEY: `\${{ ${SECRET_REFERENCE} }}`,
-              }) && /npm run stripe:(verify|sync)/.test(s.run ?? ''),
+            JSON.stringify(s.env) === STRIPE_ENV &&
+            /npm run stripe:(verify|sync)/.test(s.run ?? ''),
+        ) &&
+        JOB_NAMES.every(
+          (name) =>
+            (w.jobs?.[name]?.steps ?? []).filter(readsSecret).length ===
+            SECRET_STEPS_PER_JOB[name],
         ) &&
         steps.every((s) => !/\|\|\s*(true|:|exit 0)/.test(s.run ?? ''))
       );
     },
   },
   {
-    name: 'the steps run in order: verify (drift allowed), sync --apply, verify (must pass)',
+    name: 'no step but the digest comparison reads the plan output, and it sets nothing else',
+    holds: (w) =>
+      stepsOf(w)
+        .filter((s) => !readsSecret(s))
+        .every(
+          (s) =>
+            s.env === undefined ||
+            JSON.stringify(s.env) ===
+              JSON.stringify({ PLAN_DIGEST: DIGEST_INPUT }),
+        ),
+  },
+  {
+    name: 'plan runs verify (drift allowed), a dry run and the digest hand-off, in that order',
+    holds: (w) =>
+      JSON.stringify(runsOf(w.jobs?.plan)) ===
+      JSON.stringify(EXPECTED_RUNS.plan),
+  },
+  {
+    name: 'apply plans again, compares the digest, then syncs with --apply and verifies (must pass), in that order',
+    holds: (w) =>
+      JSON.stringify(runsOf(w.jobs?.apply)) ===
+      JSON.stringify(EXPECTED_RUNS.apply),
+  },
+  {
+    name: 'apply compares the digest before its first write and gets it from the plan job',
     holds: (w) => {
-      const runs = stepsOf(w).flatMap((s) => (s.run ? [s.run.trim()] : []));
-      return JSON.stringify(runs) === JSON.stringify(EXPECTED_RUNS);
+      const steps = w.jobs?.apply?.steps ?? [];
+      const compare = steps.findIndex((s) =>
+        (s.run ?? '').includes('"$PLAN_DIGEST"'),
+      );
+      const write = steps.findIndex((s) => (s.run ?? '').includes('--apply'));
+      return (
+        compare !== -1 &&
+        write > compare &&
+        JSON.stringify(steps[compare]?.env) ===
+          JSON.stringify({ PLAN_DIGEST: DIGEST_INPUT })
+      );
     },
   },
 ];

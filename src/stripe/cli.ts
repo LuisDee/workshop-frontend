@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -27,6 +28,7 @@ import {
 import { plan } from './plan';
 import { archiveStrays } from './strays';
 import {
+  renderAction,
   renderBuyLink,
   renderDrift,
   renderPlan,
@@ -85,9 +87,6 @@ function parseFlags(argv: readonly string[]): Flags {
   }
   if (recreate && !applyFlag) {
     throw new Error('--recreate only works with --apply');
-  }
-  if (strays && !applyFlag) {
-    throw new Error('--archive-strays only works with --apply');
   }
   return {
     apply: applyFlag,
@@ -221,6 +220,19 @@ async function connect(options: RunOptions) {
   };
 }
 
+/** Sorted, whitespace-normalised, no clock: the same plan gives the same hash. */
+function digestOf(wouldWrite: readonly string[]): string {
+  const lines = wouldWrite
+    .map((line) =>
+      line
+        .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, '<time>')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    )
+    .sort();
+  return createHash('sha256').update(lines.join('\n')).digest('hex');
+}
+
 const yesNo = (value: boolean) => (value ? 'yes' : 'no');
 
 /** Ids and yes/no only, so the owner can read the account before approving. */
@@ -337,6 +349,7 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   );
   if (flags.live) await printAccountChecks(gateway, out);
 
+  const wouldWrite: string[] = [];
   for (const workshop of workshops) {
     const desired = {
       ...desiredFrom(workshop, siteUrl, now),
@@ -346,6 +359,9 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
     const observed = await observe(gateway, desired);
     const actions = plan(desired, observed);
     for (const line of renderPlan(actions)) out(`  ${line}`);
+    for (const action of actions) {
+      wouldWrite.push(`${workshop.slug}: ${renderAction(action)}`);
+    }
     if (flags.apply) {
       for (const { action, id } of await sync(gateway, desired, observed)) {
         out(`  applied ${action.kind} ${id ?? ''}`.trimEnd());
@@ -369,7 +385,11 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
     await archiveStrays(
       gateway,
       workshops.map((w) => desiredFrom(w, siteUrl, now).product.name),
-      out,
+      (line) => {
+        if (line.startsWith('will archive: ')) wouldWrite.push(line);
+        out(line);
+      },
+      flags.apply,
     );
   }
   const link = await linkStep(
@@ -378,6 +398,7 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
     flags.live,
     out,
   );
+  if (!flags.apply) out(`plan digest: ${digestOf(wouldWrite)}`);
   const writeCalls = gateway.writeCalls - writesBefore;
   out(`\nwrite calls: ${String(writeCalls)}`);
   return { writeCalls, drifted: link.drifted };
