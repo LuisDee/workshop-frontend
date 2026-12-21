@@ -11,7 +11,8 @@ interface WorkshopFile {
   start: { at: string };
   end: { at: string };
   earlyBird?: { price: number };
-  venue: { name: string; city?: string };
+  venue: { name: string; address: string };
+  intro: { heading: string; paragraphs: string[] };
   whatToExpect: { title: string; description: string }[];
 }
 const file = JSON.parse(
@@ -24,7 +25,7 @@ const earlyPrice = file.earlyBird.price;
 const day = Temporal.PlainDateTime.from(file.start.at);
 const longDate = `${day.toPlainDate().toLocaleString('en-GB', { weekday: 'long' })} ${String(day.day)} ${day.toPlainDate().toLocaleString('en-GB', { month: 'long' })} ${String(day.year)}`;
 const dollars = (minorUnits: number) => `$${String(minorUnits / 100)}`;
-const where = [file.venue.name, file.venue.city].filter(Boolean).join(', ');
+const where = `${file.venue.name}, ${file.venue.address}`;
 
 function checkFacts() {
   test('shows the title, date, hosts, price and venue from the content file', async ({
@@ -40,6 +41,17 @@ function checkFacts() {
     await expect(main).toContainText(dollars(file.price));
     await expect(main).toContainText(dollars(earlyPrice));
     await expect(main).toContainText(where);
+  });
+
+  test('shows the intro heading and its paragraphs from the content file', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { level: 2, name: file.intro.heading }),
+    ).toBeVisible();
+    const paragraphs = page.getByTestId('intro-paragraph');
+    await expect(paragraphs).toHaveText(file.intro.paragraphs);
   });
 
   test('shows every step with its title and paragraph', async ({ page }) => {
@@ -63,6 +75,22 @@ function checkFacts() {
     const paid = dollars(tier === 'early' ? earlyPrice : file.price);
     await expect(today).toContainText(paid);
     await expect(page.getByTestId('sale-note')).toContainText(paid);
+  });
+
+  test('the intro sits on a glass panel with the ticket card material and 28px corners', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const material = (testId: string) =>
+      page.getByTestId(testId).evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { radius: style.borderRadius, filter: style.backdropFilter };
+      });
+    const panel = await material('intro-panel');
+    const ticket = await material('ticket');
+    expect(panel.radius).toBe('28px');
+    expect(panel.radius).toBe(ticket.radius);
+    expect(panel.filter).not.toBe('none');
   });
 
   test('both buy controls are plain links to the checkout', async ({

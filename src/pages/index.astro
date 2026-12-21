@@ -5,6 +5,7 @@ import Contact from '../components/Contact.astro';
 import Layout from '../layouts/Layout.astro';
 import { assertUniqueSlugs } from '../lib/content-schema';
 import { buildClock } from '../lib/clock';
+import { POLICY_LINKS } from '../lib/policy-links';
 import { OWNER_MARKER } from '../lib/policies-schema';
 import { priceAt } from '../lib/price';
 import { frontPageView } from '../lib/sale-view';
@@ -50,6 +51,7 @@ const perks = [
   'Community connections',
   'Made for beginners, open to everyone',
 ];
+const termsHref = POLICY_LINKS.find((link) => link.id === 'terms')?.href;
 const buy = (testid: string, extra: Record<string, string> = {}) => ({
   class: 'btn',
   'data-testid': testid,
@@ -149,6 +151,15 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
             {page.heroNote}
           </p>
         )}
+        {buyHref !== undefined && termsHref !== undefined && (
+          <p class="hero__note" data-testid="terms-note">
+            Buying means you agree to the{' '}
+            <a href={termsHref} data-open="terms">
+              terms
+            </a>
+            .
+          </p>
+        )}
         {buyHref !== undefined && (
           <p
             class="hero__note"
@@ -183,17 +194,15 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
     </div>
   </section>
 
-  <section id="workshop" class="statement wrap" aria-labelledby="workshop-h">
-    <h2 id="workshop-h" class="sr">
-      The workshop
-    </h2>
-    <p>
-      {page.hours} hours of heels for people who have <em>never done it.</em>
-    </p>
-    <p>
-      {page.hostsSentence} walk you through every step, in a room where nobody
-      is watching to judge.
-    </p>
+  <section id="workshop" class="statement" aria-labelledby="workshop-h">
+    <div class="statement__panel" data-testid="intro-panel">
+      <h2 id="workshop-h">{workshop.intro.heading}</h2>
+      <div class="statement__body">
+        {workshop.intro.paragraphs.map((paragraph): astroHTML.JSX.Element => (
+          <p data-testid="intro-paragraph">{paragraph}</p>
+        ))}
+      </div>
+    </div>
   </section>
 
   <section id="expect" class="expect wrap" aria-labelledby="exp-h">
@@ -297,6 +306,15 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
           <p class="ticket__fine" data-testid="price-note">
             {block.priceNote}
           </p>
+          {termsHref !== undefined && (
+            <p class="ticket__fine" data-testid="terms-note-ticket">
+              Buying means you agree to the{' '}
+              <a href={termsHref} data-open="terms">
+                terms
+              </a>
+              .
+            </p>
+          )}
         </Fragment>
       )}
     </div>

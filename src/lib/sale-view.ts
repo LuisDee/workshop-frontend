@@ -74,10 +74,8 @@ export interface FrontPageView {
   readonly view: SaleView;
   readonly title: { before: string; italic: string; after: string };
   readonly withHosts: string;
-  readonly hostsSentence: string;
   readonly date: string;
   readonly where: string;
-  readonly hours: number;
   readonly footLine: string;
   readonly heroNote: string | undefined;
   readonly priceLabel: string;
@@ -132,16 +130,13 @@ export function frontPageView(workshop: Workshop, now: Date): FrontPageView {
   const zone = workshop.start.zone;
   const date = longDate(workshop.start.epoch, zone);
   const where = venueLine(workshop.venue);
-  const hosts = new Intl.ListFormat('en-US', { type: 'conjunction' });
   return {
     sale,
     view,
     title: titleParts(workshop.title),
     withHosts: `with ${workshop.hosts.join(' & ')}`,
-    hostsSentence: hosts.format(workshop.hosts),
     date,
     where,
-    hours: Math.round((workshop.end.epoch - workshop.start.epoch) / 3600),
     footLine: `${workshop.title}, ${date}, ${where}.`,
     heroNote: view.note(words),
     priceLabel: view.priceLabel,
