@@ -123,6 +123,37 @@ async function photograph(context, origin, name, progress) {
     { trackSelector: `[data-scene="${name}"]`, p: progress },
   );
   await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => {
+    const copied = [
+      'position',
+      'top',
+      'left',
+      'right',
+      'bottom',
+      'width',
+      'height',
+      'transform',
+      'objectFit',
+      'objectPosition',
+      'zIndex',
+      'opacity',
+      'borderRadius',
+      'filter',
+    ];
+    const decoded = [];
+    for (const video of document.querySelectorAll('video[poster]')) {
+      const box = getComputedStyle(video);
+      if (box.display === 'none') continue;
+      const image = new Image();
+      image.alt = '';
+      image.src = video.poster;
+      for (const property of copied) image.style[property] = box[property];
+      video.before(image);
+      video.style.visibility = 'hidden';
+      decoded.push(image.decode());
+    }
+    return Promise.all(decoded);
+  });
   await page.evaluate(
     () =>
       new Promise((resolve) => {
@@ -201,12 +232,7 @@ export async function filmstrip(options = {}) {
     options.origin === undefined
       ? await startPreview()
       : { origin: options.origin, stop: () => undefined };
-  const browser = await chromium.launch({
-    args: [
-      '--run-all-compositor-stages-before-draw',
-      '--disable-checker-imaging',
-    ],
-  });
+  const browser = await chromium.launch();
   /** @type {string[]} */
   const written = [];
   try {
