@@ -16,6 +16,7 @@ import {
   hideValues,
   loadSettings,
   settingsEntriesFrom,
+  valuesToHide,
   withSettings,
 } from './lib/preview-settings.mjs';
 
@@ -126,7 +127,7 @@ try {
     fromPassOrNull,
     (line) => process.stdout.write(`${line}\n`),
   );
-  settingValues = Object.values(settings);
+  settingValues = valuesToHide(settings);
   const account = await new Stripe(secret).accounts.retrieve(null);
 
   const buildEnv = {

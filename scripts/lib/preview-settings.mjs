@@ -13,6 +13,15 @@ export const SETTING_NAMES = [
 export const DEFAULT_ENTRY_MISSING =
   'door list not configured on this preview: no pass entry for its settings, so /admin/door-list answers 404';
 
+export const WEBHOOK_ENTRY_MISSING =
+  'webhook secret not configured on this preview: no pass entry for it, so test purchases will not reach the payment record';
+
+/** @param {string} entry */
+const missingNotice = (entry) =>
+  entry === DEFAULT_SETTINGS_ENTRIES[1]
+    ? WEBHOOK_ENTRY_MISSING
+    : DEFAULT_ENTRY_MISSING;
+
 /** @param {Record<string, string | undefined>} env */
 export function settingsEntriesFrom(env) {
   const chosen = env.PREVIEW_SETTINGS_ENTRIES;
@@ -73,7 +82,7 @@ export function loadSettings(chosen, read, notice) {
       if (chosen.named) {
         throw new Error(`pass has no readable entry ${entry}`);
       }
-      notice(DEFAULT_ENTRY_MISSING);
+      notice(missingNotice(entry));
       continue;
     }
     Object.assign(settings, parseSettings(entry, text));
@@ -95,3 +104,10 @@ export function hideValues(text, values) {
   }
   return hidden;
 }
+
+/** @param {Record<string, string>} settings */
+export const valuesToHide = (settings) =>
+  Object.values(settings).flatMap((value) => [
+    value,
+    ...value.split(',').map((piece) => piece.trim()),
+  ]);

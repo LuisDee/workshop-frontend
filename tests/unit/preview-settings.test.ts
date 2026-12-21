@@ -4,6 +4,8 @@ import {
   DEFAULT_ENTRY_MISSING,
   DEFAULT_SETTINGS_ENTRIES,
   SETTING_NAMES,
+  WEBHOOK_ENTRY_MISSING,
+  valuesToHide,
   hideValues,
   loadSettings,
   settingsEntriesFrom,
@@ -175,6 +177,13 @@ describe('an entry that does not exist', () => {
     );
   });
 
+  it('says the webhook secret is missing, not the door list, when only that entry is absent', () => {
+    const { notices } = run({
+      'cloudflare/workshop/door-list-access': JSON.stringify(DOOR),
+    });
+    expect(notices).toEqual([WEBHOOK_ENTRY_MISSING]);
+  });
+
   it('stops the run for a missing entry the owner named', () => {
     const message = errorOf(() =>
       run({}, { PREVIEW_SETTINGS_ENTRIES: 'cloudflare/workshop/other' }),
@@ -190,6 +199,11 @@ describe('what a preview deploy may print', () => {
     expect(hidden).not.toContain(DOOR.ACCESS_AUDIENCE);
     expect(hidden).not.toContain('example.cloudflareaccess.com');
     expect(hidden).toContain('audience');
+  });
+
+  it('hides one address printed alone from the allowed list', () => {
+    const hidden = hideValues('denied two@example.com', valuesToHide(DOOR));
+    expect(hidden).not.toContain('two@example.com');
   });
 
   it('leaves the text alone when a value is empty', () => {
