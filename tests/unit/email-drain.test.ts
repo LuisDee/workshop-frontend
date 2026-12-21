@@ -8,13 +8,10 @@ import {
   it,
   vi,
 } from 'vitest';
-import {
-  DRAIN_BATCH,
-  drainDue,
-  drainSession,
-  isSendableAddress,
-} from '../../src/email/drain';
+import { DRAIN_BATCH, drainDue, drainSession } from '../../src/email/drain';
+import { isSendableAddress } from '../../src/email/kinds';
 import { POLICY, type EmailStore } from '../../src/email/ports';
+import { ledgerView, placesTaken } from '../../src/record/derive';
 import { recordEvent } from '../../src/record/ingest';
 import {
   NOW_MS,
@@ -33,6 +30,8 @@ import {
   eventsFor,
   fakeSender,
   memoryEmailStore,
+  ORGANISERS,
+  WORKSHOP,
   rowsOf,
   type Stack,
 } from './support/email';
@@ -65,7 +64,7 @@ describe('one email per paid booking', () => {
     await drainDue(stack.deps);
     expect(sent()).toHaveLength(1);
     expect(stack.sender.calls).toHaveLength(1);
-    expect(sent()[0]?.to).toBe(BUYER);
+    expect(sent()[0]?.to).toEqual([BUYER]);
   });
 
   it('sends one email for two different events of one payment', async () => {
@@ -112,7 +111,7 @@ describe('one email per paid booking', () => {
       sent: 1,
       retried: 0,
       failed: 0,
-      skipped: 0,
+      skipped: 1,
       lost: 0,
     });
     expect(second).toEqual({
@@ -142,7 +141,7 @@ describe('one email per paid booking', () => {
     await drainDue(stack.deps);
     expect(
       sent()
-        .map((m) => m.to)
+        .flatMap((m) => m.to)
         .sort(),
     ).toEqual([BUYER, 'bo@example.com']);
   });
@@ -158,7 +157,7 @@ describe('one email per paid booking', () => {
     expect(stack.sender.calls).toHaveLength(1);
     expect(sent()).toHaveLength(1);
     expect(reports.reduce((n, r) => n + r.sent, 0)).toBe(1);
-    expect(reports.reduce((n, r) => n + r.lost, 0)).toBe(3);
+    expect(reports.reduce((n, r) => n + r.lost, 0)).toBe(6);
     expect(rowsOf(await eventsFor(stack.store, 'cs_1'))).toEqual([
       ['claimed', null],
       ['sent', null],
@@ -262,7 +261,7 @@ describe('who gets nothing, and the record of why', () => {
     );
     const report = await drainSession(stack.deps, 'cs_1');
     expect(stack.sender.calls).toHaveLength(0);
-    expect(report.skipped).toBe(1);
+    expect(report.skipped).toBe(2);
     expect(await skipped('cs_1')).toEqual([
       ['claimed', null],
       ['skipped', 'refunded'],
@@ -342,7 +341,7 @@ describe('who gets nothing, and the record of why', () => {
       created: NOW_S - POLICY.maxAgeSeconds,
     });
     await drainDue(stack.deps);
-    expect(sent().map((m) => m.to)).toEqual([BUYER]);
+    expect(sent().flatMap((m) => m.to)).toEqual([BUYER]);
     expect(await skipped('cs_old')).toEqual([
       ['claimed', null],
       ['skipped', 'too-old'],
@@ -646,7 +645,7 @@ describe('the drain never throws', () => {
     };
     const report = await drainDue({ ...stack.deps, store: failing });
     expect(report.sent).toBe(1);
-    expect(sent().map((m) => m.to)).toEqual(['bo@example.com']);
+    expect(sent().flatMap((m) => m.to)).toEqual(['bo@example.com']);
   });
 
   it('logs the session id and an outcome, and never an address, a name or a key', async () => {
@@ -693,14 +692,381 @@ describe('a batch', () => {
     await stack.pay({ sessionId: 'cs_new', email: 'late@example.com' });
     const second = await drainDue(stack.deps);
     expect(second.sent).toBe(1);
-    expect(sent().map((m) => m.to)).toEqual(['late@example.com']);
+    expect(sent().flatMap((m) => m.to)).toEqual(['late@example.com']);
   });
 
   it('drains one session and leaves the others alone', async () => {
     await stack.pay({ sessionId: 'cs_1' });
     await stack.pay({ sessionId: 'cs_2', email: 'bo@example.com' });
     await drainSession(stack.deps, 'cs_2');
-    expect(sent().map((m) => m.to)).toEqual(['bo@example.com']);
+    expect(sent().flatMap((m) => m.to)).toEqual(['bo@example.com']);
     expect(await eventsFor(stack.store, 'cs_1')).toEqual([]);
+  });
+});
+
+describe('the booking notice to the organisers', () => {
+  const ORGANISER_LIST: string[] = [...ORGANISERS];
+  const confirmations = () =>
+    stack.sender.calls.filter((c) =>
+      c.idempotencyKey.startsWith('confirmation:'),
+    );
+  const notices = () =>
+    stack.sender.calls.filter((c) =>
+      c.idempotencyKey.startsWith('organiser-notice:'),
+    );
+  const noticeLog = async (sessionId: string) =>
+    rowsOf(await eventsFor(stack.store, sessionId, 'organiser-notice'));
+  const bookingAt = (n: number) => ({
+    sessionId: `cs_${String(n)}`,
+    email: `buyer${String(n)}@example.com`,
+    created: NOW_S - 10_000 + n * 100,
+  });
+  const view = async () =>
+    ledgerView(await stack.ledger.all(), {
+      linkIds: [],
+      workshop: WORKSHOP.stripeLookupKey,
+    });
+
+  beforeEach(() => {
+    stack = d1Stack(database, ORGANISERS);
+  });
+
+  it('sends one confirmation to the buyer and one notice to the organisers, however often it runs', async () => {
+    await stack.pay({ sessionId: 'cs_1', eventId: 'evt_webhook' });
+    await drainSession(stack.deps, 'cs_1');
+    await stack.pay({
+      sessionId: 'cs_1',
+      eventId: 'evt_reconciled',
+      type: 'checkout.session.async_payment_succeeded',
+    });
+    await drainSession(stack.deps, 'cs_1');
+    await drainDue(stack.deps);
+    await drainDue(stack.deps);
+    expect(confirmations()).toHaveLength(1);
+    expect(notices()).toHaveLength(1);
+    expect(confirmations()[0]?.to).toEqual([BUYER]);
+    expect(notices()[0]?.to).toEqual(ORGANISER_LIST);
+    expect(notices()[0]?.idempotencyKey).toBe('organiser-notice:cs_1');
+    expect(confirmations()[0]?.idempotencyKey).toBe('confirmation:cs_1');
+  });
+
+  it('never sends the notice to the buyer or the confirmation to an organiser', async () => {
+    await stack.pay({ sessionId: 'cs_1' });
+    await stack.pay({ sessionId: 'cs_2', email: 'bo@example.com' });
+    await drainDue(stack.deps);
+    for (const call of notices()) {
+      expect(call.to).toEqual(ORGANISER_LIST);
+      expect(call.to).not.toContain(BUYER);
+      expect(call.to).not.toContain('bo@example.com');
+    }
+    for (const call of confirmations()) {
+      expect(call.to).toHaveLength(1);
+      for (const organiser of ORGANISER_LIST) {
+        expect(call.to).not.toContain(organiser);
+      }
+    }
+    expect(notices()).toHaveLength(2);
+    expect(confirmations()).toHaveLength(2);
+  });
+
+  it('keeps the buyer address out of the notice, the subject, the html and the text', async () => {
+    await stack.pay({ sessionId: 'cs_1', email: 'zoe.secret@example.com' });
+    await drainDue(stack.deps);
+    expect(notices()).toHaveLength(1);
+    const [notice] = notices();
+    const everything = `${notice?.subject ?? ''}${notice?.html ?? ''}${notice?.text ?? ''}`;
+    expect(everything).not.toContain('zoe.secret');
+  });
+
+  it('records its own claim and send, apart from the confirmation', async () => {
+    await stack.pay({ sessionId: 'cs_1' });
+    await drainSession(stack.deps, 'cs_1');
+    expect(await noticeLog('cs_1')).toEqual([
+      ['claimed', null],
+      ['sent', null],
+    ]);
+    expect(rowsOf(await eventsFor(stack.store, 'cs_1'))).toEqual([
+      ['claimed', null],
+      ['sent', null],
+    ]);
+  });
+
+  it('says Booking N of C in the subject and the body, with C from the content file', async () => {
+    await stack.pay(bookingAt(1));
+    await stack.pay(bookingAt(2));
+    await drainDue(stack.deps);
+    const bySession = (n: number) =>
+      notices().find(
+        (c) => c.idempotencyKey === `organiser-notice:cs_${String(n)}`,
+      );
+    const capacity = String(WORKSHOP.capacity);
+    expect(bySession(1)?.subject).toBe(
+      `Booking 1 of ${capacity}: ${WORKSHOP.title}`,
+    );
+    expect(bySession(2)?.subject).toBe(
+      `Booking 2 of ${capacity}: ${WORKSHOP.title}`,
+    );
+    expect(bySession(2)?.text).toContain(`Booking 2 of ${capacity}`);
+    expect(bySession(2)?.html).toContain(`Booking 2 of ${capacity}`);
+  });
+
+  it('gives the same number on a late send, after an earlier booking was refunded, and counts places from the attendee list', async () => {
+    await stack.pay(bookingAt(1));
+    await stack.pay(bookingAt(2));
+    await stack.pay(bookingAt(3));
+    await drainSession(stack.deps, 'cs_1');
+    await recordEvent(
+      stack.ledger,
+      refundEvent({ paymentIntent: 'pi_cs_2', created: NOW_S - 5 }),
+      NOW_MS,
+    );
+    await stack.pay(bookingAt(4));
+    await drainSession(stack.deps, 'cs_3');
+    await drainSession(stack.deps, 'cs_4');
+    const text = (n: number) =>
+      notices().find(
+        (c) => c.idempotencyKey === `organiser-notice:cs_${String(n)}`,
+      )?.text ?? '';
+    expect(text(3)).toContain(`Booking 3 of ${String(WORKSHOP.capacity)}`);
+    expect(text(4)).toContain(`Booking 4 of ${String(WORKSHOP.capacity)}`);
+    const taken = placesTaken(await view());
+    expect(taken).toBe(3);
+    expect(text(4)).toContain(`${String(taken)} places taken now`);
+    expect(text(3)).toContain(`${String(taken)} places taken now`);
+    expect(notices().map((c) => c.idempotencyKey)).toEqual([
+      'organiser-notice:cs_1',
+      'organiser-notice:cs_3',
+      'organiser-notice:cs_4',
+    ]);
+  });
+
+  it('gives a retry the same number as the first try', async () => {
+    await stack.pay(bookingAt(1));
+    await stack.pay(bookingAt(2));
+    stack.sender.script(
+      { ok: true, providerId: 'c1' },
+      { ok: false, retryable: true, reason: 'http-503' },
+    );
+    await drainSession(stack.deps, 'cs_2');
+    await stack.pay(bookingAt(3));
+    stack.time.advance(POLICY.backoffSeconds[0]);
+    await drainSession(stack.deps, 'cs_2');
+    const sentNotices = notices().filter(
+      (c) => c.idempotencyKey === 'organiser-notice:cs_2',
+    );
+    expect(sentNotices).toHaveLength(2);
+    expect(sentNotices[0]?.subject).toBe(sentNotices[1]?.subject);
+    expect(sentNotices[1]?.subject).toContain('Booking 2 of');
+    expect(await noticeLog('cs_2')).toEqual([
+      ['claimed', null],
+      ['retry', 'http-503'],
+      ['claimed', null],
+      ['sent', null],
+    ]);
+  });
+
+  it('does not delay or fail the confirmation when the notice fails or retries', async () => {
+    await stack.pay({ sessionId: 'cs_1' });
+    stack.sender.script(
+      { ok: true, providerId: 'c1' },
+      { ok: false, retryable: true, reason: 'http-503' },
+    );
+    const first = await drainSession(stack.deps, 'cs_1');
+    expect(first).toMatchObject({ sent: 1, retried: 1, failed: 0 });
+    expect(rowsOf(await eventsFor(stack.store, 'cs_1'))).toEqual([
+      ['claimed', null],
+      ['sent', null],
+    ]);
+    stack.time.advance(POLICY.backoffSeconds[0]);
+    await drainSession(stack.deps, 'cs_1');
+    expect(confirmations()).toHaveLength(1);
+    expect(notices()).toHaveLength(2);
+    expect((await noticeLog('cs_1')).at(-1)).toEqual(['sent', null]);
+  });
+
+  it('does not delay or fail the notice when the confirmation fails or retries', async () => {
+    await stack.pay({ sessionId: 'cs_1' });
+    stack.sender.script({ ok: false, retryable: true, reason: 'http-503' });
+    const first = await drainSession(stack.deps, 'cs_1');
+    expect(first).toMatchObject({ sent: 1, retried: 1, failed: 0 });
+    expect(await noticeLog('cs_1')).toEqual([
+      ['claimed', null],
+      ['sent', null],
+    ]);
+    stack.time.advance(POLICY.backoffSeconds[0]);
+    await drainSession(stack.deps, 'cs_1');
+    expect(notices()).toHaveLength(1);
+    expect(confirmations()).toHaveLength(2);
+    expect(rowsOf(await eventsFor(stack.store, 'cs_1')).at(-1)).toEqual([
+      'sent',
+      null,
+    ]);
+  });
+
+  it.each(['accepted-then-throws', 'accepted-then-timeout'] as const)(
+    'delivers the notice once when the provider took it and the call still failed (%s)',
+    async (script) => {
+      await stack.pay({ sessionId: 'cs_1' });
+      stack.sender.script({ ok: true, providerId: 'c1' }, script);
+      await drainSession(stack.deps, 'cs_1');
+      stack.time.advance(POLICY.backoffSeconds[0]);
+      await drainSession(stack.deps, 'cs_1');
+      expect(notices()).toHaveLength(2);
+      expect(new Set(notices().map((c) => c.idempotencyKey)).size).toBe(1);
+      expect(
+        stack.sender.delivered.filter((m) =>
+          m.idempotencyKey.startsWith('organiser-notice:'),
+        ),
+      ).toHaveLength(1);
+      expect((await noticeLog('cs_1')).at(-1)).toEqual(['sent', null]);
+    },
+  );
+
+  it('lets a notice that failed for good leave the confirmation sent', async () => {
+    await stack.pay({ sessionId: 'cs_1' });
+    stack.sender.script(
+      { ok: true, providerId: 'c1' },
+      { ok: false, retryable: false, reason: 'http-403' },
+    );
+    await drainSession(stack.deps, 'cs_1');
+    expect(await noticeLog('cs_1')).toEqual([
+      ['claimed', null],
+      ['failed', 'http-403'],
+    ]);
+    expect(confirmations()).toHaveLength(1);
+    expect(rowsOf(await eventsFor(stack.store, 'cs_1')).at(-1)).toEqual([
+      'sent',
+      null,
+    ]);
+  });
+
+  it.each([
+    ['confirmation', 'organiser-notice'],
+    ['organiser-notice', 'confirmation'],
+  ] as const)(
+    'sends the %s after the %s crashed inside the drain',
+    async (crashing, other) => {
+      await stack.pay({ sessionId: 'cs_1' });
+      const flaky: EmailStore = {
+        ...stack.store,
+        append: (event) =>
+          event.kind === crashing
+            ? Promise.reject(new Error('disk full'))
+            : stack.store.append(event),
+      };
+      await drainSession({ ...stack.deps, store: flaky }, 'cs_1');
+      const prefix = `${other}:`;
+      expect(
+        stack.sender.calls.filter((c) => c.idempotencyKey.startsWith(prefix)),
+      ).toHaveLength(1);
+      expect(
+        stack.logs.some(
+          (line) => line.outcome === 'error' && line.kind === crashing,
+        ),
+      ).toBe(true);
+    },
+  );
+
+  it('sends nothing, fails nothing, and writes a skipped row when no organiser is set', async () => {
+    stack = d1Stack(database);
+    await stack.pay({ sessionId: 'cs_1' });
+    const report = await drainSession(stack.deps, 'cs_1');
+    expect(report).toMatchObject({ sent: 1, skipped: 1, failed: 0, lost: 0 });
+    expect(notices()).toHaveLength(0);
+    expect(confirmations()).toHaveLength(1);
+    expect(await noticeLog('cs_1')).toEqual([
+      ['claimed', null],
+      ['skipped', 'no-recipients'],
+    ]);
+    await drainDue(stack.deps);
+    expect(stack.sender.calls).toHaveLength(1);
+  });
+
+  it('never sends a notice for a booking that predates the notice', async () => {
+    await stack.pay({ sessionId: 'cs_1' });
+    await stack.store.append({
+      sessionId: 'cs_1',
+      kind: 'organiser-notice',
+      seq: 1,
+      event: 'skipped',
+      at: NOW_S,
+      providerId: null,
+      reason: 'before-notice',
+    });
+    await drainDue(stack.deps);
+    stack.time.advance(POLICY.retryWindowSeconds * 4);
+    await drainDue(stack.deps);
+    expect(notices()).toHaveLength(0);
+    expect(confirmations()).toHaveLength(1);
+  });
+
+  it('skips a notice for a payment older than 48 hours, and sends at 48 hours', async () => {
+    await stack.pay({
+      sessionId: 'cs_old',
+      created: NOW_S - POLICY.maxAgeSeconds - 1,
+    });
+    await stack.pay({
+      sessionId: 'cs_edge',
+      created: NOW_S - POLICY.maxAgeSeconds,
+    });
+    await drainDue(stack.deps);
+    expect(await noticeLog('cs_old')).toEqual([
+      ['claimed', null],
+      ['skipped', 'too-old'],
+    ]);
+    expect(notices().map((c) => c.idempotencyKey)).toEqual([
+      'organiser-notice:cs_edge',
+    ]);
+    expect(confirmations()).toHaveLength(1);
+  });
+
+  it('skips a notice for a refund, a dispute and another product', async () => {
+    await stack.pay({ sessionId: 'cs_refunded' });
+    await stack.pay({ sessionId: 'cs_disputed' });
+    await stack.pay({ sessionId: 'cs_other', workshop: 'a-lesson' });
+    await recordEvent(
+      stack.ledger,
+      refundEvent({ paymentIntent: 'pi_cs_refunded' }),
+      NOW_MS,
+    );
+    await recordEvent(
+      stack.ledger,
+      disputeEvent({ paymentIntent: 'pi_cs_disputed' }),
+      NOW_MS,
+    );
+    await drainDue(stack.deps);
+    expect(notices()).toHaveLength(0);
+    expect(await noticeLog('cs_refunded')).toEqual([
+      ['claimed', null],
+      ['skipped', 'refunded'],
+    ]);
+    expect(await noticeLog('cs_disputed')).toEqual([
+      ['claimed', null],
+      ['skipped', 'disputed'],
+    ]);
+    expect(await noticeLog('cs_other')).toEqual([
+      ['claimed', null],
+      ['skipped', 'other-product'],
+    ]);
+  });
+
+  it('takes a batch of notices and a batch of confirmations in one run', async () => {
+    for (let i = 0; i < DRAIN_BATCH + 2; i += 1) {
+      await stack.pay({ sessionId: `cs_${String(i).padStart(3, '0')}` });
+    }
+    const first = await drainDue(stack.deps);
+    expect(first.sent).toBe(DRAIN_BATCH * 2);
+    expect(confirmations()).toHaveLength(DRAIN_BATCH);
+    expect(notices()).toHaveLength(DRAIN_BATCH);
+  });
+
+  it('logs the kind, the session and an outcome, and never an address', async () => {
+    await stack.pay({ sessionId: 'cs_1', name: 'Zed Mallory' });
+    await drainDue(stack.deps);
+    const text = JSON.stringify(stack.logs);
+    expect(stack.logs.some((line) => line.kind === 'organiser-notice')).toBe(
+      true,
+    );
+    expect(text).not.toMatch(/example\.com|steph|deja|Mallory/i);
   });
 });

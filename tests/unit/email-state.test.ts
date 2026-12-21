@@ -2,7 +2,6 @@ import { fc, test } from '@fast-check/vitest';
 import { describe, expect, it } from 'vitest';
 import {
   EMAIL_EVENTS,
-  EMAIL_KIND,
   POLICY,
   type EmailEvent,
   type EmailLogEvent,
@@ -18,7 +17,7 @@ const ev = (
   sessionId = 'cs_1',
 ): EmailLogEvent => ({
   sessionId,
-  kind: EMAIL_KIND,
+  kind: 'confirmation',
   seq,
   event,
   at,
@@ -224,7 +223,7 @@ describe('the state of one email, for any log', () => {
 describe('the counts for the status route', () => {
   const intent = (sessionId: string): Intent => ({
     sessionId,
-    kind: EMAIL_KIND,
+    kind: 'confirmation',
     createdAt: T,
   });
 

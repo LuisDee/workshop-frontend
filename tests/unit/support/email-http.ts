@@ -42,7 +42,7 @@ export const json = (status: number, body: unknown): Response =>
   });
 
 export const MESSAGE: EmailMessage = {
-  to: 'ana@example.com',
+  to: ['ana@example.com'],
   subject: 'You are in: Beginner Heels',
   html: '<p>See you there</p>',
   text: 'See you there',

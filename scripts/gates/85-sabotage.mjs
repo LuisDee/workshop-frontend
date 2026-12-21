@@ -1,6 +1,7 @@
 export default {
   name: 'sabotage',
   script: 'sabotage',
+  withoutBrowser: 'skip',
   setup: 'playwright',
   reads: [
     'src/**',

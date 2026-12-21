@@ -36,6 +36,18 @@ afterEach(() => {
 });
 
 describe('the Resend request', () => {
+  it('sends one request that lists every recipient', async () => {
+    const s = sender(json(200, { id: 'msg_1' }));
+    await s.send({
+      ...MESSAGE,
+      to: ['steph@example.com', 'deja@example.com'],
+    });
+    expect(s.calls).toHaveLength(1);
+    expect(s.calls[0]?.body).toMatchObject({
+      to: ['steph@example.com', 'deja@example.com'],
+    });
+  });
+
   it('posts the documented shape with the idempotency key', async () => {
     const s = sender(json(200, { id: 'msg_1' }));
     await s.send(MESSAGE);
@@ -53,7 +65,7 @@ describe('the Resend request', () => {
       },
       body: {
         from: FROM,
-        to: [MESSAGE.to],
+        to: MESSAGE.to,
         subject: MESSAGE.subject,
         html: MESSAGE.html,
         text: MESSAGE.text,
