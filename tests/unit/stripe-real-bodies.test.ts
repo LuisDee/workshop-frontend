@@ -33,9 +33,14 @@ function recordingClient(calls: Call[]): StripeClient {
       update: record('paymentLinks.update'),
     },
     promotionCodes: {
+      create: record('promotionCodes.create', {
+        id: 'promo_1',
+        code: 'FAKE-NOT-A-REAL-CODE',
+      }),
       update: record('promotionCodes.update'),
     },
     coupons: {
+      create: record('coupons.create'),
       retrieve: record('coupons.retrieve', {
         id: 'test-lk-10',
         percent_off: 100,
@@ -56,6 +61,50 @@ function setup() {
 }
 
 describe('the request bodies the real gateway sends', () => {
+  it('creates the test coupon free, once, for one product, capped, with its own id and the managed marker', async () => {
+    const { calls, gateway } = setup();
+    const created = await gateway.createCoupon({
+      id: 'test-lk-10',
+      productId: 'prod_1',
+      maxRedemptions: 10,
+    });
+    expect(calls).toEqual([
+      [
+        'coupons.create',
+        {
+          id: 'test-lk-10',
+          percent_off: 100,
+          duration: 'once',
+          applies_to: { products: ['prod_1'] },
+          max_redemptions: 10,
+          metadata: { managed_by: 'workshop-sync' },
+        },
+      ],
+    ]);
+    expect(created).toEqual({ id: 'id_1' });
+  });
+
+  it('creates the promotion code with the coupon, the cap and the expiry, and never asks for a code', async () => {
+    const { calls, gateway } = setup();
+    const created = await gateway.createPromoCode({
+      couponId: 'test-lk-10',
+      maxRedemptions: 10,
+      expiresAt: 1_800_000_000,
+    });
+    expect(calls).toHaveLength(1);
+    const body = calls[0]?.[1] as Record<string, unknown>;
+    expect(calls[0]?.[0]).toBe('promotionCodes.create');
+    expect(body).toEqual({
+      promotion: { type: 'coupon', coupon: 'test-lk-10' },
+      max_redemptions: 10,
+      expires_at: 1_800_000_000,
+    });
+    expect(body).not.toHaveProperty('code');
+    expect(JSON.stringify(body)).not.toContain('FAKE-NOT-A-REAL-CODE');
+    expect(created).toEqual({ id: 'promo_1' });
+    expect(JSON.stringify(created)).not.toContain('FAKE-NOT-A-REAL-CODE');
+  });
+
   it('asks Stripe to expand applies_to when it reads a coupon, because Stripe leaves it out otherwise', async () => {
     const { calls, gateway } = setup();
     const coupon = await gateway.getCoupon('test-lk-10');

@@ -386,6 +386,13 @@ describe('workshop schema accepts', () => {
     expect(parsed.start.at).toBe('2027-01-23T12:00:00');
   });
 
+  it('turns the test booking on with ten places when the file says nothing', () => {
+    expect(workshopSchema.parse(base).testBooking).toEqual({
+      enabled: true,
+      limit: 10,
+    });
+  });
+
   it('requires the waiver unless the file says otherwise', () => {
     expect(workshopSchema.parse(base).waiverRequired).toBe(true);
     expect(
