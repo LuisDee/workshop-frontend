@@ -119,3 +119,21 @@ export async function waitForFrame(page, part) {
   }
   throw new Error(`no frame on ${part}`);
 }
+
+/** @param {import('playwright').Page} page */
+export async function findLinkButton(page) {
+  const deadline = Date.now() + 10_000;
+  while (Date.now() < deadline) {
+    for (const frame of page.frames()) {
+      if (!frame.url().includes('express-checkout')) continue;
+      const label = await frame
+        .locator('[aria-label*="onelink" i], [title*="onelink" i]')
+        .first()
+        .getAttribute('aria-label', { timeout: 500 })
+        .catch(() => null);
+      if (label !== null) return label;
+    }
+    await page.waitForTimeout(500);
+  }
+  return undefined;
+}

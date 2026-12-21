@@ -18,6 +18,7 @@ import {
   WAIT,
   fillBuyer,
   fillCard,
+  findLinkButton,
   pressPay,
   snippet,
   useUsd,
@@ -317,24 +318,6 @@ const methodsOffered = async (k, shop, email, context) => {
         : `methods offered besides card and Cash App Pay: ${extra.join(', ')}`,
   };
 };
-
-/** @param {import('playwright').Page} page */
-async function findLinkButton(page) {
-  const deadline = Date.now() + 10_000;
-  while (Date.now() < deadline) {
-    for (const frame of page.frames()) {
-      if (!frame.url().includes('express-checkout')) continue;
-      const label = await frame
-        .locator('[aria-label*="onelink" i], [title*="onelink" i]')
-        .first()
-        .getAttribute('aria-label', { timeout: 500 })
-        .catch(() => null);
-      if (label !== null) return label;
-    }
-    await page.waitForTimeout(500);
-  }
-  return undefined;
-}
 
 /** @type {NonNullable<Spec['drive']>} */
 const linkNotOffered = async (k, shop, email, context) => {
