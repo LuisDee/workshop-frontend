@@ -5,7 +5,7 @@ import { FakeStripe } from '../../src/stripe/fake';
 import { fakeKey } from './fake-keys';
 import { desired, sync, workshopWith } from './stripe-support';
 
-const PINNED = 'acct_1UlmcvDGJ9tJxXeB';
+const PINNED = 'acct_1Uot77PUNjop5cR2';
 const workshop = workshopWith({});
 const envFor = (key: string) => ({
   APP_ENV: 'preview',

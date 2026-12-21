@@ -55,6 +55,12 @@ Every URL below was fetched today. The signed-in Stripe server was used read-onl
 - **Inferred.** A script tells mode from the key prefix and account from the id of that account call. Pin both.
   Check the call also works with the narrow keys in section 4, since the permission it needs is unknown.
 
+2026-12-21: the pin for preview, development and test moved to the organiser's sandbox account,
+`acct_1Uot77PUNjop5cR2`. She now has her own Stripe account and live payments will run on it, so the test site
+follows her account. The guard rule is unchanged, and the dated runs below stay as they were written against the
+old sandbox account.
+`scripts/preview-deploy.mjs` reads the `pass` entry that holds the sandbox key from `STRIPE_PASS_ENTRY` when it is set and not empty, and otherwise uses `stripe/workshop/sandbox-restricted`.
+
 ## 4. Smallest restricted-key permissions
 
 - **Confirmed rule.** Each resource gets None, Read or Write. GET needs read, POST and DELETE need write, and write
@@ -68,6 +74,8 @@ Every URL below was fetched today. The signed-in Stripe server was used read-onl
 | Drift check (read only) | Products, Prices, Payment Links, Coupons, Promotion Codes, Accounts | Read |
 | Availability endpoint | Payment Links | Read |
 | Sandbox buy-flow check (6.8), sandbox only | Checkout Sessions | Read |
+| Record reader (`events.list`, `checkout.sessions.list`, `refunds.list`, `disputes.list`) | Events, Checkout Sessions, Charges and Refunds, Payment Disputes, Payment Links, Accounts | Read |
+| Notification-hook script (`npm run stripe:endpoint`: `webhookEndpoints` list, create, update, delete) | Webhook Endpoints and Event Destinations (Write), Accounts (Read) | Write |
 
 - The 6.8 key reads `GET /v1/checkout/sessions/{id}` (read). Other resources its checks need are **unconfirmed**.
 - Everything else stays None. None of these is on Stripe's elevated-risk list (money movement, Connect, key
