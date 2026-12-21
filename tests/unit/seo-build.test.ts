@@ -249,8 +249,10 @@ describe('the name, the address and the venue on the built pages', () => {
   });
 
   test('the street address is on the page, on the thanks page and in the structured data with the country', () => {
-    expect(before.read('index.html')).toContain(`Mihran K, ${ADDRESS}`);
-    expect(before.read('thanks/index.html')).toContain(`Mihran K, ${ADDRESS}`);
+    expect(before.read('index.html')).toContain(`Mihran K Studios, ${ADDRESS}`);
+    expect(before.read('thanks/index.html')).toContain(
+      `Mihran K Studios, ${ADDRESS}`,
+    );
     expect(jsonLd(before.read('index.html')).location.address).toBe(
       `${ADDRESS}, United States`,
     );

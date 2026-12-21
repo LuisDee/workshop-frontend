@@ -110,13 +110,15 @@ describe('the facts on the page come from the workshop file', () => {
 
   test('date, time, venue and the zone name', () => {
     expect(page.date).toBe('Saturday 23 January 2027');
-    expect(page.where).toBe('Mihran K, 135 N Victory Blvd, Burbank, CA 91502');
+    expect(page.where).toBe(
+      'Mihran K Studios, 135 N Victory Blvd, Burbank, CA 91502',
+    );
     expect(page.rows).toEqual([
       { term: 'Date', value: 'Saturday 23 January 2027' },
       { term: 'Time (PST)', value: '1 – 5 PM' },
       {
         term: 'Where',
-        value: 'Mihran K, 135 N Victory Blvd, Burbank, CA 91502',
+        value: 'Mihran K Studios, 135 N Victory Blvd, Burbank, CA 91502',
       },
     ]);
   });

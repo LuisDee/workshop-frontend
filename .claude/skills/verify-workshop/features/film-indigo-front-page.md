@@ -8,7 +8,7 @@ The page at `/` is the owner's chosen design (task 3.5). The contract is `DESIGN
 
 ## Sub-features
 
-- `film-facts` the title, hosts line, date, "Time (PST)", venue and street address "Mihran K, 135 N Victory Blvd, Burbank, CA 91502", price today, the early-bird sentence ending "11:59 PM EST" and the intro heading "Building on heels basics" with its four paragraphs (`intro` in the content file, no hours line or hosts sentence) and the six steps with their descriptions match the content file (`tests/e2e/front-page.spec.ts`).
+- `film-facts` the title, hosts line, date, "Time (PST)", venue and street address "Mihran K Studios, 135 N Victory Blvd, Burbank, CA 91502", price today, the early-bird sentence ending "11:59 PM EST" and the intro heading "Building on heels basics" with its four paragraphs (`intro` in the content file, no hours line or hosts sentence) and the six steps with their descriptions match the content file (`tests/e2e/front-page.spec.ts`).
 - `film-buy-links` the hero button (`buy-link`) and the ticket button (`buy-link-ticket`) are plain `<a href>` to the checkout URL, with JavaScript off too (`tests/e2e/buy-flow.spec.ts`).
 - `film-sale-states` each sale state shows its own label and note, and a closed state has no link (`tests/unit/sale-view.test.ts`, `tests/unit/home-sale-states.test.ts`).
 - `film-expect-scrub` as you scroll, each step in What to expect takes its turn near 40% down the window, and every step gets one (`tests/e2e/expect-cards.spec.ts`, `tests/e2e/laptop-layout.spec.ts`; `?freeze=expect:<0..1>`).
