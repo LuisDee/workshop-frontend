@@ -5,6 +5,7 @@ import {
   DEFAULT_SETTINGS_ENTRIES,
   SETTING_NAMES,
   WEBHOOK_ENTRY_MISSING,
+  webhookSecretFrom,
   valuesToHide,
   hideValues,
   loadSettings,
@@ -51,15 +52,12 @@ const errorOf = (act: () => unknown): string => {
 };
 
 describe('which pass entries a preview deploy reads', () => {
-  it('reads the door list entry and the webhook secret entry when nothing is set', () => {
+  it('reads the door list entry when nothing is set', () => {
     expect(settingsEntriesFrom({})).toEqual({
-      entries: [
-        'cloudflare/workshop/door-list-access',
-        'stripe/workshop/sandbox-webhook-secret',
-      ],
+      entries: ['cloudflare/workshop/door-list-access'],
       named: false,
     });
-    expect(DEFAULT_SETTINGS_ENTRIES).toHaveLength(2);
+    expect(DEFAULT_SETTINGS_ENTRIES).toHaveLength(1);
   });
 
   it('treats an empty PREVIEW_SETTINGS_ENTRIES as not set', () => {
@@ -86,18 +84,13 @@ describe('the settings a preview deploy hands the Worker', () => {
     });
   });
 
-  it('accepts the webhook signing secret from its own entry', () => {
+  it('accepts STRIPE_WEBHOOK_SECRET in a settings entry', () => {
     const { settings } = run({
-      'cloudflare/workshop/door-list-access': JSON.stringify(DOOR),
-      'stripe/workshop/sandbox-webhook-secret': JSON.stringify({
+      'cloudflare/workshop/door-list-access': JSON.stringify({
         STRIPE_WEBHOOK_SECRET: 'whsec_fake',
       }),
     });
-    expect(JSON.parse(secretsFileText(settings, FIXED))).toEqual({
-      ...DOOR,
-      STRIPE_WEBHOOK_SECRET: 'whsec_fake',
-      ...FIXED,
-    });
+    expect(settings).toEqual({ STRIPE_WEBHOOK_SECRET: 'whsec_fake' });
   });
 
   it.each(['STRIPE_SECRET_KEY', 'STRIPE_ACCOUNT_ID', 'APP_ENV'])(
@@ -173,23 +166,12 @@ describe('the settings a preview deploy hands the Worker', () => {
 
 describe('an entry that does not exist', () => {
   it('prints the door list notice for a missing default entry and goes on', () => {
-    const { settings, notices } = run({
-      'stripe/workshop/sandbox-webhook-secret': JSON.stringify({
-        STRIPE_WEBHOOK_SECRET: 'whsec_fake',
-      }),
-    });
-    expect(settings).toEqual({ STRIPE_WEBHOOK_SECRET: 'whsec_fake' });
+    const { settings, notices } = run({});
+    expect(settings).toEqual({});
     expect(notices).toEqual([DEFAULT_ENTRY_MISSING]);
     expect(DEFAULT_ENTRY_MISSING).toContain(
       'door list not configured on this preview',
     );
-  });
-
-  it('says the webhook secret is missing, not the door list, when only that entry is absent', () => {
-    const { notices } = run({
-      'cloudflare/workshop/door-list-access': JSON.stringify(DOOR),
-    });
-    expect(notices).toEqual([WEBHOOK_ENTRY_MISSING]);
   });
 
   it('stops the run for a missing entry the owner named', () => {
@@ -197,6 +179,41 @@ describe('an entry that does not exist', () => {
       run({}, { PREVIEW_SETTINGS_ENTRIES: 'cloudflare/workshop/other' }),
     );
     expect(message).toContain('cloudflare/workshop/other');
+  });
+});
+
+describe('the webhook signing secret from its raw pass entry', () => {
+  const ENTRY = 'stripe/workshop/sandbox-webhook-secret';
+  const read = (text: string | null) => () => text;
+
+  it('sets STRIPE_WEBHOOK_SECRET from the first line', () => {
+    const notices: string[] = [];
+    expect(
+      webhookSecretFrom(ENTRY, read('whsec_fake\nsecond line\n'), (l) =>
+        notices.push(l),
+      ),
+    ).toEqual({ STRIPE_WEBHOOK_SECRET: 'whsec_fake' });
+    expect(notices).toEqual([]);
+  });
+
+  it('prints a notice and sets nothing when the entry is missing', () => {
+    const notices: string[] = [];
+    expect(
+      webhookSecretFrom(ENTRY, read(null), (l) => notices.push(l)),
+    ).toEqual({});
+    expect(notices).toEqual([WEBHOOK_ENTRY_MISSING]);
+  });
+
+  it('stops the run for an empty entry and names the entry', () => {
+    expect(
+      errorOf(() => webhookSecretFrom(ENTRY, read('\n'), () => undefined)),
+    ).toContain(ENTRY);
+  });
+
+  it('is the entry stripe:endpoint writes', async () => {
+    const { SANDBOX_SECRET_ENTRY } =
+      await import('../../src/stripe/pass-store');
+    expect(SANDBOX_SECRET_ENTRY).toBe(ENTRY);
   });
 });
 

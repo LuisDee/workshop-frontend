@@ -1,6 +1,5 @@
 export const DEFAULT_SETTINGS_ENTRIES = [
   'cloudflare/workshop/door-list-access',
-  'stripe/workshop/sandbox-webhook-secret',
 ];
 
 export const SETTING_NAMES = [
@@ -15,12 +14,6 @@ export const DEFAULT_ENTRY_MISSING =
 
 export const WEBHOOK_ENTRY_MISSING =
   'webhook secret not configured on this preview: no pass entry for it, so test purchases will not reach the payment record';
-
-/** @param {string} entry */
-const missingNotice = (entry) =>
-  entry === DEFAULT_SETTINGS_ENTRIES[1]
-    ? WEBHOOK_ENTRY_MISSING
-    : DEFAULT_ENTRY_MISSING;
 
 /** @param {Record<string, string | undefined>} env */
 export function settingsEntriesFrom(env) {
@@ -80,7 +73,7 @@ export function loadSettings(chosen, read, notice) {
       if (chosen.named) {
         throw new Error(`pass has no readable entry ${entry}`);
       }
-      notice(missingNotice(entry));
+      notice(DEFAULT_ENTRY_MISSING);
       continue;
     }
     Object.assign(settings, parseSettings(entry, text));
@@ -109,3 +102,21 @@ export const valuesToHide = (settings) =>
     value,
     ...value.split(',').map((piece) => piece.trim()),
   ]);
+
+/**
+ * The signing secret is one raw line, as `stripe:endpoint` stores it.
+ * @param {string} entry
+ * @param {(entry: string) => string | null} read
+ * @param {(line: string) => void} notice
+ * @returns {Record<string, string>}
+ */
+export function webhookSecretFrom(entry, read, notice) {
+  const text = read(entry);
+  if (text === null) {
+    notice(WEBHOOK_ENTRY_MISSING);
+    return {};
+  }
+  const secret = text.split(/\r?\n/)[0]?.trim() ?? '';
+  if (secret === '') throw new Error(`pass entry ${entry} is empty`);
+  return { STRIPE_WEBHOOK_SECRET: secret };
+}

@@ -17,6 +17,7 @@ import {
   loadSettings,
   settingsEntriesFrom,
   valuesToHide,
+  webhookSecretFrom,
   secretsFileText,
 } from './lib/preview-settings.mjs';
 
@@ -44,6 +45,23 @@ function fromPass(entry) {
     }).trim();
   } catch {
     throw new Error(`pass has no readable entry ${entry}`);
+  }
+}
+
+async function webhookEntryName() {
+  const server = await createServer({
+    root,
+    appType: 'custom',
+    server: { middlewareMode: true },
+    logLevel: 'error',
+    optimizeDeps: { noDiscovery: true },
+  });
+  try {
+    /** @type {typeof import('../src/stripe/pass-store')} */
+    const store = await server.ssrLoadModule('/src/stripe/pass-store.ts');
+    return store.SANDBOX_SECRET_ENTRY;
+  } finally {
+    await server.close();
   }
 }
 
@@ -122,11 +140,11 @@ let deployOutput = '';
 try {
   const secret = fromPass(SECRET_ENTRY);
   requireTestKey(secret, 'rk_test_', SECRET_ENTRY);
-  const settings = loadSettings(
-    settingsEntriesFrom(loadedEnv),
-    fromPassOrNull,
-    (line) => process.stdout.write(`${line}\n`),
-  );
+  const say = (/** @type {string} */ line) => process.stdout.write(`${line}\n`);
+  const settings = {
+    ...loadSettings(settingsEntriesFrom(loadedEnv), fromPassOrNull, say),
+    ...webhookSecretFrom(await webhookEntryName(), fromPassOrNull, say),
+  };
   settingValues = valuesToHide(settings);
   const account = await new Stripe(secret).accounts.retrieve(null);
 

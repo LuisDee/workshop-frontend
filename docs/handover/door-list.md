@@ -97,10 +97,10 @@ The sandbox preview takes the three door list settings from your password store,
 
 - The settings live in the `pass` entry `cloudflare/workshop/door-list-access`. It holds one JSON object with the three names from step 6 as keys and text values.
 - `npm run preview:deploy` reads that entry, adds its keys to the secrets it uploads next to the Stripe values, and deletes the file when it finishes. It never prints a value.
-- The sandbox webhook signing secret works the same way. It lives in `stripe/workshop/sandbox-webhook-secret` as `{"STRIPE_WEBHOOK_SECRET": "..."}`.
-- To read other entries, set `PREVIEW_SETTINGS_ENTRIES` to a comma-separated list of `pass` entries. The list replaces the two above.
+- The sandbox webhook signing secret is separate. `npm run stripe:endpoint -- --apply` stores it as one plain line, not JSON, in the `pass` entry `stripe/workshop/sandbox-webhook-secret`. The deploy reads the first line of that entry, when it exists, and uploads it as `STRIPE_WEBHOOK_SECRET`. If the entry is missing, the deploy prints a notice and goes on.
+- To read other entries, set `PREVIEW_SETTINGS_ENTRIES` to a comma-separated list of `pass` entries. The list replaces the door list entry above.
 - A missing default entry is not an error. The deploy prints a notice that names what is missing, such as "door list not configured on this preview", and goes on. A missing entry that you named, or an entry that is not a JSON object of text values, stops the deploy before anything is deployed.
-- An entry may carry only the names from step 6 and `STRIPE_WEBHOOK_SECRET`. Any other key stops the deploy and the message names the key. An entry can never replace the Stripe key, the Stripe account or the environment.
+- A settings entry may carry only the Worker's declared secrets, which are the names from step 6 and `STRIPE_WEBHOOK_SECRET`. Any other key stops the deploy and the message names the key. An entry can never replace the Stripe key, the Stripe account or the environment.
 
 ## When the page stays closed
 
