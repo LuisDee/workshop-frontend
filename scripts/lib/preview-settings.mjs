@@ -36,7 +36,6 @@ export function settingsEntriesFrom(env) {
 }
 
 /**
- * Parses one pass entry. Errors name the entry and the key, never a value.
  * @param {string} entry @param {string} text
  * @returns {Record<string, string>}
  */
@@ -68,9 +67,8 @@ export function parseSettings(entry, text) {
 }
 
 /**
- * Reads every entry before anything is deployed.
  * @param {{ entries: string[]; named: boolean }} chosen
- * @param {(entry: string) => string | null} read null when the entry is missing
+ * @param {(entry: string) => string | null} read
  * @param {(line: string) => void} notice
  */
 export function loadSettings(chosen, read, notice) {
@@ -91,7 +89,6 @@ export function loadSettings(chosen, read, notice) {
 }
 
 /**
- * The settings go in first, so no entry can replace the Stripe key or the environment.
  * @param {Record<string, string>} settings @param {Record<string, string>} fixed
  */
 export const withSettings = (settings, fixed) => ({ ...settings, ...fixed });
