@@ -43,7 +43,7 @@ const CHECK_LINES = [
   `account id: ${LIVE_ACCOUNT}`,
   'charges enabled: yes',
   'payouts enabled: yes',
-  'business name: Steph Dance',
+  'business name: Test Business',
   'bank on file: yes',
 ];
 
@@ -53,7 +53,7 @@ function liveFake() {
     id: LIVE_ACCOUNT,
     chargesEnabled: true,
     payoutsEnabled: true,
-    businessName: 'Steph Dance',
+    businessName: 'Test Business',
     bankOnFile: true,
   };
   return fake;
@@ -145,7 +145,7 @@ const richAccount = {
   charges_enabled: true,
   payouts_enabled: false,
   business_profile: {
-    name: 'Steph Dance',
+    name: 'Test Business',
     support_phone: PERSONAL.phone,
     support_email: PERSONAL.email,
     support_address: { line1: PERSONAL.address },
@@ -171,7 +171,7 @@ describe('the real account read', () => {
       id: LIVE_ACCOUNT,
       chargesEnabled: true,
       payoutsEnabled: false,
-      businessName: 'Steph Dance',
+      businessName: 'Test Business',
       bankOnFile: true,
     });
     const text = JSON.stringify(checks);
