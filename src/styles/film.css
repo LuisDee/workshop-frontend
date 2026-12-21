@@ -271,8 +271,9 @@ video {
     180deg,
     rgba(10, 9, 16, 0.18) 0,
     rgba(10, 9, 16, 0) 14%,
-    rgba(10, 9, 16, 0) 22%,
-    rgba(10, 9, 16, 0.74) 50%,
+    rgba(10, 9, 16, 0) 20%,
+    rgba(10, 9, 16, 0.52) 34%,
+    rgba(10, 9, 16, 0.78) 50%,
     rgba(10, 9, 16, 0.96) 92%,
     var(--ink) 100%
   );
@@ -307,6 +308,12 @@ video {
   margin-top: 12px;
   font-size: 0.875rem;
   color: #d3cbdc;
+}
+.hero__note a,
+.ticket__fine a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 section {
