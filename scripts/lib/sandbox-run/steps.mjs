@@ -49,6 +49,7 @@ import { row } from './output.mjs';
  * @property {(kind: 'chromium' | 'webkit', phone: boolean) => Promise<import('playwright').BrowserContext>} launch
  * @property {() => import('stripe').default} stripe
  * @property {{ selectRows(): Promise<unknown[]> }} reader
+ * @property {(sessionId: string) => Promise<unknown[]>} outbox read-only rows of email_outbox joined to email_log for one session
  * @property {(page: import('playwright').Page, name: string, options?: { mask?: import('playwright').Locator[] }) => Promise<string>} shot
  * @property {(file: string, text: string) => string} save
  * @property {State} state
@@ -60,6 +61,7 @@ const DOLLARS = /\$\d+\.\d\d/;
 const WAIT_ROW_MS = 120_000;
 const EVERY_MS = 5000;
 const INSTAGRAM = '@sandbox_run_test';
+const BUYER_NAME = 'Test Buyer';
 
 /**
  * @template T
@@ -410,6 +412,25 @@ async function record(ctx) {
   );
 }
 
+/**
+ * @param {readonly unknown[]} rows `{ kind, event }` rows, one per log entry
+ * @param {string} kind
+ * @returns {string | undefined} the problem, or undefined when the row is sent
+ */
+export function outboxProblem(rows, kind) {
+  const mine = rows.filter(
+    (r) =>
+      typeof r === 'object' && r !== null && 'kind' in r && r.kind === kind,
+  );
+  if (mine.length === 0) return `no ${kind} outbox row for this session`;
+  const events = mine.map((r) =>
+    'event' in r && typeof r.event === 'string' ? r.event : '',
+  );
+  return events.includes('sent')
+    ? undefined
+    : `${kind} outbox row is not sent (log: ${events.filter((e) => e !== '').join(', ') || 'empty'})`;
+}
+
 /** @param {Ctx} ctx @returns {Promise<import('./output.mjs').Row>} */
 async function email(ctx) {
   const paid = ctx.state.paid;
@@ -444,6 +465,16 @@ async function email(ctx) {
       evidence.push(ctx.save('emails/confirmation.html', html));
     else saw += ' (Resend gave no HTML)';
   }
+  const outbox = await until(ctx, async () => {
+    const rows = await ctx.outbox(paid.sessionId);
+    return outboxProblem(rows, 'confirmation') === undefined ? rows : undefined;
+  });
+  const outboxSaid = outboxProblem(
+    outbox ?? (await ctx.outbox(paid.sessionId)),
+    'confirmation',
+  );
+  if (outboxSaid !== undefined) problems.push(outboxSaid);
+  else saw += '; confirmation outbox row sent';
   const number = ctx.state.bookingNumber;
   const noticeSubject = `Booking ${String(number)} of ${String(ctx.workshop.capacity)}: ${ctx.workshop.title}`;
   const notice =
@@ -711,6 +742,26 @@ export function placesProblems({ body, attendees, derived, refunded }) {
   return problems;
 }
 
+/**
+ * @param {{ name: string; email: string | null; instagram: string | null }} mine
+ * @returns {string[]}
+ */
+export function doorRowProblems(mine) {
+  /** @type {string[]} */
+  const problems = [];
+  if (mine.name !== BUYER_NAME)
+    problems.push(
+      `this run's door-list row has name "${mine.name}", expected "${BUYER_NAME}"`,
+    );
+  if (mine.email === null)
+    problems.push(`this run's door-list row has no email`);
+  if (mine.instagram !== INSTAGRAM)
+    problems.push(
+      `this run's door-list row has Instagram "${mine.instagram ?? 'none'}", expected "${INSTAGRAM}"`,
+    );
+  return problems;
+}
+
 /** @param {Ctx} ctx @returns {Promise<import('./output.mjs').Row>} */
 async function doorList(ctx) {
   const res = await ctx.fetch(`${ctx.site}/admin`, { redirect: 'manual' });
@@ -732,18 +783,22 @@ async function doorList(ctx) {
     currency: w.currency,
     zone: w.start.zone,
   });
-  const complete = door.bookings.filter(
-    (b) => b.name !== '' && b.email !== null && b.instagram !== null,
-  );
-  if (door.bookings.length === 0)
-    problems.push('the derived door list has no rows');
-  else if (complete.length === 0)
-    problems.push('no door-list row has name, email and Instagram together');
+  const email = ctx.state.paid?.email;
+  const mine =
+    email === undefined
+      ? undefined
+      : door.bookings.find((b) => b.email === email);
+  if (email === undefined) problems.push('step buy did not produce a payment');
+  else if (mine === undefined)
+    problems.push(
+      `no door-list row for this run's buyer; saw ${String(door.bookings.length)} rows, none with that email`,
+    );
+  else problems.push(...doorRowProblems(mine));
   return row(
     'door-list',
     problems.length === 0,
     problems.length === 0
-      ? `/admin answered 302 to the Access login; the derived door list has ${String(door.bookings.length)} rows and ${String(complete.length)} carry name, email and Instagram`
+      ? `/admin answered 302 to the Access login; the derived door list has ${String(door.bookings.length)} rows and this run's buyer row carries name, email and Instagram`
       : problems.join('; '),
   );
 }

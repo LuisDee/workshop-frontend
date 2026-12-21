@@ -7,14 +7,14 @@ One command drives the test site the way a buyer and an organiser would, and wri
 It runs nine steps in order. Each step is one row in the result.
 
 1. Home page at 402px wide on an iPhone 17 (WebKit) and 1440px wide on desktop (Chromium): the title, the intro panel, the venue, no email address on the page, the videos muted.
-2. Buy: the button's link, the card 4242 4242 4242 4242, a name, an email that ends `@resend.dev`, the Instagram field, and the waiver tick when the workshop file asks for one. Link (Stripe's quick-pay) must not be offered.
+2. Buy: the button's link, the card 4242 4242 4242 4242, a name, an email that ends `@resend.dev`, the Instagram field, and the waiver tick when the workshop file asks for one. Link (Stripe's quick-pay) must not be offered: no express button and no `link_instant_debit` item, and the card option must have loaded, the same check as `npm run buy-matrix`.
 3. Thanks page: title, date, time and venue match the workshop file.
 4. Record: the payment row arrives in the record through the real Stripe webhook, with a booking number.
-5. Email: Resend shows the confirmation delivered, and the notice to the organisers sent.
+5. Email: Resend shows the confirmation delivered, and the notice to the organisers sent. The confirmation outbox row for this run's session, read from D1 through the select-only reader, has a `sent` event in `email_log`.
 6. Free test booking on the hidden test link, with the 100% code. Total is $0.00, the row is a test booking, places taken do not move, and the organiser notice says it is a test.
 7. Refund the paid test payment from step 2. The refund row arrives and places taken drops by one.
-8. Places: the page shows no count of places left, and the availability answer and the record agree.
-9. Door list: `/admin` answers 302 to the Access login when you are not signed in, and the door-list rows hold name, email and Instagram.
+8. Places: the page shows no count of places left, and the availability count equals the attendees the record holds in any state, refunded included (Stripe's count does not drop on a refund). The places taken the record derives are lower than before the step 7 refund, and the door list shows the refunded buyer as refunded.
+9. Door list: `/admin` answers 302 to the Access login when you are not signed in, and the derived door-list row for this run's buyer (the step 2 email) holds the name, the email and the Instagram handle. The step fails, naming what it saw, when that row is absent.
 
 Only one price is on sale at a time. Step 2 buys at whichever price the dates give today and says which link the button chose and why.
 

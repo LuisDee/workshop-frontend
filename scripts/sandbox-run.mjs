@@ -121,6 +121,14 @@ async function run({ site: origin, out, env }) {
       token: env.CLOUDFLARE_API_TOKEN ?? '',
       fetch,
     }),
+    outbox: (sessionId) =>
+      createRestReader({
+        accountId: env.CLOUDFLARE_ACCOUNT_ID ?? '',
+        databaseId: env.ATTENDEES_DATABASE_ID ?? '',
+        token: env.CLOUDFLARE_API_TOKEN ?? '',
+        fetch,
+        sql: `SELECT o.kind AS kind, l.event AS event, l.seq AS seq FROM email_outbox o LEFT JOIN email_log l ON l.session_id = o.session_id AND l.kind = o.kind WHERE o.session_id = '${sessionId.replaceAll("'", "''")}' ORDER BY l.seq`,
+      }).selectRows(),
     shot: async (page, name, options = {}) => {
       const file = `shots/${name}.png`;
       await page.screenshot({
