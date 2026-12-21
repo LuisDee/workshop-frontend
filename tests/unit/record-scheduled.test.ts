@@ -61,10 +61,12 @@ function gateway(
     },
     getProduct: refuse('getProduct'),
     listPrices: refuse('listPrices'),
+    getCoupon: refuse('getCoupon'),
     listActivePromoCodes: refuse('listActivePromoCodes'),
     listProducts: refuse('listProducts'),
     listCoupons: refuse('listCoupons'),
     accountChecks: refuse('accountChecks'),
+    listPromoCodes: refuse('listPromoCodes'),
     getLinkAtCheckout: refuse('getLinkAtCheckout'),
   };
 }
@@ -131,6 +133,44 @@ describe('the scheduled entry the Worker calls', () => {
     expect(run.stripeCalls).toBeLessThanOrEqual(BUDGET.stripeCalls);
     expect(viewIn(await d1Ledger(database).all()).attendees).toHaveLength(1);
     expect(await d1RunLog(database).latest()).toEqual(run);
+  });
+
+  it('reads the sessions of the test link, so a free and a paid test-link booking both reach the record', async () => {
+    const world = emptyWorld();
+    const has = stripeHas(world);
+    has.payment({
+      sessionId: 'cs_test_paid',
+      created: NOW_S - 600,
+      paymentLink: 'plink_test',
+      listedEvent: false,
+    });
+    has.payment({
+      sessionId: 'cs_test_free',
+      created: NOW_S - 500,
+      paymentLink: 'plink_test',
+      paymentStatus: 'no_payment_required',
+      paymentIntent: null,
+      amount: 0,
+      listedEvent: false,
+    });
+    const stripe = gateway([
+      link('plink_early', SCOPE.workshop),
+      {
+        ...link('plink_test', SCOPE.workshop),
+        metadata: { workshop: SCOPE.workshop, test_booking: 'true' },
+      },
+    ]);
+    const reader = new StrictStripe(world);
+    const run = await runReconcileFromEnv(env(), NOW_MS, {
+      workshopKeys: [SCOPE.workshop],
+      makeGateway: () => stripe,
+      makeReader: () => reader,
+      log: quiet,
+    });
+    expect(run).toMatchObject({ inserted: 2, unhealed: 0, complete: true });
+    const view = viewIn(await d1Ledger(database).all());
+    expect(view.attendees.map((a) => a.sessionId)).toEqual(['cs_test_paid']);
+    expect(view.testBookings.map((b) => b.sessionId)).toEqual(['cs_test_free']);
   });
 
   it('answers every cron the deployed config registers, through the Worker', async () => {

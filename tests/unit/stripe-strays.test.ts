@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { run } from '../../src/stripe/cli';
 import { WORKSHOP_METADATA_KEY } from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
+import { archiveStrays } from '../../src/stripe/strays';
 import type { ObservedLink } from '../../src/stripe/model';
 import { BEFORE, siteFileWith, workshopInput } from './stripe-support';
 
@@ -56,13 +57,23 @@ function seeded() {
   price('price_copy', 'prod_copy');
   state.promos.set('promo_stray', {
     id: 'promo_stray',
-    code: 'SECRETCODE',
     active: true,
     couponId: 'coupon_stray',
     expiresAt: null,
+    maxRedemptions: null,
+    timesRedeemed: 0,
     workshop: null,
   });
-  state.coupons.set('coupon_stray', { id: 'coupon_stray' });
+  state.coupons.set('coupon_stray', {
+    id: 'coupon_stray',
+    percentOff: 10,
+    appliesToProducts: [],
+    maxRedemptions: null,
+    timesRedeemed: 0,
+    valid: true,
+    managed: false,
+    workshop: null,
+  });
   return fake;
 }
 
@@ -155,7 +166,6 @@ describe('stripe:sync --archive-strays', () => {
     expect(fake.state.products.get('prod_stray')?.active).toBe(true);
     expect(fake.state.prices.get('price_stray')?.active).toBe(true);
     expect(fake.state.links.get(unrelatedLink)?.active).toBe(true);
-    expect(fake.state.promos.get('promo_stray')?.active).toBe(true);
     expect(fake.state.coupons.has('coupon_stray')).toBe(true);
     expect(ourState(fake)).toEqual(ours);
   });
@@ -168,7 +178,6 @@ describe('stripe:sync --archive-strays', () => {
       'left alone: prod_stray product',
       'left alone: price_stray price',
       `left alone: ${unrelatedLink} link`,
-      'left alone: promo_stray promo',
       'left alone: coupon_stray coupon',
     ]) {
       expect(text).toContain(line);
@@ -176,7 +185,15 @@ describe('stripe:sync --archive-strays', () => {
     expect(text).not.toContain('left alone: prod_old');
     expect(text).not.toContain('left alone: price_old');
     expect(text).not.toContain('left alone: prod_copy');
+  });
+
+  it('leaves an active promotion code alone: the strays step never writes one', async () => {
+    const fake = seeded();
+    const lines: string[] = [];
+    await archiveStrays(fake, [COPY_NAME], (line) => lines.push(line));
+    expect(lines).toContain('left alone: promo_stray promo');
     expect(fake.state.promos.get('promo_stray')?.active).toBe(true);
+    expect(fake.calls).not.toContain('setPromoActive');
     expect(fake.calls).not.toContain('deactivatePromoCode');
   });
 
@@ -319,11 +336,10 @@ describe('stripe:sync --archive-strays', () => {
     expect(text).toContain('archived: prod_copy product');
   });
 
-  it('prints ids only, never a name or a code', async () => {
+  it('prints ids only, never a name', async () => {
     const { text } = await go(seeded(), ['--apply', '--archive-strays']);
     expect(text).not.toContain(SECRET_NAME);
     expect(text).not.toContain(COPY_NAME);
-    expect(text).not.toContain('SECRETCODE');
   });
 
   it('never calls a delete or a promotion-code write on the gateway', async () => {

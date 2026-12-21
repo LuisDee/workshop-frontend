@@ -2,6 +2,7 @@ import type { EpochSeconds, Site, Workshop } from '../lib/content-schema';
 import { LOCALE } from '../lib/locale';
 import { formatPrice } from '../lib/price';
 import { formatInstant, formatWhen } from '../lib/when';
+import { isTestBooking } from '../record/derive';
 import type { PaymentRow } from '../record/row';
 
 export interface RenderInput {
@@ -146,10 +147,15 @@ export function renderConfirmation(input: RenderInput): RenderedEmail {
   const when = whenText(workshop);
 
   const subject = `Booking confirmed: ${workshop.title}`;
-  const preheader = `Your place is confirmed. ${when}.`;
+  const testBooking = isTestBooking(payment);
+  const preheader = testBooking
+    ? `This was a test booking. ${when}.`
+    : `Your place is confirmed. ${when}.`;
   const greeting = name === null ? 'Hi,' : `Hi ${name},`;
   const greetingHtml = name === null ? 'Hi,' : `Hi ${isolated(name)},`;
-  const intro = `Your place at ${workshop.title} is confirmed.`;
+  const intro = testBooking
+    ? `This is a test booking. It holds no place at ${workshop.title}.`
+    : `Your place at ${workshop.title} is confirmed.`;
   const contactLead = 'Questions? Message us:';
   const signOff = hostList(workshop.hosts);
   const reason = `You are receiving this because you bought a place at ${workshop.title}.`;
@@ -219,11 +225,9 @@ ${links.map((link) => `<a href="${escapeHtml(link.href)}" style="color:${NIGHT};
 
 export interface NoticeInput {
   readonly workshop: Workshop;
-  readonly payment: Pick<
-    PaymentRow,
-    'amount' | 'currency' | 'buyerName' | 'instagram' | 'eventCreated'
-  >;
-  readonly bookingNumber: number;
+  readonly payment: PaymentRow;
+  /** Absent for a free test booking, which takes no number. */
+  readonly bookingNumber: number | undefined;
   readonly placesTaken: number;
 }
 
@@ -239,7 +243,13 @@ export function renderOrganiserNotice(input: NoticeInput): RenderedEmail {
   const { workshop, payment } = input;
   const name = cleanBuyerText(payment.buyerName);
   const instagram = cleanBuyerText(payment.instagram);
-  const headline = `Booking ${String(input.bookingNumber)} of ${String(workshop.capacity)}`;
+  const testBooking = isTestBooking(payment);
+  if (!testBooking && input.bookingNumber === undefined) {
+    throw new Error('a paid booking needs its number');
+  }
+  const headline = testBooking
+    ? 'Test booking, holds no place'
+    : `Booking ${String(input.bookingNumber)} of ${String(workshop.capacity)}`;
   const taken = `${String(input.placesTaken)} places taken now`;
   const paidAt = plainSpaces(
     formatInstant({

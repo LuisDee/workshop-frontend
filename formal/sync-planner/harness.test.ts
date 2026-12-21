@@ -57,14 +57,22 @@ const { FakeStripe } = fakeModule;
 
 const CAPACITY = 3;
 const SITE = 'https://workshop.example';
-const workshop = workshopWith({ capacity: CAPACITY });
 const BEFORE_CUTOFF = new Date('2026-12-20T12:00:00Z');
 const AFTER_CUTOFF = new Date('2027-01-05T12:00:00Z');
-const wants = {
-  before: desiredModule.desiredFrom(workshop, SITE, BEFORE_CUTOFF),
-  after: desiredModule.desiredFrom(workshop, SITE, AFTER_CUTOFF),
-} as const;
-type Clock = keyof typeof wants;
+const testBookingOf = (enabled: boolean) => ({ enabled, limit: 10 });
+const wantsFor = (enabled: boolean) => {
+  const workshop = workshopWith({
+    capacity: CAPACITY,
+    testBooking: testBookingOf(enabled),
+  });
+  return {
+    before: desiredModule.desiredFrom(workshop, SITE, BEFORE_CUTOFF),
+    after: desiredModule.desiredFrom(workshop, SITE, AFTER_CUTOFF),
+  } as const;
+};
+type Clock = 'before' | 'after';
+let testBookingOn = false;
+let wants = wantsFor(testBookingOn);
 const full = wants.before;
 const PRODUCT = full.product.id;
 const specOf = (tier: TierName) => {
@@ -141,8 +149,15 @@ function describeStart(start: Start): string {
   return all.length === 0 ? 'an account with only the product' : all.join('; ');
 }
 
-const tierOfLink = (link: ObservedLink): TierName =>
-  desiredModule.tierOfLink(link);
+const isTest = (link: ObservedLink) =>
+  desiredModule.roleOfLink(link) === 'test';
+
+/** The test link never counts toward the pool, and the model has no tier for it. */
+const tierOfLink = (link: ObservedLink): TierName => {
+  const role = desiredModule.roleOfLink(link);
+  if (role === 'test') throw new Error('the model has no test link');
+  return role;
+};
 
 interface Snapshot {
   readonly links: Map<string, string>;
@@ -163,6 +178,7 @@ function makeWatched(): Watched {
     private commit(): number {
       let total = 0;
       for (const link of this.state.links.values()) {
+        if (isTest(link)) continue;
         total += link.active
           ? Math.max(link.limit ?? Number.MAX_SAFE_INTEGER, link.count)
           : link.count;
@@ -173,7 +189,7 @@ function makeWatched(): Watched {
     private active(): Snapshot {
       const links = new Map(
         [...this.state.links.values()]
-          .filter((l) => l.active)
+          .filter((l) => l.active && !isTest(l))
           .map((l) => [l.id, l.priceId]),
       );
       const stranded = new Set(
@@ -358,7 +374,7 @@ async function converged(
   const want = wants[clock];
   const late = clock === 'after';
   const result: { p1?: string; p5?: string } = {};
-  const links = [...fake.state.links.values()];
+  const links = [...fake.state.links.values()].filter((l) => !isTest(l));
   const activeLinks = links.filter((l) => l.active);
   const prices = [...fake.state.prices.values()];
   if (late) {
@@ -467,7 +483,7 @@ async function runCase(start: Start, clock: Clock, crashes: readonly number[]) {
     }
   }
   fake.crashAfter(Infinity);
-  const where = `${clock === 'after' ? 'after' : 'before'} the cut-off: ${describeStart(start)}; each run allowed ${crashes.map(String).join(' then ')} writes before it stops`;
+  const where = `${testBookingOn ? 'test booking on, ' : ''}${clock === 'after' ? 'after' : 'before'} the cut-off: ${describeStart(start)}; each run allowed ${crashes.map(String).join(' then ')} writes before it stops`;
   const size = startSize(start) + crashes.reduce((sum, c) => sum + c, 0);
   let finalError: string | undefined;
   try {
@@ -519,7 +535,11 @@ async function wrongAccount(start: Start) {
   const dir = mkdtempSync(path.join(tmpdir(), 'formal-workshops-'));
   writeFileSync(
     path.join(dir, 'one.json'),
-    JSON.stringify({ ...workshopInput, capacity: CAPACITY }),
+    JSON.stringify({
+      ...workshopInput,
+      capacity: CAPACITY,
+      testBooking: testBookingOf(testBookingOn),
+    }),
   );
   const fake = new FakeStripe('acct_someoneelse');
   const source = build(start);
@@ -541,6 +561,7 @@ async function wrongAccount(start: Start) {
       [...fake.state.prices],
       [...fake.state.links],
       [...fake.state.promos],
+      [...fake.state.coupons],
     ]);
   const before = snapshot();
   let outcome = 'the run was accepted';
@@ -557,7 +578,7 @@ async function wrongAccount(start: Start) {
   } catch {
     outcome = 'rejected';
   }
-  const where = describeStart(start);
+  const where = `${testBookingOn ? 'test booking on, ' : ''}${describeStart(start)}`;
   if (outcome !== 'rejected') {
     record(
       'P3',
@@ -602,8 +623,12 @@ let elapsedMs = 0;
 
 beforeAll(async () => {
   const began = performance.now();
-  for (const start of p3Starts) await wrongAccount(start);
-  await exploreAll();
+  for (const enabled of [false, true]) {
+    testBookingOn = enabled;
+    wants = wantsFor(enabled);
+    for (const start of p3Starts) await wrongAccount(start);
+    await exploreAll();
+  }
   elapsedMs = performance.now() - began;
   process.stdout.write(
     `formal sync harness: ${String(startCount)} start states, ${String(caseCount)} (start, clock, crash point) cases, ${String(Math.round(elapsedMs / 100) / 10)} s, source ${sourceDir}\n`,

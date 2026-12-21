@@ -305,6 +305,7 @@ describe('how refunds and disputes find their payment', () => {
     ];
     expect(viewIn(rows)).toEqual({
       attendees: [],
+      testBookings: [],
       unmatched: [
         {
           kind: 'refund',
@@ -449,6 +450,7 @@ describe('how refunds and disputes find their payment', () => {
     ];
     expect(viewIn(rows)).toEqual({
       attendees: [],
+      testBookings: [],
       unmatched: [
         {
           kind: 'dispute',

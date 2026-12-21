@@ -58,9 +58,9 @@ minute `0` or `*`, and `workflow_dispatch`. After: "runs by hand only" asserts `
 is absent and `workflow_dispatch` is the only trigger. The other five assertions are unchanged.
 
 **What the owner must set (nothing was set).** The Worker's secret `STRIPE_SECRET_KEY` must be a restricted key
-(`rk_`), not a secret key, with Write on Payment Links, Prices and Products. `sync` also lists active promotion codes on
-every tick and can deactivate one left from the old code design, so the key needs Promotion Codes Read, and Write if one
-still exists; whether Stripe's Dashboard lists that under Coupons and Promotion Codes is unconfirmed.
+(`rk_`), not a secret key, with Write on Payment Links, Prices and Products. The scheduled tick reads only the
+product, prices and links (`observeSelling`) and drops every coupon and promotion code action, so the key needs no
+Coupons or Promotion Codes permission.
 It also needs `APP_ENV` as a Worker variable. Until a live account is pinned in `src/env/guard.ts`, production runs
 refuse every tick, as the command line does. The trigger does nothing until the Worker is deployed, and a new trigger
 takes up to 15 minutes to propagate.

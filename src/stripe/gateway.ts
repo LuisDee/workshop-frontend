@@ -2,8 +2,8 @@ import type { LinkAtCheckout } from './link-setting';
 import type {
   LinkChanges,
   LinkSettings,
-  ObservedLink,
   ObservedCoupon,
+  ObservedLink,
   ObservedPrice,
   ObservedProduct,
   ObservedPromo,
@@ -48,8 +48,23 @@ export interface StripeGateway {
   listLinks(): Promise<ObservedLink[]>;
   createLink(input: NewLink): Promise<{ id: string }>;
   updateLink(id: string, changes: LinkChanges): Promise<void>;
+  getCoupon(id: string): Promise<ObservedCoupon | undefined>;
+  createCoupon(input: {
+    id: string;
+    productId: string;
+    maxRedemptions: number;
+    workshop: string;
+  }): Promise<{ id: string }>;
+  deleteCoupon(id: string): Promise<void>;
   listActivePromoCodes(): Promise<ObservedPromo[]>;
-  deactivatePromoCode(id: string): Promise<void>;
+  listPromoCodes(filter: { coupon: string }): Promise<ObservedPromo[]>;
+  createPromoCode(input: {
+    couponId: string;
+    maxRedemptions: number;
+    expiresAt: number;
+    workshop: string;
+  }): Promise<{ id: string }>;
+  setPromoCodeActive(id: string, active: boolean): Promise<void>;
   getLinkAtCheckout(): Promise<LinkAtCheckout>;
   switchLinkOff(
     configId: string,
@@ -64,9 +79,11 @@ export type ReadGateway = Pick<
   | 'getProduct'
   | 'listPrices'
   | 'listLinks'
+  | 'getCoupon'
   | 'listActivePromoCodes'
   | 'listProducts'
   | 'listCoupons'
+  | 'listPromoCodes'
   | 'getLinkAtCheckout'
 >;
 
@@ -77,9 +94,11 @@ export function readOnly(gateway: StripeGateway): ReadGateway {
     getProduct: (id) => gateway.getProduct(id),
     listPrices: (filter) => gateway.listPrices(filter),
     listLinks: () => gateway.listLinks(),
+    getCoupon: (id) => gateway.getCoupon(id),
     listActivePromoCodes: () => gateway.listActivePromoCodes(),
     listProducts: () => gateway.listProducts(),
     listCoupons: () => gateway.listCoupons(),
+    listPromoCodes: (filter) => gateway.listPromoCodes(filter),
     getLinkAtCheckout: () => gateway.getLinkAtCheckout(),
   };
 }

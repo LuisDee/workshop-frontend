@@ -383,22 +383,97 @@ export function gatewayContract(label: string, make: () => ContractRun) {
     });
 
     describe('promotion codes', () => {
-      it('lists a promotion code made outside the sync among the active ones', async () => {
+      it('lists a promotion code made outside the sync among the active ones, and holds no code value', async () => {
         const names = fresh();
         const made = await run.seedPromoCode(names);
-        expect(await activePromo(made.id)).toMatchObject({
+        const seen = await activePromo(made.id);
+        expect(seen).toMatchObject({
           id: made.id,
-          code: names.code,
           active: true,
-          workshop: 'contract-test',
+          couponId: names.couponId,
         });
+        expect(Object.keys(seen ?? {})).not.toContain('code');
+        expect(JSON.stringify(seen)).not.toContain(names.code);
       });
 
       it('no longer lists a code once it is deactivated', async () => {
         const names = fresh();
         const made = await run.seedPromoCode(names);
-        await g().deactivatePromoCode(made.id);
+        await g().setPromoCodeActive(made.id, false);
         expect(await activePromo(made.id)).toBeUndefined();
+      });
+
+      it('opens a deactivated code again', async () => {
+        const names = fresh();
+        const made = await run.seedPromoCode(names);
+        await g().setPromoCodeActive(made.id, false);
+        await g().setPromoCodeActive(made.id, true);
+        expect(await activePromo(made.id)).toMatchObject({ id: made.id });
+      });
+    });
+
+    describe('the test booking coupon', () => {
+      it('reads a coupon back with its terms, and a missing one as undefined', async () => {
+        const names = await product();
+        expect(await g().getCoupon(names.couponId)).toBeUndefined();
+        await g().createCoupon({
+          id: names.couponId,
+          productId: names.product,
+          maxRedemptions: 4,
+          workshop: names.lookupKey,
+        });
+        expect(await g().getCoupon(names.couponId)).toEqual({
+          id: names.couponId,
+          percentOff: 100,
+          appliesToProducts: [names.product],
+          maxRedemptions: 4,
+          timesRedeemed: 0,
+          valid: true,
+          managed: true,
+          workshop: names.lookupKey,
+        });
+      });
+
+      it('makes a code of the coupon with no name given, capped and expiring', async () => {
+        const names = await product();
+        await g().createCoupon({
+          id: names.couponId,
+          productId: names.product,
+          maxRedemptions: 4,
+          workshop: names.lookupKey,
+        });
+        const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+        const made = await g().createPromoCode({
+          couponId: names.couponId,
+          maxRedemptions: 4,
+          expiresAt,
+          workshop: names.lookupKey,
+        });
+        expect(await g().listPromoCodes({ coupon: names.couponId })).toEqual([
+          {
+            id: made.id,
+            active: true,
+            couponId: names.couponId,
+            expiresAt,
+            maxRedemptions: 4,
+            timesRedeemed: 0,
+            workshop: names.lookupKey,
+          },
+        ]);
+      });
+
+      it('deletes a coupon', async () => {
+        const names = await product();
+        await g().createCoupon({
+          id: names.couponId,
+          productId: names.product,
+          maxRedemptions: 1,
+          workshop: names.lookupKey,
+        });
+        await g().deleteCoupon(names.couponId);
+        expect((await g().getCoupon(names.couponId))?.valid ?? false).toBe(
+          false,
+        );
       });
     });
   });

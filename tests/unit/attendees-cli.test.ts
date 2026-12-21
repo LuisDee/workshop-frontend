@@ -47,6 +47,23 @@ describe('npm run attendees, against the real record', () => {
   const attendees = (argv: readonly string[] = []) =>
     run(argv, { reader: readerOver(database) });
 
+  it('prints the test bookings heading and exits 0 when the record holds only test bookings', async () => {
+    await deliver(
+      sessionEvent({
+        sessionId: 'cs_free_only',
+        paymentStatus: 'no_payment_required',
+        amount: 0,
+        name: 'Free Dancer',
+        email: 'free.dancer@example.test',
+      }),
+    );
+    const { code, out, err } = await attendees();
+    expect(code).toBe(0);
+    expect(err).toBe('');
+    expect(out).toContain('TEST BOOKINGS (not counted, they hold no place)');
+    expect(out).toContain('Free Dancer');
+  });
+
   it('lists a paid buyer with every column and exits 0', async () => {
     await deliver(
       sessionEvent({

@@ -221,7 +221,7 @@ export async function runAttendees(deps: AttendeesDeps): Promise<number> {
     currencyOfObject: (objectId: string) => currencies.get(objectId) ?? 'usd',
   };
 
-  if (view.attendees.length === 0) {
+  if (view.attendees.length === 0 && view.testBookings.length === 0) {
     deps.out(renderUnmatched(view.unmatched, options).join('\n'));
     return fail(
       deps,

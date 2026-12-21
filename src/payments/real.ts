@@ -1,8 +1,8 @@
 import { scrubKeys } from '../env/guard';
 import type { Workshop } from '../lib/content-schema';
 import { formatPrice } from '../lib/price';
-import { observe } from '../stripe/apply';
-import { readTargetFrom, tierOfLink } from '../stripe/desired';
+import { observeSelling } from '../stripe/apply';
+import { readTargetFrom, roleOfLink } from '../stripe/desired';
 import type { ReadGateway } from '../stripe/gateway';
 import { checkAccount, guardKey } from '../stripe/guarded';
 import type { Tier } from '../stripe/model';
@@ -31,9 +31,9 @@ async function lookUp(
     throw new Error(`payments: ${account.refusal}`);
   }
   const want = readTargetFrom(workshop);
-  const { links, activePrices } = await observe(gateway, want);
+  const { links, activePrices } = await observeSelling(gateway, want);
   const link = links
-    .filter((candidate) => candidate.active && tierOfLink(candidate) === tier)
+    .filter((candidate) => candidate.active && roleOfLink(candidate) === tier)
     .sort((a, b) => a.created - b.created)[0];
   if (link === undefined) {
     throw new Error(
