@@ -9,8 +9,10 @@ import { GENERATION_KEY, WORKSHOP_METADATA_KEY } from './desired';
 import type {
   CustomField,
   LinkChanges,
+  ObservedCoupon,
   ObservedLink,
   ObservedPrice,
+  ObservedProduct,
   ObservedPromo,
 } from './model';
 
@@ -38,7 +40,12 @@ const asMethods = (types: readonly string[]) =>
 
 export type StripeClient = Pick<
   Stripe,
-  'accounts' | 'products' | 'prices' | 'paymentLinks' | 'promotionCodes'
+  | 'accounts'
+  | 'products'
+  | 'prices'
+  | 'paymentLinks'
+  | 'promotionCodes'
+  | 'coupons'
 >;
 
 export function createStripeClient(
@@ -201,6 +208,31 @@ export function createRealGateway(
     setPriceActive: (id: string, active: boolean) =>
       write('setPriceActive', async () => {
         await client.prices.update(id, { active });
+      }),
+
+    listProducts: () =>
+      call('listProducts', async (): Promise<ObservedProduct[]> => {
+        const products = await client.products
+          .list({ limit: 100 })
+          .autoPagingToArray({ limit: PAGE_LIMIT });
+        return products.map((p) => ({
+          id: p.id,
+          name: p.name,
+          active: p.active,
+        }));
+      }),
+
+    setProductActive: (id: string, active: boolean) =>
+      write('setProductActive', async () => {
+        await client.products.update(id, { active });
+      }),
+
+    listCoupons: () =>
+      call('listCoupons', async (): Promise<ObservedCoupon[]> => {
+        const coupons = await client.coupons
+          .list({ limit: 100 })
+          .autoPagingToArray({ limit: PAGE_LIMIT });
+        return coupons.map((c) => ({ id: c.id }));
       }),
 
     listLinks: () =>

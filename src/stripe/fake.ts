@@ -2,6 +2,7 @@ import { SANDBOX_ACCOUNT_ID } from '../env/guard';
 import type { NewLink, StripeGateway } from './gateway';
 import type {
   LinkChanges,
+  ObservedCoupon,
   ObservedLink,
   ObservedPrice,
   ObservedProduct,
@@ -13,6 +14,7 @@ export interface FakeState {
   prices: Map<string, ObservedPrice>;
   links: Map<string, ObservedLink>;
   promos: Map<string, ObservedPromo>;
+  coupons: Map<string, ObservedCoupon>;
 }
 
 export class FakeStripe implements StripeGateway {
@@ -23,6 +25,7 @@ export class FakeStripe implements StripeGateway {
     prices: new Map(),
     links: new Map(),
     promos: new Map(),
+    coupons: new Map(),
   };
   private clock = 1_700_000_000;
   private serial = 0;
@@ -166,6 +169,28 @@ export class FakeStripe implements StripeGateway {
     if (price === undefined) throw new Error(`fake: no price ${id}`);
     price.active = active;
     return Promise.resolve();
+  }
+
+  listProducts() {
+    this.read('listProducts');
+    return Promise.resolve(
+      [...this.state.products.values()].map((p) => ({ ...p })),
+    );
+  }
+
+  setProductActive(id: string, active: boolean) {
+    this.write('setProductActive');
+    const product = this.state.products.get(id);
+    if (product === undefined) throw new Error(`fake: no product ${id}`);
+    product.active = active;
+    return Promise.resolve();
+  }
+
+  listCoupons() {
+    this.read('listCoupons');
+    return Promise.resolve(
+      [...this.state.coupons.values()].map((c) => ({ ...c })),
+    );
   }
 
   listLinks() {

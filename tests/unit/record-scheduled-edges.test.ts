@@ -57,6 +57,8 @@ const gatewayWith = (changes: Partial<ReadGateway>): ReadGateway => ({
   getProduct: refusing('getProduct'),
   listPrices: refusing('listPrices'),
   listActivePromoCodes: refusing('listActivePromoCodes'),
+  listProducts: refusing('listProducts'),
+  listCoupons: refusing('listCoupons'),
   ...changes,
 });
 

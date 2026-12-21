@@ -90,6 +90,10 @@ export interface ObservedPromo {
   workshop: string | null;
 }
 
+export interface ObservedCoupon {
+  id: string;
+}
+
 export interface Observed {
   readonly product: ObservedProduct | undefined;
   readonly activePrices: readonly ObservedPrice[];

@@ -2,6 +2,7 @@ import type {
   LinkChanges,
   LinkSettings,
   ObservedLink,
+  ObservedCoupon,
   ObservedPrice,
   ObservedProduct,
   ObservedPromo,
@@ -38,6 +39,9 @@ export interface StripeGateway {
     transferLookupKey: boolean;
   }): Promise<{ id: string }>;
   setPriceActive(id: string, active: boolean): Promise<void>;
+  listProducts(): Promise<ObservedProduct[]>;
+  setProductActive(id: string, active: boolean): Promise<void>;
+  listCoupons(): Promise<ObservedCoupon[]>;
   listLinks(): Promise<ObservedLink[]>;
   createLink(input: NewLink): Promise<{ id: string }>;
   updateLink(id: string, changes: LinkChanges): Promise<void>;
@@ -47,7 +51,13 @@ export interface StripeGateway {
 
 export type ReadGateway = Pick<
   StripeGateway,
-  'account' | 'getProduct' | 'listPrices' | 'listLinks' | 'listActivePromoCodes'
+  | 'account'
+  | 'getProduct'
+  | 'listPrices'
+  | 'listLinks'
+  | 'listActivePromoCodes'
+  | 'listProducts'
+  | 'listCoupons'
 >;
 
 export function readOnly(gateway: StripeGateway): ReadGateway {
@@ -57,6 +67,8 @@ export function readOnly(gateway: StripeGateway): ReadGateway {
     listPrices: (filter) => gateway.listPrices(filter),
     listLinks: () => gateway.listLinks(),
     listActivePromoCodes: () => gateway.listActivePromoCodes(),
+    listProducts: () => gateway.listProducts(),
+    listCoupons: () => gateway.listCoupons(),
   };
 }
 

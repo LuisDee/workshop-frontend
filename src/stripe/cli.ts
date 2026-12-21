@@ -12,6 +12,7 @@ import { generationOf } from './generation';
 import { driftOf } from './drift';
 import { readOnly, type StripeGateway } from './gateway';
 import { plan } from './plan';
+import { archiveStrays } from './strays';
 import { renderBuyLink, renderDrift, renderPlan } from './render';
 
 export interface RunOptions {
@@ -26,6 +27,7 @@ export interface RunOptions {
 
 interface Flags {
   readonly apply: boolean;
+  readonly archiveStrays: boolean;
   readonly check: boolean;
   readonly live: boolean;
   readonly recreate: boolean;
@@ -38,12 +40,14 @@ function parseFlags(argv: readonly string[]): Flags {
   let check = false;
   let live = false;
   let recreate = false;
+  let strays = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--apply') applyFlag = true;
     else if (arg === '--check') check = true;
     else if (arg === '--live') live = true;
     else if (arg === '--recreate') recreate = true;
+    else if (arg === '--archive-strays') strays = true;
     else if (arg === '--site-url') {
       const value = argv[i + 1];
       if (value === undefined) throw new Error('--site-url needs a value');
@@ -64,7 +68,17 @@ function parseFlags(argv: readonly string[]): Flags {
   if (recreate && !applyFlag) {
     throw new Error('--recreate only works with --apply');
   }
-  return { apply: applyFlag, check, live, recreate, siteUrl };
+  if (strays && !applyFlag) {
+    throw new Error('--archive-strays only works with --apply');
+  }
+  return {
+    apply: applyFlag,
+    archiveStrays: strays,
+    check,
+    live,
+    recreate,
+    siteUrl,
+  };
 }
 
 export function resolveSiteUrl(flags: Flags, siteFile: string): string {
@@ -228,6 +242,10 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
         .sort((a, b) => a.created - b.created)[0];
       out(`  ${renderBuyLink(tier, link?.url)}`);
     }
+  }
+  if (flags.archiveStrays) {
+    out('');
+    await archiveStrays(gateway, out);
   }
   const writeCalls = gateway.writeCalls - writesBefore;
   out(`\nwrite calls: ${String(writeCalls)}`);
