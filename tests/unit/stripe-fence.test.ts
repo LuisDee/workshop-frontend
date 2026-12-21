@@ -332,6 +332,7 @@ describe('clockOnly', () => {
           id: 'x',
           active: true,
           couponId: 'k',
+          couponManaged: false,
           workshop: null,
           expiresAt: null,
           maxRedemptions: null,
