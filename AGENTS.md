@@ -32,7 +32,7 @@ Astro (static output), TypeScript strict, GSAP with Lenis for motion, Stripe Pay
 13. A task that adds or changes something a visitor can see or do adds or updates its file under `.claude/skills/verify-workshop/features/` and runs that journey once. The file starts with a one-line `summary:` in front matter. No shared index is edited. The first three features after the skill was written added none (2026-12-12).
 14. The payment record is insert-only, and only two callers write it: the Stripe webhook and the scheduled reconciliation, both through `src/record/ingest.ts`. No code updates, deletes or replaces a row, and no route other than `/api/stripe/webhook` builds the ledger. "Who is coming" is derived from the rows, never stored as a flag.
 15. A paid booking gets one confirmation email. The intent is written by a trigger in the same statement as the payment row, the log is insert-only, and a send needs a claim. Off is the default.
-16. The door list at `/admin/door-list` only reads the payment record, shows each buyer's name, email address, Instagram handle, amount and time paid and nothing else about them, and answers 404 unless a valid Cloudflare Access token for an allowed address arrives.
+16. The door list at `/admin/door-list` only reads the payment record, shows each buyer's name, email address, Instagram handle, amount, time paid, ticket and state and no card detail, postal address, phone number or Stripe id, and answers 404 unless a valid Cloudflare Access token for an allowed address arrives.
 
 ## What enforces each rule
 
