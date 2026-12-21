@@ -71,7 +71,6 @@ export function redact(text, secrets) {
     /\b(?:sk|rk|pk)_(?:test|live)_[A-Za-z0-9_*]*/g,
     '[key]',
   );
-  out = out.replace(/\bre_[A-Za-z0-9_]{8,}/g, '[key]');
   const sorted = [...secrets]
     .filter((secret) => secret !== '')
     .sort((a, b) => b.length - a.length);

@@ -87,13 +87,31 @@ describe('the site the sandbox run accepts', () => {
 
 describe('redaction', () => {
   it('masks keys, listed secrets and the longest secret first', () => {
-    const text = `key ${TEST_KEY} code SAVE100 more SAVE100OFF mail delivered+abc123@resend.dev re_abcdefgh1234`;
+    const text = `key ${TEST_KEY} code SAVE100 more SAVE100OFF mail delivered+abc123@resend.dev`;
     const out = redact(text, [
       'SAVE100',
       'SAVE100OFF',
       'delivered+abc123@resend.dev',
     ]);
-    expect(out).not.toMatch(/sk_test|SAVE100|abc123|re_abcdefgh/);
+    expect(out).not.toMatch(/sk_test|SAVE100|abc123/);
     expect(out).toContain('[key]');
   });
+
+  it('keeps a Stripe refund id and masks the Resend key by its exact value', () => {
+    const resendKey = 're_ResendKeyValue123';
+    const out = redact(`refund re_3QabcdefGHIJ12345 made with ${resendKey}`, [
+      resendKey,
+    ]);
+    expect(out).toContain('re_3QabcdefGHIJ12345');
+    expect(out).not.toContain(resendKey);
+  });
+
+  it.each(['sk_test_', 'sk_live_', 'rk_test_', 'rk_live_'])(
+    'still masks a %s key',
+    (prefix) => {
+      expect(redact(`k ${fakeKey(prefix, '51AbCdEfGhIjKl')} end`, [])).toBe(
+        'k [key] end',
+      );
+    },
+  );
 });
