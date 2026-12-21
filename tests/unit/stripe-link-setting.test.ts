@@ -255,3 +255,34 @@ describe('the real gateway and the default payment method configuration', () => 
     ).rejects.toThrow('refused: Stripe changed google_pay');
   });
 });
+
+describe('stripe:sync with the real gateway', () => {
+  async function applyWithReal(updated: () => unknown) {
+    const fake = await linkOnAfterSync();
+    const { gateway } = stubClient([config('on')], updated);
+    const wired = Object.assign(fake, {
+      getLinkAtCheckout: () => gateway.getLinkAtCheckout(),
+      switchLinkOff: (id: string, others: Readonly<Record<string, string>>) =>
+        gateway.switchLinkOff(id, others),
+    });
+    const lines: string[] = [];
+    const attempt = run({
+      argv: ['--apply'],
+      env,
+      workshopsDir,
+      siteFile,
+      now: BEFORE,
+      createGateway: () => wired,
+      out: (line) => lines.push(line),
+    });
+    return { attempt, lines };
+  }
+
+  it('fails and prints no applied line when Stripe changed another method', async () => {
+    const { attempt, lines } = await applyWithReal(() =>
+      config('off', { google_pay: method('off') }),
+    );
+    await expect(attempt).rejects.toThrow('refused: Stripe changed google_pay');
+    expect(lines.join('\n')).not.toContain('applied switchLinkOff');
+  });
+});
