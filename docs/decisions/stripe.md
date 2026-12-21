@@ -59,6 +59,7 @@ Every URL below was fetched today. The signed-in Stripe server was used read-onl
 `acct_1Uot77PUNjop5cR2`. She now has her own Stripe account and live payments will run on it, so the test site
 follows her account. The guard rule is unchanged, and the dated runs below stay as they were written against the
 old sandbox account.
+`scripts/preview-deploy.mjs` reads the `pass` entry that holds the sandbox key from `STRIPE_PASS_ENTRY` when it is set and not empty, and otherwise uses `stripe/workshop/sandbox-restricted`.
 
 ## 4. Smallest restricted-key permissions
 
