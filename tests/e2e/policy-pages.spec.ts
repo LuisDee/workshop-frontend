@@ -53,6 +53,10 @@ const monthDay = (at: string) => {
   return `${monthNames[month - 1] ?? ''} ${String(day)}`;
 };
 
+const siteName = (
+  JSON.parse(readFileSync('src/content/site.json', 'utf8')) as { name: string }
+).name;
+
 const forbidden = [
   dollars(workshop.price),
   ...(workshop.earlyBird ? [dollars(workshop.earlyBird.price)] : []),
@@ -116,7 +120,7 @@ for (const entry of pages) {
         .getByRole('link', { name: footerLabel(entry.id) })
         .click();
       await expect(page).toHaveURL(new RegExp(`/${entry.id}/?$`));
-      await expect(page).toHaveTitle(entry.title);
+      await expect(page).toHaveTitle(`${entry.title} | ${siteName}`);
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(
         entry.title,

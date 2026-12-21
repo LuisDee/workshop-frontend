@@ -21,6 +21,7 @@ export const workshopInput = {
   price: 6500,
   currency: 'USD',
   earlyBird: { price: 5000, deadline: { at: '2026-12-31T23:59:59', zone } },
+  intro: { heading: 'Heading', paragraphs: ['A paragraph.'] },
   whatToExpect: [{ title: 'Warm up', description: 'Get ready to move.' }],
   tone: 'A community-building environment',
   capacity: 50,

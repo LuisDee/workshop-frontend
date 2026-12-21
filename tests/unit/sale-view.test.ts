@@ -110,18 +110,21 @@ describe('the facts on the page come from the workshop file', () => {
 
   test('date, time, venue and the zone name', () => {
     expect(page.date).toBe('Saturday 23 January 2027');
-    expect(page.where).toBe('Mihran K, Burbank');
+    expect(page.where).toBe(
+      'Mihran K Studios, 135 N Victory Blvd, Burbank, CA 91502',
+    );
     expect(page.rows).toEqual([
       { term: 'Date', value: 'Saturday 23 January 2027' },
       { term: 'Time (PST)', value: '1 – 5 PM' },
-      { term: 'Where', value: 'Mihran K, Burbank' },
+      {
+        term: 'Where',
+        value: 'Mihran K Studios, 135 N Victory Blvd, Burbank, CA 91502',
+      },
     ]);
   });
 
-  test('the hours, the hosts and the title pieces', () => {
-    expect(page.hours).toBe(4);
+  test('the hosts and the title pieces', () => {
     expect(page.withHosts).toBe('with Deja & Steph');
-    expect(page.hostsSentence).toBe('Deja and Steph');
     expect(page.title).toEqual({
       before: 'Beginner',
       italic: 'Heels',
