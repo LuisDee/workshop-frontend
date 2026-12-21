@@ -405,7 +405,7 @@ export function createRealGateway(
         }
         const [config] = defaults;
         const link = config?.link;
-        if (config === undefined || link === undefined) {
+        if (config === undefined || !link) {
           return { kind: 'none' };
         }
         const shown = link.display_preference.value;
