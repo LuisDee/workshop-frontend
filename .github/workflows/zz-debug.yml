@@ -1,0 +1,17 @@
+name: zz-debug
+on:
+  pull_request:
+jobs:
+  a11y:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/dotnetdev.list
+      - run: npx playwright install --with-deps webkit
+      - run: CI=1 npx playwright test e2e/accessibility.spec.ts --project=phone-iphone-17e --reporter=list 2>&1 | grep -v WebServer | head -150
