@@ -12,15 +12,27 @@ import {
 } from './lib/preview-deploy-notes.mjs';
 import { passEntryFrom } from './lib/pass-entry.mjs';
 import { judgeStatusAnswer, previewUrlFrom } from './lib/preview-health.mjs';
+import {
+  hideValues,
+  loadSettings,
+  settingsEntriesFrom,
+  withSettings,
+} from './lib/preview-settings.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const loadedEnv = loadEnv('production', root, '');
 const SECRET_ENTRY = passEntryFrom(loadedEnv);
 const KEY_SHAPE = /\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]+/g;
 
+/** @type {string[]} */
+let settingValues = [];
+
 /** @param {string} text */
 const scrub = (text) =>
-  text.replace(KEY_SHAPE, (key) => `${key.slice(0, 8)}...`);
+  hideValues(text, settingValues).replace(
+    KEY_SHAPE,
+    (key) => `${key.slice(0, 8)}...`,
+  );
 
 /** @param {string} entry */
 function fromPass(entry) {
@@ -31,6 +43,15 @@ function fromPass(entry) {
     }).trim();
   } catch {
     throw new Error(`pass has no readable entry ${entry}`);
+  }
+}
+
+/** @param {string} entry @returns {string | null} */
+function fromPassOrNull(entry) {
+  try {
+    return fromPass(entry);
+  } catch {
+    return null;
   }
 }
 
@@ -100,6 +121,12 @@ let deployOutput = '';
 try {
   const secret = fromPass(SECRET_ENTRY);
   requireTestKey(secret, 'rk_test_', SECRET_ENTRY);
+  const settings = loadSettings(
+    settingsEntriesFrom(loadedEnv),
+    fromPassOrNull,
+    (line) => process.stdout.write(`${line}\n`),
+  );
+  settingValues = Object.values(settings);
   const account = await new Stripe(secret).accounts.retrieve(null);
 
   const buildEnv = {
@@ -125,11 +152,13 @@ try {
   const secretsFile = path.join(scratch, 'secrets.json');
   writeFileSync(
     secretsFile,
-    JSON.stringify({
-      STRIPE_SECRET_KEY: secret,
-      STRIPE_ACCOUNT_ID: account.id,
-      APP_ENV: 'preview',
-    }),
+    JSON.stringify(
+      withSettings(settings, {
+        STRIPE_SECRET_KEY: secret,
+        STRIPE_ACCOUNT_ID: account.id,
+        APP_ENV: 'preview',
+      }),
+    ),
     { mode: 0o600 },
   );
   chmodSync(secretsFile, 0o600);
