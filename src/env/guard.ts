@@ -28,7 +28,7 @@ export const SANDBOX_ACCOUNT_ID = 'acct_1Uot77PUNjop5cR2';
 export const PINNED_ACCOUNTS: Readonly<
   Record<AppEnvironment, string | undefined>
 > = {
-  production: undefined,
+  production: 'acct_1UotGCBgKkXm2pI9',
   preview: SANDBOX_ACCOUNT_ID,
   development: SANDBOX_ACCOUNT_ID,
   test: SANDBOX_ACCOUNT_ID,

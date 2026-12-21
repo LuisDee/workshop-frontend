@@ -25,6 +25,12 @@ const REQUIRED_CHECKS = [
   ['command', 'door list: audience check removed'],
   ['command', 'door list: address check removed'],
   ['command', 'door list: missing value let through'],
+  ['command', 'live setup: actor condition removed'],
+  ['command', 'live setup: strays are archived with ours'],
+  ['command', 'live setup: archive a price a left-alone link uses'],
+  ['command', 'live setup: account checks leak a personal field'],
+  ['command', 'live setup: placeholder site url accepted'],
+  ['command', 'live setup: live apply without a digest accepted'],
   ['command', 'stripe sync: link wanted on at checkout'],
   ['command', 'door list: index redirects a stranger'],
 ] as const;

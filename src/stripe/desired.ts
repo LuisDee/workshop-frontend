@@ -39,7 +39,7 @@ export interface ReadTarget extends Pick<Desired, 'product' | 'workshop'> {
 
 export function readTargetFrom(workshop: Workshop): ReadTarget {
   return {
-    product: { id: `workshop-${workshop.slug}`, name: workshop.title },
+    product: { id: productIdOf(workshop.slug), name: workshop.title },
     workshop: workshop.stripeLookupKey,
     testBooking: {
       couponId: testCouponId(
@@ -48,6 +48,10 @@ export function readTargetFrom(workshop: Workshop): ReadTarget {
       ),
     },
   };
+}
+
+export function productIdOf(slug: string): string {
+  return `workshop-${slug}`;
 }
 
 export const INSTAGRAM_FIELD: CustomField = {
@@ -153,7 +157,7 @@ export function desiredFrom(
     },
   };
   return {
-    product: { id: `workshop-${workshop.slug}`, name: workshop.title },
+    product: { id: productIdOf(workshop.slug), name: workshop.title },
     workshop: key,
     capacity: workshop.capacity,
     tiers,

@@ -7,6 +7,7 @@ import type {
   ObservedPrice,
   ObservedProduct,
   ObservedPromo,
+  AccountChecks,
 } from './model';
 
 export interface NewLink extends LinkSettings {
@@ -17,6 +18,7 @@ export interface NewLink extends LinkSettings {
 export interface StripeGateway {
   readonly writeCalls: number;
   account(): Promise<{ id: string }>;
+  accountChecks(): Promise<AccountChecks>;
   getProduct(id: string): Promise<ObservedProduct | undefined>;
   createProduct(input: {
     id: string;
@@ -40,6 +42,9 @@ export interface StripeGateway {
     transferLookupKey: boolean;
   }): Promise<{ id: string }>;
   setPriceActive(id: string, active: boolean): Promise<void>;
+  listProducts(): Promise<ObservedProduct[]>;
+  setProductActive(id: string, active: boolean): Promise<void>;
+  listCoupons(): Promise<ObservedCoupon[]>;
   listLinks(): Promise<ObservedLink[]>;
   createLink(input: NewLink): Promise<{ id: string }>;
   updateLink(id: string, changes: LinkChanges): Promise<void>;
@@ -70,11 +75,14 @@ export interface StripeGateway {
 export type ReadGateway = Pick<
   StripeGateway,
   | 'account'
+  | 'accountChecks'
   | 'getProduct'
   | 'listPrices'
   | 'listLinks'
   | 'getCoupon'
   | 'listActivePromoCodes'
+  | 'listProducts'
+  | 'listCoupons'
   | 'listPromoCodes'
   | 'getLinkAtCheckout'
 >;
@@ -82,11 +90,14 @@ export type ReadGateway = Pick<
 export function readOnly(gateway: StripeGateway): ReadGateway {
   return {
     account: () => gateway.account(),
+    accountChecks: () => gateway.accountChecks(),
     getProduct: (id) => gateway.getProduct(id),
     listPrices: (filter) => gateway.listPrices(filter),
     listLinks: () => gateway.listLinks(),
     getCoupon: (id) => gateway.getCoupon(id),
     listActivePromoCodes: () => gateway.listActivePromoCodes(),
+    listProducts: () => gateway.listProducts(),
+    listCoupons: () => gateway.listCoupons(),
     listPromoCodes: (filter) => gateway.listPromoCodes(filter),
     getLinkAtCheckout: () => gateway.getLinkAtCheckout(),
   };
