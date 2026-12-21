@@ -126,9 +126,9 @@ describe('the built page shows the intro from the content file', () => {
     )?.[1];
     const heading = /<h2[^>]*>([\s\S]*?)<\/h2>/.exec(section ?? '')?.[1];
     expect(decoded(heading ?? '')).toBe(content.intro.heading);
-    const paragraphs = [...(section ?? '').matchAll(/<p>([\s\S]*?)<\/p>/g)].map(
-      (match) => decoded(match[1] ?? ''),
-    );
+    const paragraphs = [
+      ...(section ?? '').matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g),
+    ].map((match) => decoded(match[1] ?? ''));
     expect(paragraphs).toEqual(content.intro.paragraphs);
   });
 

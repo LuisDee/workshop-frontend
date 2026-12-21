@@ -12,6 +12,7 @@ interface WorkshopFile {
   end: { at: string };
   earlyBird?: { price: number };
   venue: { name: string; address: string };
+  intro: { heading: string; paragraphs: string[] };
   whatToExpect: { title: string; description: string }[];
 }
 const file = JSON.parse(
@@ -40,6 +41,17 @@ function checkFacts() {
     await expect(main).toContainText(dollars(file.price));
     await expect(main).toContainText(dollars(earlyPrice));
     await expect(main).toContainText(where);
+  });
+
+  test('shows the intro heading and its paragraphs from the content file', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { level: 2, name: file.intro.heading }),
+    ).toBeVisible();
+    const paragraphs = page.getByTestId('intro-paragraph');
+    await expect(paragraphs).toHaveText(file.intro.paragraphs);
   });
 
   test('shows every step with its title and paragraph', async ({ page }) => {

@@ -184,12 +184,10 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
   </section>
 
   <section id="workshop" class="statement wrap" aria-labelledby="workshop-h">
-    <h2 id="workshop-h" data-testid="intro-heading">
-      {workshop.intro.heading}
-    </h2>
-    <div class="statement__body" data-testid="intro-body">
+    <h2 id="workshop-h">{workshop.intro.heading}</h2>
+    <div class="statement__body">
       {workshop.intro.paragraphs.map((paragraph): astroHTML.JSX.Element => (
-        <p>{paragraph}</p>
+        <p data-testid="intro-paragraph">{paragraph}</p>
       ))}
     </div>
   </section>
