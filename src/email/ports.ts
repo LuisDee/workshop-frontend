@@ -1,5 +1,5 @@
-export const EMAIL_KIND = 'confirmation' as const;
-export type EmailKind = typeof EMAIL_KIND;
+export const EMAIL_KINDS = ['confirmation', 'organiser-notice'] as const;
+export type EmailKind = (typeof EMAIL_KINDS)[number];
 
 export const POLICY = {
   maxAttempts: 5,
@@ -27,6 +27,8 @@ export const SKIP_REASONS = [
   'invalid-address',
   'other-product',
   'too-old',
+  'no-recipients',
+  'before-notice',
 ] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];
 
@@ -53,7 +55,7 @@ export interface EmailStore {
 }
 
 export interface EmailMessage {
-  readonly to: string;
+  readonly to: readonly string[];
   readonly subject: string;
   readonly html: string;
   readonly text: string;

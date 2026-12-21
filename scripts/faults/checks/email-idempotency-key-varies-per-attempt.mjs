@@ -1,10 +1,10 @@
 const fault = {
   kind: 'command',
   name: 'email: idempotency key varies per attempt',
-  file: 'src/email/drain.ts',
+  file: 'src/email/kinds.ts',
   edit: {
-    from: 'idempotencyKey: `${EMAIL_KIND}:${sessionId}`,',
-    to: 'idempotencyKey: `${EMAIL_KIND}:${sessionId}:${String(state.nextSeq)}`,',
+    from: 'idempotencyKey: (sessionId) => `confirmation:${sessionId}`,',
+    to: 'idempotencyKey: (sessionId) =>\n      `confirmation:${sessionId}:${crypto.randomUUID()}`,',
   },
   command: 'test:unit -- tests/unit/email-drain.test.ts',
 };

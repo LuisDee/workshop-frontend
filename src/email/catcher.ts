@@ -20,7 +20,7 @@ export function createCatcherSender(options: CatcherOptions): EmailSender {
         { 'content-type': 'application/json' },
         {
           From: { Email: options.from },
-          To: [{ Email: message.to }],
+          To: message.to.map((Email) => ({ Email })),
           Subject: message.subject,
           HTML: message.html,
           Text: message.text,

@@ -334,7 +334,7 @@ describe('the email runtime', () => {
     await h.deliver(event);
     await settle();
     expect(sender.delivered).toHaveLength(1);
-    expect(sender.delivered[0]).toMatchObject({ to: 'ana@example.com' });
+    expect(sender.delivered[0]).toMatchObject({ to: ['ana@example.com'] });
     await h.deliver(event);
     await h.deliver(
       paid({ sessionId: 'cs_1', eventId: 'evt_twin', paymentIntent: 'pi_1' }),
@@ -391,7 +391,57 @@ describe('the email runtime', () => {
     await h.deliver(paid({ sessionId: 'cs_1' }));
     await settle();
     expect(sender.calls).toHaveLength(0);
-    expect(await runtime.counts()).toEqual({ pending: 1, failed: 0 });
+    expect(await runtime.counts()).toEqual({ pending: 2, failed: 0 });
+  });
+
+  it('sends the confirmation to the buyer and the notice to the organisers, and logs no address', async () => {
+    const { h, sender, settle, logs } = wire(
+      base({ ORGANISER_EMAILS: 'steph@example.com, deja@example.com' }),
+    );
+    await h.deliver(paid({ sessionId: 'cs_1' }));
+    await settle();
+    expect(sender.delivered.map((m) => [m.idempotencyKey, m.to])).toEqual([
+      ['confirmation:cs_1', ['ana@example.com']],
+      ['organiser-notice:cs_1', ['steph@example.com', 'deja@example.com']],
+    ]);
+    expect(JSON.stringify(logs)).not.toMatch(/steph|deja|example\.com/);
+  });
+
+  it('keeps sending confirmations when the organiser list has a bad entry, and logs the entry number only', async () => {
+    const { h, sender, settle, runtime, logs } = wire(
+      base({ ORGANISER_EMAILS: 'steph@example.com, nobody-at-all' }),
+    );
+    expect(runtime.mode).toBe('catcher');
+    await h.deliver(paid({ sessionId: 'cs_1' }));
+    await settle();
+    expect(sender.delivered.map((m) => m.idempotencyKey)).toEqual([
+      'confirmation:cs_1',
+    ]);
+    expect(logs[0]).toMatchObject({ event: 'email-config-invalid' });
+    expect(JSON.stringify(logs)).toContain('entry 2');
+    expect(JSON.stringify(logs)).not.toMatch(/steph|nobody/);
+    expect(await runtime.counts()).toEqual({ pending: 0, failed: 0 });
+  });
+
+  it('sends nothing at all, not even a notice, when email is off', async () => {
+    const touched: string[] = [];
+    const trap = new Proxy(
+      {},
+      {
+        get(_target, name) {
+          touched.push(String(name));
+          throw new Error('the database was touched');
+        },
+      },
+    ) as EmailEnv['DB'];
+    const runtime = buildEmailRuntime({
+      DB: trap,
+      EMAIL_MODE: 'off',
+      ORGANISER_EMAILS: 'steph@example.com',
+    });
+    expect(runtime.mode).toBe('off');
+    expect(await runtime.drainDue()).toBeUndefined();
+    expect(touched).toEqual([]);
   });
 
   it('refuses a catcher in production', () => {

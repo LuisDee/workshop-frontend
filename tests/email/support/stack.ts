@@ -8,6 +8,7 @@ import { fakeKey } from '../../unit/fake-keys';
 
 export const FROM = 'workshop@example.com';
 export const REPLY_TO = 'hello@example.com';
+export const ORGANISERS = ['steph@example.com', 'deja@example.com'] as const;
 
 const stripe = new Stripe(fakeKey('sk_test_', 'notUsedOnlyForSigning'));
 
@@ -40,6 +41,7 @@ export interface Stack {
 export async function buildStack(options: {
   readonly mailpitUrl: string;
   readonly signingSecret: string;
+  readonly organisers?: string;
 }): Promise<Stack> {
   const database = await openDatabase();
   const logs: Record<string, unknown>[] = [];
@@ -51,6 +53,9 @@ export async function buildStack(options: {
       MAILPIT_URL: options.mailpitUrl,
       EMAIL_FROM: FROM,
       EMAIL_REPLY_TO: REPLY_TO,
+      ...(options.organisers === undefined
+        ? {}
+        : { ORGANISER_EMAILS: options.organisers }),
     },
     { log },
   );
