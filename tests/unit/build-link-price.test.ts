@@ -16,7 +16,7 @@ const env = {
   APP_ENV: 'preview',
   OFFLINE: 'false',
   STRIPE_SECRET_KEY: fakeKey('rk_test_', 'FAKEFAKEFAKE1234'),
-  STRIPE_ACCOUNT_ID: 'acct_1UlmcvDGJ9tJxXeB',
+  STRIPE_ACCOUNT_ID: 'acct_1Uot77PUNjop5cR2',
 };
 
 const paymentsFor = (

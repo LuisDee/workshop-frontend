@@ -111,7 +111,7 @@ describe('the scheduled cut-off sync, one tick a minute', () => {
     const other = new FakeStripe('acct_other');
     await expect(
       tick(world, FIRST_LATE_MOMENT, { createGateway: () => other }),
-    ).rejects.toThrow(/pinned to acct_1UlmcvDGJ9tJxXeB/);
+    ).rejects.toThrow(/pinned to acct_1Uot77PUNjop5cR2/);
     expect(other.writeCalls).toBe(0);
     await expect(
       tick(world, FIRST_LATE_MOMENT, { key: undefined }),
