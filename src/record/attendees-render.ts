@@ -1,4 +1,9 @@
-import type { Attendee, LedgerView, Unmatched } from './derive';
+import {
+  placesTaken,
+  type Attendee,
+  type LedgerView,
+  type Unmatched,
+} from './derive';
 
 const UNSAFE = /[\p{Cc}\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
 
@@ -64,7 +69,7 @@ export function renderAttendees(
     `Rows read: ${String(options.rowCount)} (${String(options.rowsOfOtherProducts)} of other products)`,
     `Newest event stored: ${newest(options.newestStoredAt)}`,
     `Database: ${options.databaseId}`,
-    `Places: ${String(view.attendees.filter((a) => a.state !== 'failed' && a.state !== 'refunded').length)}`,
+    `Places: ${String(placesTaken(view))}`,
     '',
     ...table(
       ['name', 'email', 'instagram', 'paid', 'refunded', 'state', 'session'],

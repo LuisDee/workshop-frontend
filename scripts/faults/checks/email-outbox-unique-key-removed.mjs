@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 
 const migration = readFileSync(
-  new URL('../../../migrations/0004_email_outbox.sql', import.meta.url),
+  new URL(
+    '../../../migrations/0005_email_organiser_notice.sql',
+    import.meta.url,
+  ),
   'utf8',
 );
 const from = migration.slice(
@@ -22,7 +25,7 @@ const to = from
 const fault = {
   kind: 'command',
   name: 'email: outbox unique key removed',
-  file: 'migrations/0004_email_outbox.sql',
+  file: 'migrations/0005_email_organiser_notice.sql',
   edit: { from, to },
   command: 'test:unit -- tests/unit/email-outbox.test.ts',
 };

@@ -6,7 +6,28 @@ import { devices, webkit } from '@playwright/test';
 import { createServer } from 'vite';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const out = path.join(root, 'docs', 'evidence', '6.20');
+const KINDS = {
+  confirmation: {
+    folder: '6.20',
+    heading: 'Confirmation email, rendered',
+    function: 'renderConfirmation',
+    buyer: 'a made-up buyer (ana@example.com)',
+  },
+  'organiser-notice': {
+    folder: '6.23',
+    heading: 'Booking notice to the organisers, rendered',
+    function: 'renderOrganiserNotice',
+    buyer: 'a made-up buyer (the buyer address is not in the message)',
+  },
+};
+const kind = process.argv[2] ?? 'confirmation';
+if (!(kind in KINDS)) {
+  console.error(`usage: email-preview.mjs [${Object.keys(KINDS).join('|')}]`);
+  process.exit(2);
+}
+const spec = KINDS[/** @type {keyof typeof KINDS} */ (kind)];
+const out = path.join(root, 'docs', 'evidence', spec.folder);
+const stem = kind === 'confirmation' ? 'confirmation' : 'notice';
 const AA = 4.5;
 
 /** Contrast of every text element against the background it sits on, from computed styles. */
@@ -102,13 +123,21 @@ try {
   const payment = record.rowOf(event);
   if (payment.kind !== 'payment')
     throw new Error('the made-up row is not a payment');
-  const { html } = render.renderConfirmation({
-    workshop: support.WORKSHOP,
-    site: support.SITE,
-    payment,
-  });
+  const { html } =
+    kind === 'confirmation'
+      ? render.renderConfirmation({
+          workshop: support.WORKSHOP,
+          site: support.SITE,
+          payment,
+        })
+      : render.renderOrganiserNotice({
+          workshop: support.WORKSHOP,
+          payment,
+          bookingNumber: 12,
+          placesTaken: 11,
+        });
   await mkdir(out, { recursive: true });
-  const htmlFile = path.join(out, 'confirmation.html');
+  const htmlFile = path.join(out, `${stem}.html`);
   await writeFile(htmlFile, html);
 
   const browser = await webkit.launch();
@@ -128,7 +157,7 @@ try {
         const page = await context.newPage();
         await page.goto(`file://${htmlFile}`);
         await page.emulateMedia({ colorScheme: scheme });
-        const file = path.join(out, `confirmation-${name}-${scheme}.png`);
+        const file = path.join(out, `${stem}-${name}-${scheme}.png`);
         await page.screenshot({ path: file, fullPage: true });
         const result = await page.evaluate(measure);
         const worst = result.rows.reduce((a, b) => (b.ratio < a.ratio ? b : a));
@@ -162,9 +191,9 @@ try {
   }
 
   const lines = [
-    '# Confirmation email, rendered',
+    `# ${spec.heading}`,
     '',
-    'Made by `node scripts/email-preview.mjs` from the real `renderConfirmation` output for a made-up buyer (ana@example.com). WebKit, device descriptors from Playwright (`iPhone 17`, `Desktop Safari`). There are no images in the message, so no images-off variant exists.',
+    `Made by \`node scripts/email-preview.mjs ${kind}\` from the real \`${spec.function}\` output for ${spec.buyer}. WebKit, device descriptors from Playwright (\`iPhone 17\`, \`Desktop Safari\`). There are no images in the message, so no images-off variant exists.`,
     '',
     `Contrast is computed from each text element's computed colour against the nearest painted background. WCAG AA for body text is ${String(AA)}. The page overflows when \`scrollWidth > clientWidth\`. An element sticks out when its box ends to the right of the card or the viewport. A box wider than its own content area (\`scrollWidth > clientWidth\`) is listed as a note and does not fail the run.`,
     '',
@@ -175,7 +204,7 @@ try {
         `| ${path.basename(r.file)} | ${r.viewport} | ${String(r.bytes)} | ${String(r.texts)} | ${String(r.worst.ratio)} ("${r.worst.text}") | ${r.cardBackground} | ${r.pageOverflow ? 'yes' : 'no'} | ${r.outside.length === 0 ? 'none' : r.outside.join(', ')} | ${r.wideElements.length === 0 ? 'none' : r.wideElements.join(', ')} |`,
     ),
     '',
-    '`confirmation.html` is the message the screenshots show.',
+    `\`${stem}.html\` is the message the screenshots show.`,
     '',
   ];
   await writeFile(path.join(out, 'index.md'), lines.join('\n'));

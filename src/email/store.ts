@@ -2,7 +2,7 @@ import { z } from 'astro/zod';
 import type { D1Like } from '../record/d1-ledger';
 import {
   EMAIL_EVENTS,
-  EMAIL_KIND,
+  EMAIL_KINDS,
   type EmailLogEvent,
   type EmailStore,
   type Intent,
@@ -23,13 +23,13 @@ WHERE NOT EXISTS (
 
 const intentRow = z.object({
   session_id: z.string(),
-  kind: z.literal(EMAIL_KIND),
+  kind: z.enum(EMAIL_KINDS),
   created_at: z.number(),
 });
 
 const eventRow = z.object({
   session_id: z.string(),
-  kind: z.literal(EMAIL_KIND),
+  kind: z.enum(EMAIL_KINDS),
   seq: z.number().int().positive(),
   event: z.enum(EMAIL_EVENTS),
   at: z.number(),

@@ -46,6 +46,8 @@ describe('email is off unless someone turns it on', () => {
     expect(parseEmailConfig(raw)).toEqual({
       ok: true,
       config: { mode: 'off' },
+      organisers: [],
+      organiserProblem: null,
     });
   });
 
@@ -62,6 +64,8 @@ describe('resend mode', () => {
     expect(parseEmailConfig(resend())).toEqual({
       ok: true,
       config: { mode: 'resend', apiKey: KEY, from: FROM, replyTo: null },
+      organisers: [],
+      organiserProblem: null,
     });
     expect(
       parseEmailConfig(resend({ EMAIL_REPLY_TO: 'steph@example.com' })),
@@ -260,5 +264,107 @@ describe('no refusal prints a key', () => {
     expect(refusal({ EMAIL_MODE: 'smtp' })).toBe(
       'email config: EMAIL_MODE accepts only off, resend or catcher, got "smtp"',
     );
+  });
+});
+
+describe('who gets the booking notice', () => {
+  const organisers = (value: string | undefined) => {
+    const result = parseEmailConfig(resend({ ORGANISER_EMAILS: value }));
+    if (!result.ok) throw new Error('the config must not be refused');
+    return result;
+  };
+
+  it.each([
+    ['one address', 'steph@example.com', ['steph@example.com']],
+    [
+      'two addresses',
+      'steph@example.com,deja@example.com',
+      ['steph@example.com', 'deja@example.com'],
+    ],
+    [
+      'spaces around each entry',
+      '  steph@example.com ,\tdeja@example.com  ',
+      ['steph@example.com', 'deja@example.com'],
+    ],
+    [
+      'a trailing comma and empty entries',
+      'steph@example.com,, ,deja@example.com,',
+      ['steph@example.com', 'deja@example.com'],
+    ],
+    [
+      'a repeated address in another case',
+      'steph@example.com,Steph@Example.com,deja@example.com',
+      ['steph@example.com', 'deja@example.com'],
+    ],
+  ])('reads %s', (_name, value, expected) => {
+    expect(organisers(value)).toMatchObject({
+      organisers: expected,
+      organiserProblem: null,
+    });
+  });
+
+  it.each([undefined, '', '   ', ' , '])(
+    'means nobody for %j, and that is not a problem',
+    (value) => {
+      expect(organisers(value)).toMatchObject({
+        organisers: [],
+        organiserProblem: null,
+      });
+    },
+  );
+
+  it('accepts ten addresses and refuses eleven as a whole', () => {
+    const list = (n: number) =>
+      Array.from({ length: n }, (_, i) => `o${String(i)}@example.com`).join(
+        ',',
+      );
+    expect(organisers(list(10)).organisers).toHaveLength(10);
+    expect(organisers(list(11))).toMatchObject({ organisers: [] });
+    expect(organisers(list(11)).organiserProblem).toContain('at most 10');
+  });
+
+  it.each([
+    ['a name part', 'steph@example.com,Deja <deja@example.com>', 2],
+    ['no at sign', 'steph@example.com,deja.example.com', 2],
+    ['a space inside', 'steph@example.com,de ja@example.com', 2],
+    ['a semicolon list', 'steph@example.com;deja@example.com', 1],
+  ])(
+    'makes the whole list unusable for %s and names the entry number',
+    (_name, value, entry) => {
+      const result = organisers(value);
+      expect(result.organisers).toEqual([]);
+      expect(result.organiserProblem).toContain(`entry ${String(entry)}`);
+    },
+  );
+
+  it('never puts an address in the problem text', () => {
+    const value = 'steph@example.com,not-an-address-secret-value';
+    const { organiserProblem } = organisers(value);
+    expect(organiserProblem).not.toContain('secret-value');
+    expect(organiserProblem).not.toContain('steph');
+  });
+
+  it('does not refuse the config, so confirmations keep going', () => {
+    const result = parseEmailConfig(resend({ ORGANISER_EMAILS: 'broken' }));
+    expect(result).toMatchObject({
+      ok: true,
+      config: { mode: 'resend' },
+      organisers: [],
+    });
+  });
+
+  it('reads the same list in catcher mode', () => {
+    expect(
+      parseEmailConfig(catcher({ ORGANISER_EMAILS: 'steph@example.com' })),
+    ).toMatchObject({ ok: true, organisers: ['steph@example.com'] });
+  });
+
+  it('is off, with no recipients, whatever the list says', () => {
+    expect(
+      parseEmailConfig({
+        EMAIL_MODE: 'off',
+        ORGANISER_EMAILS: 'steph@example.com',
+      }),
+    ).toMatchObject({ config: { mode: 'off' } });
   });
 });

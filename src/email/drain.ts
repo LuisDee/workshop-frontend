@@ -1,12 +1,18 @@
 import type { Site, Workshop } from '../lib/content-schema';
-import { compareRows, ledgerView } from '../record/derive';
+import {
+  bookingNumber,
+  compareRows,
+  ledgerView,
+  placesTaken,
+  type LedgerView,
+} from '../record/derive';
 import type { Ledger } from '../record/ledger';
 import type { PaymentRow } from '../record/row';
 import {
-  EMAIL_KIND,
   POLICY,
   type DrainReport,
   type EmailEvent,
+  type EmailKind,
   type EmailLogEvent,
   type EmailSender,
   type EmailStore,
@@ -14,13 +20,15 @@ import {
   type SendResult,
   type SkipReason,
 } from './ports';
-import { renderConfirmation } from './render';
+import type { EmailAddress } from './config';
+import { KINDS, type KindContext } from './kinds';
 import { eventsOf, foldIntent, groupEvents } from './state';
 
 export interface DrainDeps {
   readonly store: EmailStore;
   readonly ledger: Ledger;
   readonly sender: EmailSender;
+  readonly organisers: readonly EmailAddress[];
   readonly workshop: Workshop;
   readonly site: Site;
   readonly now: () => number;
@@ -28,24 +36,6 @@ export interface DrainDeps {
 }
 
 export const DRAIN_BATCH = 25;
-
-const MAX_ADDRESS = 254;
-const MAX_LOCAL_PART = 64;
-
-export function isSendableAddress(address: string): boolean {
-  if (address.length > MAX_ADDRESS) return false;
-  if (/[\s\p{Cc},;<>()[\]\\"']/u.test(address)) return false;
-  const parts = address.split('@');
-  if (parts.length !== 2) return false;
-  const [local = '', domain = ''] = parts;
-  if (local === '' || local.length > MAX_LOCAL_PART) return false;
-  return (
-    domain.includes('.') &&
-    !domain.startsWith('.') &&
-    !domain.endsWith('.') &&
-    !domain.includes('..')
-  );
-}
 
 const SAFE_REASON = /^[a-z0-9][a-z0-9._:-]{0,59}$/i;
 const safeReason = (reason: string): string =>
@@ -71,11 +61,12 @@ function earliestPayment(
     .sort(compareRows)[0];
 }
 
-async function skipReason(
+function skipReason(
   run: Run,
   row: PaymentRow,
+  view: LedgerView,
   firstAttempt: boolean,
-): Promise<SkipReason | null> {
+): SkipReason | null {
   const { workshop } = run.deps;
   if (row.mode !== 'payment' || row.workshop !== workshop.stripeLookupKey) {
     return 'other-product';
@@ -86,17 +77,11 @@ async function skipReason(
   ) {
     return 'too-old';
   }
-  const view = ledgerView(await loadRows(run), {
-    linkIds: [],
-    workshop: workshop.stripeLookupKey,
-  });
   const state = view.attendees.find(
     (attendee) => attendee.sessionId === row.sessionId,
   )?.state;
   if (state === 'refunded') return 'refunded';
   if (state === 'disputed') return 'disputed';
-  if (row.buyerEmail === null || row.buyerEmail === '') return 'no-address';
-  if (!isSendableAddress(row.buyerEmail)) return 'invalid-address';
   return null;
 }
 
@@ -130,6 +115,7 @@ async function attemptIntent(
     deps.log({
       event: 'email-drain',
       sessionId,
+      kind: intent.kind,
       outcome,
       ...(reason === undefined ? {} : { reason }),
     });
@@ -141,7 +127,7 @@ async function attemptIntent(
   ) =>
     deps.store.append({
       sessionId,
-      kind: EMAIL_KIND,
+      kind: intent.kind,
       seq,
       event,
       at: deps.now(),
@@ -177,28 +163,49 @@ async function attemptIntent(
   }
   const outcomeSeq = state.nextSeq + 1;
 
-  const payment = earliestPayment(await loadRows(run), sessionId);
+  const rows = await loadRows(run);
+  const payment = earliestPayment(rows, sessionId);
   if (payment === undefined) {
     await finish(outcomeSeq, 'failed', 'failed', { reason: 'no-payment-row' });
     return;
   }
-  const skip = await skipReason(run, payment, events.length === 0);
+  const scope = {
+    linkIds: [],
+    workshop: deps.workshop.stripeLookupKey,
+  };
+  const view = ledgerView(rows, scope);
+  const skip = skipReason(run, payment, view, events.length === 0);
   if (skip !== null) {
     await finish(outcomeSeq, 'skipped', 'skipped', { reason: skip });
     return;
   }
-
-  const rendered = renderConfirmation({
+  const spec = KINDS[intent.kind];
+  const context: KindContext = {
     workshop: deps.workshop,
     site: deps.site,
     payment,
-  });
+    organisers: deps.organisers,
+    bookingNumber: bookingNumber(rows, scope, sessionId),
+    placesTaken: placesTaken(view),
+  };
+  const to = spec.recipients(context);
+  if (typeof to === 'string') {
+    await finish(outcomeSeq, 'skipped', 'skipped', { reason: to });
+    return;
+  }
+  const rendered = spec.render(context);
+  if (rendered === undefined) {
+    await finish(outcomeSeq, 'failed', 'failed', {
+      reason: 'no-booking-number',
+    });
+    return;
+  }
   const result = await sendWithTimeout(run, {
-    to: payment.buyerEmail ?? '',
+    to,
     subject: rendered.subject,
     html: rendered.html,
     text: rendered.text,
-    idempotencyKey: `${EMAIL_KIND}:${sessionId}`,
+    idempotencyKey: spec.idempotencyKey(sessionId),
   });
   if (result.ok) {
     await finish(outcomeSeq, 'sent', 'sent', { providerId: result.providerId });
@@ -230,6 +237,7 @@ async function drainIntents(
     ]);
     const grouped = groupEvents(events);
     const now = deps.now();
+    const perKind = new Map<EmailKind, number>();
     const chosen = pick(intents)
       .filter((intent) => {
         const folded = foldIntent(eventsOf(grouped, intent), now);
@@ -238,7 +246,11 @@ async function drainIntents(
           (folded.state === 'failed' && !folded.recorded)
         );
       })
-      .slice(0, DRAIN_BATCH);
+      .filter((intent) => {
+        const taken = perKind.get(intent.kind) ?? 0;
+        perKind.set(intent.kind, taken + 1);
+        return taken < DRAIN_BATCH;
+      });
     for (const intent of chosen) {
       try {
         await attemptIntent(run, intent, eventsOf(grouped, intent));
@@ -246,6 +258,7 @@ async function drainIntents(
         deps.log({
           event: 'email-drain',
           sessionId: intent.sessionId,
+          kind: intent.kind,
           outcome: 'error',
           reason: error instanceof Error ? error.name : 'unknown',
         });
