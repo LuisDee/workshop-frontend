@@ -1,0 +1,116 @@
+---
+/* eslint-disable @typescript-eslint/no-unsafe-return -- typed lint cannot resolve the type of an Astro JSX element returned from map */
+import { env } from 'cloudflare:workers';
+import { remoteKeys } from '../../admin/access-keys';
+import { decide } from '../../admin/door-list-handler';
+import { doorWorkshop } from '../../admin/workshop';
+import Layout from '../../layouts/Layout.astro';
+import { selectLedgerRows } from '../../record/d1-ledger';
+
+export const prerender = false;
+
+const decision = await decide({
+  request: Astro.request,
+  env,
+  keysFor: remoteKeys,
+  readRows: () => selectLedgerRows(env.DB),
+  workshop: doorWorkshop(),
+  log: (line) => {
+    console.log(JSON.stringify(line));
+  },
+});
+
+if (decision.kind === 'refuse') {
+  const headers = { 'content-type': 'text/html; charset=utf-8' };
+  try {
+    const page = await env.ASSETS.fetch(
+      new Request(new URL('/404', Astro.url)),
+    );
+    return new Response(page.body, { status: 404, headers });
+  } catch {
+    return new Response('Not found', { status: 404 });
+  }
+}
+if (decision.kind === 'unreadable') {
+  Astro.response.status = 503;
+}
+---
+
+<Layout
+  title="Door list"
+  description="Who has paid for the workshop."
+  robots="noindex"
+>
+  {decision.kind === 'unreadable' ? (
+    <>
+      <h1>Door list</h1>
+      <p>The payment record cannot be read right now. Try again in a minute.</p>
+    </>
+  ) : (
+    <>
+      <h1>Door list</h1>
+      <p class="count">
+        {decision.view.taken} of {decision.view.capacity} places taken
+      </p>
+      {decision.view.bookings.length === 0 ? (
+        <p>Nobody has paid yet.</p>
+      ) : (
+        <ul class="bookings">
+          {decision.view.bookings.map((booking) => (
+            <li>
+              <strong>{booking.name}</strong>
+              <dl>
+                <dt>Instagram</dt>
+                <dd>{booking.instagram ?? 'not given'}</dd>
+                <dt>Ticket</dt>
+                <dd>{booking.ticket}</dd>
+                <dt>Paid</dt>
+                <dd>{booking.amountPaid}</dd>
+                <dt>When</dt>
+                <dd>{booking.paidAt}</dd>
+                <dt>State</dt>
+                <dd>{booking.state}</dd>
+              </dl>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )}
+</Layout>
+
+<style is:global>
+  body:has(.bookings),
+  body:has(.count) {
+    background: #0b0912;
+    color: #fff;
+  }
+  .count {
+    color: #cdbcf5;
+    font-weight: 700;
+  }
+  .bookings {
+    list-style: none;
+    margin: 0;
+    padding: 0 1rem 1rem;
+    display: grid;
+    gap: 0.75rem;
+  }
+  .bookings li {
+    border: 1px solid rgba(255, 255, 255, 0.38);
+    border-radius: 20px;
+    padding: 1rem;
+  }
+  .bookings dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.25rem 1rem;
+    margin: 0.5rem 0 0;
+  }
+  .bookings dt {
+    color: #cdbcf5;
+  }
+  .bookings dd {
+    margin: 0;
+  }
+</style>
