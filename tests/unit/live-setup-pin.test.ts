@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PINNED_ACCOUNTS } from '../../src/env/guard';
+import { PINNED_ACCOUNTS, SANDBOX_ACCOUNT_ID } from '../../src/env/guard';
 import { run } from '../../src/stripe/cli';
 import { FakeStripe } from '../../src/stripe/fake';
 import { BEFORE, siteFileWith, workshopInput } from './stripe-support';
@@ -16,12 +16,12 @@ const siteFile = siteFileWith({});
 
 const liveKey = ['rk', 'live', 'SECRETSECRET1234567890'].join('_');
 const env = { APP_ENV: 'production', STRIPE_SECRET_KEY: liveKey };
-const LIVE_ACCOUNT = 'acct_livepinfortest';
+const LIVE_ACCOUNT = 'acct_1UotGCBgKkXm2pI9';
 
 const pins = PINNED_ACCOUNTS as Record<string, string | undefined>;
-const original = pins.production;
+const shipped = pins.production;
 afterEach(() => {
-  pins.production = original;
+  pins.production = shipped;
 });
 
 async function liveRun(argv: string[], fake: FakeStripe) {
@@ -43,8 +43,9 @@ async function liveRun(argv: string[], fake: FakeStripe) {
 }
 
 describe('the live path and the production account pin', () => {
-  it('the repository ships with no production pin, so the live job cannot reach Stripe yet', () => {
-    expect(original).toBeUndefined();
+  it('the repository pins production to the organiser live account, not the sandbox', () => {
+    expect(shipped).toBe(LIVE_ACCOUNT);
+    expect(shipped).not.toBe(SANDBOX_ACCOUNT_ID);
   });
 
   it.each([['--check'], ['--apply']])(
@@ -73,8 +74,7 @@ describe('the live path and the production account pin', () => {
     },
   );
 
-  it('with the pin set, the apply goes on and writes to the pinned account', async () => {
-    pins.production = LIVE_ACCOUNT;
+  it('with the live pin, the apply goes on and writes to the live account', async () => {
     const fake = new FakeStripe(LIVE_ACCOUNT);
     const { made, lines } = await liveRun(['--live', '--apply'], fake);
     expect(made).toBe(1);
@@ -84,17 +84,17 @@ describe('the live path and the production account pin', () => {
     expect(lines.join('\n')).not.toContain(liveKey);
   });
 
-  it('with the pin set, a key from another account is refused before a write', async () => {
-    pins.production = LIVE_ACCOUNT;
-    const fake = new FakeStripe('acct_someoneelse');
+  it('a key from the sandbox account is refused in production before a write', async () => {
+    const fake = new FakeStripe(SANDBOX_ACCOUNT_ID);
     await expect(liveRun(['--live', '--apply'], fake)).rejects.toThrow(
-      /belongs to acct_someoneelse, but production is pinned to/,
+      new RegExp(
+        `belongs to ${SANDBOX_ACCOUNT_ID}, but production is pinned to ${LIVE_ACCOUNT}`,
+      ),
     );
     expect(fake.writeCalls).toBe(0);
   });
 
   it('the first verify reports drift on a fresh account, and the sync then makes the second verify clean', async () => {
-    pins.production = LIVE_ACCOUNT;
     const fake = new FakeStripe(LIVE_ACCOUNT);
     const first = await liveRun(['--live', '--check'], fake);
     expect(first.outcome.drifted).toBeGreaterThan(0);

@@ -13,6 +13,7 @@ import { FakeStripe } from '../../src/stripe/fake';
 import { fakeKey } from './fake-keys';
 
 const PINNED = 'acct_1Uot77PUNjop5cR2';
+const LIVE_ID = 'acct_1UotGCBgKkXm2pI9';
 const OTHER = 'acct_1AAAAAAAAAAAAAAA';
 const BODY = 'FAKEFAKE1234wxyz';
 
@@ -52,8 +53,15 @@ const keyFor = (prefix: string) => {
   if (prefix.endsWith(WS)) return `${prefix.slice(0, -WS.length)}${BODY}\n`;
   return `${prefix}${BODY}`;
 };
-const accountFor = (kind: (typeof accounts)[number]) =>
-  ({ pinned: PINNED, other: OTHER, missing: undefined })[kind];
+const accountFor = (
+  kind: (typeof accounts)[number],
+  environment: AppEnvironment,
+) =>
+  ({
+    pinned: environment === 'production' ? LIVE_ID : PINNED,
+    other: OTHER,
+    missing: undefined,
+  })[kind];
 
 /** The verdict in plain terms, written without the guard's tables. */
 function oracle(
@@ -74,7 +82,6 @@ function oracle(
   if (publicPrefix !== 'missing' && !goodPublic.includes(publicPrefix)) {
     return 'public-key-mode';
   }
-  if (live) return 'account-pinned';
   if (account === 'other') return 'account-pinned';
   const somethingMissing = secretPrefix === 'missing' || account === 'missing';
   if (!offline && somethingMissing) return 'required-when-online';
@@ -102,7 +109,7 @@ const configOf = (row: (typeof table)[number]): EnvironmentConfig => ({
   offline: row.offline,
   stripeSecretKey: keyFor(row.secret),
   stripePublishableKey: keyFor(row.pub),
-  stripeAccountId: accountFor(row.account),
+  stripeAccountId: accountFor(row.account, row.environment),
 });
 
 const verdictOf = (row: (typeof table)[number]) =>
@@ -154,7 +161,19 @@ describe('checkEnvironment, every combination', () => {
     ).toEqual({ ok: true });
   });
 
-  it('production is refused even with live keys, until an account is pinned', () => {
+  it('production accepts live keys with the organiser live account', () => {
+    expect(
+      checkEnvironment({
+        environment: 'production',
+        offline: false,
+        stripeSecretKey: `sk_live_${BODY}`,
+        stripePublishableKey: `pk_live_${BODY}`,
+        stripeAccountId: LIVE_ID,
+      }),
+    ).toEqual({ ok: true });
+  });
+
+  it('production refuses the sandbox account even with live keys', () => {
     const result = checkEnvironment({
       environment: 'production',
       offline: false,
@@ -189,21 +208,23 @@ describe('the pinned sandbox account', () => {
     });
   });
 
-  it.each([NEW_ID, OLD_ID])('production refuses %s as unpinned', (account) => {
-    expect(
-      checkEnvironment({
-        environment: 'production',
-        offline: false,
-        stripeSecretKey: `sk_live_${BODY}`,
-        stripeAccountId: account,
-      }),
-    ).toEqual({
-      ok: false,
-      rule: 'account-pinned',
-      message:
-        'environment guard: rule "account-pinned" broken: no Stripe account is pinned for production yet, so it is refused until launch',
-    });
-  });
+  it.each([NEW_ID, OLD_ID])(
+    'production refuses the sandbox account %s',
+    (account) => {
+      expect(
+        checkEnvironment({
+          environment: 'production',
+          offline: false,
+          stripeSecretKey: `sk_live_${BODY}`,
+          stripeAccountId: account,
+        }),
+      ).toEqual({
+        ok: false,
+        rule: 'account-pinned',
+        message: `environment guard: rule "account-pinned" broken: production is pinned to ${LIVE_ID}, got ${account}`,
+      });
+    },
+  );
 
   it('the fake gateway default account passes the guard in the test environment', () => {
     expect(

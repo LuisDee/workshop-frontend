@@ -118,14 +118,14 @@ describe('the scheduled cut-off sync, one tick a minute', () => {
     ).rejects.toThrow(/STRIPE_SECRET_KEY is missing/);
   });
 
-  it('refuses production until an account is pinned for it', async () => {
+  it('refuses a production key that belongs to another account', async () => {
     const world = await createWorld(workshopWith({}), SITE, FIRST_LATE_MOMENT);
     await expect(
       tick(world, FIRST_LATE_MOMENT, {
         environment: 'production',
         key: ['sk', 'live', 'scheduledtick0003'].join('_'),
       }),
-    ).rejects.toThrow(/no Stripe account is pinned/);
+    ).rejects.toThrow(/production is pinned to acct_1UotGCBgKkXm2pI9/);
   });
 });
 

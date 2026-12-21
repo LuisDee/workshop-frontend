@@ -85,7 +85,7 @@ const badBuilds = [
     },
   },
   {
-    name: 'production with live keys but no pinned account',
+    name: 'production with live keys and the sandbox account',
     rule: 'account-pinned',
     fullKey: FAKE_LIVE_SECRET,
     variables: {
@@ -93,6 +93,7 @@ const badBuilds = [
       OFFLINE: 'false',
       STRIPE_SECRET_KEY: FAKE_LIVE_SECRET,
       STRIPE_PUBLISHABLE_KEY: FAKE_LIVE_PUBLIC,
+      STRIPE_ACCOUNT_ID: 'acct_1Uot77PUNjop5cR2',
     },
   },
   {

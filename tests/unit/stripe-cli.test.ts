@@ -173,12 +173,6 @@ describe('stripe:sync refusals', () => {
       /needs --live/,
     ],
     [
-      '--live in production, which has no pinned account yet',
-      ['--live'],
-      { APP_ENV: 'production', STRIPE_SECRET_KEY: liveKey },
-      /no Stripe account is pinned for production/,
-    ],
-    [
       '--live outside production',
       ['--live'],
       sandbox,
