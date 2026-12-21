@@ -175,7 +175,6 @@ async function connect(options: RunOptions) {
 
 type LinkStep = 'checked' | 'not checked';
 
-/** The one account-level step of a run, after the workshops. */
 async function linkStep(
   gateway: StripeGateway,
   mode: 'check' | 'dry run' | 'apply',

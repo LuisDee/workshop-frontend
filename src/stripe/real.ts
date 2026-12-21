@@ -69,7 +69,6 @@ export function createStripeClient(
   });
 }
 
-/** Every method's account preference, except Link, by method name. */
 function preferencesOtherThanLink(
   config: Stripe.PaymentMethodConfiguration,
 ): Record<string, string> {

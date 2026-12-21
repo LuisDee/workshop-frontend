@@ -15,7 +15,6 @@ export const TIER_METADATA_KEY = 'tier';
 export const EARLY_ENDED_KEY = 'early_ended';
 export const EARLY_SETTLED_KEY = 'early_settled';
 export const GENERATION_KEY = 'generation';
-/** An account setting, not a workshop fact: the sync switches Link quick-pay off at Checkout. */
 export const LINK_AT_CHECKOUT = 'off' as const;
 export const SUCCESS_PATH = '/thanks/';
 export const CANCEL_PATH = '/cancelled/';

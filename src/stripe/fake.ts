@@ -18,7 +18,6 @@ export interface FakeState {
   prices: Map<string, ObservedPrice>;
   links: Map<string, ObservedLink>;
   promos: Map<string, ObservedPromo>;
-  /** The account's default payment method configuration. */
   linkSetting: {
     configId: string;
     value: 'on' | 'off';
@@ -34,7 +33,6 @@ export class FakeStripe implements StripeGateway {
     prices: new Map(),
     links: new Map(),
     promos: new Map(),
-    // Link starts off, like an account the sync already ran against; tests set it on.
     linkSetting: {
       configId: 'pmc_default',
       value: 'off',
@@ -47,7 +45,6 @@ export class FakeStripe implements StripeGateway {
       },
     },
   };
-  /** Set to make the Link read fail the way a key without the permission does. */
   linkReadDenied = false;
   private clock = 1_700_000_000;
   private serial = 0;

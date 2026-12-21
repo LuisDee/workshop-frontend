@@ -4,8 +4,6 @@ import type { Drift } from './model';
 /**
  * Stripe's Link quick-pay at Checkout is an account setting on the default
  * payment method configuration, not a field of a Payment Link or a workshop.
- * `others` is every other method's display preference at read time, so a
- * write can be checked for touching anything but Link.
  */
 export type LinkAtCheckout =
   | {
