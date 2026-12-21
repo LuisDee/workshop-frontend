@@ -12,7 +12,12 @@ interface WorkshopFile {
   end: { at: string };
   earlyBird?: { price: number };
   venue: { name: string; address: string };
-  intro: { heading: string; paragraphs: string[] };
+  intro: {
+    heading: string;
+    lead: string;
+    highlights: { title: string; description: string }[];
+    closing: string;
+  };
   whatToExpect: { title: string; description: string }[];
 }
 const file = JSON.parse(
@@ -43,15 +48,43 @@ function checkFacts() {
     await expect(main).toContainText(where);
   });
 
-  test('shows the intro heading and its paragraphs from the content file', async ({
+  test('shows the intro heading, lead, highlights and closing line from the content file', async ({
     page,
   }) => {
     await page.goto('/');
     await expect(
       page.getByRole('heading', { level: 2, name: file.intro.heading }),
     ).toBeVisible();
-    const paragraphs = page.getByTestId('intro-paragraph');
-    await expect(paragraphs).toHaveText(file.intro.paragraphs);
+    await expect(page.getByTestId('intro-lead')).toHaveText(file.intro.lead);
+    const points = page.getByTestId('intro-highlight');
+    await expect(points).toHaveCount(file.intro.highlights.length);
+    await expect(points.getByRole('heading', { level: 3 })).toHaveText(
+      file.intro.highlights.map((point) => point.title),
+    );
+    for (const point of file.intro.highlights) {
+      await expect(
+        points.filter({
+          has: page.getByRole('heading', { level: 3, name: point.title }),
+        }),
+      ).toContainText(point.description);
+    }
+    await expect(page.getByTestId('intro-closing')).toHaveText(
+      file.intro.closing,
+    );
+  });
+
+  test('the intro card keeps equal margins inside the screen', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const width = page.viewportSize()?.width ?? 0;
+    test.skip(width >= 596, 'wider screens center the card');
+    const box = await page.getByTestId('intro-panel').boundingBox();
+    expect(box).not.toBeNull();
+    const left = box?.x ?? 0;
+    const right = width - left - (box?.width ?? 0);
+    expect(left).toBeGreaterThanOrEqual(18);
+    expect(Math.abs(left - right)).toBeLessThanOrEqual(1);
   });
 
   test('shows every step with its title and paragraph', async ({ page }) => {
