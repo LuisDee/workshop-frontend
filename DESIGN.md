@@ -35,6 +35,7 @@ Film grain: a fixed, pointer-transparent noise layer at `opacity .42`, `mix-blen
 - Hero title `clamp(3.25rem, 14.6vw, 4.25rem)`, line height .92, `letter-spacing -.02em`; from 1024px `7rem`, line height .88. "Heels" is italic, the last word is `--lilac`.
 - Section titles `clamp(2.75rem, 11vw, 3.5rem)`, line height .98, `letter-spacing -.015em`; from 1024px `4.5rem`.
 - Statement `clamp(2.5rem, 10.6vw, 3.25rem)`; from 1024px `5.25rem`, line height .96.
+- Intro, the `#workshop` section (`.statement`, `workshop.intro` in the content file): the heading is set at the statement size and the visible `h2`. Its four paragraphs are `1.25rem / 1.5` in `--text`, at most `32rem` wide, `20px` apart, `28px` below the heading. From 1024px the heading and the paragraphs sit in two equal columns, tops aligned, `72px` apart.
 - Price `5rem / 1`. Step titles `1.625rem`; from 1024px `2.25rem`. Contact names `2rem`; from 1024px `2.5rem`.
 - Buy button: Inter Tight 600, `1.0625rem`, `min-height 56px`, padding `0 34px`.
 
