@@ -11,6 +11,7 @@ import { fakeKey } from '../unit/fake-keys';
 import { SITE, WORKSHOP } from '../unit/support/email';
 import {
   FROM,
+  ORGANISERS,
   REPLY_TO,
   bookingEvent,
   buildStack,
@@ -340,3 +341,103 @@ describe('the message through Mailpit html-check and link-check', () => {
 });
 
 const MAX_UNSUPPORTED_PERCENT = 5;
+
+describe('the booking notice to the organisers', () => {
+  let organiserStack: Stack;
+  beforeAll(async () => {
+    organiserStack = await buildStack({
+      mailpitUrl: mailpit.url,
+      signingSecret,
+      organisers: ORGANISERS.join(','),
+    });
+    cleanups.push(() => organiserStack.dispose());
+  });
+  beforeEach(async () => {
+    await organiserStack.db.reset();
+  });
+
+  const payAndDeliver = async (event: ReturnType<typeof bookingEvent>) => {
+    expect((await organiserStack.deliver(event)).status).toBe(200);
+    return event;
+  };
+  const messages = async () =>
+    Promise.all((await inbox()).map((message) => detail(message.ID)));
+
+  it('gives one paid booking one confirmation to the buyer and one notice to the organisers, and a replay adds nothing', async () => {
+    const event = await payAndDeliver(
+      bookingEvent({
+        sessionId: 'cs_test_notice_1',
+        eventId: 'evt_notice_1',
+        name: 'Ana Example',
+        email: 'ana@example.com',
+        instagram: '@ana.example',
+        amount: WORKSHOP.price,
+      }),
+    );
+    expect(await (await organiserStack.deliver(event)).text()).toBe(
+      'duplicate',
+    );
+
+    const all = await messages();
+    expect(all).toHaveLength(2);
+    const confirmation = all.find((m) =>
+      m.Subject.startsWith('Booking confirmed'),
+    );
+    const notice = all.find((m) => m.Subject.startsWith('Booking 1 of'));
+    expect(confirmation?.To.map((to) => to.Address)).toEqual([
+      'ana@example.com',
+    ]);
+    expect(notice?.To.map((to) => to.Address)).toEqual([...ORGANISERS]);
+    expect(notice?.Subject).toBe(
+      `Booking 1 of ${String(WORKSHOP.capacity)}: ${WORKSHOP.title}`,
+    );
+    expect(notice?.Cc ?? []).toEqual([]);
+    expect(notice?.Bcc ?? []).toEqual([]);
+    for (const organiser of ORGANISERS) {
+      expect(confirmation?.HTML).not.toContain(organiser);
+    }
+
+    const price = formatPrice(WORKSHOP.price, WORKSHOP.currency);
+    for (const part of [notice?.HTML ?? '', notice?.Text ?? '']) {
+      expect(part).toContain('Ana Example');
+      expect(part).toContain('@ana.example');
+      expect(part).toContain(price);
+      expect(part).toContain(`Booking 1 of ${String(WORKSHOP.capacity)}`);
+      expect(part).toContain('1 places taken now');
+      expect(part).not.toContain('ana@example.com');
+    }
+    expect(notice === undefined ? '' : await raw(notice.ID)).not.toContain(
+      'ana@example.com',
+    );
+
+    await organiserStack.deliver(
+      bookingEvent({
+        sessionId: 'cs_test_notice_1',
+        eventId: 'evt_notice_1b',
+        type: 'checkout.session.async_payment_succeeded',
+        amount: WORKSHOP.price,
+      }),
+    );
+    expect(await inbox()).toHaveLength(2);
+  });
+
+  it('counts the second booking as 2 of C', async () => {
+    await payAndDeliver(
+      bookingEvent({ sessionId: 'cs_test_notice_a', amount: WORKSHOP.price }),
+    );
+    await payAndDeliver(
+      bookingEvent({ sessionId: 'cs_test_notice_b', amount: WORKSHOP.price }),
+    );
+    const subjects = (await inbox()).map((m) => m.Subject);
+    expect(
+      subjects.filter((subject) => subject.startsWith('Booking 2 of')),
+    ).toHaveLength(1);
+  });
+
+  it('sends no notice when no organiser is set', async () => {
+    await pay({ sessionId: 'cs_test_notice_none', amount: WORKSHOP.price });
+    const all = await inbox();
+    expect(all).toHaveLength(1);
+    expect(all[0]?.Subject).toBe(`Booking confirmed: ${WORKSHOP.title}`);
+  });
+});

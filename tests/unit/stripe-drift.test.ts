@@ -339,7 +339,7 @@ describe('stripe:verify as a read-only run', () => {
   it('refuses another account after one read and nothing else', async () => {
     const fake = new FakeStripe('acct_someoneelse');
     await expect(cli(['--check'], fake)).rejects.toThrow(
-      /acct_someoneelse.*pinned to acct_1UlmcvDGJ9tJxXeB/,
+      /acct_someoneelse.*pinned to acct_1Uot77PUNjop5cR2/,
     );
     expect(fake.calls).toEqual(['account']);
   });

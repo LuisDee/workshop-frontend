@@ -198,3 +198,40 @@ describe('the email outbox is insert-only too', () => {
     }
   });
 });
+
+describe('the organiser notice migration keeps both email tables insert-only', () => {
+  const sql = read('migrations/0005_email_organiser_notice.sql');
+
+  it('recreates the triggers that refuse an update, a delete and a replace on both tables', () => {
+    for (const table of ['email_outbox', 'email_log']) {
+      for (const trigger of [
+        `BEFORE UPDATE ON ${table}`,
+        `BEFORE DELETE ON ${table}`,
+        `BEFORE INSERT ON ${table}`,
+      ]) {
+        expect(sql).toContain(trigger);
+      }
+    }
+    expect(sql.match(/RAISE\(ABORT, 'append-only'\)/g)).toHaveLength(6);
+  });
+
+  it('keeps the unique keys and allows exactly the two kinds', () => {
+    expect(sql).toContain('UNIQUE (session_id, kind)');
+    expect(sql).toContain('UNIQUE (session_id, kind, seq)');
+    expect(
+      sql.match(/CHECK \(kind IN \('confirmation', 'organiser-notice'\)\)/g),
+    ).toHaveLength(2);
+  });
+
+  it('writes both intents in the trigger on the payment row, once each', () => {
+    const trigger = sql.slice(
+      sql.indexOf('CREATE TRIGGER payment_events_email_intent'),
+    );
+    expect(trigger.match(/INSERT INTO email_outbox/g)).toHaveLength(2);
+    expect(trigger.match(/WHERE NOT EXISTS/g)).toHaveLength(2);
+  });
+
+  it('gives payment_events no column for the email', () => {
+    expect(sql).not.toMatch(/ALTER\s+TABLE\s+payment_events/i);
+  });
+});

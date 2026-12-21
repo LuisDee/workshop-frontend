@@ -23,13 +23,15 @@ export type GuardResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly rule: RuleId; readonly message: string };
 
+export const SANDBOX_ACCOUNT_ID = 'acct_1Uot77PUNjop5cR2';
+
 export const PINNED_ACCOUNTS: Readonly<
   Record<AppEnvironment, string | undefined>
 > = {
   production: undefined,
-  preview: 'acct_1UlmcvDGJ9tJxXeB',
-  development: 'acct_1UlmcvDGJ9tJxXeB',
-  test: 'acct_1UlmcvDGJ9tJxXeB',
+  preview: SANDBOX_ACCOUNT_ID,
+  development: SANDBOX_ACCOUNT_ID,
+  test: SANDBOX_ACCOUNT_ID,
 };
 
 const SECRET_PREFIXES = {

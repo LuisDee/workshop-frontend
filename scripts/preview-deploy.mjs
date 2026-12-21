@@ -10,10 +10,12 @@ import {
   SANDBOX_HAS_NO_CLOCK,
   deployFailedAfterSync,
 } from './lib/preview-deploy-notes.mjs';
+import { passEntryFrom } from './lib/pass-entry.mjs';
 import { judgeStatusAnswer, previewUrlFrom } from './lib/preview-health.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SECRET_ENTRY = 'stripe/workshop/sandbox-restricted';
+const loadedEnv = loadEnv('production', root, '');
+const SECRET_ENTRY = passEntryFrom(loadedEnv);
 const KEY_SHAPE = /\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]+/g;
 
 /** @param {string} text */
@@ -101,7 +103,7 @@ try {
   const account = await new Stripe(secret).accounts.retrieve(null);
 
   const buildEnv = {
-    ...loadEnv('production', root, ''),
+    ...loadedEnv,
     APP_ENV: 'preview',
     OFFLINE: 'false',
     STRIPE_SECRET_KEY: secret,

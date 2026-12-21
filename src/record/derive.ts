@@ -267,3 +267,25 @@ export function ledgerView(
     ),
   };
 }
+
+export function placesTaken(view: LedgerView): number {
+  return view.attendees.filter(
+    (attendee) => attendee.state !== 'failed' && attendee.state !== 'refunded',
+  ).length;
+}
+
+export function bookingNumber(
+  rows: readonly Row[],
+  scope: WorkshopScope,
+  sessionId: string,
+): number | undefined {
+  const first = new Map<string, PaymentRow>();
+  const stored = (a: Row, b: Row) =>
+    a.storedAt - b.storedAt || compareRows(a, b);
+  for (const row of [...rows].sort(stored)) {
+    if (row.kind !== 'payment' || !inScope(row, scope)) continue;
+    if (!first.has(row.sessionId)) first.set(row.sessionId, row);
+  }
+  const position = [...first.keys()].indexOf(sessionId);
+  return position === -1 ? undefined : position + 1;
+}

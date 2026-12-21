@@ -528,7 +528,7 @@ describe('the real reader', () => {
       env: {
         APP_ENV: 'preview',
         STRIPE_SECRET_KEY: key,
-        STRIPE_ACCOUNT_ID: 'acct_1UlmcvDGJ9tJxXeB',
+        STRIPE_ACCOUNT_ID: 'acct_1Uot77PUNjop5cR2',
       },
       workshop: workshopWith({}),
     });

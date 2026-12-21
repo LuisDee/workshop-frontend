@@ -26,7 +26,7 @@ import {
 import { StrictStripe, emptyWorld } from './support/stripe-reader';
 
 const KEY = fakeKey('sk_test_', 'scheduledEdges00000001');
-const ACCOUNT = 'acct_1UlmcvDGJ9tJxXeB';
+const ACCOUNT = 'acct_1Uot77PUNjop5cR2';
 
 let database: TestDatabase;
 beforeAll(async () => {
