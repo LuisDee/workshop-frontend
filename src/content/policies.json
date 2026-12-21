@@ -6,7 +6,7 @@
       "description": "When a payment for a workshop is refunded.",
       "layout": "terms",
       "lead": "All ticket sales are final.",
-      "approved": false,
+      "approved": true,
       "entries": [
         {
           "heading": "No refunds",
@@ -15,10 +15,6 @@
         {
           "heading": "Transfers",
           "text": "Your ticket is transferable. If you can no longer attend, you may give or resell it to another person. Message Steph or Deja on Instagram with the new attendee’s name and email at least 24 hours before the workshop so we can update the door list."
-        },
-        {
-          "heading": "Bought by mistake",
-          "text": "If you were charged twice or bought more tickets than you meant to, contact us within 48 hours of purchase and we will refund the extra tickets."
         },
         {
           "heading": "If we cancel",
@@ -36,7 +32,7 @@
       "description": "What we do with your information.",
       "layout": "terms",
       "lead": "We collect only what we need to run the workshop.",
-      "approved": false,
+      "approved": true,
       "entries": [
         {
           "heading": "What we collect",
@@ -66,7 +62,7 @@
       "description": "The terms for buying a place at a workshop.",
       "layout": "terms",
       "lead": "By booking a ticket you agree to the following.",
-      "approved": false,
+      "approved": true,
       "entries": [
         {
           "heading": "Your safety and responsibility",
@@ -82,7 +78,7 @@
         },
         {
           "heading": "Tickets",
-          "text": "One ticket admits one person. Sales are final. See the refund policy for transfers and mistaken purchases."
+          "text": "One ticket admits one person. Sales are final. See the refund policy for transfers."
         },
         {
           "heading": "The room",
@@ -99,7 +95,7 @@
       "title": "Questions",
       "description": "Answers to common questions about the workshop.",
       "layout": "faq",
-      "approved": false,
+      "approved": true,
       "entries": [
         {
           "heading": "Do I need any dance experience?",
