@@ -7,17 +7,31 @@ import {
   it,
   vi,
 } from 'vitest';
+import { buildDoorList } from '../../src/admin/door-list';
 import { drainDue } from '../../src/email/drain';
 import {
   renderConfirmation,
   renderOrganiserNotice,
 } from '../../src/email/render';
 import { classify, type StripeEventLike } from '../../src/record/classify';
-import { isTestBooking } from '../../src/record/derive';
+import { selectLedgerRows } from '../../src/record/d1-ledger';
+import {
+  bookingNumber,
+  isTestBooking,
+  ledgerView,
+} from '../../src/record/derive';
 import { recordEvent } from '../../src/record/ingest';
 import { runReconcile } from '../../src/record/reconcile';
 import type { PaymentRow, Row } from '../../src/record/row';
-import { SITE, WORKSHOP, d1Stack, type Stack } from './support/email';
+import { WORKSHOP as DOOR_WORKSHOP } from './support/access';
+import {
+  ORGANISERS,
+  SITE,
+  WORKSHOP,
+  bookingEvent,
+  d1Stack,
+  type Stack,
+} from './support/email';
 import {
   NOW_MS,
   NOW_S,
@@ -26,6 +40,7 @@ import {
   chargeRefundedEvent,
   d1Ledger,
   d1RunLog,
+  harness,
   openDatabase,
   refundEvent,
   rowOf,
@@ -46,9 +61,9 @@ const freeSession = (
 ) =>
   sessionEvent({
     ...options,
-    paymentStatus: 'no_payment_required',
     paymentIntent: null,
     amount: 0,
+    testBooking: true,
     paymentLink: TEST_LINK,
     workshop: options.workshop ?? SCOPE.workshop,
   });
@@ -56,7 +71,7 @@ const freeSession = (
 const scope = { ...SCOPE, linkIds: [...SCOPE.linkIds, TEST_LINK] };
 
 describe('the classifier on a real-shaped no-cost session event', () => {
-  it('records a payment row with status no_payment_required and amount 0', () => {
+  it('records a payment row with status paid and amount 0', () => {
     const event = freeSession({
       sessionId: 'cs_free',
       workshop: WORKSHOP.stripeLookupKey,
@@ -64,13 +79,13 @@ describe('the classifier on a real-shaped no-cost session event', () => {
     const object = event.data.object;
     expect(object.payment_intent).toBeNull();
     expect(object.amount_total).toBe(0);
-    expect(object.payment_status).toBe('no_payment_required');
+    expect(object.payment_status).toBe('paid');
     expect(classify(event as unknown as StripeEventLike, NOW_MS)).toMatchObject(
       {
         action: 'record',
         row: {
           kind: 'payment',
-          status: 'no_payment_required',
+          status: 'paid',
           amount: 0,
           paymentIntent: null,
           sessionId: 'cs_free',
@@ -285,5 +300,80 @@ describe('the organiser notice for a test booking', () => {
     expect(subject).toBe(
       `Booking 3 of ${String(WORKSHOP.capacity)}: ${WORKSHOP.title}`,
     );
+  });
+});
+
+describe('a free checkout as real Stripe reports it, through the webhook', () => {
+  it('holds no place, takes no number and tells the buyer and the organisers it is a test', async () => {
+    const stack = d1Stack(database, ORGANISERS);
+    const h = harness(stack.ledger);
+    const at = (n: number) => ({
+      sessionId: `cs_${String(n)}`,
+      email: `buyer${String(n)}@example.com`,
+      created: NOW_S - 10_000 + n * 100,
+    });
+    await h.deliver(bookingEvent(at(1)));
+    const free = sessionEvent({
+      sessionId: 'cs_free',
+      paymentIntent: null,
+      amount: 0,
+      testBooking: true,
+      workshop: WORKSHOP.stripeLookupKey,
+      created: NOW_S - 10_000 + 150,
+    });
+    expect(free.data.object.payment_status).toBe('paid');
+    expect((await h.deliver(free)).status).toBe(200);
+    await h.deliver(bookingEvent(at(2)));
+    await drainDue(stack.deps);
+
+    const rows = await selectLedgerRows(database.db);
+    const view = ledgerView(rows, {
+      linkIds: [],
+      workshop: WORKSHOP.stripeLookupKey,
+    });
+    expect(view.attendees.map((a) => a.sessionId)).toEqual(['cs_1', 'cs_2']);
+    expect(view.testBookings.map((b) => b.sessionId)).toEqual(['cs_free']);
+    expect(bookingNumber(rows, SCOPE, 'cs_free')).toBeUndefined();
+
+    const sentFor = (key: string) =>
+      stack.sender.calls.find((c) => c.idempotencyKey === key);
+    const confirmation = sentFor('confirmation:cs_free');
+    expect(confirmation?.text).toMatch(/test booking/i);
+    expect(confirmation?.text).toMatch(/holds no place/i);
+    expect(sentFor('organiser-notice:cs_free')?.subject).toBe(
+      `Test booking, holds no place: ${WORKSHOP.title}`,
+    );
+    const capacity = String(WORKSHOP.capacity);
+    expect(sentFor('organiser-notice:cs_2')?.subject).toBe(
+      `Booking 2 of ${capacity}: ${WORKSHOP.title}`,
+    );
+
+    const door = buildDoorList(rows, {
+      ...DOOR_WORKSHOP,
+      label: WORKSHOP.stripeLookupKey,
+    });
+    expect(door.taken).toBe(2);
+    expect(door.bookings.map((b) => b.email)).toEqual([
+      'buyer1@example.com',
+      'buyer2@example.com',
+    ]);
+  });
+});
+
+describe('what makes a payment row a test booking', () => {
+  it('still counts a row Stripe marked no_payment_required', () => {
+    const row = rowOf(
+      sessionEvent({
+        paymentStatus: 'no_payment_required',
+        paymentIntent: null,
+        amount: 0,
+      }),
+    );
+    expect(isTestBooking(row)).toBe(true);
+  });
+
+  it('never counts a paid row with an amount above zero', () => {
+    expect(isTestBooking(rowOf(sessionEvent({ amount: 1 })))).toBe(false);
+    expect(isTestBooking(rowOf(sessionEvent({ amount: 6500 })))).toBe(false);
   });
 });

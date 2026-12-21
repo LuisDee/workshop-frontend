@@ -51,7 +51,7 @@ describe('npm run attendees, against the real record', () => {
     await deliver(
       sessionEvent({
         sessionId: 'cs_free_only',
-        paymentStatus: 'no_payment_required',
+        paymentIntent: null,
         amount: 0,
         name: 'Free Dancer',
         email: 'free.dancer@example.test',

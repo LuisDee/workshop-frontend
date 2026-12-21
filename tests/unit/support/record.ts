@@ -179,6 +179,7 @@ export function sessionEvent(
     paymentLink?: string | null;
     mode?: string;
     workshop?: string | null;
+    testBooking?: boolean;
   } = {},
 ) {
   const sessionId = options.sessionId ?? `cs_test_${next()}`;
@@ -202,10 +203,13 @@ export function sessionEvent(
             ? 'plink_early'
             : options.paymentLink,
         mode: options.mode ?? 'payment',
-        metadata:
-          options.workshop === null
+        metadata: {
+          ...(options.testBooking === true ? { test_booking: 'true' } : {}),
+          ...(options.workshop === null
             ? {}
-            : { workshop: options.workshop ?? SCOPE.workshop },
+            : { workshop: options.workshop ?? SCOPE.workshop }),
+        },
+        amount_subtotal: options.testBooking === true ? 6500 : undefined,
         amount_total: options.amount ?? 6500,
         currency: 'usd',
         customer_details: {
