@@ -37,6 +37,7 @@ try {
   const built = await support.buildStack({
     mailpitUrl: mailpit.url,
     signingSecret,
+    organisers: support.ORGANISERS.join(','),
   });
   stack = built;
 
@@ -58,17 +59,18 @@ try {
     /** @type {{ messages: { Subject: string; To: { Address: string }[] }[] }} */ (
       body
     );
-  const [message] = messages;
-  if (message === undefined) {
+  if (messages.length === 0) {
     throw new Error(
       `no email arrived. The webhook log said: ${JSON.stringify(built.logs.slice(-3))}`,
     );
   }
-  console.log(`Subject: ${message.Subject}`);
-  console.log(`To:      ${message.To.map((to) => to.Address).join(', ')}`);
+  for (const message of messages) {
+    console.log(`Subject: ${message.Subject}`);
+    console.log(`To:      ${message.To.map((to) => to.Address).join(', ')}`);
+  }
   console.log(`Inbox:   ${mailpit.url}`);
   console.log(
-    'A made-up booking went through the real webhook handler, a local D1 and the catcher. Nothing left this machine.',
+    'A made-up booking went through the real webhook handler, a local D1 and the catcher: the confirmation to the buyer and the notice to two made-up organisers. Nothing left this machine.',
   );
   if (!once) {
     console.log('Mailpit stays up. Press Ctrl-C to stop.');

@@ -26,7 +26,7 @@ export function createResendSender(options: ResendOptions): EmailSender {
         },
         {
           from: options.from,
-          to: [message.to],
+          to: message.to,
           subject: message.subject,
           html: message.html,
           text: message.text,
