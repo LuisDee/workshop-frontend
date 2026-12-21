@@ -87,7 +87,7 @@ Source: https://developers.cloudflare.com/workers/configuration/secrets/
 
 1. Open `https://<your site>/admin/door-list` in a browser.
 2. Access shows its sign-in page. Type an allowed address and choose **Send login code**. Type the code from the email.
-3. The door list opens. It shows each buyer's name, Instagram handle, ticket, amount, time paid in Los Angeles time and state, with the places taken against the capacity. It shows no email address.
+3. The door list opens. It shows each buyer's name, email address, Instagram handle, ticket, amount, time paid in Los Angeles time and state, with the places taken against the capacity.
 
 If nobody has paid, the page says so in one line. If the record cannot be read, it says so and answers with an error. It never shows half a list.
 

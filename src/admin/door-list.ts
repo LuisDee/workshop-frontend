@@ -17,6 +17,7 @@ export type Ticket = 'Early bird' | 'Standard' | 'Other';
 
 export interface DoorBooking {
   readonly name: string;
+  readonly email: string | null;
   readonly instagram: string | null;
   readonly ticket: Ticket;
   readonly amountPaid: string;
@@ -66,6 +67,7 @@ export function buildDoorList(
       : [
           {
             name: a.name ?? NO_NAME,
+            email: a.email,
             instagram: a.instagram,
             ticket: ticketFor(a.paidAmount, a.currency, workshop),
             amountPaid: formatPrice(a.paidAmount, a.currency),

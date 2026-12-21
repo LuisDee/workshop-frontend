@@ -59,7 +59,7 @@ A flag that skips the check is one wrong environment value away from a public li
 
 ## What the page shows
 
-Name, Instagram handle or "not given", ticket, amount, time paid, state, and the count of places taken against the capacity in the content file. It shows no email address. The door needs a name to find a person. An address adds risk and no use there.
+Name, Instagram handle or "not given", ticket, amount, time paid, state, and the count of places taken against the capacity in the content file. It shows the buyer's email address, the one Stripe collected at Checkout, because the owner asked for it on 2026-12-20. It adds no card detail, postal address, phone number or Stripe id. The email makes the list more sensitive, so the lock is the only protection and the rules above do not change.
 
 Times are in Los Angeles time, because the workshop is held there and the door staff read the clock there.
 
