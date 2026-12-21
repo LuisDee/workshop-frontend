@@ -49,6 +49,7 @@ function gateway(
     getProduct: refuse('getProduct'),
     listPrices: refuse('listPrices'),
     listActivePromoCodes: refuse('listActivePromoCodes'),
+    getLinkAtCheckout: refuse('getLinkAtCheckout'),
   };
 }
 

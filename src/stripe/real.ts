@@ -6,6 +6,7 @@ import {
   type StripeGateway,
 } from './gateway';
 import { GENERATION_KEY, WORKSHOP_METADATA_KEY } from './desired';
+import type { LinkAtCheckout } from './link-setting';
 import type {
   CustomField,
   LinkChanges,
@@ -38,7 +39,12 @@ const asMethods = (types: readonly string[]) =>
 
 export type StripeClient = Pick<
   Stripe,
-  'accounts' | 'products' | 'prices' | 'paymentLinks' | 'promotionCodes'
+  | 'accounts'
+  | 'products'
+  | 'prices'
+  | 'paymentLinks'
+  | 'promotionCodes'
+  | 'paymentMethodConfigurations'
 >;
 
 export function createStripeClient(
@@ -61,6 +67,23 @@ export function createStripeClient(
           ...(stub.port === undefined ? {} : { port: stub.port }),
         }),
   });
+}
+
+/** Every method's account preference, except Link, by method name. */
+function preferencesOtherThanLink(
+  config: Stripe.PaymentMethodConfiguration,
+): Record<string, string> {
+  const found: Record<string, string> = {};
+  for (const [method, setting] of Object.entries(config)) {
+    if (method === 'link' || typeof setting !== 'object' || setting === null) {
+      continue;
+    }
+    const preference = (
+      setting as { display_preference?: { preference?: unknown } }
+    ).display_preference?.preference;
+    if (typeof preference === 'string') found[method] = preference;
+  }
+  return found;
 }
 
 const failure = (message: string) => new Error(message);
@@ -365,6 +388,54 @@ export function createRealGateway(
     deactivatePromoCode: (id: string) =>
       write('deactivatePromoCode', async () => {
         await client.promotionCodes.update(id, { active: false });
+      }),
+
+    getLinkAtCheckout: () =>
+      call('getLinkAtCheckout', async (): Promise<LinkAtCheckout> => {
+        const all = await client.paymentMethodConfigurations
+          .list({ limit: 100 })
+          .autoPagingToArray({ limit: PAGE_LIMIT });
+        const defaults = all.filter(
+          (c) => c.is_default && c.application === null,
+        );
+        if (defaults.length !== 1) {
+          throw failure(
+            `expected one default payment method configuration, found ${String(defaults.length)}`,
+          );
+        }
+        const [config] = defaults;
+        const link = config?.link;
+        if (config === undefined || link === undefined) {
+          return { kind: 'none' };
+        }
+        const shown = link.display_preference.value;
+        if (shown !== 'on' && shown !== 'off') {
+          throw failure(`unexpected link display value ${shown}`);
+        }
+        const value: 'on' | 'off' = shown === 'on' ? 'on' : 'off';
+        return {
+          kind: 'present',
+          configId: config.id,
+          value,
+          others: preferencesOtherThanLink(config),
+        };
+      }),
+
+    switchLinkOff: (
+      configId: string,
+      others: Readonly<Record<string, string>>,
+    ) =>
+      write('switchLinkOff', async () => {
+        const updated = await client.paymentMethodConfigurations.update(
+          configId,
+          { link: { display_preference: { preference: 'off' } } },
+        );
+        const after = preferencesOtherThanLink(updated);
+        for (const [method, was] of Object.entries(others)) {
+          if (after[method] !== was) {
+            throw failure(`refused: Stripe changed ${method}`);
+          }
+        }
       }),
   } satisfies StripeGateway;
 
