@@ -16,11 +16,13 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run build 2>&1 | tail -2
       - run: |
-          for n in a b c d; do CI=1 node -e "import('./scripts/filmstrip.mjs').then(m=>m.filmstrip({outDir:'out/$n'})).then(f=>console.log(f.length))"; done
+          (npx astro preview --port 4401 --host 127.0.0.1 --ignore-lock >/dev/null 2>&1 &) ; sleep 8; node scripts/zz-probe.mjs http://127.0.0.1:4401 | sed 's/^/PROBE /'
+      - run: |
+          for n in a b; do CI=1 node -e "import('./scripts/filmstrip.mjs').then(m=>m.filmstrip({outDir:'out/$n'})).then(f=>console.log(f.length))"; done
           python3 - <<'PY'
           import os,hashlib
           for f in sorted(os.listdir('out/a')):
-              h={n:hashlib.md5(open(f'out/{n}/{f}','rb').read()).hexdigest()[:6] for n in 'abcd'}
+              h={n:hashlib.md5(open(f'out/{n}/{f}','rb').read()).hexdigest()[:6] for n in 'ab'}
               print(f,h)
           PY
       - uses: actions/upload-artifact@v4
