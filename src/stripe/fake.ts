@@ -54,6 +54,7 @@ export class FakeStripe implements StripeGateway {
   private clock = 1_700_000_000;
   private serial = 0;
   private writesLeft = Infinity;
+  private readonly failures: { call: string; skip: number }[] = [];
   private readonly injected: {
     after: number;
     linkId: string;
@@ -72,6 +73,10 @@ export class FakeStripe implements StripeGateway {
 
   crashAfter(writes: number): void {
     this.writesLeft = writes;
+  }
+
+  failOn(call: string, skip = 0): void {
+    this.failures.push({ call, skip });
   }
 
   sell(linkId: string, places: number): void {
@@ -96,6 +101,14 @@ export class FakeStripe implements StripeGateway {
     if (due !== -1) {
       const [sale] = this.injected.splice(due, 1);
       if (sale !== undefined) this.sell(sale.linkId, sale.places);
+    }
+    const failing = this.failures.find((f) => f.call === call);
+    if (failing !== undefined) {
+      if (failing.skip === 0) {
+        this.failures.splice(this.failures.indexOf(failing), 1);
+        throw new Error(`fake: ${call} failed`);
+      }
+      failing.skip -= 1;
     }
     if (this.writesLeft <= 0) throw new Error(`fake: crashed before ${call}`);
     this.writesLeft -= 1;

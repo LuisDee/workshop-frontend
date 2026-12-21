@@ -7,7 +7,7 @@ import { checkEnvironment, scrubKeys } from '../env/guard';
 import { parseEnvironment } from '../env/parse';
 import { siteSchema } from '../lib/content-schema';
 import { loadWorkshops } from '../lib/workshop-files';
-import { observe, sync } from './apply';
+import { observe, sync, SyncFailed } from './apply';
 import { desiredFrom, roleOfLink } from './desired';
 import { assertPinned } from './connect';
 import { generationOf } from './generation';
@@ -405,8 +405,15 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
     out(`\nworkshop ${workshop.slug}`);
     for (const line of renderPlan(actions)) out(`  ${line}`);
     if (flags.apply) {
-      for (const { action, id } of await sync(gateway, desired, observed)) {
-        out(`  applied ${action.kind} ${id ?? ''}`.trimEnd());
+      try {
+        for (const { action, id } of await sync(gateway, desired, observed)) {
+          out(`  applied ${action.kind} ${id ?? ''}`.trimEnd());
+        }
+      } catch (error) {
+        if (error instanceof SyncFailed) {
+          for (const id of error.restored) out(`  restored: ${id}`);
+        }
+        throw error;
       }
     }
     const after = await observe(gateway, desired);
