@@ -27,6 +27,7 @@ const REQUIRED_CHECKS = [
   ['command', 'door list: missing value let through'],
   ['command', 'live setup: actor condition removed'],
   ['command', 'live setup: strays are archived with ours'],
+  ['command', 'live setup: archive a price a left-alone link uses'],
   ['command', 'live setup: account checks leak a personal field'],
   ['command', 'live setup: placeholder site url accepted'],
   ['command', 'door list: index redirects a stranger'],

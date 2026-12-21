@@ -48,17 +48,44 @@ export async function findStrays(
     (p) => p.active && !isOurProduct(p.productId),
   );
   const copyPrices = activePrices.filter((p) => copyIds.has(p.productId));
-  const copyPriceIds = new Set(copyPrices.map((p) => p.id));
   const strayLinks = links.filter(
     (l) => l.active && !(WORKSHOP_METADATA_KEY in l.metadata),
   );
+  const pricesOf = (l: (typeof links)[number]) => [
+    l.priceId,
+    ...(l.otherPriceIds ?? []),
+  ];
+  const activeLinks = links.filter((l) => l.active);
+  const strayLinkIds = new Set(strayLinks.map((l) => l.id));
+  // A price goes only if no link that stays uses it; a link goes only if every
+  // price it uses goes. Dropping a price can keep a link, which keeps more.
+  const archivePriceIds = new Set(copyPrices.map((p) => p.id));
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const l of activeLinks) {
+      const goes =
+        strayLinkIds.has(l.id) &&
+        pricesOf(l).every((id) => archivePriceIds.has(id));
+      if (goes) continue;
+      for (const id of pricesOf(l))
+        changed = archivePriceIds.delete(id) || changed;
+    }
+  }
+  const archivePrices = copyPrices.filter((p) => archivePriceIds.has(p.id));
   const copyLinks = strayLinks.filter((l) =>
-    [l.priceId, ...(l.otherPriceIds ?? [])].every((id) => copyPriceIds.has(id)),
+    pricesOf(l).every((id) => archivePriceIds.has(id)),
+  );
+  const keptProductIds = new Set(
+    copyPrices
+      .filter((p) => !archivePriceIds.has(p.id))
+      .map((p) => p.productId),
   );
   const archive: Stray[] = [
     ...copyLinks.map((l) => ({ kind: 'link' as const, id: l.id })),
-    ...copyPrices.map((p) => ({ kind: 'price' as const, id: p.id })),
-    ...copies.map((p) => ({ kind: 'product' as const, id: p.id })),
+    ...archivePrices.map((p) => ({ kind: 'price' as const, id: p.id })),
+    ...copies
+      .filter((p) => !keptProductIds.has(p.id))
+      .map((p) => ({ kind: 'product' as const, id: p.id })),
   ];
   const archiveIds = new Set(archive.map((s) => s.id));
   const ourCoupons = new Set(

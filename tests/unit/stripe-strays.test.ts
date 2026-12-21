@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { run } from '../../src/stripe/cli';
 import { WORKSHOP_METADATA_KEY } from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
+import type { ObservedLink } from '../../src/stripe/model';
 import { BEFORE, siteFileWith, workshopInput } from './stripe-support';
 
 const workshopsDir = mkdtempSync(path.join(tmpdir(), 'workshops-'));
@@ -107,6 +108,16 @@ async function addLink(fake: FakeStripe, priceId: string) {
   return id;
 }
 
+function mutateLink(
+  fake: FakeStripe,
+  id: string,
+  change: (link: ObservedLink) => void,
+) {
+  for (const link of fake.state.links.values()) {
+    if (link.id === id) change(link);
+  }
+}
+
 function ourState(fake: FakeStripe) {
   return {
     products: [...fake.state.products.values()]
@@ -193,6 +204,83 @@ describe('stripe:sync --archive-strays', () => {
     expect(text).toContain(`left alone: ${mixed} link`);
     expect(text).not.toContain(`archived: ${mixed}`);
     expect(fake.state.links.get(mixed)?.active).toBe(true);
+  });
+
+  it('keeps both prices, the copied product and the link of a mixed link', async () => {
+    const fake = seeded();
+    const mixed = await addLink(fake, 'price_copy');
+    for (const link of fake.state.links.values()) {
+      link.otherPriceIds = ['price_stray'];
+    }
+    const { text } = await go(fake, ['--apply', '--archive-strays']);
+    for (const line of [
+      'left alone: price_copy price',
+      'left alone: price_stray price',
+      'left alone: prod_copy product',
+      `left alone: ${mixed} link`,
+      'strays archived: 0',
+    ]) {
+      expect(text).toContain(line);
+    }
+    expect(fake.state.prices.get('price_copy')?.active).toBe(true);
+    expect(fake.state.prices.get('price_stray')?.active).toBe(true);
+    expect(fake.state.products.get('prod_copy')?.active).toBe(true);
+    expect(fake.state.links.get(mixed)?.active).toBe(true);
+  });
+
+  it('keeps a copied price that a left-alone link uses as its main price', async () => {
+    const fake = seeded();
+    const other = await addLink(fake, 'price_stray');
+    for (const link of fake.state.links.values()) {
+      link.otherPriceIds = ['price_copy'];
+    }
+    const { text } = await go(fake, ['--apply', '--archive-strays']);
+    expect(text).toContain('left alone: price_copy price');
+    expect(text).toContain('left alone: prod_copy product');
+    expect(fake.state.prices.get('price_copy')?.active).toBe(true);
+    expect(fake.state.products.get('prod_copy')?.active).toBe(true);
+    expect(fake.state.links.get(other)?.active).toBe(true);
+  });
+
+  it('keeps a copied price that one of our own links uses', async () => {
+    const fake = seeded();
+    const ours = await addLink(fake, 'price_copy');
+    mutateLink(fake, ours, (l) => {
+      l.metadata = { [WORKSHOP_METADATA_KEY]: 'x' };
+    });
+    const { text } = await go(fake, ['--apply', '--archive-strays']);
+    expect(text).toContain('left alone: price_copy price');
+    expect(fake.state.prices.get('price_copy')?.active).toBe(true);
+    expect(fake.state.products.get('prod_copy')?.active).toBe(true);
+    expect(fake.state.links.get(ours)?.active).toBe(true);
+  });
+
+  it('archives a link only when every price it uses is archived, to a fixed point', async () => {
+    const fake = seeded();
+    fake.state.prices.set('price_copy2', {
+      id: 'price_copy2',
+      productId: 'prod_copy',
+      amount: 200,
+      currency: 'USD',
+      lookupKey: null,
+      active: true,
+    });
+    const onlyFirst = await addLink(fake, 'price_copy');
+    const both = await addLink(fake, 'price_copy');
+    const keeper = await addLink(fake, 'price_stray');
+    for (const id of [both, keeper]) {
+      mutateLink(fake, id, (l) => {
+        l.otherPriceIds = ['price_copy2'];
+      });
+    }
+    const { text } = await go(fake, ['--apply', '--archive-strays']);
+    expect(text).toContain('left alone: price_copy2 price');
+    expect(text).toContain(`left alone: ${both} link`);
+    expect(text).toContain('left alone: price_copy price');
+    expect(text).toContain(`left alone: ${onlyFirst} link`);
+    expect(text).toContain('left alone: prod_copy product');
+    expect(text).toContain('strays archived: 0');
+    expect(fake.state.links.get(onlyFirst)?.active).toBe(true);
   });
 
   it('prints the whole will-archive list before the first archive write', async () => {

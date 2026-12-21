@@ -15,7 +15,7 @@ The workflow is `.github/workflows/live-setup.yml`. Its only trigger is a manual
 5. `npm run stripe:sync -- --live --apply --archive-strays` creates the products, prices and Payment Links, then archives strays (below).
 6. `npm run stripe:verify -- --live` runs again. It must report `in sync`, or the job fails.
 
-The sync step also archives leftovers, but only copies of our own workshops. It archives an active product that our sync did not make when its name equals the title of one of our workshops (capitals and spaces ignored), with its active prices and the Payment Links that use only those prices. It archives and never deletes.
+The sync step also archives leftovers, but only copies of our own workshops. It archives an active product that our sync did not make when its name equals the title of one of our workshops (capitals and spaces ignored), with its active prices and the Payment Links that use only those prices. A price that any other Payment Link still uses stays, and so does its product, and a link goes only when every price it uses goes. Those stay listed as `left alone`. It archives and never deletes.
 
 It never archives anything else. A product, price or Payment Link that belongs to anything other than a workshop copy, every promotion code and every coupon stays as it is. The job prints each of them as `left alone: <id> <type>` (ids only; the types are product, price, link, promo and coupon). Check that list: it is the account's other business, and the job did not touch it.
 
