@@ -73,7 +73,10 @@ export function eventJsonLd(input: SeoInput) {
     location: {
       '@type': 'Place',
       name: workshop.venue.name,
-      address: workshop.venue.address,
+      address:
+        workshop.venue.country === undefined
+          ? workshop.venue.address
+          : `${workshop.venue.address}, ${workshop.venue.country}`,
     },
     organizer: workshop.hosts.map((name) => ({ '@type': 'Person', name })),
     image: [shareImageUrl(siteUrl)],
