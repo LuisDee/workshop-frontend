@@ -34,9 +34,10 @@ export class FakeStripe implements StripeGateway {
     prices: new Map(),
     links: new Map(),
     promos: new Map(),
+    // Link starts off, like an account the sync already ran against; tests set it on.
     linkSetting: {
       configId: 'pmc_default',
-      value: 'on',
+      value: 'off',
       others: {
         card: 'on',
         apple_pay: 'on',
