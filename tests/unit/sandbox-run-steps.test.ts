@@ -210,6 +210,26 @@ describe('step free-booking', () => {
     expect(fill).toBeGreaterThan(click);
   });
 
+  it('chooses dollars before the code goes in', async () => {
+    const page = fakePage({ body: 'Total due today $65.00' });
+    const { ctx } = fakeCtx({ pages: [page], stripe: freeStripe() });
+    await (await plan('free-booking')).run(ctx);
+    const usd = page.events.indexOf('selectOption');
+    const fill = page.events.findIndex((e) => e.startsWith('fill input'));
+    expect(usd).toBeGreaterThanOrEqual(0);
+    expect(fill).toBeGreaterThan(usd);
+  });
+
+  it('fails when the total is zero in another currency', async () => {
+    const { ctx } = fakeCtx({
+      pages: [fakePage({ body: 'Total due today £0.00' })],
+      stripe: freeStripe(),
+    });
+    const out = await (await plan('free-booking')).run(ctx);
+    expect(out.pass).toBe(false);
+    expect(out.saw).toMatch(/did not reach \$0\.00/);
+  });
+
   it('fails when a notice with the right subject exists but this session has no sent notice row', async () => {
     const { ctx } = fakeCtx({
       pages: [fakePage({ body: 'Total due today $0.00' })],

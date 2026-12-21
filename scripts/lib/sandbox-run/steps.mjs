@@ -583,6 +583,7 @@ async function freeBooking(ctx) {
       { timeout: WAIT },
     );
     await page.waitForSelector('input[name=billingName]', { timeout: WAIT });
+    await useUsd(page);
     const box = await promotionBox(page);
     await box.fill(promo.code);
     await box.press('Enter');
