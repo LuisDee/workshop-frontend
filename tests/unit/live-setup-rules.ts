@@ -1,26 +1,29 @@
 import { parse } from 'yaml';
 
 export const SECRET_NAME = 'STRIPE_LIVE_SETUP_KEY';
+const SECRET_REFERENCE = `secrets.${SECRET_NAME}`;
 
 interface Step {
+  name?: string;
   uses?: string;
   run?: string;
   env?: Record<string, string>;
   with?: Record<string, unknown>;
-  'continue-on-error'?: unknown;
+  [key: string]: unknown;
 }
 interface Job {
   if?: string;
   environment?: string | { name?: string };
   permissions?: unknown;
-  env?: Record<string, string>;
   steps?: Step[];
+  [key: string]: unknown;
 }
 interface Workflow {
   on?: Record<string, unknown>;
   permissions?: unknown;
   concurrency?: { group?: string; 'cancel-in-progress'?: unknown };
   jobs?: Record<string, Job>;
+  [key: string]: unknown;
 }
 
 export interface Rule {
@@ -28,26 +31,61 @@ export interface Rule {
   readonly holds: (workflow: Workflow, text: string) => boolean;
 }
 
+const FIRST_VERIFY = [
+  'status=0',
+  'npm run stripe:verify -- --live || status=$?',
+  'if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then exit "$status"; fi',
+].join('\n');
+
+const EXPECTED_RUNS = [
+  'npm ci',
+  FIRST_VERIFY,
+  'npm run stripe:sync -- --live --apply',
+  'npm run stripe:verify -- --live',
+];
+
+const ALLOWED_ACTIONS: Readonly<Record<string, readonly string[]>> = {
+  'actions/checkout': ['persist-credentials'],
+  'actions/setup-node': ['node-version-file'],
+};
+
+const ALLOWED_STEP_KEYS = ['name', 'uses', 'with', 'run', 'env'];
+const ALLOWED_JOB_KEYS = [
+  'if',
+  'runs-on',
+  'timeout-minutes',
+  'environment',
+  'steps',
+];
+const ALLOWED_TOP_KEYS = ['name', 'on', 'permissions', 'concurrency', 'jobs'];
+
+const only = (keys: string[], allowed: readonly string[]) =>
+  keys.every((key) => allowed.includes(key));
 const normal = (text: string) => text.replace(/\s+/g, ' ');
 const jobsOf = (w: Workflow) => Object.values(w.jobs ?? {});
 const stepsOf = (w: Workflow) => jobsOf(w).flatMap((j) => j.steps ?? []);
+const actionOf = (uses: string) => uses.replace(/@.*$/, '');
 
 export const RULES: readonly Rule[] = [
   {
     name: 'its only trigger is workflow_dispatch',
-    holds: (w) => Object.keys(w.on ?? {}).join() === 'workflow_dispatch',
+    holds: (w) =>
+      Object.keys(w.on ?? {}).join() === 'workflow_dispatch' &&
+      only(Object.keys(w), ALLOWED_TOP_KEYS),
   },
   {
     name: 'it has one required text input, confirm',
     holds: (w) => {
-      const inputs = (w.on?.workflow_dispatch ?? {}) as {
-        inputs?: Record<string, { required?: boolean; type?: string }>;
+      const dispatch = (w.on?.workflow_dispatch ?? {}) as {
+        inputs?: Record<string, Record<string, unknown>>;
       };
-      const given = inputs.inputs ?? {};
+      const given = dispatch.inputs ?? {};
+      const confirm = given.confirm ?? {};
       return (
         Object.keys(given).join() === 'confirm' &&
-        given.confirm?.required === true &&
-        given.confirm.type === 'string'
+        confirm.required === true &&
+        confirm.type === 'string' &&
+        !('default' in confirm)
       );
     },
   },
@@ -59,9 +97,8 @@ export const RULES: readonly Rule[] = [
         const condition = normal(j.if ?? '')
           .replace(/^\$\{\{\s*|\s*\}\}$/g, '')
           .trim();
-        const parts = condition.split(' && ').sort();
         return (
-          parts.join(' && ') ===
+          condition.split(' && ').sort().join(' && ') ===
           [
             "github.actor == 'LuisDee'",
             "github.triggering_actor == 'LuisDee'",
@@ -80,6 +117,15 @@ export const RULES: readonly Rule[] = [
       ),
   },
   {
+    name: 'the job runs on a GitHub-hosted runner and sets nothing else',
+    holds: (w) =>
+      jobsOf(w).every(
+        (j) =>
+          j['runs-on'] === 'ubuntu-latest' &&
+          only(Object.keys(j), ALLOWED_JOB_KEYS),
+      ),
+  },
+  {
     name: 'permissions are contents: read and nothing else',
     holds: (w) =>
       JSON.stringify(w.permissions) === JSON.stringify({ contents: 'read' }) &&
@@ -90,17 +136,21 @@ export const RULES: readonly Rule[] = [
     holds: (w) =>
       typeof w.concurrency?.group === 'string' &&
       w.concurrency.group !== '' &&
+      !w.concurrency.group.includes('${{') &&
       w.concurrency['cancel-in-progress'] === false,
   },
   {
     name: 'no artifact upload and no cache',
     holds: (w) =>
-      stepsOf(w).every(
-        (s) =>
-          !/upload-artifact|actions\/cache|upload-pages|gh-pages/.test(
-            s.uses ?? '',
-          ) && !('cache' in (s.with ?? {})),
-      ),
+      stepsOf(w).every((s) => {
+        if (!only(Object.keys(s), ALLOWED_STEP_KEYS)) return false;
+        if (s.uses === undefined) return true;
+        const allowedInputs = ALLOWED_ACTIONS[actionOf(s.uses)];
+        return (
+          allowedInputs !== undefined &&
+          only(Object.keys(s.with ?? {}), allowedInputs)
+        );
+      }),
   },
   {
     name: 'every action is pinned by commit sha',
@@ -116,20 +166,20 @@ export const RULES: readonly Rule[] = [
       const reading = steps.filter((s) =>
         JSON.stringify(s).includes(SECRET_NAME),
       );
+      const references = text.match(/secrets\b[^\s}]*/gi) ?? [];
       return (
-        steps.length > 0 &&
         reading.length === 3 &&
-        text.split(SECRET_NAME).length - 1 === 3 &&
+        references.length === 3 &&
+        references.every((reference) => reference === SECRET_REFERENCE) &&
         reading.every(
           (s) =>
-            s.env?.STRIPE_SECRET_KEY === `\${{ secrets.${SECRET_NAME} }}` &&
-            s.env.APP_ENV === 'production' &&
-            /npm run stripe:(verify|sync)/.test(s.run ?? ''),
+            JSON.stringify(s.env) ===
+              JSON.stringify({
+                APP_ENV: 'production',
+                STRIPE_SECRET_KEY: `\${{ ${SECRET_REFERENCE} }}`,
+              }) && /npm run stripe:(verify|sync)/.test(s.run ?? ''),
         ) &&
-        steps.every(
-          (s) =>
-            !('continue-on-error' in s) && !/\|\|\s*true/.test(s.run ?? ''),
-        )
+        steps.every((s) => !/\|\|\s*(true|:|exit 0)/.test(s.run ?? ''))
       );
     },
   },
@@ -137,21 +187,7 @@ export const RULES: readonly Rule[] = [
     name: 'the steps run in order: verify (drift allowed), sync --apply, verify (must pass)',
     holds: (w) => {
       const runs = stepsOf(w).flatMap((s) => (s.run ? [s.run.trim()] : []));
-      const at = (pattern: RegExp) => runs.findIndex((r) => pattern.test(r));
-      const first = at(
-        /^status=0\nnpm run stripe:verify -- --live \|\| status=\$\?/,
-      );
-      const sync = runs.indexOf('npm run stripe:sync -- --live --apply');
-      const last = runs.indexOf('npm run stripe:verify -- --live');
-      return (
-        runs[0] === 'npm ci' &&
-        first > 0 &&
-        sync > first &&
-        last > sync &&
-        (runs[first] ?? '').includes(
-          '[ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then exit "$status"',
-        )
-      );
+      return JSON.stringify(runs) === JSON.stringify(EXPECTED_RUNS);
     },
   },
 ];

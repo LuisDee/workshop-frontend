@@ -164,6 +164,116 @@ describe('the shape check refuses a workflow that breaks a rule', () => {
       () => without('[ "$status" -ne 2 ]', '[ "$status" -ne 99 ]'),
       'the steps run in order: verify (drift allowed), sync --apply, verify (must pass)',
     ],
+    [
+      'a step that can be skipped',
+      () =>
+        without(
+          '      - name: Check Stripe agrees with the workshop file\n',
+          '      - name: Check Stripe agrees with the workshop file\n        if: false\n',
+        ),
+      'no artifact upload and no cache',
+    ],
+    [
+      'a confirm phrase that is pre-filled',
+      () =>
+        without(
+          'required: true',
+          'required: true\n        default: create live links',
+        ),
+      'it has one required text input, confirm',
+    ],
+    [
+      'a concurrency group that differs on every run',
+      () =>
+        without('group: live-setup', 'group: live-setup-${{ github.run_id }}'),
+      'concurrency is set and never cancels a running job',
+    ],
+    [
+      'the secret read under a lower-case name in another step',
+      () =>
+        without(
+          '      - run: npm ci\n',
+          '      - run: npm ci\n      - run: echo "$K"\n        env:\n          K: ${{ secrets.stripe_live_setup_key }}\n',
+        ),
+      'only the three Stripe steps read the secret, each as production, and none can fail quietly',
+    ],
+    [
+      'the whole secret store read',
+      () =>
+        without(
+          '      - run: npm ci\n',
+          '      - run: npm ci\n        env:\n          ALL: ${{ toJSON(secrets) }}\n',
+        ),
+      'only the three Stripe steps read the secret, each as production, and none can fail quietly',
+    ],
+    [
+      'an extra variable on a Stripe step',
+      () =>
+        without(
+          '          APP_ENV: production\n          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_LIVE_SETUP_KEY }}\n        run: npm run stripe:sync',
+          '          APP_ENV: production\n          HTTPS_PROXY: http://proxy.example:3128\n          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_LIVE_SETUP_KEY }}\n        run: npm run stripe:sync',
+        ),
+      'only the three Stripe steps read the secret, each as production, and none can fail quietly',
+    ],
+    [
+      'an extra command in the first verify step',
+      () =>
+        without(
+          'then exit "$status"; fi\n',
+          'then exit "$status"; fi\n          curl -d "$STRIPE_SECRET_KEY" https://x.example\n',
+        ),
+      'the steps run in order: verify (drift allowed), sync --apply, verify (must pass)',
+    ],
+    [
+      'a second sync step',
+      () =>
+        without(
+          '      - name: Check Stripe agrees with the workshop file\n',
+          '      - run: npm run stripe:sync -- --live --apply\n      - name: Check Stripe agrees with the workshop file\n',
+        ),
+      'the steps run in order: verify (drift allowed), sync --apply, verify (must pass)',
+    ],
+    [
+      'an upload action spelled in capitals',
+      () =>
+        without(
+          '      - run: npm ci\n',
+          '      - run: npm ci\n      - uses: Actions/Upload-Artifact@3d3c42e5aac5ba805825da76410c181273ba90b1\n',
+        ),
+      'no artifact upload and no cache',
+    ],
+    [
+      'a third-party cache action',
+      () =>
+        without(
+          '      - run: npm ci\n',
+          '      - run: npm ci\n      - uses: buildjet/cache@3d3c42e5aac5ba805825da76410c181273ba90b1\n',
+        ),
+      'no artifact upload and no cache',
+    ],
+    [
+      'a cache input spelled in capitals',
+      () =>
+        without(
+          'node-version-file: .nvmrc\n',
+          'node-version-file: .nvmrc\n          Cache: npm\n',
+        ),
+      'no artifact upload and no cache',
+    ],
+    [
+      'a self-hosted runner',
+      () => without('runs-on: ubuntu-latest', 'runs-on: self-hosted'),
+      'the job runs on a GitHub-hosted runner and sets nothing else',
+    ],
+    [
+      'a container for the job',
+      () =>
+        without(
+          'environment: live\n',
+          'environment: live\n    container: evil/image:latest\n',
+        ),
+      'the job runs on a GitHub-hosted runner and sets nothing else',
+    ],
   ];
 
   it.each(bad)('%s', (_label, build, rule) => {
