@@ -435,6 +435,11 @@ export function createRealGateway(
             throw failure(`refused: Stripe changed ${method}`);
           }
         }
+        if (updated.link?.display_preference.value !== 'off') {
+          throw failure(
+            `Stripe still shows Link on after the update (${configId})`,
+          );
+        }
       }),
   } satisfies StripeGateway;
 

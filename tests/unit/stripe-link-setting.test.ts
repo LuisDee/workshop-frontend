@@ -268,6 +268,16 @@ describe('the real gateway and the default payment method configuration', () => 
     await gateway.switchLinkOff(state.configId, state.others);
     expect(updates[0]?.[0]).toBe('pmc_default_one');
   });
+
+  it('refuses when Stripe still shows Link on after the update', async () => {
+    const { gateway } = stubClient([config('on')], () =>
+      config('off', { link: method('off', 'on') }),
+    );
+    const state = await presentState(gateway);
+    await expect(
+      gateway.switchLinkOff(state.configId, state.others),
+    ).rejects.toThrow('Stripe still shows Link on after the update');
+  });
 });
 
 describe('stripe:sync with the real gateway', () => {
@@ -297,6 +307,16 @@ describe('stripe:sync with the real gateway', () => {
       config('off', { google_pay: method('off') }),
     );
     await expect(attempt).rejects.toThrow('refused: Stripe changed google_pay');
+    expect(lines.join('\n')).not.toContain('applied switchLinkOff');
+  });
+
+  it('fails and prints no applied line when Stripe still shows Link on', async () => {
+    const { attempt, lines } = await applyWithReal(() =>
+      config('off', { link: method('off', 'on') }),
+    );
+    await expect(attempt).rejects.toThrow(
+      'Stripe still shows Link on after the update',
+    );
     expect(lines.join('\n')).not.toContain('applied switchLinkOff');
   });
 });
