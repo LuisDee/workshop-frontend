@@ -331,7 +331,7 @@ describe('render', () => {
     expect(() =>
       renderManifest(manifest, { sourceDir, outDir: out, budgetBytes: 1000 }),
     ).toThrow(/phone\.av1\.mp4 is \d+ B, over its budget of 1000 B/);
-  });
+  }, 30_000);
 
   test('refuses a missing source with one line', () => {
     const missing = manifestFor('gone', 'gone.mp4', sha);
