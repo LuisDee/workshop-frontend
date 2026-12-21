@@ -104,15 +104,18 @@ export function loadSettings(chosen, read, notice) {
 }
 
 /**
+ * cf keeps a secret the preview had last time and the new file omits, so a
+ * missing email entry writes EMAIL_MODE off explicitly.
  * @param {Record<string, string>} settings @param {Record<string, string>} fixed
  */
 export const secretsFileText = (settings, fixed) =>
-  JSON.stringify({ ...settings, ...fixed });
+  JSON.stringify({ EMAIL_MODE: 'off', ...settings, ...fixed });
 
 /** @param {string} text @param {string[]} values */
 export function hideValues(text, values) {
   let hidden = text;
-  for (const value of values) {
+  const longestFirst = [...values].sort((a, b) => b.length - a.length);
+  for (const value of longestFirst) {
     if (value !== '') hidden = hidden.split(value).join('[hidden]');
   }
   return hidden;

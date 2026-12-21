@@ -91,7 +91,26 @@ describe('the settings a preview deploy hands the Worker', () => {
     expect(JSON.parse(secretsFileText(settings, FIXED))).toEqual({
       ...DOOR,
       ...FIXED,
+      EMAIL_MODE: 'off',
     });
+  });
+
+  it('writes EMAIL_MODE off when no entry carries one, so cf drops a stale mode', () => {
+    expect(
+      (JSON.parse(secretsFileText({}, FIXED)) as Record<string, string>)
+        .EMAIL_MODE,
+    ).toBe('off');
+  });
+
+  it('lets the entry EMAIL_MODE win over the explicit off', () => {
+    expect(
+      (
+        JSON.parse(secretsFileText({ EMAIL_MODE: 'resend' }, FIXED)) as Record<
+          string,
+          string
+        >
+      ).EMAIL_MODE,
+    ).toBe('resend');
   });
 
   it('accepts STRIPE_WEBHOOK_SECRET in a settings entry', () => {
@@ -315,6 +334,14 @@ describe('what a preview deploy may print', () => {
   it('hides one address printed alone from the allowed list', () => {
     const hidden = hideValues('denied two@example.com', valuesToHide(DOOR));
     expect(hidden).not.toContain('two@example.com');
+  });
+
+  it.each([
+    ['resend', 'onboarding@resend.dev'],
+    ['onboarding@resend.dev', 'resend'],
+  ])('hides a long value that holds a short one, given %s then %s', (a, b) => {
+    const hidden = hideValues('from onboarding@resend.dev now', [a, b]);
+    expect(hidden).toBe('from [hidden] now');
   });
 
   it('leaves the text alone when a value is empty', () => {
