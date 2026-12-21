@@ -36,7 +36,7 @@ export interface TestBookingSpec {
   readonly enabled: boolean;
   readonly limit: number;
   readonly couponId: string;
-  /** The workshop start, epoch seconds. The promotion code expires then. */
+  /** The promotion code expires at the workshop start, epoch seconds. */
   readonly promoExpiresAt: number;
   /** The clock of this run, epoch seconds, to tell an expired code from a switched-off one. */
   readonly asOf: number;
@@ -95,7 +95,6 @@ export interface ObservedLink {
   customFields: readonly CustomField[];
 }
 
-/** Holds no `code`: the promotion code value never leaves the Stripe adapter. */
 export interface ObservedPromo {
   id: string;
   active: boolean;
@@ -120,9 +119,7 @@ export interface Observed {
   readonly activePrices: readonly ObservedPrice[];
   readonly keyHolders: readonly ObservedPrice[];
   readonly links: readonly ObservedLink[];
-  /** The coupon this sync owns, if it exists. */
   readonly coupon: ObservedCoupon | undefined;
-  /** Every active promotion code, and every promotion code of the owned coupon in any state. */
   readonly promos: readonly ObservedPromo[];
 }
 

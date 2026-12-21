@@ -50,9 +50,7 @@ export interface StripeGateway {
   }): Promise<{ id: string }>;
   deleteCoupon(id: string): Promise<void>;
   listActivePromoCodes(): Promise<ObservedPromo[]>;
-  /** Every promotion code of one coupon, in any state. */
   listPromoCodes(filter: { coupon: string }): Promise<ObservedPromo[]>;
-  /** Stripe generates the code value. No caller can name one. */
   createPromoCode(input: {
     couponId: string;
     maxRedemptions: number;

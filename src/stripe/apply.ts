@@ -14,7 +14,6 @@ import {
 } from './model';
 import type { ReadGateway, StripeGateway } from './gateway';
 
-/** The product, prices and links: all the checkout redirect and the places count need. */
 export async function observeSelling(
   gateway: Pick<ReadGateway, 'getProduct' | 'listPrices' | 'listLinks'>,
   desired: Pick<ReadTarget, 'product' | 'workshop'>,

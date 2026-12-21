@@ -285,7 +285,7 @@ export class FakeStripe implements StripeGateway {
     return Promise.resolve({ id: input.id });
   }
 
-  /** Deleting a coupon takes its promotion codes with it, as the fake assumes Stripe does. */
+  /** Deleting a coupon takes its promotion codes with it. */
   deleteCoupon(id: string) {
     this.write('deleteCoupon');
     if (!this.state.coupons.delete(id)) {
@@ -345,7 +345,7 @@ export class FakeStripe implements StripeGateway {
     return Promise.resolve({ id });
   }
 
-  /** What a buyer does with the code. Stripe closes the code when it is used up. */
+  /** The fake closes the code when its redemption limit is reached. */
   redeemPromo(id: string): void {
     const promo = this.state.promos.get(id);
     const coupon = promo && this.state.coupons.get(promo.couponId);

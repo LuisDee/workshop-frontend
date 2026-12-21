@@ -78,7 +78,6 @@ export function renderDrift(drift: Drift): string {
   return `${drift.object} ${drift.field} file=${drift.file} stripe=${drift.stripe}`;
 }
 
-/** Says that the code exists and where to read it. It never holds the code. */
 export function renderTestBooking(
   desired: Pick<Desired, 'testBooking'>,
   observed: Pick<Observed, 'links' | 'promos'>,

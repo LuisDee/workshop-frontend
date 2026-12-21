@@ -188,13 +188,7 @@ export function couponTermsWrong(
   );
 }
 
-/**
- * The free test booking: one coupon, one promotion code, one link. Every step
- * reads only what Stripe holds, so a rerun after an applied plan, or after a
- * crash between any two actions, finds the rest and does nothing twice. A
- * promotion code that is used up or expired counts as done and never brings a
- * new one.
- */
+/** The free test booking: one coupon, one promotion code, one link. */
 function planTestBooking(
   desired: Desired,
   observed: Observed,
@@ -283,8 +277,7 @@ function planTestBooking(
       actions.push({ kind: 'updateLink', id: primary.id, changes });
     }
   } else if (oldest !== undefined) {
-    // A link Stripe closed at its limit is done. One switched off by hand or
-    // with room left is opened again.
+    // Stripe closes a link at its limit; only an open one is reopened.
     const closed = current.find((l) => l.count >= spec.limit);
     if (closed === undefined) {
       actions.push({

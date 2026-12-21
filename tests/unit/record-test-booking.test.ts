@@ -37,7 +37,7 @@ vi.setConfig({ testTimeout: 30_000 });
 const TEST_LINK = 'plink_test';
 const T = NOW_S - 1000;
 
-/** The shape Stripe sends for a Payment Link order that cost nothing. */
+/** A completed session with a total of zero. */
 const freeSession = (
   options: { sessionId?: string; created?: number; workshop?: string } = {},
 ) =>

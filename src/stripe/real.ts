@@ -34,7 +34,6 @@ const fromStripeField = (f: Stripe.PaymentLink.CustomField): CustomField => ({
   optional: f.optional,
 });
 
-/** Reads the fields the sync needs. The code value is not among them. */
 const fromStripePromo = (p: Stripe.PromotionCode): ObservedPromo => ({
   id: p.id,
   active: p.active,

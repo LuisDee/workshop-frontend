@@ -79,7 +79,6 @@ export function roleOfLink(link: Pick<ObservedLink, 'metadata'>): LinkRole {
   return link.metadata[TIER_METADATA_KEY] === 'early' ? 'early' : 'standard';
 }
 
-/** A link the page sells through: the workshop's own, never the test link. */
 export function isPublicLink(
   link: Pick<ObservedLink, 'metadata'>,
   workshopKey: string,

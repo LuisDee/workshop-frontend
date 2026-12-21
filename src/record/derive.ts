@@ -18,10 +18,7 @@ export interface Attendee {
 
 export const NO_PAYMENT_REQUIRED = 'no_payment_required';
 
-/**
- * A checkout that cost nothing: the free booking the owner makes with the
- * promotion code to test the live path. Read from the row, never stored.
- */
+/** A checkout that cost nothing. */
 export function isTestBooking(row: Row): boolean {
   return row.kind === 'payment' && row.status === NO_PAYMENT_REQUIRED;
 }
@@ -160,7 +157,6 @@ export interface Unmatched {
 
 export interface LedgerView {
   readonly attendees: Attendee[];
-  /** Free bookings. They hold no place, so they are never in `attendees`. */
   readonly testBookings: TestBooking[];
   readonly unmatched: Unmatched[];
 }
