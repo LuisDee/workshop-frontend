@@ -194,8 +194,8 @@ export function couponTermsWrong(
 }
 
 export function ownsPromo(promo: ObservedPromo, workshop: string): boolean {
+  if (promo.workshop !== null) return promo.workshop === workshop;
   return (
-    promo.workshop === workshop ||
     promo.couponManaged ||
     new RegExp(`^test-${escapeRegExp(workshop)}-\\d+$`).test(promo.couponId)
   );

@@ -586,7 +586,26 @@ describe('plan on promotion codes, switch off', () => {
     ).toEqual([]);
   });
 
+  it('leaves alone a managed code that carries another workshop', () => {
+    const sibling = promo({
+      id: 'promo_sib',
+      couponId: 'test-sibling-10',
+      couponManaged: true,
+      workshop: 'sibling',
+    });
+    for (const want of [desired, desiredOn]) {
+      expect(
+        plan(want, settledWith({ promos: [sibling] })).filter(
+          (a) => a.kind === 'setPromoActive',
+        ),
+      ).toEqual([]);
+    }
+  });
+
   it('says which codes it leaves alone with ownsPromo', () => {
+    expect(
+      ownsPromo(promo({ workshop: 'other', couponManaged: true }), KEY),
+    ).toBe(false);
     expect(ownsPromo(promo(), KEY)).toBe(false);
     expect(ownsPromo(promo({ workshop: KEY }), KEY)).toBe(true);
     expect(ownsPromo(promo({ workshop: 'other' }), KEY)).toBe(false);
