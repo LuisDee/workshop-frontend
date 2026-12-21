@@ -184,6 +184,32 @@ describe('step free-booking', () => {
     expect(out.saw).toMatch(/did not reach \$0\.00/);
   });
 
+  it('fills the promotion input when it is on the page and never clicks the hidden label', async () => {
+    const page = fakePage({
+      body: 'Total due today $65.00',
+      promoInputVisible: true,
+      promoLabelVisible: false,
+    });
+    const { ctx } = fakeCtx({ pages: [page], stripe: freeStripe() });
+    await (await plan('free-booking')).run(ctx);
+    expect(page.events.some((e) => e.startsWith('fill input'))).toBe(true);
+    expect(page.events.some((e) => /^click .*promotion/.test(e))).toBe(false);
+  });
+
+  it('clicks a visible add promotion code control when no input is visible, then fills', async () => {
+    const page = fakePage({
+      body: 'Total due today $65.00',
+      promoInputVisible: false,
+      promoLabelVisible: true,
+    });
+    const { ctx } = fakeCtx({ pages: [page], stripe: freeStripe() });
+    await (await plan('free-booking')).run(ctx);
+    const click = page.events.findIndex((e) => /^click .*promotion/.test(e));
+    const fill = page.events.findIndex((e) => e.startsWith('fill input'));
+    expect(click).toBeGreaterThanOrEqual(0);
+    expect(fill).toBeGreaterThan(click);
+  });
+
   it('fails when a notice with the right subject exists but this session has no sent notice row', async () => {
     const { ctx } = fakeCtx({
       pages: [fakePage({ body: 'Total due today $0.00' })],

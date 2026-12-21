@@ -177,3 +177,22 @@ export async function linkNotOffered(page) {
         : `Link is shown (${shown.join(' and ')}), but the sync turns Link off, so the payment method configuration has drifted`,
   };
 }
+
+/**
+ * The promotion code input, opening it first when the checkout hides it behind
+ * an "Add promotion code" control. The input wins when it is visible: the
+ * control's text can also sit in a hidden sizing label that never takes a click.
+ * @param {import('playwright').Page} page
+ */
+export async function promotionBox(page) {
+  const box = page
+    .locator('input[name=promotionCode], input[id*=promotion i]')
+    .first();
+  if (await box.isVisible()) return box;
+  const control = page
+    .getByText(/add promotion code/i)
+    .filter({ visible: true })
+    .first();
+  if (await control.isVisible()) await control.click();
+  return box;
+}

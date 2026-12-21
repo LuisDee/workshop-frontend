@@ -5,6 +5,7 @@ import {
   linkNotOffered,
   pageText,
   pressPay,
+  promotionBox,
   useUsd,
   waitForText,
 } from '../checkout-drive.mjs';
@@ -582,13 +583,7 @@ async function freeBooking(ctx) {
       { timeout: WAIT },
     );
     await page.waitForSelector('input[name=billingName]', { timeout: WAIT });
-    await page
-      .getByText(/add promotion code/i)
-      .first()
-      .click();
-    const box = page
-      .locator('input[name=promotionCode], input[id*=promotion i]')
-      .first();
+    const box = await promotionBox(page);
     await box.fill(promo.code);
     await box.press('Enter');
     const total = await waitForText(

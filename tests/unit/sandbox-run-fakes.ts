@@ -24,6 +24,7 @@ export interface Loc {
   waitFor(): Promise<void>;
   evaluateAll(): Promise<string[]>;
   first(): Loc;
+  filter(): Loc;
 }
 
 export function loc(sel: string, over: Partial<Loc> = {}): Loc {
@@ -40,6 +41,7 @@ export function loc(sel: string, over: Partial<Loc> = {}): Loc {
     waitFor: () => Promise.resolve(),
     evaluateAll: () => Promise.resolve(['card']),
     first: () => self,
+    filter: () => self,
     ...over,
   };
   return self;
@@ -52,12 +54,16 @@ export interface PageOptions {
   sessionUrl?: string;
   hasInstagram?: boolean;
   waiverBoxes?: number;
+  promoInputVisible?: boolean;
+  promoLabelVisible?: boolean;
 }
 
 export function fakePage(o: PageOptions = {}) {
   const used: Loc[] = [];
+  const events: string[] = [];
   const page = {
     used,
+    events,
     goto: () => Promise.resolve(),
     waitForSelector: () => Promise.resolve(),
     waitForTimeout: (ms: number) => {
@@ -65,7 +71,10 @@ export function fakePage(o: PageOptions = {}) {
       return Promise.resolve();
     },
     waitForURL: () => Promise.resolve(),
-    selectOption: () => Promise.resolve(),
+    selectOption: () => {
+      events.push('selectOption');
+      return Promise.resolve();
+    },
     fill: () => Promise.resolve(),
     url: () => o.sessionUrl ?? `${SITE}/thanks/?session_id=cs_test_1`,
     frames: () => [
@@ -85,6 +94,11 @@ export function fakePage(o: PageOptions = {}) {
     getByText: (text: unknown) =>
       loc(String(text), {
         waitFor: () => Promise.resolve(),
+        isVisible: () => Promise.resolve(o.promoLabelVisible === true),
+        click: () => {
+          events.push(`click ${String(text)}`);
+          return Promise.resolve();
+        },
       }),
     getByLabel: () =>
       loc('instagram', {
@@ -94,6 +108,14 @@ export function fakePage(o: PageOptions = {}) {
       loc('checkbox', { count: () => Promise.resolve(o.waiverBoxes ?? 0) }),
     locator: (sel: string) => {
       const l = loc(sel, {
+        isVisible: () =>
+          Promise.resolve(
+            sel.includes('promotion') && o.promoInputVisible !== false,
+          ),
+        fill: () => {
+          events.push(`fill ${sel}`);
+          return Promise.resolve();
+        },
         innerText: () =>
           Promise.resolve(
             sel.includes('line-item-total') ? (o.total ?? '$65.00') : '',
