@@ -13,8 +13,8 @@ It runs nine steps in order. Each step is one row in the result.
 5. Email: Resend shows the confirmation delivered, and the notice to the organisers sent. The confirmation outbox row for this run's session, read from D1 through the select-only reader, has a `sent` event in `email_log`.
 6. Free test booking on the hidden test link, with the 100% code. Total is $0.00, the row is a test booking, places taken do not move, and the organiser notice says it is a test.
 7. Refund the paid test payment from step 2. The refund row arrives and places taken drops by one.
-8. Places: the page shows no count of places left, and the availability count equals the attendees the record holds in any state, refunded included (Stripe's count does not drop on a refund). The places taken the record derives are lower than before the step 7 refund, and the door list shows the refunded buyer as refunded.
-9. Door list: `/admin` answers 302 to the Access login when you are not signed in, and the derived door-list row for this run's buyer (the step 2 email) holds the name, the email and the Instagram handle. The step fails, naming what it saw, when that row is absent.
+8. Places: the page shows no count of places left, and the availability answer must be `known` (an `unknown` answer fails the row) and its count equals the attendees the record holds in any state, refunded included (Stripe's count does not drop on a refund). The places taken the record derives are lower than before the step 7 refund, and the door list shows the refunded buyer as refunded.
+9. Door list page locked, and the list derived from the record holds this run's buyer. `/admin` answers 302 to the Access login when you are not signed in (the page itself is not rendered by the run). The door list the run builds from the record, with the same code the page uses, has the row for this run's buyer (the step 2 email) holds the name, the email and the Instagram handle. The step fails, naming what it saw, when that row is absent.
 
 Only one price is on sale at a time. Step 2 buys at whichever price the dates give today and says which link the button chose and why.
 

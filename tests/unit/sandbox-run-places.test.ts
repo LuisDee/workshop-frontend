@@ -36,10 +36,20 @@ describe('the places step after a refund', () => {
     expect(out.join()).toMatch(/places left did not go up/);
   });
 
-  it('leaves out failed attempts and an unknown availability answer', () => {
+  it('fails when the availability answer is unknown, and says so', () => {
+    const out = placesProblems({
+      body: { kind: 'unknown' },
+      attendees: [paid],
+      derived: 1,
+      refunded: undefined,
+    });
+    expect(out.join()).toMatch(/kind unknown, not known/);
+  });
+
+  it('leaves failed attempts out of the count it compares', () => {
     expect(
       placesProblems({
-        body: { kind: 'unknown' },
+        body: { kind: 'known', count: 1 },
         attendees: [paid, { state: 'failed' }],
         derived: 1,
         refunded: undefined,

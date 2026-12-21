@@ -59,3 +59,13 @@ describe("this run's door-list row", () => {
     expect(out).toMatch(/Instagram "none"/);
   });
 });
+
+describe('the door-list row', () => {
+  it('names what it checks: the locked page and the list derived from the record', async () => {
+    const { PLAN } = await import('../../scripts/lib/sandbox-run/plan.mjs');
+    const title = PLAN.find((s) => s.id === 'door-list')?.title ?? '';
+    expect(title).toMatch(/page locked/);
+    expect(title).toMatch(/derived from the record/);
+    expect(title).not.toMatch(/rows complete/);
+  });
+});

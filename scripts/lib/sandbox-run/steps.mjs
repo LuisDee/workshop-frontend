@@ -770,7 +770,11 @@ export function placesProblems({ body, attendees, derived, refunded }) {
   /** @type {string[]} */
   const problems = [];
   const anyState = countedAnyState(attendees);
-  if (body.kind === 'known' && body.count !== anyState) {
+  if (body.kind !== 'known') {
+    problems.push(
+      `availability answered kind ${String(body.kind)}, not known, so the count was not checked against the record`,
+    );
+  } else if (body.count !== anyState) {
     problems.push(
       `availability says ${String(body.count)} taken, the record holds ${String(anyState)} attendees in any state`,
     );
@@ -839,7 +843,7 @@ async function doorList(ctx) {
     'door-list',
     problems.length === 0,
     problems.length === 0
-      ? `/admin answered 302 to the Access login; the derived door list has ${String(door.bookings.length)} rows and this run's buyer row carries name, email and Instagram`
+      ? `/admin answered 302 to the Access login (the page is locked; it was not rendered); the door list built here from the record has ${String(door.bookings.length)} rows and this run's buyer row carries name, email and Instagram`
       : problems.join('; '),
   );
 }
@@ -897,7 +901,8 @@ export const STEPS = [
   },
   {
     id: 'door-list',
-    title: 'Door list locked, rows complete',
+    title:
+      "Door list page locked; list derived from the record holds this run's buyer",
     needs: CLOUDFLARE,
     run: doorList,
   },
