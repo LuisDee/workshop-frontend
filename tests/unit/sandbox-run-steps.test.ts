@@ -20,6 +20,27 @@ describe('step buy', () => {
     expect(state.paid).toMatchObject({ sessionId: 'cs_test_1', amount: 6500 });
   });
 
+  it('masks the email and name fields in the checkout screenshot', async () => {
+    const { ctx, shots } = fakeCtx({ pages: [fakePage(), fakePage()] });
+    await (await plan('buy')).run(ctx);
+    const shot = shots.find((s) => s.name === 'checkout-filled');
+    const masked = (shot?.mask ?? []).map((m) => m.sel);
+    expect(masked).toContain('input[name=email]');
+    expect(masked).toContain('input[name=billingName]');
+  });
+
+  it('masks the buyer fields in the free checkout screenshot too', async () => {
+    const { ctx, shots } = fakeCtx({
+      pages: [fakePage({ body: 'Total due today $65.00' })],
+      stripe: freeStripe(),
+    });
+    await (await plan('free-booking')).run(ctx);
+    const masked = (
+      shots.find((s) => s.name === 'free-checkout')?.mask ?? []
+    ).map((m) => m.sel);
+    expect(masked).toContain('input[name=email]');
+  });
+
   it('fails, and pays nothing, when checkout shows another total', async () => {
     const { ctx, state } = fakeCtx({
       pages: [fakePage(), fakePage({ total: '$99.00' })],

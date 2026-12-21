@@ -148,6 +148,18 @@ async function resendHtml(ctx, id) {
   return body.html ?? undefined;
 }
 
+/**
+ * The fields that hold the buyer's email and name, covered in screenshots.
+ * @param {import('playwright').Page} page
+ */
+function buyerFields(page) {
+  return [
+    page.locator('input[name=email]'),
+    page.locator('input[name=billingName]'),
+    page.locator('#individualName'),
+  ];
+}
+
 /** @param {import('playwright').Page} page @param {RegExp} pattern */
 async function bodyHas(page, pattern) {
   return pattern.test((await pageText(page)).replace(/\s+/g, ' '));
@@ -342,7 +354,9 @@ async function buy(ctx) {
         'a waiver tick is offered but the workshop file does not require one',
       );
     }
-    const checkoutShot = await ctx.shot(page, 'checkout-filled');
+    const checkoutShot = await ctx.shot(page, 'checkout-filled', {
+      mask: buyerFields(page),
+    });
     if (problems.length > 0) {
       return row('buy', false, problems.join('; '), [checkoutShot]);
     }
@@ -582,7 +596,7 @@ async function freeBooking(ctx) {
       /^\$0\.00$|^Total due today\s*\$0\.00$|\$0\.00/,
       20_000,
     );
-    const mask = [box, page.getByText(promo.code)];
+    const mask = [box, page.getByText(promo.code), ...buyerFields(page)];
     const shot = await ctx.shot(page, 'free-checkout', { mask });
     if (total === undefined || !DOLLARS.test(total)) {
       return row(
