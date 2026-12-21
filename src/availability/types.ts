@@ -12,7 +12,8 @@ export type Places =
   | { kind: 'closed'; readAt: string }
   | { kind: 'unknown' };
 
-export type LinkReader = Pick<StripeGateway, 'listLinks'>;
+export type LinkReader = Pick<StripeGateway, 'listLinks'> &
+  Partial<Pick<StripeGateway, 'getCoupon'>>;
 
 export type Failure =
   | 'no-key'

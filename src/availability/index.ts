@@ -65,5 +65,10 @@ export async function createLinkReader({
       if (refusal !== undefined) throw new KeyRefused(refusal);
       return reader.listLinks();
     },
+    getCoupon: async (id) => {
+      const refusal = await verdictFor(reader, guard);
+      if (refusal !== undefined) throw new KeyRefused(refusal);
+      return reader.getCoupon(id);
+    },
   };
 }

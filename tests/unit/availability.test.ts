@@ -610,3 +610,60 @@ describe('a settled early link with open places and a sold out standard link', (
     ).toEqual(known(8, 0));
   });
 });
+
+describe('a booking on the unlisted test link', () => {
+  const COUPON = 'test-coupon';
+  const WITH_COUPON = { lookupKey: KEY, testCouponId: COUPON };
+  const publicLink = link({
+    id: 'plink_public',
+    limit: CAPACITY,
+    count: CAPACITY - 1,
+  });
+  const testLink = (count: number) =>
+    link({
+      id: 'plink_test',
+      limit: 10,
+      count,
+      metadata: { [WORKSHOP_METADATA_KEY]: KEY, test_booking: 'true' },
+    });
+  const readerWith = (redeemed: number | undefined, ...links: ObservedLink[]) =>
+    ({
+      listLinks: () => Promise.resolve(links),
+      getCoupon: () =>
+        Promise.resolve(
+          redeemed === undefined ? undefined : { timesRedeemed: redeemed },
+        ),
+    }) as unknown as LinkReader;
+  const read = (reader: LinkReader) =>
+    readPlaces(reader, WITH_COUPON, harness().options);
+
+  it('holds a place when the buyer paid full price', async () => {
+    expect(await read(readerWith(0, publicLink, testLink(1)))).toEqual(
+      known(CAPACITY, 0),
+    );
+  });
+
+  it('holds no place when the 100% coupon made it free', async () => {
+    expect(await read(readerWith(3, publicLink, testLink(3)))).toEqual(
+      known(CAPACITY - 1, 1),
+    );
+  });
+
+  it('holds one place for each paid session among free ones', async () => {
+    expect(await read(readerWith(2, publicLink, testLink(3)))).toEqual(
+      known(CAPACITY, 0),
+    );
+  });
+
+  it('reads as unknown when the coupon cannot be read', async () => {
+    expect(await read(readerWith(undefined, publicLink, testLink(1)))).toEqual({
+      kind: 'unknown',
+    });
+  });
+
+  it('needs no coupon read while the test link has no sessions', async () => {
+    expect(await read(readerOf(publicLink, testLink(0)))).toEqual(
+      known(CAPACITY - 1, 1),
+    );
+  });
+});

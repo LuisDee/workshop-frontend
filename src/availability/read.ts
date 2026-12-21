@@ -2,6 +2,8 @@ import {
   EARLY_ENDED_KEY,
   EARLY_SETTLED_KEY,
   isPublicLink,
+  roleOfLink,
+  WORKSHOP_METADATA_KEY,
 } from '../stripe/desired';
 import { StripePermissionDenied } from '../stripe/gateway';
 import { KeyRefused } from '../stripe/guarded';
@@ -33,6 +35,8 @@ function reasonFor(error: unknown): Failure {
 
 export interface WorkshopKey {
   readonly lookupKey: string;
+  /** The 100% coupon of the test link, to tell its free sessions from paid ones. */
+  readonly testCouponId?: string | undefined;
 }
 
 const isCount = (value: unknown): value is number =>
@@ -43,14 +47,38 @@ const isCount = (value: unknown): value is number =>
  * By the share rule they sum to the pool, so the build's capacity is not
  * needed, and a capacity raised in Stripe shows before the next deploy.
  */
+async function paidOnTestLinks(
+  reader: LinkReader,
+  links: readonly ObservedLink[],
+  { lookupKey, testCouponId }: WorkshopKey,
+): Promise<number> {
+  const sessions = links
+    .filter(
+      (link) =>
+        link.metadata[WORKSHOP_METADATA_KEY] === lookupKey &&
+        roleOfLink(link) === 'test',
+    )
+    .reduce((sum, link) => sum + (isCount(link.count) ? link.count : 0), 0);
+  if (sessions === 0) return 0;
+  if (testCouponId === undefined || reader.getCoupon === undefined) {
+    throw new Unknown('malformed');
+  }
+  const coupon = await reader.getCoupon(testCouponId);
+  if (coupon === undefined || !isCount(coupon.timesRedeemed)) {
+    throw new Unknown('malformed');
+  }
+  return Math.max(0, sessions - coupon.timesRedeemed);
+}
+
 function placesOf(
   links: readonly ObservedLink[],
   { lookupKey }: WorkshopKey,
   readAt: string,
+  paidOnTest: number,
 ): Places {
   const ours = links.filter((link) => isPublicLink(link, lookupKey));
   if (ours.length === 0) throw new Unknown('link-missing');
-  let sold = 0;
+  let sold = paidOnTest;
   let left = 0;
   let handClosed = false;
   for (const link of ours) {
@@ -68,6 +96,7 @@ function placesOf(
       if (open > 0 && ended === undefined) handClosed = true;
     }
   }
+  left = Math.max(0, left - paidOnTest);
   if (!Number.isSafeInteger(sold + left)) throw new Unknown('malformed');
   if (left === 0 && handClosed) return { kind: 'closed', readAt };
   return {
@@ -104,7 +133,16 @@ export async function readPlaces(
       Promise.resolve().then(() => reader.listLinks()),
       options.timeoutMs,
     );
-    const places = placesOf(links, workshop, options.now().toISOString());
+    const paidOnTest = await raced(
+      paidOnTestLinks(reader, links, workshop),
+      options.timeoutMs,
+    );
+    const places = placesOf(
+      links,
+      workshop,
+      options.now().toISOString(),
+      paidOnTest,
+    );
     options.log({ event: 'availability', outcome: 'known' });
     return places;
   } catch (error) {
