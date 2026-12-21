@@ -48,6 +48,9 @@ const pageUrl = (siteUrl: URL | string) => new URL('/', siteUrl).href;
 const shareImageUrl = (siteUrl: URL | string) =>
   new URL(SHARE_IMAGE.path, siteUrl).href;
 
+export const pageTitle = (title: string, siteName: string): string =>
+  `${title} | ${siteName}`;
+
 export function description({ workshop, now }: SeoInput): string {
   const hosts = new Intl.ListFormat(LOCALE).format(workshop.hosts);
   const quote = priceAt(workshop, now);
@@ -103,6 +106,7 @@ export function headTags(input: SeoInput): HeadTags {
   const text = description(input);
   const canonical = pageUrl(siteUrl);
   const image = shareImageUrl(siteUrl);
+  const fullTitle = pageTitle(workshop.title, site.name);
   return {
     title: workshop.title,
     description: text,
@@ -111,7 +115,7 @@ export function headTags(input: SeoInput): HeadTags {
       { name: 'description', content: text },
       { property: 'og:type', content: 'website' },
       { property: 'og:site_name', content: site.name },
-      { property: 'og:title', content: workshop.title },
+      { property: 'og:title', content: fullTitle },
       { property: 'og:description', content: text },
       { property: 'og:url', content: canonical },
       { property: 'og:image', content: image },
@@ -119,7 +123,7 @@ export function headTags(input: SeoInput): HeadTags {
       { property: 'og:image:height', content: String(SHARE_IMAGE.height) },
       { property: 'og:image:alt', content: workshop.title },
       { name: 'twitter:card', content: 'summary_large_image' },
-      { name: 'twitter:title', content: workshop.title },
+      { name: 'twitter:title', content: fullTitle },
       { name: 'twitter:description', content: text },
       { name: 'twitter:image', content: image },
     ],
