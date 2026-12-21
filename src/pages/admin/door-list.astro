@@ -3,6 +3,7 @@
 import { env } from 'cloudflare:workers';
 import { remoteKeys } from '../../admin/access-keys';
 import { decide } from '../../admin/door-list-handler';
+import { notFound } from '../../admin/not-found';
 import { doorWorkshop } from '../../admin/workshop';
 import Layout from '../../layouts/Layout.astro';
 import { selectLedgerRows } from '../../record/d1-ledger';
@@ -14,22 +15,14 @@ const decision = await decide({
   env,
   keysFor: remoteKeys,
   readRows: () => selectLedgerRows(env.DB),
-  workshop: doorWorkshop(),
+  workshop: doorWorkshop,
   log: (line) => {
     console.log(JSON.stringify(line));
   },
 });
 
 if (decision.kind === 'refuse') {
-  const headers = { 'content-type': 'text/html; charset=utf-8' };
-  try {
-    const page = await env.ASSETS.fetch(
-      new Request(new URL('/404', Astro.url)),
-    );
-    return new Response(page.body, { status: 404, headers });
-  } catch {
-    return new Response('Not found', { status: 404 });
-  }
+  return notFound(env.ASSETS, Astro.url);
 }
 if (decision.kind === 'unreadable') {
   Astro.response.status = 503;
@@ -60,6 +53,8 @@ if (decision.kind === 'unreadable') {
             <li>
               <strong>{booking.name}</strong>
               <dl>
+                <dt>Email</dt>
+                <dd>{booking.email ?? 'not given'}</dd>
                 <dt>Instagram</dt>
                 <dd>{booking.instagram ?? 'not given'}</dd>
                 <dt>Ticket</dt>

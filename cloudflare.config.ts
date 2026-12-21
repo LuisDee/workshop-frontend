@@ -15,7 +15,7 @@ export default defineConfig(({ isPreview }) => ({
         ],
     assets: {
       notFoundHandling: '404-page',
-      runWorkerFirst: ['/offline/*', '/api/*', '/admin/*'],
+      runWorkerFirst: ['/offline/*', '/api/*', '/admin', '/admin/*'],
     },
     observability: { enabled: true, redactQueryString: true },
     env: {

@@ -29,6 +29,7 @@ const REQUIRED_CHECKS = [
   ['command', 'live setup: strays are archived with ours'],
   ['command', 'live setup: account checks leak a personal field'],
   ['command', 'live setup: placeholder site url accepted'],
+  ['command', 'door list: index redirects a stranger'],
 ] as const;
 
 const REQUIRED_PHONES = ['fixed bar covers the title and buy link'];
