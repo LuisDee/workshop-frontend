@@ -1,0 +1,209 @@
+import { describe, expect, it } from 'vitest';
+import config from '../../cloudflare.config';
+import {
+  DEFAULT_ENTRY_MISSING,
+  DEFAULT_SETTINGS_ENTRIES,
+  SETTING_NAMES,
+  hideValues,
+  loadSettings,
+  settingsEntriesFrom,
+  withSettings,
+} from '../../scripts/lib/preview-settings.mjs';
+
+const DOOR = {
+  ACCESS_TEAM_DOMAIN: 'https://example.cloudflareaccess.com',
+  ACCESS_AUDIENCE: 'fake-audience-0123456789abcdef',
+  ACCESS_ALLOWED_EMAILS: 'one@example.com,two@example.com',
+};
+const FIXED = {
+  STRIPE_SECRET_KEY: 'rk_test_fake',
+  STRIPE_ACCOUNT_ID: 'acct_fake',
+  APP_ENV: 'preview',
+};
+
+const store =
+  (entries: Record<string, string>) =>
+  (entry: string): string | null =>
+    entry in entries ? (entries[entry] ?? null) : null;
+
+const run = (
+  entries: Record<string, string>,
+  env: Record<string, string | undefined> = {},
+) => {
+  const notices: string[] = [];
+  const settings = loadSettings(
+    settingsEntriesFrom(env),
+    store(entries),
+    (line) => notices.push(line),
+  );
+  return { settings, notices };
+};
+
+const errorOf = (act: () => unknown): string => {
+  try {
+    act();
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  throw new Error('expected the run to stop');
+};
+
+describe('which pass entries a preview deploy reads', () => {
+  it('reads the door list entry and the webhook secret entry when nothing is set', () => {
+    expect(settingsEntriesFrom({})).toEqual({
+      entries: [
+        'cloudflare/workshop/door-list-access',
+        'stripe/workshop/sandbox-webhook-secret',
+      ],
+      named: false,
+    });
+    expect(DEFAULT_SETTINGS_ENTRIES).toHaveLength(2);
+  });
+
+  it('treats an empty PREVIEW_SETTINGS_ENTRIES as not set', () => {
+    expect(settingsEntriesFrom({ PREVIEW_SETTINGS_ENTRIES: '' }).named).toBe(
+      false,
+    );
+  });
+
+  it('reads the comma-separated list it is given and none of the defaults', () => {
+    expect(
+      settingsEntriesFrom({ PREVIEW_SETTINGS_ENTRIES: 'a/b, c/d ,' }),
+    ).toEqual({ entries: ['a/b', 'c/d'], named: true });
+  });
+});
+
+describe('the settings a preview deploy hands the Worker', () => {
+  it('puts the three door list keys next to the Stripe values', () => {
+    const { settings } = run({
+      'cloudflare/workshop/door-list-access': JSON.stringify(DOOR),
+    });
+    expect(withSettings(settings, FIXED)).toEqual({ ...DOOR, ...FIXED });
+  });
+
+  it('accepts the webhook signing secret from its own entry', () => {
+    const { settings } = run({
+      'cloudflare/workshop/door-list-access': JSON.stringify(DOOR),
+      'stripe/workshop/sandbox-webhook-secret': JSON.stringify({
+        STRIPE_WEBHOOK_SECRET: 'whsec_fake',
+      }),
+    });
+    expect(withSettings(settings, FIXED)).toEqual({
+      ...DOOR,
+      STRIPE_WEBHOOK_SECRET: 'whsec_fake',
+      ...FIXED,
+    });
+  });
+
+  it.each(['STRIPE_SECRET_KEY', 'STRIPE_ACCOUNT_ID', 'APP_ENV'])(
+    'refuses %s inside a settings entry',
+    (key) => {
+      const message = errorOf(() =>
+        run({
+          'cloudflare/workshop/door-list-access': JSON.stringify({
+            ...DOOR,
+            [key]: 'value-that-must-not-print',
+          }),
+        }),
+      );
+      expect(message).toContain(key);
+      expect(message).not.toContain('value-that-must-not-print');
+    },
+  );
+
+  it('lets the Stripe values win even if the merge is handed a clashing key', () => {
+    expect(withSettings({ APP_ENV: 'production' }, FIXED).APP_ENV).toBe(
+      'preview',
+    );
+  });
+
+  it('refuses an unknown key and names the key, not the value', () => {
+    const message = errorOf(() =>
+      run({
+        'cloudflare/workshop/door-list-access': JSON.stringify({
+          ...DOOR,
+          SOMETHING_ELSE: 'example-secret-value',
+        }),
+      }),
+    );
+    expect(message).toContain('SOMETHING_ELSE');
+    expect(message).not.toContain('example-secret-value');
+    expect(message).not.toContain(DOOR.ACCESS_AUDIENCE);
+  });
+
+  it('refuses a value that is not a string, without printing it', () => {
+    const message = errorOf(() =>
+      run({
+        'cloudflare/workshop/door-list-access': JSON.stringify({
+          ACCESS_AUDIENCE: 12345678,
+          ACCESS_TEAM_DOMAIN: DOOR.ACCESS_TEAM_DOMAIN,
+        }),
+      }),
+    );
+    expect(message).toContain('ACCESS_AUDIENCE');
+    expect(message).not.toContain('12345678');
+    expect(message).not.toContain(DOOR.ACCESS_TEAM_DOMAIN);
+  });
+
+  it.each([
+    ['an array', '["one@example.com"]'],
+    ['a string', '"https://example.cloudflareaccess.com"'],
+    ['null', 'null'],
+    ['text that is not JSON', 'ACCESS_AUDIENCE=fake-audience-0123456789abcdef'],
+  ])('refuses an entry that is %s, without printing it', (_name, text) => {
+    const message = errorOf(() =>
+      run({ 'cloudflare/workshop/door-list-access': text }),
+    );
+    expect(message).toContain('cloudflare/workshop/door-list-access');
+    expect(message).not.toContain('example.cloudflareaccess.com');
+    expect(message).not.toContain('fake-audience');
+    expect(message).not.toContain('one@example.com');
+  });
+});
+
+describe('an entry that does not exist', () => {
+  it('prints the door list notice for a missing default entry and goes on', () => {
+    const { settings, notices } = run({
+      'stripe/workshop/sandbox-webhook-secret': JSON.stringify({
+        STRIPE_WEBHOOK_SECRET: 'whsec_fake',
+      }),
+    });
+    expect(settings).toEqual({ STRIPE_WEBHOOK_SECRET: 'whsec_fake' });
+    expect(notices).toEqual([DEFAULT_ENTRY_MISSING]);
+    expect(DEFAULT_ENTRY_MISSING).toContain(
+      'door list not configured on this preview',
+    );
+  });
+
+  it('stops the run for a missing entry the owner named', () => {
+    const message = errorOf(() =>
+      run({}, { PREVIEW_SETTINGS_ENTRIES: 'cloudflare/workshop/other' }),
+    );
+    expect(message).toContain('cloudflare/workshop/other');
+  });
+});
+
+describe('what a preview deploy may print', () => {
+  it('hides every settings value wherever it appears', () => {
+    const text = `audience ${DOOR.ACCESS_AUDIENCE} and ${DOOR.ACCESS_TEAM_DOMAIN}/x`;
+    const hidden = hideValues(text, Object.values(DOOR));
+    expect(hidden).not.toContain(DOOR.ACCESS_AUDIENCE);
+    expect(hidden).not.toContain('example.cloudflareaccess.com');
+    expect(hidden).toContain('audience');
+  });
+
+  it('leaves the text alone when a value is empty', () => {
+    expect(hideValues('plain text', [''])).toBe('plain text');
+  });
+});
+
+describe('the names a settings entry may carry', () => {
+  it('are the Worker secrets cloudflare.config.ts declares, minus the ones the deploy owns', () => {
+    const env = config({ isPreview: true, mode: 'production' }).worker.env;
+    const declared = Object.entries(env)
+      .filter(([, binding]) => (binding as { type: string }).type === 'secret')
+      .map(([name]) => name)
+      .filter((name) => name !== 'STRIPE_SECRET_KEY');
+    expect([...SETTING_NAMES].sort()).toEqual(declared.sort());
+  });
+});
