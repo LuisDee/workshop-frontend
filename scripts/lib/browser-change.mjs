@@ -1,9 +1,5 @@
 import path from 'node:path';
 
-/**
- * Globs for files that never change what a browser sees. A file that matches
- * none of them counts as browser-visible, because when unsure the answer is run.
- */
 export const BROWSER_FREE = [
   'docs/**',
   'evidence/**',
@@ -20,10 +16,8 @@ export const BROWSER_FREE = [
   'tests/sandbox/**',
 ];
 
-/** Markdown under these folders is read by the page or by a skill, so it is not free. */
 const MARKDOWN_VISIBLE = ['src/**', '.claude/skills/**'];
 
-/** Scripts a browser job runs, or that decide which jobs run. They override BROWSER_FREE. */
 export const BROWSER_DRIVERS = [
   'scripts/gates.mjs',
   'scripts/gates/**',
