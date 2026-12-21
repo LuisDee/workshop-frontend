@@ -125,7 +125,7 @@ test.describe('success page words', () => {
     expect(text).toContain(clock(file.start.at));
     expect(text).toContain(clock(file.end.at));
     expect(text).toContain(file.venue.name);
-    expect(text.toLowerCase()).toContain('address to be confirmed');
+    expect(text).toContain(file.venue.address);
     expect(text.toLowerCase()).toContain('receipt');
     expect(text.toLowerCase()).toContain('stripe');
   });
@@ -136,7 +136,7 @@ test.describe('success page words', () => {
     await page.goto('/thanks/?session_id=cs_test_abc');
     const body = (await page.getByRole('main').innerText()).toLowerCase();
     for (const word of ['confirmed', 'successful', 'order']) {
-      expect(body.replace('address to be confirmed', '')).not.toContain(word);
+      expect(body).not.toContain(word);
     }
     expect(await page.content()).not.toContain('cs_test_abc');
   });

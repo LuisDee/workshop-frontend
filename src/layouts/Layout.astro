@@ -1,6 +1,7 @@
 ---
 import '../styles/film.css';
 import { getEntry } from 'astro:content';
+import { pageTitle } from '../lib/seo';
 import { POLICY_LINKS } from '../lib/policy-links';
 
 interface Props {
@@ -27,7 +28,7 @@ const FIRST_SCREEN_FONTS = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title}</title>
+    <title>{pageTitle(title, site.data.name)}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
