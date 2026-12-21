@@ -86,6 +86,7 @@ describe('a clean account with the switch on', () => {
         id: expect.any(String) as string,
         active: true,
         couponId: COUPON,
+        couponManaged: true,
         workshop: KEY,
         expiresAt: on.testBooking.promoExpiresAt,
         maxRedemptions: 10,
@@ -190,12 +191,13 @@ describe('what stripe:verify refuses', () => {
     expect(standard.allowPromotionCodes).toBe(false);
   });
 
-  it('a second active promotion code, of the coupon or of another', async () => {
+  it('a second active promotion code of our coupon, and one of our scheme or metadata on another coupon', async () => {
     const fake = await settled();
     fake.state.promos.set('promo_stray', {
       id: 'promo_stray',
       active: true,
       couponId: 'someone-elses',
+      couponManaged: true,
       workshop: null,
       expiresAt: null,
       maxRedemptions: null,
@@ -214,6 +216,72 @@ describe('what stripe:verify refuses', () => {
     expect(activePromo(fake)).toHaveLength(1);
     expect(activePromo(fake)[0]?.id).not.toBe('promo_zzz');
     expect(fake.state.promos.get('promo_stray')?.active).toBe(false);
+  });
+
+  it('an old-limit code of our scheme is deactivated', async () => {
+    const fake = await settled();
+    fake.state.promos.set('promo_old', {
+      ...present(promos(fake)[0], 'promotion code'),
+      id: 'promo_old',
+      couponId: `test-${KEY}-5`,
+    });
+    await sync(fake, on);
+    expect(fake.state.promos.get('promo_old')?.active).toBe(false);
+    expect(activePromo(fake)).toHaveLength(1);
+  });
+
+  describe('a code that is not ours', () => {
+    const unrelated = {
+      id: 'promo_dashboard',
+      active: true,
+      couponId: 'dashboard-10',
+      couponManaged: false,
+      workshop: null,
+      expiresAt: null,
+      maxRedemptions: null,
+      timesRedeemed: 0,
+    };
+
+    it.each([
+      ['on', on],
+      ['off', off],
+    ])(
+      'is left active and unreported by --check, switch %s',
+      async (_n, want) => {
+        const fake = await settled(want);
+        fake.state.promos.set(unrelated.id, { ...unrelated });
+        expect(await drifts(fake, want)).toEqual([]);
+        expect(await planFor(fake, want)).toEqual([]);
+        expect(await writesDuring(fake, () => sync(fake, want))).toBe(0);
+        expect(fake.state.promos.get(unrelated.id)?.active).toBe(true);
+      },
+    );
+
+    it('stays active through a sync that does other work, and the second run does nothing', async () => {
+      const fake = new FakeStripe();
+      fake.state.promos.set(unrelated.id, { ...unrelated });
+      await sync(fake, on);
+      expect(fake.state.promos.get(unrelated.id)?.active).toBe(true);
+      expect(await planFor(fake, on)).toEqual([]);
+      expect(await writesDuring(fake, () => sync(fake, on))).toBe(0);
+      await sync(fake, off);
+      expect(fake.state.promos.get(unrelated.id)?.active).toBe(true);
+      expect(activePromo(fake).map((p) => p.id)).toEqual([unrelated.id]);
+    });
+
+    it('is named by id only, and never by its code', async () => {
+      const fake = await settled();
+      fake.state.promos.set(unrelated.id, { ...unrelated });
+      const seen = await observe(fake, on);
+      const lines = renderTestBooking(on, seen);
+      expect(lines).toContain('left alone: promo_dashboard');
+      expect(lines.join('\n')).not.toContain(FAKE_PROMO_CODE);
+      const gone = renderTestBooking(off, seen);
+      expect(gone).toContain('left alone: promo_dashboard');
+      expect(
+        renderTestBooking(on, { ...seen, promos: [] }).join('\n'),
+      ).not.toContain('left alone');
+    });
   });
 
   it.each([
@@ -463,6 +531,7 @@ describe('the promotion code value never leaves the adapter', () => {
       id: 'promo_real',
       active: true,
       couponId: COUPON,
+      couponManaged: false,
       workshop: null,
       expiresAt: 1800734400,
       maxRedemptions: 10,

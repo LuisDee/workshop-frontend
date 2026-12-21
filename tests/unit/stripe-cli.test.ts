@@ -8,12 +8,24 @@ import { run } from '../../src/stripe/cli';
 import { FakeStripe } from '../../src/stripe/fake';
 import { StripePermissionDenied } from '../../src/stripe/gateway';
 import { createRealGateway, type StripeClient } from '../../src/stripe/real';
-import { AFTER, BEFORE, siteFileWith, workshopInput } from './stripe-support';
+import {
+  AFTER,
+  BEFORE,
+  siteFileWith,
+  withTestBooking,
+  workshopInput,
+} from './stripe-support';
 
 const workshopsDir = mkdtempSync(path.join(tmpdir(), 'workshops-'));
 writeFileSync(
   path.join(workshopsDir, 'one.json'),
   JSON.stringify(workshopInput),
+);
+
+const testBookingDir = mkdtempSync(path.join(tmpdir(), 'workshops-tb-'));
+writeFileSync(
+  path.join(testBookingDir, 'one.json'),
+  JSON.stringify({ ...workshopInput, ...withTestBooking }),
 );
 
 const key = ['rk', 'test', 'SECRETSECRET1234567890'].join('_');
@@ -155,6 +167,50 @@ describe('the link return url', () => {
         STRIPE_SECRET_KEY: liveKey,
       }),
     ).rejects.toThrow(/--live takes its site url from the site file/);
+  });
+});
+
+describe('stripe:sync --apply beside a code that is not ours', () => {
+  const foreign = {
+    id: 'promo_hers',
+    active: true,
+    couponId: 'her-own-coupon',
+    couponManaged: false,
+    workshop: null,
+    expiresAt: null,
+    maxRedemptions: null,
+    timesRedeemed: 0,
+  };
+
+  it('leaves it active, writes nothing to it, and names it by id', async () => {
+    const fake = new FakeStripe();
+    fake.state.promos.set(foreign.id, { ...foreign });
+    const first = await sync(['--apply'], sandbox, fake, testBookingDir);
+    expect(fake.state.promos.get(foreign.id)).toEqual(foreign);
+    expect(fake.calls).not.toContain('setPromoCodeActive');
+    expect(first.text).toContain('left alone: promo_hers');
+    expect(first.text).not.toContain('~ promo code  promo_hers');
+
+    const writes = fake.writeCalls;
+    const second = await sync(['--apply'], sandbox, fake, testBookingDir);
+    expect(fake.writeCalls).toBe(writes);
+    expect(second.text).toContain('write calls: 0');
+    expect(fake.state.promos.get(foreign.id)).toEqual(foreign);
+  });
+
+  it('refuses --live with no pinned account before any gateway or write exists', async () => {
+    const fake = new FakeStripe();
+    fake.state.promos.set(foreign.id, { ...foreign });
+    await expect(
+      sync(
+        ['--live', '--apply'],
+        { APP_ENV: 'production', STRIPE_SECRET_KEY: liveKey },
+        fake,
+        testBookingDir,
+      ),
+    ).rejects.toThrow(/no Stripe account is pinned for production/);
+    expect(fake.calls).toEqual([]);
+    expect(fake.state.promos.get(foreign.id)).toEqual(foreign);
   });
 });
 

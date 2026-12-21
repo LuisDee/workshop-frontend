@@ -17,6 +17,7 @@ gatewayContract('FakeStripe', () => {
         id,
         active: true,
         couponId: names.couponId,
+        couponManaged: false,
         workshop: null,
         expiresAt: null,
         maxRedemptions: null,

@@ -365,6 +365,7 @@ export class FakeStripe implements StripeGateway {
       id,
       active: true,
       couponId: input.couponId,
+      couponManaged: coupon.managed,
       workshop: input.workshop,
       expiresAt: input.expiresAt,
       maxRedemptions: input.maxRedemptions,
