@@ -52,7 +52,7 @@
   ],
   "tone": "A community-building environment",
   "capacity": 55,
-  "waiverRequired": false,
+  "waiverRequired": true,
   "paymentMethods": ["card", "cashapp"],
   "stripeLookupKey": "beginner-heels-2027-01-23",
   "status": "draft"
