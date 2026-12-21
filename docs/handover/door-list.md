@@ -91,6 +91,8 @@ Source: https://developers.cloudflare.com/workers/configuration/secrets/
 
 2026-12-20: you asked for the email on the list ("jkust names na d emails and amount paid and ig handle if given and date"), so it is there.
 
+You can also open `https://<your site>/admin`. Signed in, it sends you to the door list. Signed out, it shows the same missing page.
+
 If nobody has paid, the page says so in one line. If the record or the workshop facts cannot be read, or the list cannot be built, it says so and answers with an error. It never shows half a list.
 
 ## When the page stays closed

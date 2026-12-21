@@ -63,6 +63,8 @@ Name, Instagram handle or "not given", ticket, amount, time paid, state, and the
 
 2026-12-20: the owner asked for the email on the list, in these words: "jkust names na d emails and amount paid and ig handle if given and date". The workshop facts are read after the lock passes, so a stranger gets the 404 whatever the content folder holds. A failure while building the list gives the 503 page.
 
+`/admin` and `/admin/` go through the same lock (`lock()` in `src/admin/door-list-handler.ts`). A signed-in organiser is sent to `/admin/door-list` with a 302. A stranger gets the same 404 as for the list, with no `Location` header, and nothing is read. `/admin` is in `runWorkerFirst` next to `/admin/*`, so the Worker answers it and the admin headers apply.
+
 Times are in Los Angeles time, because the workshop is held there and the door staff read the clock there.
 
 Every answer carries `Cache-Control: no-store`, `X-Robots-Tag: noindex` and `Referrer-Policy: no-referrer`. The route is not in `robots.txt` or the sitemap, and no page links to it.
