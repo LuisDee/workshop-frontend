@@ -15,12 +15,15 @@ export default defineConfig(({ isPreview }) => ({
         ],
     assets: {
       notFoundHandling: '404-page',
-      runWorkerFirst: ['/offline/*', '/api/*'],
+      runWorkerFirst: ['/offline/*', '/api/*', '/admin/*'],
     },
     observability: { enabled: true, redactQueryString: true },
     env: {
       STRIPE_SECRET_KEY: bindings.secret(),
       STRIPE_WEBHOOK_SECRET: bindings.secret(),
+      ACCESS_TEAM_DOMAIN: bindings.secret(),
+      ACCESS_AUDIENCE: bindings.secret(),
+      ACCESS_ALLOWED_EMAILS: bindings.secret(),
       RECONCILE_CRON: bindings.text(RECONCILE_CRON),
       DB: bindings.d1(paymentDatabase(isPreview)),
     },
