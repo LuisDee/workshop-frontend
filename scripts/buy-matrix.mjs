@@ -456,6 +456,7 @@ const linkNotOffered = async (k, shop, email, context) => {
   await page.waitForTimeout(2000);
   const items = await accordionItems(page);
   const debit = items.includes('link_instant_debit');
+  const loaded = items.includes('card');
   const shown = [
     ...(button === undefined ? [] : [`express button "${button}"`]),
     ...(debit ? ['link_instant_debit accordion item'] : []),
@@ -466,8 +467,9 @@ const linkNotOffered = async (k, shop, email, context) => {
         ? 'Link not shown'
         : `Link shown: ${shown.join(' and ')}`,
     finalUrl: page.url(),
-    error:
-      shown.length === 0
+    error: !loaded
+      ? `Checkout offered no card option (items: ${items.length === 0 ? 'none' : items.join(', ')}), so the page did not finish loading and the absence of Link proves nothing`
+      : shown.length === 0
         ? null
         : `Link is shown (${shown.join(' and ')}), but the sync turns Link off, so the payment method configuration has drifted`,
   };
