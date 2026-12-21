@@ -183,6 +183,7 @@ export const appVariableFiles = [
   'scripts/mutation-changed.mjs',
   'scripts/scratch-tmp.mjs',
   'scripts/test-flake.mjs',
+  'scripts/test-gate.mjs',
 ];
 export const phoneSizeFiles = [
   'scripts/**/*.{js,mjs,ts}',

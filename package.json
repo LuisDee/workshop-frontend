@@ -36,6 +36,7 @@
     "test:contract:sandbox": "vitest run --config vitest.contract.config.ts",
     "test:e2e": "node scripts/heavy.mjs playwright test",
     "test": "npm run test:unit && npm run test:e2e",
+    "test:gate": "node scripts/test-gate.mjs",
     "test:mutation": "node scripts/heavy.mjs node scripts/mutation-gate.mjs",
     "test:mutation:changed": "node scripts/heavy.mjs node scripts/mutation-changed.mjs",
     "test:flake": "node scripts/heavy.mjs node scripts/test-flake.mjs",

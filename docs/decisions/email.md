@@ -137,22 +137,30 @@ The gate is `email-catcher` (`scripts/gates/62-email-catcher.mjs`, script `test:
 ## What the owner must supply
 
 1. A Resend account.
-2. An API key for the sandbox in the password store: `pass insert resend/workshop/sandbox`. Make a separate key for production when the time comes.
+2. An API key for the sandbox, stored as `RESEND_API_KEY` inside the JSON entry `resend/workshop/sandbox-email-settings` in the password store (see "How to switch it on"). Make a separate key for production when the time comes.
 3. A sending domain verified in Resend, with SPF, DKIM and DMARC records. Without a verified domain Resend sends from `onboarding@resend.dev` to the Resend account's own address and to `delivered@resend.dev` only, so no real buyer would get a message. Production refuses an `@resend.dev` From.
-4. The From address, on that domain (for example `bookings@<the domain>`), and a reply-to address that Steph and Deja read.
+4. The From address, on that domain (for example `bookings@<the domain>`).
 
 ## How to switch it on
 
-Set these on the Worker. They are read once in `src/email/config.ts`.
+Four settings turn the email on. They are read once in `src/email/config.ts`. All four are declared as secrets in `cloudflare.config.ts`, so `EMAIL_MODE` and `EMAIL_FROM` are secrets too, not plain variables.
 
-| Variable | Kind | Value |
-| --- | --- | --- |
-| `EMAIL_MODE` | variable | `resend`. Absent, empty or `off` leaves everything as before. |
-| `EMAIL_FROM` | variable | One plain address, such as `bookings@<the domain>`. No name part. |
-| `EMAIL_REPLY_TO` | variable, optional | One plain address. |
-| `RESEND_API_KEY` | secret | The key, `re_...`. Read it with `pass show resend/workshop/sandbox`. |
+| Name | Value |
+| --- | --- |
+| `EMAIL_MODE` | `resend`. Absent, empty or `off` leaves everything as before. |
+| `EMAIL_FROM` | One plain address, such as `bookings@<the domain>`. No name part. |
+| `RESEND_API_KEY` | The key, `re_...`. |
+| `ORGANISER_EMAILS` | See the organiser notice below. |
 
-The secret goes in the way the webhook secret does (see `payment-record.md`, "What the owner must switch on", step 4): `pass show resend/workshop/sandbox | head -n 1 | npx wrangler preview base-config secret put RESEND_API_KEY` for the sandbox and `... | npx wrangler secret put RESEND_API_KEY` for live. Not run here. `APP_ENV` must be set as the record already needs it. `MAILPIT_URL` and `EMAIL_MODE=catcher` are for a laptop. The catcher is refused when `APP_ENV` is `production`.
+Replies are not read (owner decision 2026-12-21), so there is no `EMAIL_REPLY_TO` setting to supply. `MAILPIT_URL` and `EMAIL_MODE=catcher` are for a laptop only and are not declared on the Worker. The catcher is refused when `APP_ENV` is `production`.
+
+Sandbox: the pass entry `resend/workshop/sandbox-email-settings` holds a JSON object of strings with the four keys `EMAIL_MODE`, `EMAIL_FROM`, `RESEND_API_KEY` and `ORGANISER_EMAILS`, the same shape as the door list entry. `npm run preview:deploy` reads it by default and puts the values in the secrets file it hands to `cf previews deploy`. If the entry is missing, the deploy still works, email stays off, and the deploy prints one notice line. The secrets file then carries `EMAIL_MODE=off` explicitly, because `cf` keeps secrets a preview already had when the new file leaves them out. A key outside the shared list in `scripts/lib/preview-settings.mjs` is refused by name. That list is shared by every entry, so any entry may carry the four email names, the three door list names and `STRIPE_WEBHOOK_SECRET`.
+
+Production: `cf workers secrets update <NAME> --text` puts the value in the process list, so do not use it for the key. `npx cf cli search` finds `cf workers secrets bulk-edit`, which takes all four in one request body read from a file, and the dashboard works too. Not run here. `APP_ENV` must be set as the record already needs it.
+
+Unproven: cf's own type text calls a `bindings.secret()` "a secret that the Worker requires". Whether a deploy with no value for one is refused was not tested, because nothing was deployed.
+
+2026-12-21: the four names are declared in `cloudflare.config.ts`, and a preview takes them from the pass entry, and with no entry the secrets file sets `EMAIL_MODE=off` so a mode left on an earlier deploy cannot survive.
 
 A wrong value does not break the webhook. The mode comes up `refused`, nothing is sent, the Worker logs `email-config-invalid` with the reason, and `/api/record/status` still counts what waits.
 
@@ -199,7 +207,7 @@ Each kind has its own claim and its own log rows, keyed `(session_id, kind, seq)
 
 ### The recipients
 
-`ORGANISER_EMAILS` is a Worker variable, set outside the repository, as `EMAIL_FROM` is: comma-separated plain addresses, parsed once in `src/email/config.ts` with the same address rule as `EMAIL_FROM`. Each entry is trimmed, empty entries (a trailing comma) are ignored, duplicates are dropped case-insensitively, and more than 10 addresses is refused. One bad entry makes the whole list unusable, never the whole email config: confirmations keep going, the notice is skipped with `no-recipients`, and the Worker logs `email-config-invalid` naming the entry number and never its value. Unset or empty means no notice, and is not a problem. `EMAIL_MODE=off` still means no email of any kind. An address never reaches a log line, an error report or the status answer.
+`ORGANISER_EMAILS` is a Worker secret, set outside the repository, as `EMAIL_FROM` is: comma-separated plain addresses, parsed once in `src/email/config.ts` with the same address rule as `EMAIL_FROM`. Each entry is trimmed, empty entries (a trailing comma) are ignored, duplicates are dropped case-insensitively, and more than 10 addresses is refused. One bad entry makes the whole list unusable, never the whole email config: confirmations keep going, the notice is skipped with `no-recipients`, and the Worker logs `email-config-invalid` naming the entry number and never its value. Unset or empty means no notice, and is not a problem. `EMAIL_MODE=off` still means no email of any kind. An address never reaches a log line, an error report or the status answer.
 
 ### What the notice holds
 
@@ -213,9 +221,9 @@ SQLite cannot widen a CHECK in place, so `migrations/0005_email_organiser_notice
 
 ### How to switch it on
 
-| Variable | Kind | Value |
+| Name | Kind | Value |
 | --- | --- | --- |
-| `ORGANISER_EMAILS` | variable | `steph@<domain>,deja@<domain>`. Up to 10 plain addresses. Absent or empty means no notice. |
+| `ORGANISER_EMAILS` | secret | `steph@<domain>,deja@<domain>`. Up to 10 plain addresses. Absent or empty means no notice. |
 
 ### Try it
 

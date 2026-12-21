@@ -55,4 +55,22 @@ describe('cloudflare.config.ts as cf evaluates it', () => {
     expect(db).toContain('"name":"workshop-payments"');
     expect(db).not.toContain(SANDBOX_DATABASE_ID);
   });
+
+  it('declares the four email settings as secrets for a preview and for production, and no reply-to or catcher address', () => {
+    for (const isPreview of [true, false]) {
+      const env = resolve({ isPreview, mode: 'production' }).worker.env;
+      for (const name of [
+        'EMAIL_MODE',
+        'EMAIL_FROM',
+        'RESEND_API_KEY',
+        'ORGANISER_EMAILS',
+      ]) {
+        expect(env[name as keyof typeof env]).toMatchObject({
+          type: 'secret',
+        });
+      }
+      expect(Object.keys(env)).not.toContain('EMAIL_REPLY_TO');
+      expect(Object.keys(env)).not.toContain('MAILPIT_URL');
+    }
+  });
 });
