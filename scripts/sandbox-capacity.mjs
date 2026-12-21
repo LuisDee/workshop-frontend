@@ -28,6 +28,7 @@ const env = loadEnv('development', root, '');
 const secret = env.STRIPE_SECRET_KEY;
 const realDir = path.join(root, 'src/content/workshops');
 const REFUSAL_TEXT = /can no longer accept payments/i;
+const TERMS_TEXT = /agree to .*terms to complete your transaction/i;
 
 /** @param {number} ms */
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -511,21 +512,31 @@ try {
     .or(door.getByText(/sold out|no longer accept/i))
     .first()
     .waitFor({ timeout: WAIT });
-  let how = 'neither';
   let seen = '';
-  if ((await door.locator('input[name=cardNumber]').count()) > 0) {
+  const cardInputPresent =
+    (await door.locator('input[name=cardNumber]').count()) > 0;
+  let refusalSeen = false;
+  if (cardInputPresent) {
     await fillCheckout(door, 'success', thirdEmail);
-    const refusal = await door
+    refusalSeen = await door
       .getByText(REFUSAL_TEXT)
       .first()
       .waitFor({ timeout: WAIT })
       .then(() => true)
       .catch(() => false);
-    if (door.url().includes('/thanks/')) how = 'bought';
-    else how = refusal ? 'refused-at-submit' : 'inconclusive';
-  } else {
-    how = 'not-offered';
   }
+  const termsSeen =
+    (await door
+      .getByText(TERMS_TEXT)
+      .filter({ visible: true })
+      .count()
+      .catch(() => 0)) > 0;
+  const how = p.thirdOutcome({
+    cardInputPresent,
+    thanksReached: door.url().includes('/thanks/'),
+    refusalSeen,
+    termsSeen,
+  });
   seen = (
     await door
       .locator('body')

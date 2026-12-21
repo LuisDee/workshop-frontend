@@ -564,3 +564,24 @@ export function verdictOf(steps: readonly Step[]): Verdict {
   if (REQUIRED_STEPS.some((id) => !ran.has(id))) return 'FAIL';
   return steps.every((s) => s.verdict === 'PASS') ? 'PASS' : 'FAIL';
 }
+
+export type ThirdOutcome =
+  'bought' | 'refused-at-submit' | 'not-offered' | 'inconclusive';
+
+export interface ThirdFacts {
+  readonly cardInputPresent: boolean;
+  readonly thanksReached: boolean;
+  readonly refusalSeen: boolean;
+  readonly termsSeen: boolean;
+}
+
+/**
+ * What the third buyer met at a link that should be full. A terms message is
+ * the buyer's own unfinished form, never the link refusing payment.
+ */
+export function thirdOutcome(facts: ThirdFacts): ThirdOutcome {
+  if (!facts.cardInputPresent) return 'not-offered';
+  if (facts.thanksReached) return 'bought';
+  if (facts.refusalSeen && !facts.termsSeen) return 'refused-at-submit';
+  return 'inconclusive';
+}

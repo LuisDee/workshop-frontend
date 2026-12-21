@@ -20,7 +20,7 @@ Any step that fails, or any step that never ran, makes the verdict FAIL.
 ## The command
 
 ```
-STRIPE_SECRET_KEY=$(pass stripe/workshop/sandbox-restricted) APP_ENV=development \
+STRIPE_SECRET_KEY=$(pass stripe/workshop/steph-sandbox-restricted) APP_ENV=development \
   npm run -s sandbox:capacity -- --capacity 2
 ```
 

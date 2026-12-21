@@ -1,4 +1,12 @@
-export const WAIT = 30_000;
+import {
+  WAIT,
+  fillCard,
+  pressPay,
+  tickWaiver,
+  useUsdIfOffered,
+} from './checkout-drive.mjs';
+
+export { WAIT };
 
 /** @type {Record<string, { number: string; outcome: 'paid' | 'unpaid' }>} */
 export const CARDS = {
@@ -9,22 +17,17 @@ export const CARDS = {
 };
 
 /**
+ * Pays the current checkout: dollars when a currency is offered, the buyer and
+ * card, the terms box when there is one, then pay.
  * @param {import('playwright').Page} page
  * @param {string} card
  * @param {string} email
  */
 export async function fillCheckout(page, card, email) {
-  await page.waitForSelector('input[name=cardNumber]', { timeout: WAIT });
-  await page.fill('input[name=email]', email);
-  await page.fill('input[name=cardNumber]', CARDS[card].number);
-  await page.fill('input[name=cardExpiry]', '12 / 34');
-  await page.fill('input[name=cardCvc]', '123');
-  await page.fill('input[name=billingName]', 'Test Buyer');
-  const fullName = page.locator('#individualName');
-  if ((await fullName.count()) > 0) await fullName.fill('Test Buyer');
-  const postcode = page.locator('input[name=billingPostalCode]');
-  if ((await postcode.count()) > 0) await postcode.fill('90210');
-  await page.locator('[data-testid="hosted-payment-submit-button"]').click();
+  await useUsdIfOffered(page);
+  await fillCard(page, { number: CARDS[card].number, cvc: '123' }, email);
+  await tickWaiver(page);
+  await pressPay(page);
 }
 
 /**

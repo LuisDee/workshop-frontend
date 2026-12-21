@@ -71,6 +71,36 @@ export async function useUsd(page) {
 }
 
 /**
+ * useUsd for a checkout that may not show the country select: a link priced
+ * in one currency has no chooser, and useUsd would wait the full timeout.
+ * @param {import('playwright').Page} page
+ */
+export async function useUsdIfOffered(page) {
+  const shown = await page
+    .locator('select[name=billingCountry]')
+    .waitFor({ state: 'visible', timeout: 5000 })
+    .then(() => true)
+    .catch(() => false);
+  if (shown) await useUsd(page);
+}
+
+/**
+ * Ticks the terms box when the checkout shows one. A link with no waiver has
+ * no box and must still pay.
+ * @param {import('playwright').Page} page
+ */
+export async function tickWaiver(page) {
+  const waiver = page
+    .getByRole('checkbox', { name: /terms|waiver|agree/i })
+    .first();
+  const shown = await waiver
+    .waitFor({ state: 'visible', timeout: 3000 })
+    .then(() => true)
+    .catch(() => false);
+  if (shown) await waiver.check();
+}
+
+/**
  * @param {import('playwright').Page} page
  * @param {{ number: string; cvc: string }} card
  * @param {string} email
