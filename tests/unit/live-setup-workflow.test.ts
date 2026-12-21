@@ -56,17 +56,27 @@ describe('the shape check refuses a workflow that breaks a rule', () => {
     [
       'a missing actor check',
       () => without(" && github.actor == 'LuisDee'", ''),
-      'the job runs only for the confirm phrase and the owner',
+      'the job runs only for the confirm phrase, the owner and main',
     ],
     [
       'a missing re-run actor check',
       () => without(" && github.triggering_actor == 'LuisDee'", ''),
-      'the job runs only for the confirm phrase and the owner',
+      'the job runs only for the confirm phrase, the owner and main',
+    ],
+    [
+      'a missing main branch check',
+      () => without(" && github.ref == 'refs/heads/main'", ''),
+      'the job runs only for the confirm phrase, the owner and main',
+    ],
+    [
+      'a branch other than main',
+      () => without('refs/heads/main', 'refs/heads/develop'),
+      'the job runs only for the confirm phrase, the owner and main',
     ],
     [
       'a missing confirm phrase check',
       () => without("inputs.confirm == 'create live links' && ", ''),
-      'the job runs only for the confirm phrase and the owner',
+      'the job runs only for the confirm phrase, the owner and main',
     ],
     [
       'another environment',

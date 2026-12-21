@@ -90,7 +90,7 @@ export const RULES: readonly Rule[] = [
     },
   },
   {
-    name: 'the job runs only for the confirm phrase and the owner',
+    name: 'the job runs only for the confirm phrase, the owner and main',
     holds: (w) =>
       jobsOf(w).length === 1 &&
       jobsOf(w).every((j) => {
@@ -101,6 +101,7 @@ export const RULES: readonly Rule[] = [
           condition.split(' && ').sort().join(' && ') ===
           [
             "github.actor == 'LuisDee'",
+            "github.ref == 'refs/heads/main'",
             "github.triggering_actor == 'LuisDee'",
             "inputs.confirm == 'create live links'",
           ].join(' && ')
