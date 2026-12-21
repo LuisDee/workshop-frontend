@@ -16,7 +16,10 @@ export const GET: APIRoute = async (context) => {
   return json(
     await readPlaces(
       world.stripe,
-      { lookupKey: world.desired.workshop },
+      {
+        lookupKey: world.desired.workshop,
+        testCouponId: world.desired.testBooking.couponId,
+      },
       {
         timeoutMs: TIMEOUT_MS,
         now: () => new Date(),

@@ -1,5 +1,5 @@
 import { sync } from '../../stripe/apply';
-import { desiredFrom, tierOfLink } from '../../stripe/desired';
+import { desiredFrom, isPublicLink, roleOfLink } from '../../stripe/desired';
 import { EARLY_ENDED_MESSAGE } from '../../stripe/desired';
 import { FakeStripe } from '../../stripe/fake';
 import { generationOf } from '../../stripe/generation';
@@ -41,7 +41,7 @@ export function linkFor(world: World, tier: Tier): ObservedLink | undefined {
   const ours = [...world.stripe.state.links.values()].filter(
     (link) =>
       link.metadata.workshop === world.desired.workshop &&
-      tierOfLink(link) === tier,
+      roleOfLink(link) === tier,
   );
   return ours.find((link) => link.active) ?? ours.sort(newest)[0];
 }
@@ -109,7 +109,11 @@ export function submit(
     world.sessions.set(sessionId, { ...session, state: 'expired' });
     return { kind: 'expired' };
   }
-  const price = priceOf(world, link, tierOfLink(link));
+  const role = roleOfLink(link);
+  if (role === 'test') {
+    throw new Error('fake checkout: the test link is not opened here');
+  }
+  const price = priceOf(world, link, role);
   if (path === 'decline') {
     return {
       kind: 'declined',
@@ -139,7 +143,7 @@ export function snapshot(world: World, now: number) {
   };
   const links = { early: link('early'), standard: link('standard') };
   const sold = [...world.stripe.state.links.values()]
-    .filter((l) => l.metadata.workshop === world.desired.workshop)
+    .filter((l) => isPublicLink(l, world.desired.workshop))
     .reduce((sum, l) => sum + l.count, 0);
   const capacity = world.desired.capacity;
   return {

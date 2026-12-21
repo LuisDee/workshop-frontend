@@ -1,8 +1,9 @@
 import {
   EARLY_ENDED_KEY,
   EARLY_SETTLED_KEY,
+  isPublicLink,
+  roleOfLink,
   tierLookupKey,
-  tierOfLink,
   WORKSHOP_METADATA_KEY,
 } from './desired';
 import {
@@ -11,10 +12,11 @@ import {
   type CustomField,
   type Desired,
   type LinkChanges,
+  type LinkSettings,
   type Observed,
   type ObservedLink,
+  type ObservedPromo,
   type Tier,
-  type TierSpec,
 } from './model';
 
 const oldestFirst = (a: ObservedLink, b: ObservedLink) =>
@@ -59,11 +61,10 @@ export function sameFields(
 }
 
 function linkDrift(
-  spec: TierSpec,
+  want: LinkSettings,
   link: ObservedLink,
   limit: number,
 ): LinkChanges {
-  const want = spec.link;
   const changes: Record<string, unknown> = {};
   if (link.limit !== limit) changes.limit = limit;
   if (link.redirectUrl !== want.redirectUrl) {
@@ -113,10 +114,12 @@ function openChange(
 ): number {
   switch (action.kind) {
     case 'deactivateLink':
-      return -open(action.link, capacity);
+      return roleOfLink(action.link) === 'test'
+        ? 0
+        : -open(action.link, capacity);
     case 'updateLink': {
       const link = byId.get(action.id);
-      if (link === undefined) return 0;
+      if (link === undefined || roleOfLink(link) === 'test') return 0;
       const after =
         (action.changes.active ?? link.active)
           ? Math.max(
@@ -162,6 +165,165 @@ export function closingSteps(
   return actions.slice(0, last + 1);
 }
 
+const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
+
+const usedUp = (p: ObservedPromo) =>
+  p.maxRedemptions !== null && p.timesRedeemed >= p.maxRedemptions;
+
+const expired = (p: ObservedPromo, asOf: number) =>
+  p.expiresAt !== null && p.expiresAt <= asOf;
+
+/** The terms the coupon must have. Its id carries the limit, so these never change in place. */
+export function couponTermsWrong(
+  coupon: NonNullable<Observed['coupon']>,
+  productId: string,
+  limit: number,
+  workshop: string,
+): boolean {
+  return (
+    coupon.percentOff !== 100 ||
+    coupon.appliesToProducts.length !== 1 ||
+    coupon.appliesToProducts[0] !== productId ||
+    coupon.maxRedemptions !== limit ||
+    !coupon.managed ||
+    coupon.workshop !== workshop
+  );
+}
+
+/** The free test booking: one coupon, one promotion code, one link. */
+function planTestBooking(
+  desired: Desired,
+  observed: Observed,
+  standardPriceId: string | undefined,
+): Action[] {
+  const spec = desired.testBooking;
+  const actions: Action[] = [];
+  const owned = observed.promos
+    .filter((p) => p.couponId === spec.couponId)
+    .sort(byId);
+  const tagged = owned.filter((p) => p.workshop === desired.workshop);
+  const testLinks = observed.links
+    .filter(
+      (l) =>
+        l.metadata[WORKSHOP_METADATA_KEY] === desired.workshop &&
+        roleOfLink(l) === 'test',
+    )
+    .sort(oldestFirst);
+
+  for (const promo of observed.promos) {
+    if (promo.couponId !== spec.couponId && promo.active) {
+      actions.push({ kind: 'setPromoActive', promo, active: false });
+    }
+  }
+
+  if (!spec.enabled) {
+    for (const promo of owned.filter((p) => p.active)) {
+      actions.push({ kind: 'setPromoActive', promo, active: false });
+    }
+    for (const link of testLinks.filter((l) => l.active)) {
+      actions.push({ kind: 'deactivateLink', link });
+    }
+    return actions;
+  }
+
+  const { coupon } = observed;
+  if (coupon === undefined) {
+    actions.push({
+      kind: 'createCoupon',
+      id: spec.couponId,
+      productId: desired.product.id,
+      maxRedemptions: spec.limit,
+      workshop: desired.workshop,
+    });
+    actions.push(...newPromo(spec, desired.workshop));
+  } else if (
+    couponTermsWrong(coupon, desired.product.id, spec.limit, desired.workshop)
+  ) {
+    for (const promo of owned.filter((p) => p.active)) {
+      actions.push({ kind: 'setPromoActive', promo, active: false });
+    }
+    actions.push({ kind: 'deleteCoupon', coupon });
+    actions.push({
+      kind: 'createCoupon',
+      id: spec.couponId,
+      productId: desired.product.id,
+      maxRedemptions: spec.limit,
+      workshop: desired.workshop,
+    });
+    actions.push(...newPromo(spec, desired.workshop));
+  } else if (tagged.length === 0) {
+    for (const promo of owned.filter((p) => p.active)) {
+      actions.push({ kind: 'setPromoActive', promo, active: false });
+    }
+    actions.push(...newPromo(spec, desired.workshop));
+  } else {
+    for (const promo of owned.filter((p) => p.active && !tagged.includes(p))) {
+      actions.push({ kind: 'setPromoActive', promo, active: false });
+    }
+    const [keep, ...extras] = tagged.filter((p) => p.active);
+    if (keep === undefined) {
+      const revive = tagged.find((p) => !usedUp(p) && !expired(p, spec.asOf));
+      if (revive !== undefined) {
+        actions.push({ kind: 'setPromoActive', promo: revive, active: true });
+      }
+    }
+    for (const promo of extras) {
+      actions.push({ kind: 'setPromoActive', promo, active: false });
+    }
+  }
+
+  const current = testLinks.filter(
+    (l) =>
+      l.priceId === standardPriceId &&
+      l.termsRequired === spec.link.termsRequired,
+  );
+  for (const link of testLinks.filter(
+    (l) => l.active && !current.includes(l),
+  )) {
+    actions.push({ kind: 'deactivateLink', link });
+  }
+  const [primary, ...extraLinks] = current.filter((l) => l.active);
+  const [oldest] = current;
+  if (primary !== undefined) {
+    const changes = linkDrift(spec.link, primary, spec.limit);
+    if (Object.keys(changes).length > 0) {
+      actions.push({ kind: 'updateLink', id: primary.id, changes });
+    }
+  } else if (oldest !== undefined) {
+    // Stripe closes a link at its limit; only an open one is reopened.
+    const closed = current.find((l) => l.count >= spec.limit);
+    if (closed === undefined) {
+      actions.push({
+        kind: 'updateLink',
+        id: oldest.id,
+        changes: { ...linkDrift(spec.link, oldest, spec.limit), active: true },
+      });
+    }
+  } else {
+    actions.push({
+      kind: 'createTestLink',
+      priceId: standardPriceId ?? null,
+      priceLookupKey: tierLookupKey(desired.workshop, 'standard'),
+      limit: spec.limit,
+      settings: spec.link,
+    });
+  }
+  for (const link of extraLinks) {
+    actions.push({ kind: 'deactivateLink', link });
+  }
+  return actions;
+}
+
+const newPromo = (spec: Desired['testBooking'], workshop: string): Action[] => [
+  {
+    kind: 'createPromo',
+    couponId: spec.couponId,
+    maxRedemptions: spec.limit,
+    expiresAt: spec.promoExpiresAt,
+    workshop,
+  },
+];
+
 export function plan(desired: Desired, observed: Observed): Action[] {
   const actions: Action[] = [];
   const { product, capacity } = desired;
@@ -189,12 +351,10 @@ export function plan(desired: Desired, observed: Observed): Action[] {
     });
   }
 
-  const ours = observed.links.filter(
-    (l) => l.metadata[WORKSHOP_METADATA_KEY] === desired.workshop,
-  );
+  const ours = observed.links.filter((l) => isPublicLink(l, desired.workshop));
   const isRetired = (l: ObservedLink) =>
     desired.earlyEnds !== undefined &&
-    tierOfLink(l) === 'early' &&
+    roleOfLink(l) === 'early' &&
     l.metadata[EARLY_ENDED_KEY] === desired.earlyEnds;
   const tiers = ours.some(isRetired)
     ? desired.tiers.filter((t) => t.tier !== 'early')
@@ -225,10 +385,6 @@ export function plan(desired: Desired, observed: Observed): Action[] {
     });
   }
 
-  for (const promo of observed.promos) {
-    actions.push({ kind: 'deactivatePromo', promo });
-  }
-
   const sold = ours.reduce((sum, l) => sum + l.count, 0);
   const share = shares(wanted, Math.max(0, capacity - sold));
 
@@ -236,7 +392,7 @@ export function plan(desired: Desired, observed: Observed): Action[] {
   const afterRaises: Action[] = [];
   for (const tier of TIERS) {
     const spec = tiers.find((t) => t.tier === tier);
-    const mine = ours.filter((l) => tierOfLink(l) === tier);
+    const mine = ours.filter((l) => roleOfLink(l) === tier);
     if (spec === undefined && tier === 'early' && desired.earlyEnds) {
       const retire = desired.earlyEnds;
       for (const link of mine) {
@@ -286,7 +442,7 @@ export function plan(desired: Desired, observed: Observed): Action[] {
     }
     const limitFor = (link: ObservedLink) => link.count + share[tier];
     if (primary !== undefined) {
-      const changes = linkDrift(spec, primary, limitFor(primary));
+      const changes = linkDrift(spec.link, primary, limitFor(primary));
       if (Object.keys(changes).length > 0) {
         linkActions.push({ kind: 'updateLink', id: primary.id, changes });
       }
@@ -295,7 +451,7 @@ export function plan(desired: Desired, observed: Observed): Action[] {
         kind: 'updateLink',
         id: switchedOff.id,
         changes: {
-          ...linkDrift(spec, switchedOff, limitFor(switchedOff)),
+          ...linkDrift(spec.link, switchedOff, limitFor(switchedOff)),
           active: true,
         },
       });
@@ -314,6 +470,7 @@ export function plan(desired: Desired, observed: Observed): Action[] {
     }
   }
   actions.push(...lowerFirst(linkActions, ours, capacity), ...afterRaises);
+  actions.push(...planTestBooking(desired, observed, kept.get('standard')));
 
   const keptIds = new Set(kept.values());
   for (const stale of observed.activePrices) {

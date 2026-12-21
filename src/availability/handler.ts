@@ -7,6 +7,7 @@ import {
   type RawEnv,
   type RefusedRule,
 } from '../stripe/guarded';
+import { readTargetFrom } from '../stripe/desired';
 import { createLinkReader } from './index';
 import { readPlaces } from './read';
 import { TIMEOUT_MS } from './real';
@@ -85,7 +86,10 @@ export function createAvailabilityHandler(deps: HandlerDeps) {
       }
       const places = await readPlaces(
         reader,
-        { lookupKey: workshop.stripeLookupKey },
+        {
+          lookupKey: workshop.stripeLookupKey,
+          testCouponId: readTargetFrom(workshop).testBooking.couponId,
+        },
         {
           timeoutMs: TIMEOUT_MS,
           now,

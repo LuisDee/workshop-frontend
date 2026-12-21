@@ -5,11 +5,17 @@ import {
   type NewLink,
   type StripeGateway,
 } from './gateway';
-import { GENERATION_KEY, WORKSHOP_METADATA_KEY } from './desired';
+import {
+  GENERATION_KEY,
+  MANAGED_BY_KEY,
+  MANAGED_BY_VALUE,
+  WORKSHOP_METADATA_KEY,
+} from './desired';
 import type { LinkAtCheckout } from './link-setting';
 import type {
   CustomField,
   LinkChanges,
+  ObservedCoupon,
   ObservedLink,
   ObservedPrice,
   ObservedPromo,
@@ -34,6 +40,19 @@ const fromStripeField = (f: Stripe.PaymentLink.CustomField): CustomField => ({
   optional: f.optional,
 });
 
+const fromStripePromo = (p: Stripe.PromotionCode): ObservedPromo => ({
+  id: p.id,
+  active: p.active,
+  couponId:
+    typeof p.promotion.coupon === 'string'
+      ? p.promotion.coupon
+      : (p.promotion.coupon?.id ?? ''),
+  expiresAt: p.expires_at,
+  maxRedemptions: p.max_redemptions,
+  timesRedeemed: p.times_redeemed,
+  workshop: p.metadata?.[WORKSHOP_METADATA_KEY] ?? null,
+});
+
 const asMethods = (types: readonly string[]) =>
   [...types] as Stripe.PaymentLinkCreateParams.PaymentMethodType[];
 
@@ -44,6 +63,7 @@ export type StripeClient = Pick<
   | 'prices'
   | 'paymentLinks'
   | 'promotionCodes'
+  | 'coupons'
   | 'paymentMethodConfigurations'
 >;
 
@@ -366,27 +386,93 @@ export function createRealGateway(
         });
       }),
 
-    listActivePromoCodes: () =>
-      call('listActivePromoCodes', async (): Promise<ObservedPromo[]> => {
-        const promos = await client.promotionCodes
-          .list({ active: true, limit: 100 })
-          .autoPagingToArray({ limit: PAGE_LIMIT });
-        return promos.map((p) => ({
-          id: p.id,
-          code: p.code,
-          active: p.active,
-          couponId:
-            typeof p.promotion.coupon === 'string'
-              ? p.promotion.coupon
-              : (p.promotion.coupon?.id ?? ''),
-          expiresAt: p.expires_at,
-          workshop: p.metadata?.[WORKSHOP_METADATA_KEY] ?? null,
-        }));
+    getCoupon: (id: string) =>
+      call('getCoupon', async (): Promise<ObservedCoupon | undefined> => {
+        try {
+          const c = await client.coupons.retrieve(id, {
+            expand: ['applies_to'],
+          });
+          return {
+            id: c.id,
+            percentOff: c.percent_off,
+            appliesToProducts: c.applies_to?.products ?? [],
+            maxRedemptions: c.max_redemptions,
+            timesRedeemed: c.times_redeemed,
+            valid: c.valid,
+            managed: c.metadata?.[MANAGED_BY_KEY] === MANAGED_BY_VALUE,
+            workshop: c.metadata?.[WORKSHOP_METADATA_KEY] ?? null,
+          };
+        } catch (error) {
+          if (missing(error)) return undefined;
+          throw error;
+        }
       }),
 
-    deactivatePromoCode: (id: string) =>
-      write('deactivatePromoCode', async () => {
-        await client.promotionCodes.update(id, { active: false });
+    createCoupon: (input: {
+      id: string;
+      productId: string;
+      maxRedemptions: number;
+      workshop: string;
+    }) =>
+      write('createCoupon', async () => ({
+        id: (
+          await client.coupons.create({
+            id: input.id,
+            percent_off: 100,
+            duration: 'once',
+            applies_to: { products: [input.productId] },
+            max_redemptions: input.maxRedemptions,
+            metadata: {
+              [MANAGED_BY_KEY]: MANAGED_BY_VALUE,
+              [WORKSHOP_METADATA_KEY]: input.workshop,
+            },
+          })
+        ).id,
+      })),
+
+    deleteCoupon: (id: string) =>
+      write('deleteCoupon', async () => {
+        await client.coupons.del(id);
+      }),
+
+    listActivePromoCodes: () =>
+      call('listActivePromoCodes', async () =>
+        (
+          await client.promotionCodes
+            .list({ active: true, limit: 100 })
+            .autoPagingToArray({ limit: PAGE_LIMIT })
+        ).map(fromStripePromo),
+      ),
+
+    listPromoCodes: (filter: { coupon: string }) =>
+      call('listPromoCodes', async () =>
+        (
+          await client.promotionCodes
+            .list({ coupon: filter.coupon, limit: 100 })
+            .autoPagingToArray({ limit: PAGE_LIMIT })
+        ).map(fromStripePromo),
+      ),
+
+    createPromoCode: (input: {
+      couponId: string;
+      maxRedemptions: number;
+      expiresAt: number;
+      workshop: string;
+    }) =>
+      write('createPromoCode', async () => ({
+        id: (
+          await client.promotionCodes.create({
+            promotion: { type: 'coupon', coupon: input.couponId },
+            max_redemptions: input.maxRedemptions,
+            expires_at: input.expiresAt,
+            metadata: { [WORKSHOP_METADATA_KEY]: input.workshop },
+          })
+        ).id,
+      })),
+
+    setPromoCodeActive: (id: string, active: boolean) =>
+      write('setPromoCodeActive', async () => {
+        await client.promotionCodes.update(id, { active });
       }),
 
     getLinkAtCheckout: () =>

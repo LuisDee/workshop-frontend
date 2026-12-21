@@ -155,7 +155,7 @@ function restore(state: FakeState): InstanceType<typeof FakeStripe> {
 
 const linkOf = (fake: InstanceType<typeof FakeStripe>, tier: Tier) =>
   [...fake.state.links.values()].find(
-    (l) => desiredModule.tierOfLink(l) === tier,
+    (l) => desiredModule.roleOfLink(l) === tier,
   );
 
 const poolOf = (fake: InstanceType<typeof FakeStripe>) =>
@@ -465,7 +465,7 @@ function signature(world: World): string {
   if (world.click !== null) return `click ${JSON.stringify(world.click)}`;
   const nowMs = at(world.t).getTime();
   const links = world.stripe.links.map(([, l]) => [
-    desiredModule.tierOfLink(l),
+    desiredModule.roleOfLink(l),
     l.active,
     l.count,
     l.limit,

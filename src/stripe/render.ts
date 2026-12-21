@@ -1,5 +1,6 @@
 import { formatPrice } from '../lib/price';
-import type { Action, Drift, Tier } from './model';
+import { roleOfLink } from './desired';
+import type { Action, Desired, Drift, Observed, Tier } from './model';
 
 const money = (amount: number, currency: string) =>
   `${currency.toUpperCase()} ${formatPrice(amount, currency).replace(/^[^\d]*/, '')}`;
@@ -38,8 +39,16 @@ export function renderAction(action: Action): string {
       return `+ price  ${money(action.amount, action.currency)}  lookup_key=${action.lookupKey}${action.transferLookupKey ? '  (moves the key from the old price)' : ''}`;
     case 'deactivatePrice':
       return `- price  ${action.price.id}  ${money(action.price.amount ?? 0, action.price.currency)}  deactivate`;
-    case 'deactivatePromo':
-      return `- promo code  ${action.promo.code}  ${action.promo.id}  deactivate`;
+    case 'setPromoActive':
+      return `~ promo code  ${action.promo.id}  active=${String(action.active)}`;
+    case 'createCoupon':
+      return `+ coupon  ${action.id}  100% off, once, product ${action.productId}, max ${String(action.maxRedemptions)} uses`;
+    case 'deleteCoupon':
+      return `- coupon  ${action.coupon.id}  delete (its terms differ from the workshop file)`;
+    case 'createPromo':
+      return `+ promo code  for coupon ${action.couponId}  max ${String(action.maxRedemptions)} uses  expires ${new Date(action.expiresAt * 1000).toISOString()}  (Stripe makes the code)`;
+    case 'createTestLink':
+      return `+ link test  limit=${String(action.limit)}  promotion_codes=allowed  waiver=${action.settings.termsRequired ? 'required' : 'none'}  payment_methods=${action.settings.paymentMethodTypes.join(',')}  name=required  customer=${action.settings.customerCreation}  custom_fields=${action.settings.customFields.map((f) => f.key).join(',')}  redirect=${action.settings.redirectUrl}`;
     case 'createLink':
       return `+ link ${action.tier}  limit=${String(action.limit)}  waiver=${action.settings.termsRequired ? 'required' : 'none'}  payment_methods=${action.settings.paymentMethodTypes.join(',')}  name=required  customer=${action.settings.customerCreation}  payment_label=${Object.entries(
         action.settings.paymentMetadata,
@@ -67,4 +76,25 @@ export function renderBuyLink(tier: Tier, linkUrl: string | undefined) {
 
 export function renderDrift(drift: Drift): string {
   return `${drift.object} ${drift.field} file=${drift.file} stripe=${drift.stripe}`;
+}
+
+export function renderTestBooking(
+  desired: Pick<Desired, 'testBooking'>,
+  observed: Pick<Observed, 'links' | 'promos'>,
+): string[] {
+  if (!desired.testBooking.enabled) return ['test booking: off'];
+  const hasCode = observed.promos.some(
+    (p) => p.couponId === desired.testBooking.couponId,
+  );
+  const hasLink = observed.links.some(
+    (l) => l.active && roleOfLink(l) === 'test',
+  );
+  return [
+    hasCode
+      ? 'test booking: the promotion code exists. Read it in the Stripe Dashboard under Coupons.'
+      : 'test booking: no promotion code yet',
+    hasLink
+      ? 'test booking: the test link is open. Find it in the Stripe Dashboard under Payment Links.'
+      : 'test booking: no open test link yet',
+  ];
 }

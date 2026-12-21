@@ -1,4 +1,4 @@
-import { tierLookupKey, tierOf, tierOfLink } from './desired';
+import { roleOfLink, tierLookupKey, tierOf } from './desired';
 import {
   TIERS,
   type Action,
@@ -8,7 +8,6 @@ import {
   type Observed,
   type ObservedLink,
   type ObservedPrice,
-  type ObservedPromo,
   type Tier,
 } from './model';
 
@@ -65,9 +64,48 @@ function priceDrift(
   return lines;
 }
 
-const promoDrift = (promo: ObservedPromo): Drift[] => [
-  drift(`promo_code ${promo.code}`, 'active', false, true),
-];
+function couponDrift(
+  action: Extract<Action, { kind: 'deleteCoupon' }>,
+  desired: Desired,
+): Drift[] {
+  const { coupon } = action;
+  const object = `coupon ${coupon.id}`;
+  const lines: Drift[] = [];
+  if (coupon.percentOff !== 100) {
+    lines.push(drift(object, 'percent_off', 100, coupon.percentOff));
+  }
+  if (
+    coupon.appliesToProducts.length !== 1 ||
+    coupon.appliesToProducts[0] !== desired.product.id
+  ) {
+    lines.push(
+      drift(
+        object,
+        'applies_to.products',
+        desired.product.id,
+        coupon.appliesToProducts.join(',') || 'every product',
+      ),
+    );
+  }
+  if (coupon.maxRedemptions !== desired.testBooking.limit) {
+    lines.push(
+      drift(
+        object,
+        'max_redemptions',
+        desired.testBooking.limit,
+        coupon.maxRedemptions,
+      ),
+    );
+  }
+  if (!coupon.managed)
+    lines.push(drift(object, 'managed_by', 'workshop-sync', 'none'));
+  if (coupon.workshop !== desired.workshop) {
+    lines.push(
+      drift(object, 'metadata.workshop', desired.workshop, coupon.workshop),
+    );
+  }
+  return lines;
+}
 
 function linkChangeDrift(
   action: Extract<Action, { kind: 'updateLink' }>,
@@ -199,7 +237,7 @@ export function driftOf(
     actions.some(
       (a) =>
         a.kind === 'deactivateLink' &&
-        tierOfLink(a.link) === tier &&
+        roleOfLink(a.link) === tier &&
         a.link.termsRequired !== tierOf(desired, tier)?.link.termsRequired,
     );
   const lines: Drift[] = [];
@@ -239,8 +277,58 @@ export function driftOf(
           lines.push(drift(`price ${action.price.id}`, 'active', false, true));
         }
         break;
-      case 'deactivatePromo':
-        lines.push(...promoDrift(action.promo));
+      case 'setPromoActive':
+        lines.push(
+          drift(
+            `promo_code ${action.promo.id}`,
+            'active',
+            action.active,
+            action.promo.active,
+          ),
+        );
+        if (
+          action.promo.couponId === desired.testBooking.couponId &&
+          action.promo.workshop !== desired.workshop
+        ) {
+          lines.push(
+            drift(
+              `promo_code ${action.promo.id}`,
+              'metadata.workshop',
+              desired.workshop,
+              action.promo.workshop,
+            ),
+          );
+        }
+        break;
+      case 'createCoupon':
+        if (!actions.some((a) => a.kind === 'deleteCoupon')) {
+          lines.push(drift(`coupon ${action.id}`, 'exists', 'yes', 'missing'));
+        }
+        break;
+      case 'deleteCoupon':
+        lines.push(...couponDrift(action, desired));
+        break;
+      case 'createPromo':
+        if (!actions.some((a) => a.kind === 'deleteCoupon')) {
+          lines.push(
+            drift(
+              `promo_code of coupon ${action.couponId}`,
+              'exists',
+              'yes',
+              'missing',
+            ),
+          );
+        }
+        break;
+      case 'createTestLink':
+        lines.push(
+          drift(
+            `link test ${action.priceLookupKey}`,
+            'exists',
+            'yes',
+            'missing',
+          ),
+        );
         break;
       case 'createLink':
         if (replacingForTerms(action.tier)) break;
@@ -257,8 +345,8 @@ export function driftOf(
         );
         break;
       case 'deactivateLink': {
-        const tier = tierOfLink(action.link);
-        const want = tierOf(desired, tier);
+        const role = roleOfLink(action.link);
+        const want = role === 'test' ? undefined : tierOf(desired, role);
         if (
           want !== undefined &&
           action.link.termsRequired !== want.link.termsRequired

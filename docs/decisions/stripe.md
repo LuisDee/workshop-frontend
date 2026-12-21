@@ -70,7 +70,7 @@ old sandbox account.
 
 | Key | Resources | Level |
 |---|---|---|
-| Sync script (creates and updates) | Products, Prices, Payment Links | Write |
+| Sync script (creates and updates) | Products, Prices, Payment Links, Coupons, Promotion Codes | Write |
 | Drift check (read only) | Products, Prices, Payment Links, Coupons, Promotion Codes, Accounts | Read |
 | Availability endpoint | Payment Links | Read |
 | Sandbox buy-flow check (6.8), sandbox only | Checkout Sessions | Read |
@@ -80,6 +80,9 @@ old sandbox account.
 - The 6.8 key reads `GET /v1/checkout/sessions/{id}` (read). Other resources its checks need are **unconfirmed**.
 - Everything else stays None. None of these is on Stripe's elevated-risk list (money movement, Connect, key
   management, identity data). https://docs.stripe.com/keys/restricted-api-keys
+- **Unconfirmed (task 6.26).** Coupons and Promotion Codes are the labels expected for `POST /v1/coupons`,
+  `DELETE /v1/coupons/{id}`, `POST /v1/promotion_codes` and `POST /v1/promotion_codes/{id}`; the overseer has
+  confirmed both sandbox keys may already write them. The 403 body names the missing one.
 - **Unconfirmed.** The exact Dashboard label for each resource, and whether the account call in section 3 needs
   a permission. Task 6.3 should create the keys in the sandbox, run every call, and record each 403 it sees.
 - Live restricted keys are made in live mode and never leave the host that uses them (AGENTS rule 4).
@@ -197,3 +200,36 @@ Both links (early bird and standard) carry four desired fields, built once in `c
 All four are updatable on an existing Payment Link (stripe 23.3.0 `PaymentLinkUpdateParams`). A link that lacks them gets one in-place update, so no link is replaced, the buy address stays, and the paid count and the place limit are untouched. Matching and replacement still use only the price and the waiver setting.
 
 Email stays required without any setting: a Payment Link always collects an email. Tests pin that no create or update body sets `customer_email`, `customer`, `customer_update` or `payment_method_collection`, and that no custom field is keyed `email`.
+
+## Free test booking (task 6.26, 2026-12-20)
+
+One more Payment Link (the test link, role `test`, marker `test_booking=true`, promotion codes allowed, limit from
+the content file), one 100% coupon and one Stripe-generated promotion code. The two public links keep
+`allow_promotion_codes=false`. The code value is never read into the repository: `ObservedPromo` has no `code`
+field and the real adapter does not map it.
+
+| Question | Answer | Source |
+|---|---|---|
+| Does a Payment Link in payment mode finish a 100% off order with no card asked for? Any link setting? | Yes. Checkout collects no payment method when the total is 0. Payment Links support no-cost orders by default on accounts created after 2023-08-17; an older account turns it on in Dashboard Checkout settings (3-day grace to undo). No Payment Link parameter exists or is needed. Checkout Sessions need API version 2023-08-16 or later; this project pins `2026-11-18.endive`. | https://docs.stripe.com/payments/checkout/no-cost-orders (read 2026-12-20) |
+| Sandbox | A sandbox Payment Link applies a total-to-zero discount only when opened with `prefilled_email` whose local part ends `+no_cost_orders` (for example `name+no_cost_orders@example.com`). | same page |
+| Does `checkout.session.completed` fire, and what does it carry? | The page says to fulfil no-cost orders from `checkout.session.completed` and that a free session has no PaymentIntent. `payment_status: no_payment_required` and `amount_total: 0` are **unconfirmed**; the overseer proves them on the sandbox. | same page; rest unconfirmed |
+| Does `customer_creation: 'always'` still give a customer, and are name, email and the custom field still collected? | The page says a free session creates a Customer when none is set. Name, email and the Instagram field being collected is **unconfirmed**. | same page; rest unconfirmed |
+| Does a no-cost session count toward `restrictions.completed_sessions`? | **Unconfirmed.** The plan does not rely on it: the test link has its own limit, and a link Stripe has closed at its limit counts as done. | none |
+| Can a deleted coupon id be reused, and what happens to its promotion codes? | **Unconfirmed.** Only the wrong-terms path deletes a coupon (someone changed it in the Dashboard). If Stripe refuses the same id, the sync fails loudly and `stripe:verify` keeps showing the drift. The fake assumes the codes go with the coupon. | none |
+| Does a coupon read return `applies_to`? | Only when expanded. The Coupon object lists `applies_to` as an includable field, so `getCoupon` sends `expand[]=applies_to`. Without it the product list reads empty and the sync would rebuild a correct coupon on every run. | https://docs.stripe.com/api/coupons/object (read 2026-12-20) |
+| Restricted-key permissions | Sync: Coupons and Promotion Codes Write, added to section 4. Drift check: Coupons and Promotion Codes Read (already listed). The checkout redirect and the availability endpoint read links and prices only (`observeSelling`), so they need no Coupons permission. Label names are unconfirmed. | section 4 |
+
+Behaviour the sync keeps (all derived from what Stripe holds, so a rerun or a crash after any one write
+converges):
+
+- The coupon id is `test-<lookup key>-<limit>`, so its terms live in its id. Wrong terms (not 100%, not limited
+  to the product, no cap, not marked `managed_by=workshop-sync`) mean: switch its codes off, delete it, make it
+  again.
+- Promotion codes cannot be deleted. One that is used up or expired is done and never brings a new one. Of two
+  owned active codes the lowest id stays. Every other active code on the account is switched off.
+- Switch off (content file, or the workshop not on sale): the test link and the owned code are switched off, the
+  coupon stays. A test link Stripe closed at its limit is not drift.
+- The test link never counts toward capacity: the shares, the places left, the sold-out switch and the
+  availability endpoint ignore it. A paid purchase through it (no code) is a real booking in the payment record.
+- Script output says only that the code exists and that the account holder reads it in the Stripe Dashboard
+  under Coupons. It also does not print the test link address; find it in Dashboard Payment Links.
