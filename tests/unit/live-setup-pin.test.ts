@@ -103,4 +103,47 @@ describe('the live path and the production account pin', () => {
     const last = await liveRun(['--live', '--check'], fake);
     expect(last.outcome.drifted).toBe(0);
   });
+  it('a second full --live --apply --archive-strays run makes zero writes', async () => {
+    const fake = new FakeStripe(LIVE_ACCOUNT);
+    fake.state.products.set('prod_copy', {
+      id: 'prod_copy',
+      name: 'beginner  HEELS workshop',
+      active: true,
+    });
+    fake.state.products.set('prod_hers', {
+      id: 'prod_hers',
+      name: 'Her own class',
+      active: true,
+    });
+    const argv = ['--live', '--apply', '--archive-strays'];
+    const first = await liveRun(argv, fake);
+    expect(first.outcome.writeCalls).toBeGreaterThan(0);
+    expect(fake.state.products.get('prod_copy')?.active).toBe(false);
+    const calls = fake.calls.length;
+    const state = JSON.stringify([
+      [...fake.state.products],
+      [...fake.state.prices],
+      [...fake.state.links],
+      [...fake.state.promos],
+      [...fake.state.coupons],
+    ]);
+    fake.writeCalls = 0;
+    const second = await liveRun(argv, fake);
+    expect(second.outcome.writeCalls).toBe(0);
+    expect(fake.writeCalls).toBe(0);
+    expect(
+      fake.calls.slice(calls).filter((c) => !/^(get|list|account)/.test(c)),
+    ).toEqual([]);
+    expect(second.lines.join('\n')).toContain('write calls: 0');
+    expect(second.lines.join('\n')).toContain('strays archived: 0');
+    expect(
+      JSON.stringify([
+        [...fake.state.products],
+        [...fake.state.prices],
+        [...fake.state.links],
+        [...fake.state.promos],
+        [...fake.state.coupons],
+      ]),
+    ).toBe(state);
+  });
 });
