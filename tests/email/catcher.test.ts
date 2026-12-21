@@ -283,6 +283,13 @@ describe('the link check tells a gone link from an unreachable host', () => {
   });
 });
 
+const DESIGN_LINK_PREFIXES = [
+  'https://fonts.googleapis.com/',
+  'https://maps.apple.com/',
+];
+const isHostLink = (href: string): boolean =>
+  !DESIGN_LINK_PREFIXES.some((prefix) => href.startsWith(prefix));
+
 describe('the message through Mailpit html-check and link-check', () => {
   async function theMessageId(): Promise<string> {
     await pay({ sessionId: 'cs_test_checks_1', name: 'Ana Example' });
@@ -297,7 +304,7 @@ describe('the message through Mailpit html-check and link-check', () => {
       (match[1] ?? '').replaceAll('&amp;', '&'),
     );
     const expected = SITE.contact.hosts.map((host) => host.instagram);
-    expect(hrefs.sort()).toEqual(expected.sort());
+    expect(hrefs.filter(isHostLink).sort()).toEqual(expected.sort());
     for (const href of hrefs) expect(new URL(href).protocol).toBe('https:');
   });
 
@@ -315,7 +322,12 @@ describe('the message through Mailpit html-check and link-check', () => {
       await linkCheck(mailpit.url, id, { attempts: onCi ? 3 : 1 })
     ).Links;
     const expected = SITE.contact.hosts.map((host) => host.instagram);
-    expect(results.map((link) => link.URL).sort()).toEqual(expected.sort());
+    expect(
+      results
+        .map((link) => link.URL)
+        .filter(isHostLink)
+        .sort(),
+    ).toEqual(expected.sort());
 
     const by = (kind: ReturnType<typeof classifyLink>) =>
       results.filter((link) => classifyLink(link) === kind);
@@ -373,9 +385,7 @@ describe('the booking notice to the organisers', () => {
 
     const all = await messages();
     expect(all).toHaveLength(2);
-    const confirmation = all.find((m) =>
-      m.Subject.startsWith('Booking confirmed'),
-    );
+    const confirmation = all.find((m) => m.Subject.startsWith("You're in!"));
     const notice = all.find((m) => m.Subject.startsWith('Booking 1 of'));
     expect(confirmation?.To.map((to) => to.Address)).toEqual([
       'ana@example.com',
@@ -431,6 +441,6 @@ describe('the booking notice to the organisers', () => {
     await pay({ sessionId: 'cs_test_notice_none', amount: WORKSHOP.price });
     const all = await inbox();
     expect(all).toHaveLength(1);
-    expect(all[0]?.Subject).toBe(`Booking confirmed: ${WORKSHOP.title}`);
+    expect(all[0]?.Subject).toBe(`You're in! ${WORKSHOP.title}`);
   });
 });
