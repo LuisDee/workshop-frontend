@@ -1,16 +1,35 @@
-export const DEFAULT_SETTINGS_ENTRIES = [
-  'cloudflare/workshop/door-list-access',
+export const DEFAULT_ENTRY_MISSING =
+  'door list not configured on this preview: no pass entry for its settings, so /admin/door-list answers 404';
+
+export const EMAIL_ENTRY_MISSING =
+  'email not configured on this preview: no pass entry for its settings, so confirmation email stays off';
+
+/** The default pass entries, each with the notice printed when it is absent. */
+const DEFAULT_ENTRIES = [
+  {
+    entry: 'cloudflare/workshop/door-list-access',
+    missing: DEFAULT_ENTRY_MISSING,
+  },
+  {
+    entry: 'resend/workshop/sandbox-email-settings',
+    missing: EMAIL_ENTRY_MISSING,
+  },
 ];
+
+export const DEFAULT_SETTINGS_ENTRIES = DEFAULT_ENTRIES.map(
+  ({ entry }) => entry,
+);
 
 export const SETTING_NAMES = [
   'STRIPE_WEBHOOK_SECRET',
   'ACCESS_TEAM_DOMAIN',
   'ACCESS_AUDIENCE',
   'ACCESS_ALLOWED_EMAILS',
+  'EMAIL_MODE',
+  'EMAIL_FROM',
+  'RESEND_API_KEY',
+  'ORGANISER_EMAILS',
 ];
-
-export const DEFAULT_ENTRY_MISSING =
-  'door list not configured on this preview: no pass entry for its settings, so /admin/door-list answers 404';
 
 export const WEBHOOK_ENTRY_MISSING =
   'webhook secret not configured on this preview: no pass entry for it, so test purchases will not reach the payment record';
@@ -73,7 +92,10 @@ export function loadSettings(chosen, read, notice) {
       if (chosen.named) {
         throw new Error(`pass has no readable entry ${entry}`);
       }
-      notice(DEFAULT_ENTRY_MISSING);
+      notice(
+        DEFAULT_ENTRIES.find((candidate) => candidate.entry === entry)
+          ?.missing ?? `pass has no readable entry ${entry}`,
+      );
       continue;
     }
     Object.assign(settings, parseSettings(entry, text));

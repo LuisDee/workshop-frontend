@@ -3,6 +3,7 @@ import config from '../../cloudflare.config';
 import {
   DEFAULT_ENTRY_MISSING,
   DEFAULT_SETTINGS_ENTRIES,
+  EMAIL_ENTRY_MISSING,
   SETTING_NAMES,
   WEBHOOK_ENTRY_MISSING,
   webhookSecretFrom,
@@ -19,6 +20,14 @@ const DOOR = {
   ACCESS_AUDIENCE: 'fake-audience-0123456789abcdef',
   ACCESS_ALLOWED_EMAILS: 'one@example.com,two@example.com',
 };
+const EMAIL = {
+  EMAIL_MODE: 'resend',
+  EMAIL_FROM: 'bookings@example.test',
+  RESEND_API_KEY: 're_fakefakefake',
+  ORGANISER_EMAILS: 'a@example.test,b@example.test',
+};
+const DOOR_ENTRY = 'cloudflare/workshop/door-list-access';
+const EMAIL_ENTRY = 'resend/workshop/sandbox-email-settings';
 const FIXED = {
   STRIPE_SECRET_KEY: 'rk_test_fake',
   STRIPE_ACCOUNT_ID: 'acct_fake',
@@ -53,12 +62,12 @@ const errorOf = (act: () => unknown): string => {
 };
 
 describe('which pass entries a preview deploy reads', () => {
-  it('reads the door list entry when nothing is set', () => {
+  it('reads the door list entry, then the email entry, when nothing is set', () => {
     expect(settingsEntriesFrom({})).toEqual({
-      entries: ['cloudflare/workshop/door-list-access'],
+      entries: [DOOR_ENTRY, EMAIL_ENTRY],
       named: false,
     });
-    expect(DEFAULT_SETTINGS_ENTRIES).toHaveLength(1);
+    expect(DEFAULT_SETTINGS_ENTRIES).toEqual([DOOR_ENTRY, EMAIL_ENTRY]);
   });
 
   it('treats an empty PREVIEW_SETTINGS_ENTRIES as not set', () => {
@@ -165,14 +174,82 @@ describe('the settings a preview deploy hands the Worker', () => {
   });
 });
 
+describe('the email settings entry', () => {
+  it('hands the four email names to the Worker next to the door list keys', () => {
+    const { settings, notices } = run({
+      [DOOR_ENTRY]: JSON.stringify(DOOR),
+      [EMAIL_ENTRY]: JSON.stringify(EMAIL),
+    });
+    expect(JSON.parse(secretsFileText(settings, FIXED))).toEqual({
+      ...DOOR,
+      ...EMAIL,
+      ...FIXED,
+    });
+    expect(notices).toEqual([]);
+  });
+
+  it.each(['EMAIL_REPLY_TO', 'MAILPIT_URL', 'MADE_UP_NAME'])(
+    'refuses %s in the email entry, without printing its value',
+    (key) => {
+      const message = errorOf(() =>
+        run({
+          [DOOR_ENTRY]: JSON.stringify(DOOR),
+          [EMAIL_ENTRY]: JSON.stringify({
+            ...EMAIL,
+            [key]: 'value-that-must-not-print',
+          }),
+        }),
+      );
+      expect(message).toContain(key);
+      expect(message).not.toContain('value-that-must-not-print');
+    },
+  );
+
+  it('names only the four email settings besides the door list and webhook ones', () => {
+    expect(SETTING_NAMES).toEqual(expect.arrayContaining(Object.keys(EMAIL)));
+    expect(SETTING_NAMES).not.toContain('EMAIL_REPLY_TO');
+    expect(SETTING_NAMES).not.toContain('MAILPIT_URL');
+    expect(SETTING_NAMES).toHaveLength(8);
+  });
+
+  it('never prints an email value, nor one address from the organiser list', () => {
+    const text = `from ${EMAIL.EMAIL_FROM} key ${EMAIL.RESEND_API_KEY} to a@example.test and ${EMAIL.ORGANISER_EMAILS} mode ${EMAIL.EMAIL_MODE}`;
+    const hidden = hideValues(text, valuesToHide(EMAIL));
+    expect(hidden).not.toContain('bookings@example.test');
+    expect(hidden).not.toContain('re_fakefakefake');
+    expect(hidden).not.toContain('a@example.test');
+    expect(hidden).not.toContain('b@example.test');
+    expect(hidden).not.toContain('resend');
+  });
+});
+
 describe('an entry that does not exist', () => {
-  it('prints the door list notice for a missing default entry and goes on', () => {
-    const { settings, notices } = run({});
-    expect(settings).toEqual({});
+  it('prints the door list notice for a missing door entry and goes on', () => {
+    const { settings, notices } = run({
+      [EMAIL_ENTRY]: JSON.stringify(EMAIL),
+    });
+    expect(settings).toEqual(EMAIL);
     expect(notices).toEqual([DEFAULT_ENTRY_MISSING]);
     expect(DEFAULT_ENTRY_MISSING).toContain(
       'door list not configured on this preview',
     );
+  });
+
+  it('prints the email notice for a missing email entry and sends no email keys', () => {
+    const { settings, notices } = run({
+      [DOOR_ENTRY]: JSON.stringify(DOOR),
+    });
+    expect(settings).toEqual(DOOR);
+    expect(notices).toEqual([EMAIL_ENTRY_MISSING]);
+    expect(EMAIL_ENTRY_MISSING).toBe(
+      'email not configured on this preview: no pass entry for its settings, so confirmation email stays off',
+    );
+  });
+
+  it('prints both notices when neither entry exists', () => {
+    const { settings, notices } = run({});
+    expect(settings).toEqual({});
+    expect(notices).toEqual([DEFAULT_ENTRY_MISSING, EMAIL_ENTRY_MISSING]);
   });
 
   it('stops the run for a missing entry the owner named', () => {
