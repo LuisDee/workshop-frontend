@@ -11,7 +11,7 @@ interface WorkshopFile {
   start: { at: string };
   end: { at: string };
   earlyBird?: { price: number };
-  venue: { name: string; city?: string };
+  venue: { name: string; address: string };
   whatToExpect: { title: string; description: string }[];
 }
 const file = JSON.parse(
@@ -24,7 +24,7 @@ const earlyPrice = file.earlyBird.price;
 const day = Temporal.PlainDateTime.from(file.start.at);
 const longDate = `${day.toPlainDate().toLocaleString('en-GB', { weekday: 'long' })} ${String(day.day)} ${day.toPlainDate().toLocaleString('en-GB', { month: 'long' })} ${String(day.year)}`;
 const dollars = (minorUnits: number) => `$${String(minorUnits / 100)}`;
-const where = [file.venue.name, file.venue.city].filter(Boolean).join(', ');
+const where = `${file.venue.name}, ${file.venue.address}`;
 
 function checkFacts() {
   test('shows the title, date, hosts, price and venue from the content file', async ({
