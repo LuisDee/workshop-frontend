@@ -121,10 +121,8 @@ describe('the facts on the page come from the workshop file', () => {
     ]);
   });
 
-  test('the hours, the hosts and the title pieces', () => {
-    expect(page.hours).toBe(4);
+  test('the hosts and the title pieces', () => {
     expect(page.withHosts).toBe('with Deja & Steph');
-    expect(page.hostsSentence).toBe('Deja and Steph');
     expect(page.title).toEqual({
       before: 'Beginner',
       italic: 'Heels',

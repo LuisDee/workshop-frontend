@@ -315,17 +315,22 @@ section {
 .statement {
   padding: 112px 0 0;
 }
-.statement p:first-of-type {
+.statement h2 {
   font: 400 clamp(2.5rem, 10.6vw, 3.25rem)/1 var(--serif);
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
-.statement p + p {
+.statement__body {
   margin-top: 28px;
+  max-width: 32rem;
+}
+.statement__body p {
   font-size: 1.25rem;
   line-height: 1.5;
   color: var(--soft);
-  max-width: 32rem;
+}
+.statement__body p + p {
+  margin-top: 20px;
 }
 
 .expect {
@@ -652,17 +657,17 @@ section {
   .statement {
     padding-top: 176px;
     display: grid;
-    grid-template-columns: 8fr 4fr;
+    grid-template-columns: 1fr 1fr;
     gap: 72px;
-    align-items: end;
+    align-items: start;
   }
-  .statement p:first-of-type {
+  .statement h2 {
     font-size: 5.25rem;
     line-height: 0.96;
   }
-  .statement p + p {
+  .statement__body {
     margin-top: 0;
-    padding-bottom: 10px;
+    padding-top: 10px;
   }
   .expect {
     padding-top: 200px;
@@ -883,7 +888,7 @@ section {
       transparent 72%
     );
 }
-.statement p + p {
+.statement__body p {
   color: var(--text);
 }
 .step__more {

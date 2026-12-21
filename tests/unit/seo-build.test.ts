@@ -30,6 +30,7 @@ interface WorkshopFile {
   price: number;
   currency: string;
   earlyBird: { price: number; deadline: Local };
+  intro: { heading: string; paragraphs: string[] };
 }
 
 const content = JSON.parse(readFileSync(workshopFile, 'utf8')) as WorkshopFile;
@@ -106,6 +107,35 @@ beforeAll(() => {
 
 afterAll(() => {
   copies.forEach(removeCopy);
+});
+
+const decoded = (markup: string) =>
+  markup
+    .replace(/<[^>]*>/g, '')
+    .replace(/&#(\d+);/g, (_, code: string) =>
+      String.fromCodePoint(Number(code)),
+    )
+    .replace(/&amp;/g, '&')
+    .trim();
+
+describe('the built page shows the intro from the content file', () => {
+  test('the visible heading and every paragraph are the content', () => {
+    const html = before.read('index.html');
+    const section = /<section id="workshop"[^>]*>([\s\S]*?)<\/section>/.exec(
+      html,
+    )?.[1];
+    const heading = /<h2[^>]*>([\s\S]*?)<\/h2>/.exec(section ?? '')?.[1];
+    expect(decoded(heading ?? '')).toBe(content.intro.heading);
+    const paragraphs = [...(section ?? '').matchAll(/<p>([\s\S]*?)<\/p>/g)].map(
+      (match) => decoded(match[1] ?? ''),
+    );
+    expect(paragraphs).toEqual(content.intro.paragraphs);
+  });
+
+  test('the heading is not hidden from view', () => {
+    const html = before.read('index.html');
+    expect(html).toMatch(/<h2 id="workshop-h"(?![^>]*class="sr")/);
+  });
 });
 
 describe('the built page carries the content file in its structured data', () => {
