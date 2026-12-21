@@ -17,7 +17,7 @@ The job has two parts, `plan` and `apply`. Both use the `live` environment, so G
 5. `npm run stripe:sync -- --live --archive-strays` (no `--apply`) is the dry run. It prints every write the sync would make, with ids and kinds only, the `will archive:` and `left alone:` lists, and one line, `plan digest: <64 hex characters>`. It writes nothing.
 6. `plan` passes the digest to `apply` and prints it again.
 7. You read the plan and approve `apply`.
-8. `apply` runs the sync once, with `--apply` and the digest from `plan` (`--expect-digest`). It reads Stripe one time, works out the plan from that read, and compares the plan's digest with the one you read. If they differ, it stops before any write, archive included, and says `refused: the plan changed since the plan job`. Nothing was written. Start the job again and read the new plan.
+8. `apply` runs the sync once, with `--apply` and the digest from `plan` (`--expect-digest`). It reads Stripe one time, works out the plan from that read, and compares the plan's digest with the one you read. If they differ, it stops before any write, archive included, and says `refused: the plan changed since the plan job`. Nothing was written. Start the job again and read the new plan. The command itself also refuses `--live --apply` with no `--expect-digest`, so a single run with a live key cannot skip the plan you saw.
 9. When the digests match, the same run, on the same read of Stripe and at the same moment, creates the products, prices and Payment Links, then archives strays (below). There is no second plan between the check and the writes, so nothing can change in between.
 10. `npm run stripe:verify -- --live` runs again. It must report `in sync`, or the job fails.
 

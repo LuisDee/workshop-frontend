@@ -6,7 +6,12 @@ import { PINNED_ACCOUNTS, SANDBOX_ACCOUNT_ID } from '../../src/env/guard';
 import { run } from '../../src/stripe/cli';
 import { FakeStripe } from '../../src/stripe/fake';
 import { createRealGateway, type StripeClient } from '../../src/stripe/real';
-import { BEFORE, siteFileWith, workshopInput } from './stripe-support';
+import {
+  BEFORE,
+  siteFileWith,
+  withLiveDigest,
+  workshopInput,
+} from './stripe-support';
 
 const workshopsDir = mkdtempSync(path.join(tmpdir(), 'account-checks-'));
 writeFileSync(
@@ -19,13 +24,14 @@ const liveKey = ['rk', 'live', 'SECRETSECRET1234567890'].join('_');
 const LIVE_ACCOUNT = 'acct_1UotGCBgKkXm2pI9';
 const pins = PINNED_ACCOUNTS as Record<string, string | undefined>;
 
-async function liveRun(argv: string[], fake: FakeStripe) {
+async function liveRun(argv: string[], fake: FakeStripe): Promise<string[]> {
+  const flags = await withLiveDigest(argv, (dry) => liveRun(dry, fake));
   const lines: string[] = [];
   const shipped = pins.production;
   pins.production = LIVE_ACCOUNT;
   try {
     await run({
-      argv,
+      argv: flags,
       env: { APP_ENV: 'production', STRIPE_SECRET_KEY: liveKey },
       workshopsDir,
       siteFile,

@@ -4,7 +4,13 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../../src/stripe/cli';
 import { FakeStripe } from '../../src/stripe/fake';
-import { AFTER, BEFORE, siteFileWith, workshopInput } from './stripe-support';
+import {
+  AFTER,
+  BEFORE,
+  siteFileWith,
+  withLiveDigest,
+  workshopInput,
+} from './stripe-support';
 
 const workshopsDir = mkdtempSync(path.join(tmpdir(), 'live-plan-'));
 writeFileSync(
@@ -16,10 +22,21 @@ const liveKey = ['rk', 'live', 'SECRETSECRET1234567890'].join('_');
 const LIVE_ACCOUNT = 'acct_1UotGCBgKkXm2pI9';
 const COPY_NAME = 'beginner  HEELS workshop';
 
-async function live(argv: string[], fake: FakeStripe, now = BEFORE) {
+async function live(
+  argv: string[],
+  fake: FakeStripe,
+  now = BEFORE,
+): Promise<{
+  lines: string[];
+  text: string;
+  outcome: Awaited<ReturnType<typeof run>>;
+}> {
+  const flags = await withLiveDigest(argv, async (dry) => {
+    return (await live(dry, fake, now)).lines;
+  });
   const lines: string[] = [];
   const outcome = await run({
-    argv: ['--live', ...argv],
+    argv: ['--live', ...flags],
     env: { APP_ENV: 'production', STRIPE_SECRET_KEY: liveKey },
     workshopsDir,
     siteFile,

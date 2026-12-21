@@ -4,7 +4,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../../src/stripe/cli';
 import { FakeStripe } from '../../src/stripe/fake';
-import { BEFORE, siteFileWith, workshopInput } from './stripe-support';
+import {
+  BEFORE,
+  siteFileWith,
+  withLiveDigest,
+  workshopInput,
+} from './stripe-support';
 
 const workshopsDir = mkdtempSync(path.join(tmpdir(), 'live-key-'));
 writeFileSync(
@@ -18,18 +23,26 @@ const BODY = 'SECRETSECRET1234567890';
 function liveRun(prefix: string) {
   const fake = new FakeStripe(LIVE_ACCOUNT);
   let made = 0;
-  const outcome = run({
-    argv: ['--live', '--apply'],
-    env: { APP_ENV: 'production', STRIPE_SECRET_KEY: `${prefix}${BODY}` },
-    workshopsDir,
-    siteFile,
-    now: BEFORE,
-    createGateway: () => {
-      made += 1;
-      return fake;
-    },
-    out: () => undefined,
-  });
+  const env = { APP_ENV: 'production', STRIPE_SECRET_KEY: `${prefix}${BODY}` };
+  const go = async (argv: string[], count: boolean) => {
+    const lines: string[] = [];
+    await run({
+      argv,
+      env,
+      workshopsDir,
+      siteFile,
+      now: BEFORE,
+      createGateway: () => {
+        if (count) made += 1;
+        return fake;
+      },
+      out: (line) => lines.push(line),
+    });
+    return lines;
+  };
+  const outcome = withLiveDigest(['--live', '--apply'], (dry) =>
+    go(dry, false),
+  ).then((argv) => go(argv, true));
   return { outcome, fake, made: () => made };
 }
 

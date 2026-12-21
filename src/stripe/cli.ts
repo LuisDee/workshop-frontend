@@ -103,6 +103,11 @@ function parseFlags(argv: readonly string[]): Flags {
   if (expectDigest !== undefined && !applyFlag) {
     throw new Error('--expect-digest only works with --apply');
   }
+  if (live && applyFlag && expectDigest === undefined) {
+    throw new Error(
+      '--live --apply needs --expect-digest: run the dry run (--live without --apply) and pass its plan digest',
+    );
+  }
   return {
     apply: applyFlag,
     archiveStrays: strays,

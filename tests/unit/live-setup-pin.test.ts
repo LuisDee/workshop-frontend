@@ -5,7 +5,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { PINNED_ACCOUNTS, SANDBOX_ACCOUNT_ID } from '../../src/env/guard';
 import { run } from '../../src/stripe/cli';
 import { FakeStripe } from '../../src/stripe/fake';
-import { BEFORE, siteFileWith, workshopInput } from './stripe-support';
+import {
+  BEFORE,
+  siteFileWith,
+  withLiveDigest,
+  workshopInput,
+} from './stripe-support';
 
 const workshopsDir = mkdtempSync(path.join(tmpdir(), 'live-pin-'));
 writeFileSync(
@@ -24,11 +29,21 @@ afterEach(() => {
   pins.production = shipped;
 });
 
-async function liveRun(argv: string[], fake: FakeStripe) {
+async function liveRun(
+  argv: string[],
+  fake: FakeStripe,
+): Promise<{
+  made: number;
+  lines: string[];
+  outcome: Awaited<ReturnType<typeof run>>;
+}> {
+  const flags = await withLiveDigest(argv, async (dry) => {
+    return (await liveRun(dry, fake)).lines;
+  });
   const lines: string[] = [];
   let made = 0;
   const outcome = await run({
-    argv,
+    argv: flags,
     env,
     workshopsDir,
     siteFile,
@@ -48,15 +63,15 @@ describe('the live path and the production account pin', () => {
     expect(shipped).not.toBe(SANDBOX_ACCOUNT_ID);
   });
 
-  it.each([['--check'], ['--apply']])(
-    'with the pin unset, %s stops before any Stripe call and says why',
+  it.each([[['--check']], [['--apply', '--expect-digest', 'a'.repeat(64)]]])(
+    'with the pin unset, %j stops before any Stripe call and says why',
     async (mode) => {
       pins.production = undefined;
       const fake = new FakeStripe(LIVE_ACCOUNT);
       let made = 0;
       await expect(
         run({
-          argv: ['--live', mode],
+          argv: ['--live', ...mode],
           env,
           workshopsDir,
           siteFile,

@@ -30,6 +30,7 @@ const REQUIRED_CHECKS = [
   ['command', 'live setup: archive a price a left-alone link uses'],
   ['command', 'live setup: account checks leak a personal field'],
   ['command', 'live setup: placeholder site url accepted'],
+  ['command', 'live setup: live apply without a digest accepted'],
   ['command', 'stripe sync: link wanted on at checkout'],
   ['command', 'door list: index redirects a stranger'],
 ] as const;
