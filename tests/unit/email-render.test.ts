@@ -9,7 +9,7 @@ import { ordinalSuffix } from '../../src/email/when-parts';
 import { workshopSchema, type Workshop } from '../../src/lib/content-schema';
 import { formatPrice } from '../../src/lib/price';
 import type { PaymentRow } from '../../src/record/row';
-import { rowOf } from './support/record';
+import { rowOf, sessionEvent } from './support/record';
 import { SITE, WORKSHOP, bookingEvent } from './support/email';
 
 function payment(
@@ -409,5 +409,24 @@ describe("Steph's design, filled in from the content file", () => {
     expect(render().text).toContain(
       'Replies to this email are not read. For questions, message Steph or Deja on Instagram.',
     );
+  });
+
+  it('says a free test booking is a test and holds no place, in both parts', () => {
+    const row = rowOf(
+      sessionEvent({
+        sessionId: 'cs_free_render',
+        paymentStatus: 'no_payment_required',
+        paymentIntent: null,
+        amount: 0,
+        workshop: WORKSHOP.stripeLookupKey,
+      }),
+    );
+    const rendered = render(row as PaymentRow);
+    expect(rendered.text).toContain(
+      'Booking: Test booking. It holds no place.',
+    );
+    expect(rendered.html).toContain('Test booking. It holds no place.');
+    expect(rendered.html).toContain('This was a test booking.');
+    expect(render().text).not.toContain('Test booking');
   });
 });

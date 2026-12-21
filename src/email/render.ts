@@ -87,7 +87,8 @@ export function confirmationFields(input: RenderInput): ConfirmationFields {
   const { address } = workshop.venue;
   const known = address.toLowerCase() !== ADDRESS_TO_BE_CONFIRMED;
   const city = workshop.venue.city;
-  const preheader = `Your spot is confirmed. ${date.weekday}, ${date.month} ${String(date.day)}${date.suffix}, ${time.range} ${time.zone}${city === undefined ? '' : `, ${city}`}.`;
+  const testBooking = isTestBooking(payment);
+  const preheader = `${testBooking ? 'This was a test booking.' : 'Your spot is confirmed.'} ${date.weekday}, ${date.month} ${String(date.day)}${date.suffix}, ${time.range} ${time.zone}${city === undefined ? '' : `, ${city}`}.`;
   return {
     subject: `You're in! ${workshop.title}`,
     title: workshop.title,
@@ -100,6 +101,7 @@ export function confirmationFields(input: RenderInput): ConfirmationFields {
     address,
     mapUrl: known ? mapsUrl(address) : null,
     paid: formatPrice(payment.amount, payment.currency.toUpperCase()),
+    testNote: testBooking ? 'Test booking. It holds no place.' : null,
     contacts: site.contact.hosts.map((host) => ({
       name: host.name,
       href: host.instagram,

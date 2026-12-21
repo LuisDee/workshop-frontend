@@ -18,6 +18,7 @@ export interface ConfirmationFields {
   readonly address: string;
   readonly mapUrl: string | null;
   readonly paid: string;
+  readonly testNote: string | null;
   readonly contacts: readonly ContactLink[];
 }
 
@@ -91,7 +92,10 @@ export function confirmationHtml(f: ConfirmationFields): string {
     row('Time', escapeHtml(`${f.time.range} ${f.time.zone}`), false),
     row('Location', escapeHtml(f.venue), false),
     row('Address', escapeHtml(f.address), false),
-    row('Paid', escapeHtml(f.paid), !lastIsMap),
+    row('Paid', escapeHtml(f.paid), !lastIsMap && f.testNote === null),
+    ...(f.testNote === null
+      ? []
+      : [row('Booking', escapeHtml(f.testNote), !lastIsMap)]),
     ...(f.mapUrl === null ? [] : [mapRow(f.mapUrl)]),
   ].join('\n');
   const contacts = f.contacts
@@ -222,6 +226,7 @@ export function confirmationText(f: ConfirmationFields): string {
     `Location: ${f.venue}`,
     `Address: ${f.address}`,
     `Paid: ${f.paid}`,
+    ...(f.testNote === null ? [] : [`Booking: ${f.testNote}`]),
     ...(f.mapUrl === null ? [] : [`Map: ${f.mapUrl}`]),
     '',
     'WHAT TO BRING',
