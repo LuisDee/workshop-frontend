@@ -1,0 +1,237 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  fakeCtx,
+  fakePage,
+  mail,
+  payment,
+  plan,
+  type Stored,
+} from './sandbox-run-fakes';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('step buy', () => {
+  it('passes when checkout charges the page price and pays', async () => {
+    const { ctx, state } = fakeCtx({ pages: [fakePage(), fakePage()] });
+    const out = await (await plan('buy')).run(ctx);
+    expect(out.pass).toBe(true);
+    expect(state.paid).toMatchObject({ sessionId: 'cs_test_1', amount: 6500 });
+  });
+
+  it('fails, and pays nothing, when checkout shows another total', async () => {
+    const { ctx, state } = fakeCtx({
+      pages: [fakePage(), fakePage({ total: '$99.00' })],
+    });
+    const out = await (await plan('buy')).run(ctx);
+    expect(out.pass).toBe(false);
+    expect(out.saw).toMatch(/total due "\$99\.00", expected \$65\.00/);
+    expect(state.paid).toBeUndefined();
+  });
+
+  it('fails when the page has no buy link', async () => {
+    const { ctx } = fakeCtx({ pages: [fakePage({ href: null })] });
+    const out = await (await plan('buy')).run(ctx);
+    expect(out.pass).toBe(false);
+    expect(out.saw).toMatch(/no buy link/);
+  });
+});
+
+describe('step record', () => {
+  const paid = {
+    sessionId: 'cs_test_1',
+    email: 'delivered+run01@resend.dev',
+    amount: 6500,
+    tier: 'standard',
+  };
+
+  it('passes when the payment row carries the typed details', async () => {
+    const { ctx } = fakeCtx({ rows: [payment()] });
+    ctx.state.paid = paid;
+    const out = await (await plan('record')).run(ctx);
+    expect(out.pass).toBe(true);
+    expect(ctx.state.bookingNumber).toBe(1);
+  });
+
+  it('fails when the row has another amount and no Instagram', async () => {
+    const { ctx } = fakeCtx({
+      rows: [payment({ amount: 100, instagram: null })],
+    });
+    ctx.state.paid = paid;
+    const out = await (await plan('record')).run(ctx);
+    expect(out.pass).toBe(false);
+    expect(out.saw).toMatch(/amount 100/);
+    expect(out.saw).toMatch(/instagram/);
+  });
+
+  it('fails when the webhook never delivers a row', async () => {
+    const { ctx } = fakeCtx({ rows: [] });
+    ctx.state.paid = paid;
+    const out = await (await plan('record')).run(ctx);
+    expect(out.pass).toBe(false);
+    expect(out.saw).toMatch(/webhook did not deliver/);
+  });
+});
+
+describe('step email', () => {
+  const sent = [{ kind: 'confirmation', event: 'sent', seq: 1 }];
+  const notice = mail({
+    id: 'em_2',
+    to: ['org@x.test'],
+    subject: 'Booking 1 of 20: Rumba Intensive',
+  });
+  const start = (ctx: ReturnType<typeof fakeCtx>['ctx']) => {
+    ctx.state.paid = {
+      sessionId: 'cs_test_1',
+      email: 'delivered+run01@resend.dev',
+      amount: 6500,
+      tier: 'standard',
+    };
+    ctx.state.buyStartedAt = '2027-01-01T00:00:00Z';
+    ctx.state.bookingNumber = 1;
+  };
+
+  it('passes when the confirmation is delivered, the outbox row is sent and the notice exists', async () => {
+    const { ctx } = fakeCtx({ mails: [mail(), notice], outbox: sent });
+    start(ctx);
+    const out = await (await plan('email')).run(ctx);
+    expect(out.pass).toBe(true);
+  });
+
+  it('fails when the confirmation never reaches the buyer and the outbox row is unsent', async () => {
+    const { ctx } = fakeCtx({
+      mails: [notice],
+      outbox: [{ kind: 'confirmation', event: 'retry', seq: 1 }],
+    });
+    start(ctx);
+    const out = await (await plan('email')).run(ctx);
+    expect(out.pass).toBe(false);
+    expect(out.saw).toMatch(/no Resend message/);
+    expect(out.saw).toMatch(/not sent/);
+  });
+
+  it('fails when no organiser notice was sent', async () => {
+    const { ctx } = fakeCtx({ mails: [mail()], outbox: sent });
+    start(ctx);
+    const out = await (await plan('email')).run(ctx);
+    expect(out.pass).toBe(false);
+    expect(out.saw).toMatch(/no organiser notice/);
+  });
+});
+
+function freeStripe() {
+  return {
+    paymentLinks: {
+      retrieve: () =>
+        Promise.resolve({ active: true, url: 'https://buy.stripe.test/free' }),
+    },
+    promotionCodes: {
+      list: () => Promise.resolve({ data: [{ code: 'FREECODE' }] }),
+    },
+  };
+}
+
+describe('step free-booking', () => {
+  const testNotice = mail({
+    id: 'em_3',
+    to: ['org@x.test'],
+    subject: 'Test booking, holds no place: Rumba Intensive',
+    created_at: '2027-01-01T00:01:00Z',
+  });
+
+  it('passes when the code zeroes the total and the record holds a test booking', async () => {
+    const { ctx } = fakeCtx({
+      pages: [fakePage({ body: 'Total due today $0.00' })],
+      stripe: freeStripe(),
+      rows: [payment({ sessionId: 'cs_test_1', amount: 0, test: true })],
+      mails: [testNotice],
+    });
+    const out = await (await plan('free-booking')).run(ctx);
+    expect(out.saw).toMatch(/total \$0\.00/);
+    expect(out.pass).toBe(true);
+  });
+
+  it('fails when the code leaves the total above zero', async () => {
+    const { ctx } = fakeCtx({
+      pages: [fakePage({ body: 'Total due today $65.00' })],
+      stripe: freeStripe(),
+    });
+    const out = await (await plan('free-booking')).run(ctx);
+    expect(out.pass).toBe(false);
+    expect(out.saw).toMatch(/did not reach \$0\.00/);
+  });
+
+  it('fails when the booking holds a place or is not marked as a test', async () => {
+    const { ctx } = fakeCtx({
+      pages: [fakePage({ body: 'Total due today $0.00' })],
+      stripe: freeStripe(),
+      rows: [payment({ amount: 0, test: false })],
+      mails: [testNotice],
+    });
+    const out = await (await plan('free-booking')).run(ctx);
+    expect(out.pass).toBe(false);
+    expect(out.saw).toMatch(/not a test booking/);
+  });
+});
+
+function refundStripe(rows: Stored[], deliver: boolean) {
+  return {
+    checkout: {
+      sessions: { retrieve: () => Promise.resolve({ payment_intent: 'pi_1' }) },
+    },
+    refunds: {
+      create: () => {
+        if (deliver) rows.push({ kind: 'refund', paymentIntent: 'pi_1' });
+        return Promise.resolve({ id: 're_1', status: 'succeeded' });
+      },
+    },
+  };
+}
+
+describe('step refund', () => {
+  const paid = {
+    sessionId: 'cs_test_1',
+    email: 'e',
+    amount: 6500,
+    tier: 'standard',
+  };
+
+  it('passes when the refund row arrives and places taken drop by one', async () => {
+    const rows = [payment()];
+    const { ctx } = fakeCtx({ rows, stripe: refundStripe(rows, true) });
+    ctx.state.paid = paid;
+    const out = await (await plan('refund')).run(ctx);
+    expect(out.pass).toBe(true);
+    expect(out.saw).toMatch(/1 to 0/);
+  });
+
+  it('fails when the webhook never delivers the refund row', async () => {
+    const rows = [payment()];
+    const { ctx } = fakeCtx({ rows, stripe: refundStripe(rows, false) });
+    ctx.state.paid = paid;
+    const out = await (await plan('refund')).run(ctx);
+    expect(out.pass).toBe(false);
+    expect(out.saw).toMatch(/no refund row arrived/);
+  });
+
+  it('fails when places taken do not drop', async () => {
+    const rows = [
+      payment(),
+      payment({ sessionId: 'cs_2', paymentIntent: 'pi_2' }),
+    ];
+    const stripe = refundStripe(rows, false);
+    stripe.refunds.create = () => {
+      rows.push(
+        { kind: 'refund', paymentIntent: 'pi_1' },
+        payment({ sessionId: 'cs_3', paymentIntent: 'pi_3' }),
+      );
+      return Promise.resolve({ id: 're_1', status: 'succeeded' });
+    };
+    const { ctx } = fakeCtx({ rows, stripe });
+    ctx.state.paid = paid;
+    const out = await (await plan('refund')).run(ctx);
+    expect(out.pass).toBe(false);
+    expect(out.saw).toMatch(/places taken went 2 to 2/);
+  });
+});
