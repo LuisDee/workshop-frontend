@@ -1,4 +1,5 @@
 import { ADDRESS_TO_BE_CONFIRMED, type Workshop } from './content-schema';
+import { zoneAbbreviation } from './your-time';
 
 export interface WorkshopWhen {
   date: string;
@@ -37,7 +38,7 @@ export function workshopWhen(workshop: Workshop): WorkshopWhen {
     date: day.format(at(workshop.start.epoch)),
     startTime: clock.format(at(workshop.start.epoch)),
     endTime: clock.format(at(workshop.end.epoch)),
-    zone,
+    zone: zoneAbbreviation(zone, workshop.start.epoch),
     place: venuePlace(workshop.venue),
   };
 }

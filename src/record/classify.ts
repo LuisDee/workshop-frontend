@@ -45,11 +45,7 @@ const session = z.object({
     .record(z.string(), z.string())
     .nullish()
     .transform((value) => value ?? {}),
-  amount_total: z
-    .number()
-    .int()
-    .nullish()
-    .transform((value) => value ?? 0),
+  amount_total: z.number().int().nullish(),
   currency: z.string().min(1).nullish(),
   customer_details: z
     .object({ name: text, email: text })
@@ -113,6 +109,9 @@ function recordSession(
   storedAt: number,
 ): Classified {
   const object = parse(session, event);
+  if (object.mode === 'payment' && object.amount_total == null) {
+    throw new UnreadableEvent(event.id, event.type);
+  }
   const common = {
     eventId: event.id,
     objectId: object.id,
@@ -121,7 +120,7 @@ function recordSession(
     paymentIntent: object.payment_intent,
     chargeId: null,
     customerId: object.customer,
-    amount: object.amount_total,
+    amount: object.amount_total ?? 0,
     currency: object.currency ?? '',
     eventCreated: event.created,
     storedAt,

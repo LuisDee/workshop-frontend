@@ -12,6 +12,7 @@ import type {
   ObservedPrice,
   ObservedProduct,
   ObservedPromo,
+  AccountChecks,
 } from './model';
 
 export interface FakeState {
@@ -60,7 +61,15 @@ export class FakeStripe implements StripeGateway {
     places: number;
   }[] = [];
 
-  constructor(readonly accountId = SANDBOX_ACCOUNT_ID) {}
+  constructor(readonly accountId = SANDBOX_ACCOUNT_ID) {
+    this.accountChecksState = {
+      id: accountId,
+      chargesEnabled: true,
+      payoutsEnabled: true,
+      businessName: 'Fake Dance Studio',
+      bankOnFile: true,
+    };
+  }
 
   crashAfter(writes: number): void {
     this.writesLeft = writes;
@@ -119,6 +128,13 @@ export class FakeStripe implements StripeGateway {
   account(): Promise<{ id: string }> {
     this.read('account');
     return Promise.resolve({ id: this.accountId });
+  }
+
+  accountChecksState: AccountChecks;
+
+  accountChecks(): Promise<AccountChecks> {
+    this.read('accountChecks');
+    return Promise.resolve({ ...this.accountChecksState });
   }
 
   getProduct(id: string) {
@@ -205,6 +221,28 @@ export class FakeStripe implements StripeGateway {
     if (price === undefined) throw new Error(`fake: no price ${id}`);
     price.active = active;
     return Promise.resolve();
+  }
+
+  listProducts() {
+    this.read('listProducts');
+    return Promise.resolve(
+      [...this.state.products.values()].map((p) => ({ ...p })),
+    );
+  }
+
+  setProductActive(id: string, active: boolean) {
+    this.write('setProductActive');
+    const product = this.state.products.get(id);
+    if (product === undefined) throw new Error(`fake: no product ${id}`);
+    product.active = active;
+    return Promise.resolve();
+  }
+
+  listCoupons() {
+    this.read('listCoupons');
+    return Promise.resolve(
+      [...this.state.coupons.values()].map((c) => ({ ...c })),
+    );
   }
 
   listLinks() {

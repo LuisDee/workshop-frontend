@@ -39,6 +39,9 @@ export const FAKE_PROMO_CODE = 'FAKE-NOT-A-REAL-CODE';
 
 export const SITE = 'https://workshop.example';
 
+/** A site address the live job accepts; SITE is a placeholder it refuses. */
+export const LIVE_SITE = 'https://workshop.dance';
+
 export const DEADLINE_EPOCH = 1798790399;
 export const BEFORE = new Date('2026-12-20T12:00:00Z');
 export const LAST_EARLY_MOMENT = new Date(DEADLINE_EPOCH * 1000);
@@ -126,7 +129,7 @@ export function siteFileWith(extra: Record<string, string>): string {
     file,
     JSON.stringify({
       name: 'Workshop',
-      url: SITE,
+      url: LIVE_SITE,
       themeColor: '#111111',
       contact: {
         emailLabel: 'Contact us',
@@ -187,4 +190,21 @@ export function testBookingWorkshop(
   changes: Record<string, unknown> = {},
 ): Workshop {
   return workshopWith({ testBooking: { enabled, limit: 10 }, ...changes });
+}
+
+/**
+ * `--live --apply` is refused without a plan digest. This runs the dry run
+ * with the same flags and returns the apply flags with its digest added.
+ */
+export async function withLiveDigest(
+  argv: readonly string[],
+  dryRun: (argv: string[]) => Promise<readonly string[]>,
+): Promise<string[]> {
+  if (!argv.includes('--apply') || argv.includes('--expect-digest')) {
+    return [...argv];
+  }
+  const lines = await dryRun(argv.filter((a) => a !== '--apply'));
+  const found = lines.filter((l) => l.startsWith('plan digest: '));
+  if (found.length !== 1) throw new Error('the dry run printed no plan digest');
+  return [...argv, '--expect-digest', (found[0] ?? '').slice(13)];
 }

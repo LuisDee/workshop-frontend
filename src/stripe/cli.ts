@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { isIP } from 'node:net';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'astro/zod';
@@ -13,6 +15,7 @@ import { driftOf } from './drift';
 import {
   readOnly,
   StripePermissionDenied,
+  type ReadGateway,
   type StripeGateway,
 } from './gateway';
 import {
@@ -23,7 +26,9 @@ import {
   renderLinkSwitch,
 } from './link-setting';
 import { plan } from './plan';
+import { findStrays, reportStrays } from './strays';
 import {
+  renderAction,
   renderBuyLink,
   renderDrift,
   renderPlan,
@@ -42,7 +47,9 @@ export interface RunOptions {
 
 interface Flags {
   readonly apply: boolean;
+  readonly archiveStrays: boolean;
   readonly check: boolean;
+  readonly expectDigest: string | undefined;
   readonly live: boolean;
   readonly recreate: boolean;
   readonly siteUrl: string | undefined;
@@ -52,15 +59,28 @@ function parseFlags(argv: readonly string[]): Flags {
   let siteUrl: string | undefined;
   let applyFlag = false;
   let check = false;
+  let expectDigest: string | undefined;
   let live = false;
   let recreate = false;
+  let strays = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--apply') applyFlag = true;
     else if (arg === '--check') check = true;
     else if (arg === '--live') live = true;
     else if (arg === '--recreate') recreate = true;
-    else if (arg === '--site-url') {
+    else if (arg === '--archive-strays') strays = true;
+    else if (arg === '--expect-digest') {
+      const value = argv[i + 1];
+      if (value === undefined) throw new Error('--expect-digest needs a value');
+      if (!/^[0-9a-f]{64}$/.test(value)) {
+        throw new Error(
+          '--expect-digest needs 64 lower-case hex characters, the plan digest of a dry run',
+        );
+      }
+      expectDigest = value;
+      i += 1;
+    } else if (arg === '--site-url') {
       const value = argv[i + 1];
       if (value === undefined) throw new Error('--site-url needs a value');
       siteUrl = value;
@@ -80,7 +100,42 @@ function parseFlags(argv: readonly string[]): Flags {
   if (recreate && !applyFlag) {
     throw new Error('--recreate only works with --apply');
   }
-  return { apply: applyFlag, check, live, recreate, siteUrl };
+  if (expectDigest !== undefined && !applyFlag) {
+    throw new Error('--expect-digest only works with --apply');
+  }
+  if (live && applyFlag && expectDigest === undefined) {
+    throw new Error(
+      '--live --apply needs --expect-digest: run the dry run (--live without --apply) and pass its plan digest',
+    );
+  }
+  return {
+    apply: applyFlag,
+    archiveStrays: strays,
+    check,
+    expectDigest,
+    live,
+    recreate,
+    siteUrl,
+  };
+}
+
+const PLACEHOLDER_HOST =
+  /(^|\.)(localhost|workers\.dev)$|\.(example|test|invalid)$/;
+
+/** The live job returns buyers to this address, so it must be a real https site: no placeholder, IP address or dotless host. */
+function assertRealLiveSite(url: string): void {
+  const { protocol, hostname } = new URL(url);
+  const bare = hostname.replace(/^\[|\]$/g, '');
+  if (
+    protocol !== 'https:' ||
+    PLACEHOLDER_HOST.test(hostname) ||
+    isIP(bare) !== 0 ||
+    !bare.includes('.')
+  ) {
+    throw new Error(
+      `--live needs the real https site address, but the site file has ${hostname}`,
+    );
+  }
 }
 
 export function resolveSiteUrl(flags: Flags, siteFile: string): string {
@@ -99,6 +154,7 @@ export function resolveSiteUrl(flags: Flags, siteFile: string): string {
       'no site url: pass --site-url or set sandboxUrl in the site file, so the payment link returns to a real site',
     );
   }
+  if (flags.live) assertRealLiveSite(url);
   return url;
 }
 
@@ -150,6 +206,12 @@ export function prepare(
   if (config.stripeSecretKey === undefined) {
     throw new Error('STRIPE_SECRET_KEY is missing');
   }
+  if (flags.live && !config.stripeSecretKey.startsWith('rk_live_')) {
+    const prefix = /^[a-z]{2}_live_/.exec(config.stripeSecretKey)?.[0];
+    throw new Error(
+      `--live needs a restricted key (rk_live_), got ${prefix ?? 'another kind of key'}`,
+    );
+  }
   return {
     flags,
     environment,
@@ -179,13 +241,55 @@ async function connect(options: RunOptions) {
   };
 }
 
+/** Sorted, whitespace-normalised, no clock: the same plan gives the same hash. */
+function digestOf(wouldWrite: readonly string[]): string {
+  const lines = wouldWrite
+    .map((line) =>
+      line
+        .replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/g, '<time>')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    )
+    .sort();
+  return createHash('sha256').update(lines.join('\n')).digest('hex');
+}
+
+const yesNo = (value: boolean) => (value ? 'yes' : 'no');
+
+/** Ids and yes/no only, so the owner can read the account before approving. */
+async function printAccountChecks(
+  gateway: ReadGateway,
+  out: (line: string) => void,
+) {
+  const checks = await gateway.accountChecks();
+  out(`account id: ${checks.id}`);
+  out(`charges enabled: ${yesNo(checks.chargesEnabled)}`);
+  out(`payouts enabled: ${yesNo(checks.payoutsEnabled)}`);
+  out(`business name: ${checks.businessName ?? 'none'}`);
+  out(
+    `bank on file: ${checks.bankOnFile === 'unknown' ? 'unknown (key cannot read it)' : yesNo(checks.bankOnFile)}`,
+  );
+}
+
 type LinkStep = 'checked' | 'not checked';
+
+export const LINK_LEFT_TO_ORGANISER =
+  'link: left to the organiser (Dashboard > Settings > Payment methods)';
 
 async function linkStep(
   gateway: StripeGateway,
   mode: 'check' | 'dry run' | 'apply',
+  live: boolean,
   out: (line: string) => void,
 ): Promise<{ step: LinkStep; drifted: number }> {
+  if (live) {
+    // Link is an account-wide setting on the organiser's default payment
+    // method configuration. A Payment Link cannot be tied to another
+    // configuration, so the live job neither reads nor writes it.
+    out('');
+    out(LINK_LEFT_TO_ORGANISER);
+    return { step: 'checked', drifted: 0 };
+  }
   out('\naccount payment methods');
   let state: LinkAtCheckout;
   try {
@@ -236,6 +340,7 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   if (flags.check) {
     const reader = readOnly(gateway);
     out(`stripe:verify  env=${environment}  account=${account.id}`);
+    if (flags.live) await printAccountChecks(gateway, out);
     let drifted = 0;
     for (const workshop of workshops) {
       const desired = {
@@ -249,7 +354,7 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
       for (const line of drifts) out(`  ${renderDrift(line)}`);
       drifted += drifts.length;
     }
-    const link = await linkStep(gateway, 'check', out);
+    const link = await linkStep(gateway, 'check', flags.live, out);
     drifted += link.drifted;
     const note = link.step === 'checked' ? '' : ' (link setting not checked)';
     out(
@@ -263,15 +368,41 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   out(
     `stripe:sync ${flags.apply ? 'apply' : 'dry run'}  env=${environment}  account=${account.id}`,
   );
+  if (flags.live) await printAccountChecks(gateway, out);
 
+  // One read of Stripe, one clock: the plan the digest covers is the plan applied.
+  const wouldWrite: string[] = [];
+  const planned = [];
   for (const workshop of workshops) {
     const desired = {
       ...desiredFrom(workshop, siteUrl, now),
       generation: await generationOf(workshop, siteUrl),
     };
-    out(`\nworkshop ${workshop.slug}`);
     const observed = await observe(gateway, desired);
     const actions = plan(desired, observed);
+    for (const action of actions) {
+      wouldWrite.push(`${workshop.slug}: ${renderAction(action)}`);
+    }
+    planned.push({ workshop, desired, observed, actions });
+  }
+  const strays = flags.archiveStrays
+    ? await findStrays(
+        gateway,
+        workshops.map((w) => desiredFrom(w, siteUrl, now).product.name),
+      )
+    : undefined;
+  for (const stray of strays?.archive ?? []) {
+    wouldWrite.push(`will archive: ${stray.id} ${stray.kind}`);
+  }
+  const digest = digestOf(wouldWrite);
+  if (flags.expectDigest !== undefined && flags.expectDigest !== digest) {
+    throw new Error(
+      `refused: the plan changed since the plan job (expected ${flags.expectDigest}, now ${digest}). Nothing was written.`,
+    );
+  }
+
+  for (const { workshop, desired, observed, actions } of planned) {
+    out(`\nworkshop ${workshop.slug}`);
     for (const line of renderPlan(actions)) out(`  ${line}`);
     if (flags.apply) {
       try {
@@ -298,7 +429,17 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
     }
     for (const line of renderTestBooking(desired, after)) out(`  ${line}`);
   }
-  const link = await linkStep(gateway, flags.apply ? 'apply' : 'dry run', out);
+  if (strays !== undefined) {
+    out('');
+    await reportStrays(gateway, strays, out, flags.apply);
+  }
+  const link = await linkStep(
+    gateway,
+    flags.apply ? 'apply' : 'dry run',
+    flags.live,
+    out,
+  );
+  if (!flags.apply) out(`plan digest: ${digest}`);
   const writeCalls = gateway.writeCalls - writesBefore;
   out(`\nwrite calls: ${String(writeCalls)}`);
   return { writeCalls, drifted: link.drifted };

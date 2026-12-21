@@ -207,7 +207,7 @@ describe('which Stripe events become a row', () => {
   });
 
   it('records a checkout with no buyer details, no custom fields and no currency', () => {
-    const event = sessionEvent({ paymentStatus: 'no_payment_required' });
+    const event = sessionEvent({ paymentIntent: null, amount: 0 });
     const object = event.data.object as Record<string, unknown>;
     delete object.customer_details;
     delete object.custom_fields;
@@ -218,6 +218,12 @@ describe('which Stripe events become a row', () => {
       instagram: null,
       currency: '',
     });
+  });
+
+  it('refuses a payment-mode checkout with no total instead of reading it as free', () => {
+    const event = sessionEvent();
+    delete (event.data.object as Record<string, unknown>).amount_total;
+    expect(() => classify(event as Event, NOW_MS)).toThrow(UnreadableEvent);
   });
 
   it('takes the Instagram handle from the field keyed instagram and no other', () => {

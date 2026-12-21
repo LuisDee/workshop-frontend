@@ -1,0 +1,81 @@
+name: Live set-up
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "create live links" to start'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-setup
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: ${{ inputs.confirm == 'create live links' && github.actor == 'LuisDee' && github.triggering_actor == 'LuisDee' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: live
+    outputs:
+      digest: ${{ steps.digest.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Report what differs before the sync (drift is expected on a fresh account)
+        env:
+          APP_ENV: production
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_LIVE_SETUP_KEY }}
+        run: |
+          status=0
+          npm run stripe:verify -- --live || status=$?
+          if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then exit "$status"; fi
+      - name: Plan, no writes. Print every write the sync would make
+        env:
+          APP_ENV: production
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_LIVE_SETUP_KEY }}
+        run: |
+          set -o pipefail
+          npm run stripe:sync -- --live --archive-strays | tee "$RUNNER_TEMP/plan.log"
+      - name: Pass the plan digest to the apply job
+        id: digest
+        run: |
+          digest=$(sed -n 's/^plan digest: \([0-9a-f]\{64\}\)$/\1/p' "$RUNNER_TEMP/plan.log")
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || { echo "no plan digest in the dry run"; exit 1; }
+          echo "plan digest: $digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
+  apply:
+    needs: plan
+    if: ${{ inputs.confirm == 'create live links' && github.actor == 'LuisDee' && github.triggering_actor == 'LuisDee' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: live
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Create the live products, prices and Payment Links, then archive strays we did not make, only if the plan is the one the owner read
+        env:
+          APP_ENV: production
+          PLAN_DIGEST: ${{ needs.plan.outputs.digest }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_LIVE_SETUP_KEY }}
+        run: npm run stripe:sync -- --live --apply --archive-strays --expect-digest "$PLAN_DIGEST"
+      - name: Check Stripe agrees with the workshop file
+        env:
+          APP_ENV: production
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_LIVE_SETUP_KEY }}
+        run: npm run stripe:verify -- --live

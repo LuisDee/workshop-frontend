@@ -77,6 +77,8 @@ export interface ObservedLink {
   url: string;
   created: number;
   priceId: string;
+  /** Prices of any line items after the first; absent on a one-item link. */
+  otherPriceIds?: readonly string[];
   lineItemId: string;
   quantity: number;
   adjustableQuantityEnabled: boolean;
@@ -118,6 +120,18 @@ export interface ObservedCoupon {
   managed: boolean;
   /** The workshop key on the coupon's metadata, or null when it carries none. */
   workshop: string | null;
+}
+
+/** `unknown` when the key has no permission to read the bank list. */
+export type BankOnFile = boolean | 'unknown';
+
+/** The only account facts the live job prints: ids and yes/no, nothing personal. */
+export interface AccountChecks {
+  readonly id: string;
+  readonly chargesEnabled: boolean;
+  readonly payoutsEnabled: boolean;
+  readonly businessName: string | null;
+  readonly bankOnFile: BankOnFile;
 }
 
 export interface Observed {

@@ -63,6 +63,9 @@ function gateway(
     listPrices: refuse('listPrices'),
     getCoupon: refuse('getCoupon'),
     listActivePromoCodes: refuse('listActivePromoCodes'),
+    listProducts: refuse('listProducts'),
+    listCoupons: refuse('listCoupons'),
+    accountChecks: refuse('accountChecks'),
     listPromoCodes: refuse('listPromoCodes'),
     getLinkAtCheckout: refuse('getLinkAtCheckout'),
   };
@@ -145,7 +148,6 @@ describe('the scheduled entry the Worker calls', () => {
       sessionId: 'cs_test_free',
       created: NOW_S - 500,
       paymentLink: 'plink_test',
-      paymentStatus: 'no_payment_required',
       paymentIntent: null,
       amount: 0,
       listedEvent: false,
