@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { SyncFailed, sync as syncRun } from '../../src/stripe/apply';
 import { run } from '../../src/stripe/cli';
-import { desiredFrom } from '../../src/stripe/desired';
+import { desiredFrom, roleOfLink } from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
 import {
   activeLinkOf,
@@ -147,6 +147,56 @@ describe('a link swap that fails half way', () => {
     const error = await failure(syncRun(fake, cancelled));
     expect(error.message).toBe('fake: setPriceActive failed');
     expect(activeLinks(fake)).toEqual([]);
+  });
+
+  it('does not reopen a link closed because its tier has no places left', async () => {
+    const fake = await synced();
+    const early = activeLinkOf(fake, 'early');
+    fake.sell(early.id, 5);
+    const full = { ...desired, capacity: 5 };
+    fake.failOn('updateLink', 1);
+    const error = await failure(syncRun(fake, full));
+    expect(error.message).toBe('fake: updateLink failed');
+    expect(error).not.toBeInstanceOf(SyncFailed);
+    expect(activeLinks(fake)).toHaveLength(1);
+  });
+
+  it('puts the test booking link back when its replacement fails', async () => {
+    const want = desiredFrom(
+      workshopWith({ testBooking: { enabled: true, limit: 10 } }),
+      SITE,
+      BEFORE,
+    );
+    const fake = new FakeStripe();
+    await sync(fake, want);
+    const isTest = (l: { metadata: Record<string, string> }) =>
+      roleOfLink(l) === 'test';
+    const found = [...fake.state.links.values()].filter(
+      (l) => l.active && isTest(l),
+    );
+    expect(found).toHaveLength(1);
+    const [oldTest] = found as [(typeof found)[number]];
+    oldTest.termsRequired = !oldTest.termsRequired;
+    fake.failOn('createLink');
+    const failed = swap(await failure(syncRun(fake, want)));
+    expect(failed.restored).toEqual([oldTest.id]);
+    const live = [...fake.state.links.values()].filter(
+      (l) => l.active && isTest(l),
+    );
+    expect(live.map((l) => l.id)).toEqual([oldTest.id]);
+  });
+
+  it('rethrows the original error and prints no restored line when nothing was closed', async () => {
+    const fake = await synced();
+    fake.failOn('createCoupon');
+    const want = desiredFrom(
+      workshopWith({ testBooking: { enabled: true, limit: 10 } }),
+      SITE,
+      BEFORE,
+    );
+    const error = await failure(syncRun(fake, want));
+    expect(error.message).toBe('fake: createCoupon failed');
+    expect(error).not.toBeInstanceOf(SyncFailed);
   });
 
   it('does the same writes and returns the same result when nothing fails', async () => {

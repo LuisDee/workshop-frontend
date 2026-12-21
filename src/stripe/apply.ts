@@ -154,7 +154,7 @@ export async function apply(
         await gateway.updateLink(action.id, action.changes);
         return action.id;
       case 'deactivateLink':
-        if (action.retire === undefined) deactivated?.push(action.link.id);
+        if (action.swap === true) deactivated?.push(action.link.id);
         await gateway.updateLink(action.link.id, {
           active: false,
           ...(action.retire === undefined
@@ -242,6 +242,7 @@ async function restore(
     return { restored, restoreFailures, failures };
   }
   const onSale = new Set<LinkRole>(desired.tiers.map((t) => t.tier));
+  if (desired.testBooking.enabled) onSale.add('test');
   const live = new Set(links.filter((l) => l.active).map(roleOfLink));
   for (const id of [...ids].reverse()) {
     const link = links.find((l) => l.id === id);

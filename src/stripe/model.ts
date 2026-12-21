@@ -212,6 +212,7 @@ export type Action =
       readonly kind: 'deactivateLink';
       readonly link: ObservedLink;
       readonly retire?: string;
+      readonly swap?: true;
     };
 
 export interface Drift {
