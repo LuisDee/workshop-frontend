@@ -448,11 +448,8 @@ async function findLinkButton(page) {
   return undefined;
 }
 
-const LINK_KEPT =
-  'owner keeps Link for now (2026-12-13) and turns it off later in the Dashboard under Settings, Payment methods, Link; the page shows Link as expected';
-
 /** @type {NonNullable<Spec['drive']>} */
-const linkOffered = async (k, shop, email, context) => {
+const linkNotOffered = async (k, shop, email, context) => {
   const page = await context.newPage();
   await page.goto(need(shop).url, { timeout: WAIT });
   await useUsd(page);
@@ -465,17 +462,16 @@ const linkOffered = async (k, shop, email, context) => {
     ...(button === undefined ? [] : [`express button "${button}"`]),
     ...(debit ? ['link_instant_debit accordion item'] : []),
   ];
-  const missing = [
-    ...(button === undefined ? ['Link express button'] : []),
-    ...(debit ? [] : ['link_instant_debit accordion item']),
-  ];
   return {
-    saw: `${shown.length === 0 ? 'Link not shown' : `Link shown: ${shown.join(' and ')}`}; ${LINK_KEPT}`,
+    saw:
+      shown.length === 0
+        ? 'Link not shown'
+        : `Link shown: ${shown.join(' and ')}`,
     finalUrl: page.url(),
     error:
-      missing.length === 0
+      shown.length === 0
         ? null
-        : `Link is not shown (missing: ${missing.join(' and ')}), so the owner's 2026-12-13 decision to keep Link has changed and this row's text is stale`,
+        : `Link is shown (${shown.join(' and ')}), but the sync turns Link off, so the payment method configuration has drifted`,
   };
 };
 
@@ -900,14 +896,14 @@ const SPECS = [
     drive: methodsOffered,
   },
   {
-    id: 'link-offered',
+    id: 'link-not-offered',
     group: 'payment methods',
     expect: UNPAID,
-    note: 'Link express button and bank option are shown: the owner keeps Link for now',
+    note: 'Link express button and bank option are absent: the owner chose Link off and the sync turns it off',
     shop: 'main',
     expectOpen: true,
     byTime: true,
-    drive: linkOffered,
+    drive: linkNotOffered,
   },
   {
     id: 'link-bank-debit',
