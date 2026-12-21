@@ -190,7 +190,7 @@ export const siteSchema = z.strictObject({
   name: text,
   url: siteOrigin,
   sandboxUrl: siteOrigin.optional(),
-  themeColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'use a #rrggbb colour'),
+  themeColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'use a #rrggbb color'),
   contact: z.strictObject({
     email: mailto.optional(),
     emailIsPlaceholder: z.boolean().optional(),

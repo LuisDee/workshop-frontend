@@ -35,7 +35,7 @@ const states = [
   {
     path: 'cancelled',
 
-    wording: 'This workshop is cancelled',
+    wording: 'This workshop is canceled',
   },
   { path: 'closed', wording: 'Ticket sales have closed' },
 ] as const;

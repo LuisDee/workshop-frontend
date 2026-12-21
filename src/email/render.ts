@@ -175,7 +175,7 @@ export function renderOrganiserNotice(input: NoticeInput): RenderedEmail {
 
   const subject = `${headline}: ${workshop.title}`;
   const preheader = `${taken}. ${workshop.title}.`;
-  const reason = `You are receiving this because you organise ${workshop.title}.`;
+  const reason = `You are receiving this because you organize ${workshop.title}.`;
 
   const html = `<!doctype html>
 <html lang="en">
