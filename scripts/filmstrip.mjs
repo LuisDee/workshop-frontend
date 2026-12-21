@@ -201,7 +201,12 @@ export async function filmstrip(options = {}) {
     options.origin === undefined
       ? await startPreview()
       : { origin: options.origin, stop: () => undefined };
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({
+    args: [
+      '--run-all-compositor-stages-before-draw',
+      '--disable-checker-imaging',
+    ],
+  });
   /** @type {string[]} */
   const written = [];
   try {
