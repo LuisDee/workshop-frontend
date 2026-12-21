@@ -10,7 +10,7 @@ A workshop that cannot take money shows no buy control. `saleStateOf` in `src/li
 
 - `sale-no-buy-link` with status `cancelled`, `sold-out` or `past`, or with the start instant passed, `/` has no `buy-link`, no `buy-link-ticket` and no `availability` element. The page does not ask Stripe for a link.
 - `sale-sold-out-follow` with status `sold-out`, the `sold-out-follow` line (follow the hosts on Instagram) is visible without JavaScript. With `cancelled`, `past` or a started workshop it stays hidden.
-- `sale-state-words` the hero button label and note read `Cancelled` and `This workshop is cancelled`, `Sold out` and the follow line, or `Sales closed` and `Ticket sales have closed` (`tests/unit/sale-view.test.ts`). The page never reads `Limited places` or a count.
+- `sale-state-words` the hero button label and note read `Canceled` and `This workshop is canceled`, `Sold out` and the follow line, or `Sales closed` and `Ticket sales have closed` (`tests/unit/sale-view.test.ts`). The page never reads `Limited places` or a count.
 - `sale-endpoint-closed` `/api/availability/<slug>` answers `{"kind":"closed","readAt":...}` without reading Stripe, cached 30 seconds.
 - `sale-links-closed` `npm run stripe:sync -- --apply` closes both links and prints `not on sale: every buy link is closed`. A second run plans nothing.
 - `sale-selling-unchanged` with status `on-sale` before the start, and with `draft`, `Buy now` in the hero and the ticket card, and the link to Stripe, are present as before. A `draft` workshop shows the same live Buy now as `on-sale`; no sale state in the workshop file produces `On sale soon` (see `sale-soon` for the build setting that does).
