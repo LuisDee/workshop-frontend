@@ -15,6 +15,7 @@ import { judgeStatusAnswer, previewUrlFrom } from './lib/preview-health.mjs';
 import {
   hideValues,
   loadSettings,
+  passFailureNotFound,
   settingsEntriesFrom,
   valuesToHide,
   webhookSecretFrom,
@@ -36,16 +37,27 @@ const scrub = (text) =>
     (key) => `${key.slice(0, 8)}...`,
   );
 
-/** @param {string} entry */
-function fromPass(entry) {
+/** @param {string} entry @returns {string | null} */
+function readPass(entry) {
   try {
     return execFileSync('pass', ['show', entry], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim();
-  } catch {
-    throw new Error(`pass has no readable entry ${entry}`);
+  } catch (error) {
+    const stderr =
+      error !== null && typeof error === 'object' && 'stderr' in error
+        ? String(error.stderr)
+        : '';
+    return passFailureNotFound(entry, stderr);
   }
+}
+
+/** @param {string} entry */
+function fromPass(entry) {
+  const text = readPass(entry);
+  if (text === null) throw new Error(`pass has no readable entry ${entry}`);
+  return text;
 }
 
 async function webhookEntryName() {
@@ -62,15 +74,6 @@ async function webhookEntryName() {
     return store.SANDBOX_SECRET_ENTRY;
   } finally {
     await server.close();
-  }
-}
-
-/** @param {string} entry @returns {string | null} */
-function fromPassOrNull(entry) {
-  try {
-    return fromPass(entry);
-  } catch {
-    return null;
   }
 }
 
@@ -142,8 +145,8 @@ try {
   requireTestKey(secret, 'rk_test_', SECRET_ENTRY);
   const say = (/** @type {string} */ line) => process.stdout.write(`${line}\n`);
   const settings = {
-    ...loadSettings(settingsEntriesFrom(loadedEnv), fromPassOrNull, say),
-    ...webhookSecretFrom(await webhookEntryName(), fromPassOrNull, say),
+    ...loadSettings(settingsEntriesFrom(loadedEnv), readPass, say),
+    ...webhookSecretFrom(await webhookEntryName(), readPass, say),
   };
   settingValues = valuesToHide(settings);
   const account = await new Stripe(secret).accounts.retrieve(null);
