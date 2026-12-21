@@ -77,3 +77,51 @@ export function redact(text, secrets) {
   for (const secret of sorted) out = out.replaceAll(secret, '[hidden]');
   return out;
 }
+
+/**
+ * @param {Readonly<Record<string, string | undefined>>} env
+ */
+export function assertNotProduction(env) {
+  if (env.APP_ENV === 'production') {
+    throw new Refused(
+      'APP_ENV is production; the run drives the sandbox and never production',
+    );
+  }
+}
+
+/**
+ * @param {string} actual the account the key belongs to
+ * @param {string} pinned the sandbox account the project is pinned to
+ */
+export function assertPinnedAccount(actual, pinned) {
+  if (actual !== pinned) {
+    throw new Refused(
+      `the Stripe key belongs to account ${actual}, not the sandbox account ${pinned}; nothing was written`,
+    );
+  }
+}
+
+/**
+ * Reads the account the key belongs to. A restricted key without the read
+ * permission is refused, naming the permission.
+ * @param {{ accounts: { retrieveCurrent(): Promise<{ id: string }> } }} stripe
+ * @param {(text: string) => string} redactText
+ * @returns {Promise<string>}
+ */
+export async function readAccountId(stripe, redactText) {
+  try {
+    return (await stripe.accounts.retrieveCurrent()).id;
+  } catch (error) {
+    const said = error instanceof Error ? error.message : String(error);
+    const denied =
+      typeof error === 'object' &&
+      error !== null &&
+      'type' in error &&
+      error.type === 'StripePermissionError';
+    throw new Refused(
+      denied
+        ? `the Stripe key cannot read its own account; give the restricted key the Account read permission (GET /v1/account) so the run can check the account before it writes. Stripe said: ${redactText(said)}`
+        : `could not read the Stripe account the key belongs to: ${redactText(said)}`,
+    );
+  }
+}

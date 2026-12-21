@@ -31,6 +31,7 @@ function harness(
     err: (t) => err.push(t),
     write: (f, t) => written.set(f, t),
     now: () => new Date('2027-01-01T00:00:00Z'),
+    account: () => Promise.resolve({ actual: 'acct_x', pinned: 'acct_x' }),
     run,
   });
   return { done, out, err, written, run };

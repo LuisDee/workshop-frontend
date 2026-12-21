@@ -8,22 +8,26 @@ import { createServer, loadEnv } from 'vite';
 import site from '../src/content/site.json' with { type: 'json' };
 import { main } from './lib/sandbox-run/cli.mjs';
 import { PLAN, runPlan } from './lib/sandbox-run/plan.mjs';
-import { redact as mask } from './lib/sandbox-run/safety.mjs';
+import { readAccountId, redact as mask } from './lib/sandbox-run/safety.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
 /** @type {import('vite').ViteDevServer | undefined} */
 let server;
 
-async function loadLib() {
-  server = await createServer({
+async function startServer() {
+  server ??= await createServer({
     root,
     appType: 'custom',
     server: { middlewareMode: true },
     logLevel: 'error',
     optimizeDeps: { noDiscovery: true },
   });
-  const vite = server;
+  return server;
+}
+
+async function loadLib() {
+  const vite = await startServer();
   /** @type {typeof import('../src/record/derive')} */
   const derive = await vite.ssrLoadModule('/src/record/derive.ts');
   /** @type {typeof import('../src/record/d1-ledger')} */
@@ -63,6 +67,17 @@ async function loadLib() {
       testCouponId: desired.testCouponId,
     },
   };
+}
+
+/** @type {import('./lib/sandbox-run/cli.mjs').Deps['account']} */
+async function account(env) {
+  /** @type {typeof import('../src/env/guard')} */
+  const guard = await (await startServer()).ssrLoadModule('/src/env/guard.ts');
+  const key = env.STRIPE_SECRET_KEY ?? '';
+  const actual = await readAccountId(new Stripe(key), (text) =>
+    mask(text, [key]),
+  );
+  return { actual, pinned: guard.SANDBOX_ACCOUNT_ID };
 }
 
 /** @type {import('./lib/sandbox-run/cli.mjs').Deps['run']} */
@@ -171,6 +186,7 @@ const code = await main({
     writeFileSync(path.join(dir, file), text);
   },
   now: () => new Date(),
+  account,
   run,
 });
 process.exitCode = code;

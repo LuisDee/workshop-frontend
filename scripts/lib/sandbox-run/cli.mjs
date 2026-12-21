@@ -1,6 +1,12 @@
 import { ENV_NAMES, planText } from './plan.mjs';
 import { buildResults, buildSummary, exitCodeFor } from './output.mjs';
-import { Refused, assertSafeKey, assertSafeSite } from './safety.mjs';
+import {
+  Refused,
+  assertNotProduction,
+  assertPinnedAccount,
+  assertSafeKey,
+  assertSafeSite,
+} from './safety.mjs';
 
 /**
  * @typedef {object} RunResult
@@ -18,6 +24,7 @@ import { Refused, assertSafeKey, assertSafeSite } from './safety.mjs';
  * @property {(text: string) => void} err
  * @property {(file: string, text: string) => void} write
  * @property {() => Date} now
+ * @property {(env: Readonly<Record<string, string | undefined>>) => Promise<{ actual: string; pinned: string }>} account reads the account the key belongs to and the account the project pins
  * @property {(job: { site: string; out: string; env: Readonly<Record<string, string | undefined>> }) => Promise<RunResult>} run
  */
 
@@ -53,6 +60,7 @@ export function parseArgs(argv) {
  */
 export async function main(deps) {
   try {
+    assertNotProduction(deps.env);
     const options = parseArgs(deps.argv);
     if (options.site === undefined)
       throw new Refused(`--site is required. ${USAGE}`);
@@ -66,6 +74,8 @@ export async function main(deps) {
     }
     if (options.out === undefined)
       throw new Refused(`--out is required. ${USAGE}`);
+    const { actual, pinned } = await deps.account(deps.env);
+    assertPinnedAccount(actual, pinned);
     const env = {
       ...deps.env,
       ...(options.testLink === undefined
