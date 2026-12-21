@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { Temporal } from 'temporal-polyfill';
+import { POLICY_LINKS } from '../../src/lib/policy-links';
 import {
   buildCopy,
   editJson,
@@ -25,14 +26,17 @@ interface WorkshopFile {
   hosts: string[];
   start: Local;
   end: Local;
-  venue: { name: string; address: string };
+  venue: { name: string; address: string; country: string };
   price: number;
   currency: string;
   earlyBird: { price: number; deadline: Local };
 }
 
 const content = JSON.parse(readFileSync(workshopFile, 'utf8')) as WorkshopFile;
-const site = JSON.parse(readFileSync(siteFile, 'utf8')) as { url: string };
+const site = JSON.parse(readFileSync(siteFile, 'utf8')) as {
+  url: string;
+  name: string;
+};
 
 const epochOf = ({ at, zone }: Local) =>
   Temporal.PlainDateTime.from(at).toZonedDateTime(zone).epochMilliseconds /
@@ -112,7 +116,7 @@ describe('the built page carries the content file in its structured data', () =>
     expect(epochOfIso(ld.endDate)).toBe(epochOf(content.end));
     expect(ld.location).toMatchObject({
       name: content.venue.name,
-      address: content.venue.address,
+      address: `${content.venue.address}, ${content.venue.country}`,
     });
     expect(ld.organizer.map((person) => person.name)).toEqual(content.hosts);
   });
@@ -159,7 +163,7 @@ describe('the built page head', () => {
     expect(tag(html, 'og:image')).toBe(`${site.url}/og.png`);
     expect(tag(html, 'twitter:image')).toBe(`${site.url}/og.png`);
     expect(tag(html, 'twitter:card')).toBe('summary_large_image');
-    expect(tag(html, 'og:title')).toBe(content.title);
+    expect(tag(html, 'og:title')).toBe(`${content.title} | ${site.name}`);
     expect(tag(html, 'description')).toContain(content.venue.name);
   });
 
@@ -171,6 +175,69 @@ describe('the built page head', () => {
     const late = tag(after.read('index.html'), 'og:description') ?? '';
     expect(late).toContain(major(content.price));
     expect(late).not.toContain(major(content.earlyBird.price));
+  });
+});
+
+describe('the name, the address and the venue on the built pages', () => {
+  const ADDRESS = '135 N Victory Blvd, Burbank, CA 91502';
+  const title = (html: string) =>
+    /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? '';
+
+  test('the home tab reads the workshop title, a bar and the site name', () => {
+    expect(title(before.read('index.html'))).toBe(
+      'Beginner Heels Workshop | Steph x Deja',
+    );
+  });
+
+  test('every other page puts its own title first and the site name last', () => {
+    expect(title(before.read('404.html'))).toBe(
+      'Page not found | Steph x Deja',
+    );
+    expect(title(before.read('cancelled/index.html'))).toBe(
+      'You left checkout | Steph x Deja',
+    );
+    expect(title(before.read('thanks/index.html'))).toBe(
+      'Thank you, Beginner Heels Workshop | Steph x Deja',
+    );
+  });
+
+  test('link previews carry the site name, the full title and the real address', () => {
+    const html = before.read('index.html');
+    expect(tag(html, 'og:site_name')).toBe('Steph x Deja');
+    expect(tag(html, 'og:title')).toBe(
+      'Beginner Heels Workshop | Steph x Deja',
+    );
+    expect(tag(html, 'twitter:title')).toBe(
+      'Beginner Heels Workshop | Steph x Deja',
+    );
+    expect(html).toContain(
+      '<link rel="canonical" href="https://stephxdeja.com/"',
+    );
+    expect(before.read('robots.txt')).toContain(
+      'Sitemap: https://stephxdeja.com/sitemap-index.xml',
+    );
+  });
+
+  test('the street address is on the page, on the thanks page and in the structured data with the country', () => {
+    expect(before.read('index.html')).toContain(`Mihran K, ${ADDRESS}`);
+    expect(before.read('thanks/index.html')).toContain(`Mihran K, ${ADDRESS}`);
+    expect(jsonLd(before.read('index.html')).location.address).toBe(
+      `${ADDRESS}, United States`,
+    );
+  });
+
+  test('no email address and no mailto link on any public page', () => {
+    const leaks = [
+      'index.html',
+      '404.html',
+      'thanks/index.html',
+      'cancelled/index.html',
+      ...POLICY_LINKS.map((link) => `${link.id}/index.html`),
+    ].filter((file) => {
+      const html = before.read(file);
+      return html.includes('mailto:') || /[\w.+-]+@[\w-]+\.[\w.-]+/.test(html);
+    });
+    expect(leaks).toEqual([]);
   });
 });
 

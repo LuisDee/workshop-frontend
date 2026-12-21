@@ -10,6 +10,7 @@ import {
   decimalPrice,
   eventJsonLd,
   headTags,
+  pageTitle,
   serializeJsonLd,
   type SeoInput,
 } from '../../src/lib/seo';
@@ -219,7 +220,9 @@ describe('head tags', () => {
     expect(meta('og:image:width')).toBe('1200');
     expect(meta('og:image:height')).toBe('630');
     expect(meta('twitter:card')).toBe('summary_large_image');
-    expect(meta('og:title')).toBe(workshop.title);
+    expect(meta('og:title')).toBe('Sample | Sample site');
+    expect(meta('twitter:title')).toBe('Sample | Sample site');
+    expect(pageTitle('Sample', 'Sample site')).toBe('Sample | Sample site');
     expect(meta('og:description')).toBe(tags.description);
     expect(meta('description')).toBe(tags.description);
   });
@@ -284,7 +287,7 @@ describe('the whole output for a known workshop', () => {
         { name: 'description', content: text },
         { property: 'og:type', content: 'website' },
         { property: 'og:site_name', content: 'Sample site' },
-        { property: 'og:title', content: 'Sample' },
+        { property: 'og:title', content: 'Sample | Sample site' },
         { property: 'og:description', content: text },
         { property: 'og:url', content: 'https://example.test/' },
         { property: 'og:image', content: 'https://example.test/og.png' },
@@ -292,7 +295,7 @@ describe('the whole output for a known workshop', () => {
         { property: 'og:image:height', content: '630' },
         { property: 'og:image:alt', content: 'Sample' },
         { name: 'twitter:card', content: 'summary_large_image' },
-        { name: 'twitter:title', content: 'Sample' },
+        { name: 'twitter:title', content: 'Sample | Sample site' },
         { name: 'twitter:description', content: text },
         { name: 'twitter:image', content: 'https://example.test/og.png' },
       ],
