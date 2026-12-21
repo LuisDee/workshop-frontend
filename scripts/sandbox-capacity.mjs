@@ -528,6 +528,7 @@ try {
   const termsSeen =
     (await door
       .getByText(TERMS_TEXT)
+      .filter({ visible: true })
       .count()
       .catch(() => 0)) > 0;
   const how = p.thirdOutcome({

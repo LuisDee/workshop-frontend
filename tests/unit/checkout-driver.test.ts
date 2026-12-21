@@ -49,22 +49,34 @@ function fakePage({ chooser, terms }: Options) {
       log.push(`fill ${selector}=${value}`);
       return Promise.resolve();
     },
-    getByText: () => ({
+    getByText: (pattern: RegExp) => ({
       first: () => ({
-        waitFor: () => Promise.resolve(),
+        waitFor: () =>
+          pattern.test('$12.34')
+            ? Promise.resolve()
+            : Promise.reject(new Error('no such text')),
         click: () => {
           log.push('dollars');
           return Promise.resolve();
         },
       }),
     }),
-    getByRole: () => ({
-      count: () => Promise.resolve(terms ? 1 : 0),
-      check: () => {
-        log.push('terms');
-        return Promise.resolve();
-      },
-    }),
+    getByRole: (role: string, { name }: { name: RegExp }) => {
+      const present =
+        terms &&
+        role === 'checkbox' &&
+        name.test('I agree to the Terms of Service');
+      const box = {
+        first: () => box,
+        waitFor: () =>
+          present ? Promise.resolve() : Promise.reject(new Error('absent')),
+        check: () => {
+          log.push('terms');
+          return Promise.resolve();
+        },
+      };
+      return box;
+    },
   };
   return page;
 }
@@ -82,6 +94,7 @@ describe('fillCheckout on the current checkout', () => {
     expect(log).toContain('fill input[name=cardNumber]=4242424242424242');
     expect(log).toContain('fill input[name=billingName]=Test Buyer');
     expect(at('terms')).toBeGreaterThanOrEqual(0);
+    expect(at('dollars')).toBeLessThan(at('country US'));
     expect(at('country US')).toBeLessThan(at('input[name=email]'));
     expect(at('terms')).toBeLessThan(log.length - 1);
     expect(at('input[name=cardCvc]')).toBeLessThan(at('terms'));

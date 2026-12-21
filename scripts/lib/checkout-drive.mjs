@@ -76,12 +76,12 @@ export async function useUsd(page) {
  * @param {import('playwright').Page} page
  */
 export async function useUsdIfOffered(page) {
-  await page
+  const shown = await page
     .locator('select[name=billingCountry]')
-    .waitFor({ timeout: 5000 })
-    .catch(() => undefined);
-  if ((await page.locator('select[name=billingCountry]').count()) === 0) return;
-  await useUsd(page);
+    .waitFor({ state: 'visible', timeout: 5000 })
+    .then(() => true)
+    .catch(() => false);
+  if (shown) await useUsd(page);
 }
 
 /**
@@ -90,8 +90,14 @@ export async function useUsdIfOffered(page) {
  * @param {import('playwright').Page} page
  */
 export async function tickWaiver(page) {
-  const waiver = page.getByRole('checkbox', { name: /terms|waiver|agree/i });
-  if ((await waiver.count()) > 0) await waiver.check();
+  const waiver = page
+    .getByRole('checkbox', { name: /terms|waiver|agree/i })
+    .first();
+  const shown = await waiver
+    .waitFor({ state: 'visible', timeout: 3000 })
+    .then(() => true)
+    .catch(() => false);
+  if (shown) await waiver.check();
 }
 
 /**
