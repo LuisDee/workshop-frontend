@@ -85,10 +85,6 @@ const pay = (options: Parameters<typeof bookingEvent>[0]) =>
   stack.deliver(bookingEvent({ amount: WORKSHOP.price, ...options }));
 
 const lines = (text: string) => text.split(/\r?\n/);
-const dateInLosAngeles = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'America/Los_Angeles',
-  dateStyle: 'full',
-}).format(WORKSHOP.start.epoch * 1000);
 
 describe('one paid booking, one email', () => {
   it('lands in the inbox with the right recipient, subject, sender, both parts and the content file facts', async () => {
@@ -103,7 +99,7 @@ describe('one paid booking, one email', () => {
     expect(message.To.map((to) => to.Address)).toEqual(['ana@example.com']);
     expect(message.From.Address).toBe(FROM);
     expect(message.ReplyTo?.map((to) => to.Address)).toEqual([REPLY_TO]);
-    expect(message.Subject).toBe(`Booking confirmed: ${WORKSHOP.title}`);
+    expect(message.Subject).toBe(`You're in! ${WORKSHOP.title}`);
     expect(message.Cc ?? []).toEqual([]);
     expect(message.Bcc ?? []).toEqual([]);
 
@@ -118,12 +114,13 @@ describe('one paid booking, one email', () => {
       expect(part).toContain(WORKSHOP.venue.name);
       expect(part).toContain(WORKSHOP.venue.address);
       expect(part).toContain(price);
-      expect(part).toContain(dateInLosAngeles);
       expect(part).toContain('PST');
       expect(part).not.toMatch(/whatsapp|wa\.me/i);
     }
     expect(lines(message.Text)).toContain(`Paid: ${price}`);
-    expect(lines(message.Text)).toContain(`Hi Ana Example,`);
+    expect(message.HTML).toMatch(/January 23<sup[^>]*>rd<\/sup>, 2027/);
+    expect(message.Text).toContain('Date: Saturday, January 23rd, 2027');
+    expect(lines(message.Text)).toContain('Hi Ana!');
     expect(message.HTML).not.toMatch(/\bundefined\b|\bnull\b|\[object /);
   });
 
@@ -169,7 +166,7 @@ describe('what the buyer types arrives as text in the real message', () => {
   const hebrew = 'שלום';
 
   it('keeps HTML out of the markup, in the HTML part and the raw message', async () => {
-    const markup = '<img src=x onerror=alert(1)><script>alert(2)</script>';
+    const markup = '<img/src=x/onerror=alert(1)><script>alert(2)</script>';
     await pay({
       sessionId: 'cs_test_hostile_1',
       name: markup,
@@ -177,8 +174,7 @@ describe('what the buyer types arrives as text in the real message', () => {
     });
     const message = await theOnlyMessage();
     expect(message.HTML).not.toMatch(/<img|<script|<b /i);
-    expect(message.HTML).toContain('&lt;img src=x onerror=alert(1)&gt;');
-    expect(message.HTML).toContain('&lt;b onmouseover=alert(3)&gt;');
+    expect(message.HTML).toContain('&lt;img/src=x/onerror=alert(1)&gt;');
     expect(message.Text).toContain(markup);
     const header = (await raw(message.ID)).split(/\r?\n\r?\n/)[0] ?? '';
     expect(header).not.toMatch(/<script|onerror/i);
@@ -194,13 +190,10 @@ describe('what the buyer types arrives as text in the real message', () => {
     expect(message.To.map((to) => to.Address)).toEqual(['ana@example.com']);
     expect(message.Bcc ?? []).toEqual([]);
     expect(message.Cc ?? []).toEqual([]);
-    expect(message.Subject).toBe(`Booking confirmed: ${WORKSHOP.title}`);
-    expect(lines(message.Text)).toContain(
-      'Hi Ana Bcc: evil@example.com Subject: free,',
-    );
-    expect(lines(message.Text)).toContain(
-      'Your Instagram: @ana To: evil@example.com',
-    );
+    expect(message.Subject).toBe(`You're in! ${WORKSHOP.title}`);
+    expect(lines(message.Text)).toContain('Hi Ana!');
+    expect(message.Text).not.toContain('evil@example.com');
+    expect(message.HTML).not.toContain('evil@example.com');
 
     const source = await raw(message.ID);
     const header = source.split(/\r?\n\r?\n/)[0] ?? '';
@@ -213,7 +206,7 @@ describe('what the buyer types arrives as text in the real message', () => {
     await pay({ sessionId: 'cs_test_hostile_3', name: longName });
     const message = await theOnlyMessage();
     expect(message.Text).not.toContain('A'.repeat(81));
-    expect(message.Text).toContain(`Hi ${'A'.repeat(80)},`);
+    expect(message.Text).toContain(`Hi ${'A'.repeat(80)}!`);
     expect(message.HTML).not.toContain('A'.repeat(81));
     expect(message.Subject).not.toContain('AAAA');
   });
@@ -223,9 +216,9 @@ describe('what the buyer types arrives as text in the real message', () => {
     await pay({ sessionId: 'cs_test_hostile_4', name });
     const message = await theOnlyMessage();
     expect(message.HTML).toContain(
-      `<span dir="auto" style="unicode-bidi:isolate">${name}</span>`,
+      `<span dir="auto" style="unicode-bidi:isolate">${arabic}</span>`,
     );
-    expect(message.Text).toContain(`Hi ${name},`);
+    expect(message.Text).toContain(`Hi ${arabic}!`);
     expect(message.Subject).not.toContain(arabic);
   });
 });
@@ -290,6 +283,13 @@ describe('the link check tells a gone link from an unreachable host', () => {
   });
 });
 
+const DESIGN_LINK_PREFIXES = [
+  'https://fonts.googleapis.com/',
+  'https://maps.apple.com/',
+];
+const isHostLink = (href: string): boolean =>
+  !DESIGN_LINK_PREFIXES.some((prefix) => href.startsWith(prefix));
+
 describe('the message through Mailpit html-check and link-check', () => {
   async function theMessageId(): Promise<string> {
     await pay({ sessionId: 'cs_test_checks_1', name: 'Ana Example' });
@@ -304,7 +304,7 @@ describe('the message through Mailpit html-check and link-check', () => {
       (match[1] ?? '').replaceAll('&amp;', '&'),
     );
     const expected = SITE.contact.hosts.map((host) => host.instagram);
-    expect(hrefs.sort()).toEqual(expected.sort());
+    expect(hrefs.filter(isHostLink).sort()).toEqual(expected.sort());
     for (const href of hrefs) expect(new URL(href).protocol).toBe('https:');
   });
 
@@ -322,7 +322,12 @@ describe('the message through Mailpit html-check and link-check', () => {
       await linkCheck(mailpit.url, id, { attempts: onCi ? 3 : 1 })
     ).Links;
     const expected = SITE.contact.hosts.map((host) => host.instagram);
-    expect(results.map((link) => link.URL).sort()).toEqual(expected.sort());
+    expect(
+      results
+        .map((link) => link.URL)
+        .filter(isHostLink)
+        .sort(),
+    ).toEqual(expected.sort());
 
     const by = (kind: ReturnType<typeof classifyLink>) =>
       results.filter((link) => classifyLink(link) === kind);
@@ -380,9 +385,7 @@ describe('the booking notice to the organisers', () => {
 
     const all = await messages();
     expect(all).toHaveLength(2);
-    const confirmation = all.find((m) =>
-      m.Subject.startsWith('Booking confirmed'),
-    );
+    const confirmation = all.find((m) => m.Subject.startsWith("You're in!"));
     const notice = all.find((m) => m.Subject.startsWith('Booking 1 of'));
     expect(confirmation?.To.map((to) => to.Address)).toEqual([
       'ana@example.com',
@@ -438,6 +441,6 @@ describe('the booking notice to the organisers', () => {
     await pay({ sessionId: 'cs_test_notice_none', amount: WORKSHOP.price });
     const all = await inbox();
     expect(all).toHaveLength(1);
-    expect(all[0]?.Subject).toBe(`Booking confirmed: ${WORKSHOP.title}`);
+    expect(all[0]?.Subject).toBe(`You're in! ${WORKSHOP.title}`);
   });
 });
