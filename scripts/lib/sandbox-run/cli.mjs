@@ -1,11 +1,12 @@
 import { ENV_NAMES, planText } from './plan.mjs';
-import { buildResults, buildSummary, exitCodeFor } from './output.mjs';
+import { buildResults, buildSummary, exitCodeFor, row } from './output.mjs';
 import {
   Refused,
   assertNotProduction,
   assertPinnedAccount,
   assertSafeKey,
   assertSafeSite,
+  redact as maskSecrets,
 } from './safety.mjs';
 
 /**
@@ -83,7 +84,28 @@ export async function main(deps) {
         : { SANDBOX_TEST_LINK_ID: options.testLink }),
     };
     const startedAt = deps.now().toISOString();
-    const { rows, redact } = await deps.run({ site, out: options.out, env });
+    /** @type {import('./cli.mjs').RunResult} */
+    let result;
+    try {
+      result = await deps.run({ site, out: options.out, env });
+    } catch (error) {
+      const secrets = [
+        env.STRIPE_SECRET_KEY ?? '',
+        env.RESEND_API_KEY ?? '',
+        env.CLOUDFLARE_API_TOKEN ?? '',
+        env.CLOUDFLARE_ACCOUNT_ID ?? '',
+        env.ATTENDEES_DATABASE_ID ?? '',
+      ];
+      /** @param {string} text */
+      const redact = (text) => maskSecrets(text, secrets);
+      const said = error instanceof Error ? error.message : String(error);
+      deps.err(`sandbox:run stopped: ${redact(said)}`);
+      result = {
+        rows: [row('run', false, redact(`the run stopped: ${said}`))],
+        redact,
+      };
+    }
+    const { rows, redact } = result;
     const meta = { site, startedAt, finishedAt: deps.now().toISOString() };
     const results = `${JSON.stringify(buildResults(rows, meta), null, 2)}\n`;
     deps.write('results.json', redact(results));

@@ -138,3 +138,33 @@ describe('a run', () => {
     ]);
   });
 });
+
+describe('a run that throws', () => {
+  it('still writes a failing results.json and summary.md, without the key, and exits non-zero', async () => {
+    const err: string[] = [];
+    const written = new Map<string, string>();
+    const code = await main({
+      argv: ['--site', SANDBOX, '--out', '/tmp/o'],
+      env: { STRIPE_SECRET_KEY: KEY },
+      sandboxUrl: SANDBOX,
+      plan: PLAN,
+      out: () => undefined,
+      err: (t) => err.push(t),
+      write: (f, t) => written.set(f, t),
+      now: () => new Date('2027-01-01T00:00:00Z'),
+      account: () => Promise.resolve({ actual: 'acct_x', pinned: 'acct_x' }),
+      run: () => Promise.reject(new Error(`browser launch failed for ${KEY}`)),
+    });
+    expect(code).toBe(1);
+    const results = JSON.parse(written.get('results.json') ?? '{}') as {
+      pass: boolean;
+      rows: { id: string; pass: boolean; saw: string }[];
+    };
+    expect(results.pass).toBe(false);
+    expect(results.rows[0]).toMatchObject({ id: 'run', pass: false });
+    expect(results.rows[0]?.saw).toMatch(/browser launch failed/);
+    expect(written.get('summary.md')).toContain('FAIL');
+    for (const text of [...written.values(), ...err])
+      expect(text).not.toContain(KEY);
+  });
+});

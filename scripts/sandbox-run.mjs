@@ -97,11 +97,8 @@ async function run({ site: origin, out, env }) {
       .filter((value) => value !== undefined && value !== ''),
   );
   const redact = (/** @type {string} */ text) => mask(text, [...secrets]);
-  const browsers = {
-    chromium: await chromium.launch(),
-    webkit: await webkit.launch(),
-  };
-  const contexts = [];
+  /** @type {{ chromium?: import('playwright').Browser; webkit?: import('playwright').Browser }} */
+  const browsers = {};
   /** @type {import('stripe').default | undefined} */
   let stripe;
   /** @type {import('./lib/sandbox-run/steps.mjs').Ctx} */
@@ -118,12 +115,13 @@ async function run({ site: origin, out, env }) {
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     fetch,
     launch: async (kind, phone) => {
-      const context = await browsers[kind].newContext(
+      const browser = browsers[kind];
+      if (browser === undefined) throw new Error(`${kind} is not launched`);
+      const context = await browser.newContext(
         phone
           ? devices['iPhone 17']
           : { viewport: { width: 1440, height: 900 } },
       );
-      contexts.push(context);
       return context;
     },
     stripe: () => {
@@ -160,11 +158,13 @@ async function run({ site: origin, out, env }) {
     state: {},
   };
   try {
+    browsers.chromium = await chromium.launch();
+    browsers.webkit = await webkit.launch();
     const rows = await runPlan(PLAN, ctx);
     return { rows, redact };
   } finally {
-    await browsers.chromium.close();
-    await browsers.webkit.close();
+    await browsers.chromium?.close();
+    await browsers.webkit?.close();
     await server?.close();
   }
 }
@@ -189,4 +189,5 @@ const code = await main({
   account,
   run,
 });
+await server?.close();
 process.exitCode = code;
