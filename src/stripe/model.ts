@@ -49,6 +49,8 @@ export interface Desired {
   readonly product: { readonly id: string; readonly name: string };
   readonly workshop: string;
   readonly capacity: number;
+  /** Refunded places the links sell again; see `placesReturned`. */
+  readonly placesReturned?: number;
   readonly tiers: readonly TierSpec[];
   readonly testBooking: TestBookingSpec;
   readonly earlyEnds?: string;

@@ -8,7 +8,7 @@ import { parseEnvironment } from '../env/parse';
 import { siteSchema } from '../lib/content-schema';
 import { loadWorkshops } from '../lib/workshop-files';
 import { observe, sync, SyncFailed } from './apply';
-import { desiredFrom, roleOfLink } from './desired';
+import { desiredFrom, placesReturnedOn, roleOfLink } from './desired';
 import { assertPinned } from './connect';
 import { generationOf } from './generation';
 import { driftOf } from './drift';
@@ -350,6 +350,7 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
     for (const workshop of workshops) {
       const desired = {
         ...desiredFrom(workshop, siteUrl, now),
+        ...placesReturnedOn(workshop, environment),
         generation: await generationOf(workshop, siteUrl),
       };
       out(`\nworkshop ${workshop.slug}`);
@@ -381,6 +382,7 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   for (const workshop of workshops) {
     const desired = {
       ...desiredFrom(workshop, siteUrl, now),
+      ...placesReturnedOn(workshop, environment),
       generation: await generationOf(workshop, siteUrl),
     };
     const observed = await observe(gateway, desired);

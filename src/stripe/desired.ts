@@ -1,3 +1,4 @@
+import type { AppEnvironment } from '../env/guard';
 import type { Workshop } from '../lib/content-schema';
 import { priceAt } from '../lib/price';
 import { isSelling, saleStateOf } from '../lib/sale-state';
@@ -166,4 +167,18 @@ export function desiredFrom(
       ? {}
       : { earlyEnds: String(workshop.earlyBird.deadline.epoch) }),
   };
+}
+
+/**
+ * The refunded places the links sell again. Only the live account returns
+ * them, because only the live account saw those refunds.
+ */
+export function placesReturnedOn(
+  workshop: Workshop,
+  environment: AppEnvironment,
+): { readonly placesReturned?: number } {
+  const returned = workshop.livePlacesReturned ?? 0;
+  return environment === 'production' && returned > 0
+    ? { placesReturned: returned }
+    : {};
 }

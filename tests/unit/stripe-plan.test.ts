@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { checkoutCollection } from '../../src/stripe/desired';
 import { apply, observe } from '../../src/stripe/apply';
-import { desiredFrom, tierOf } from '../../src/stripe/desired';
+import {
+  desiredFrom,
+  placesReturnedOn,
+  tierOf,
+} from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
 import type {
   Observed,
@@ -756,6 +760,25 @@ describe('plan on links', () => {
     expect(plan(desired, settledWith({ links: [sold, standard()] }))).toEqual(
       [],
     );
+  });
+
+  it('sells a refunded place again when the live account returns it', () => {
+    const sold = early({ count: 10 });
+    expect(
+      plan(
+        { ...desired, placesReturned: 1 },
+        settledWith({ links: [sold, standard()] }),
+      ),
+    ).toEqual([{ kind: 'updateLink', id: 'plink_e', changes: { limit: 50 } }]);
+  });
+
+  it('never returns more places than were paid for', () => {
+    expect(
+      plan(
+        { ...desired, placesReturned: 5 },
+        settledWith({ links: [early({ count: 0 }), standard()] }),
+      ),
+    ).toEqual([]);
   });
 
   it('gives the standard link another place when it sells its one, and takes it from the early link first', () => {
@@ -1547,5 +1570,29 @@ describe('observe', () => {
       'getCoupon',
       'listActivePromoCodes',
     ]);
+  });
+});
+
+describe('placesReturnedOn', () => {
+  const returning = { ...workshopWith(withTestBooking), livePlacesReturned: 1 };
+
+  it('returns the places on the live account', () => {
+    expect(placesReturnedOn(returning, 'production')).toEqual({
+      placesReturned: 1,
+    });
+  });
+
+  it('returns nothing on the sandbox or offline, which never saw the refund', () => {
+    expect(placesReturnedOn(returning, 'development')).toEqual({});
+    expect(placesReturnedOn(returning, 'preview')).toEqual({});
+  });
+
+  it('leaves the desired state alone when nothing was returned', () => {
+    expect(
+      placesReturnedOn(workshopWith(withTestBooking), 'production'),
+    ).toEqual({});
+    expect(desiredFrom(returning, SITE, BEFORE)).not.toHaveProperty(
+      'placesReturned',
+    );
   });
 });
