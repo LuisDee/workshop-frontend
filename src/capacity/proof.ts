@@ -140,42 +140,17 @@ export function cleanupScope<
   return { products, prices, links };
 }
 
+/**
+ * Whole observed objects, not a chosen set of fields: every field the gateway
+ * reads and the sync can write is compared, and a field added to the model is
+ * compared without an edit here.
+ */
 export interface Snapshot {
-  readonly product: {
-    readonly id: string;
-    readonly name: string;
-    readonly active: boolean;
-  } | null;
-  readonly prices: readonly {
-    readonly id: string;
-    readonly productId: string;
-    readonly lookupKey: string | null;
-    readonly currency: string;
-    readonly active: boolean;
-    readonly amount: number | null;
-  }[];
-  readonly links: readonly {
-    readonly id: string;
-    readonly active: boolean;
-    readonly limit: number | null;
-    readonly count: number;
-    readonly priceId: string;
-    readonly url: string;
-    readonly redirectUrl: string | null;
-    readonly inactiveMessage: string | null;
-    readonly paymentMethodTypes: readonly string[] | null;
-  }[];
-  readonly coupon: {
-    readonly id: string;
-    readonly valid: boolean;
-    readonly timesRedeemed: number;
-  } | null;
-  readonly promos: readonly {
-    readonly id: string;
-    readonly couponId: string;
-    readonly active: boolean;
-    readonly timesRedeemed: number;
-  }[];
+  readonly product: ObservedProduct | null;
+  readonly prices: readonly ObservedPrice[];
+  readonly links: readonly ObservedLink[];
+  readonly coupon: ObservedCoupon | null;
+  readonly promos: readonly ObservedPromo[];
 }
 
 const byId = <T extends { id: string }>(a: T, b: T) => a.id.localeCompare(b.id);
@@ -185,8 +160,8 @@ export interface SnapshotKey extends Pick<RealIds, 'lookupKey' | 'productId'> {
 }
 
 /**
- * Promotion codes are kept whatever their coupon: the planner switches off the
- * active codes of every coupon that is not the workshop's own.
+ * Promotion codes are kept whatever their coupon: a plan for another workshop
+ * can switch off a code that is not its own.
  */
 export function snapshotReal(
   real: SnapshotKey,
@@ -201,62 +176,32 @@ export function snapshotReal(
   const ours = (lookupKey: string | null) =>
     lookupKey === real.lookupKey || lookupKey === `${real.lookupKey}-early`;
   const { coupon } = observed;
-  return {
-    product:
-      observed.product === undefined
-        ? null
-        : {
-            id: observed.product.id,
-            name: observed.product.name,
-            active: observed.product.active,
-          },
+  return structuredClone({
+    product: observed.product ?? null,
     prices: observed.prices
       .filter((p) => p.productId === real.productId || ours(p.lookupKey))
-      .map((p) => ({
-        id: p.id,
-        productId: p.productId,
-        lookupKey: p.lookupKey,
-        currency: p.currency,
-        active: p.active,
-        amount: p.amount,
-      }))
       .sort(byId),
     links: observed.links
       .filter((l) => l.metadata.workshop === real.lookupKey)
-      .map((l) => ({
-        id: l.id,
-        active: l.active,
-        limit: l.limit,
-        count: l.count,
-        priceId: l.priceId,
-        url: l.url,
-        redirectUrl: l.redirectUrl,
-        inactiveMessage: l.inactiveMessage,
-        paymentMethodTypes:
-          l.paymentMethodTypes === null ? null : [...l.paymentMethodTypes],
-      }))
       .sort(byId),
-    coupon:
-      coupon?.id !== real.couponId
-        ? null
-        : {
-            id: coupon.id,
-            valid: coupon.valid,
-            timesRedeemed: coupon.timesRedeemed,
-          },
-    promos: (observed.promos ?? [])
-      .map((p) => ({
-        id: p.id,
-        couponId: p.couponId,
-        active: p.active,
-        timesRedeemed: p.timesRedeemed,
-      }))
-      .sort(byId),
-  };
+    coupon: coupon?.id === real.couponId ? coupon : null,
+    promos: [...(observed.promos ?? [])].sort(byId),
+  });
 }
 
+const stable = (value: unknown): unknown =>
+  Array.isArray(value)
+    ? value.map(stable)
+    : typeof value === 'object' && value !== null
+      ? Object.fromEntries(
+          Object.entries(value)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([k, v]) => [k, stable(v)]),
+        )
+      : value;
+
 export const canonical = (snapshot: Snapshot): string =>
-  JSON.stringify(snapshot);
+  JSON.stringify(stable(snapshot));
 
 export interface Comparison {
   readonly same: boolean;
@@ -360,15 +305,17 @@ export interface Refusal {
 
 export interface Gated {
   readonly allowed: readonly Action[];
-  /** Switching off a promotion code of another coupon: the planner does it for every workshop, and the proof must not. */
+  /** Switching off a promotion code of another coupon. The planner does it only for a code that looks like this workshop's (see ownsPromo), and the proof must never do it. */
   readonly dropped: readonly Action[];
   readonly refused: readonly Refusal[];
 }
 
 /**
  * The scratch workshop's plan may only write scratch objects. The one write
- * the planner makes outside its workshop, switching off the promotion codes of
- * other coupons, is dropped. Any other write to a real object is refused.
+ * the planner could make outside its workshop, switching off a promotion code
+ * of another coupon (it does so only for a code with no workshop label on a
+ * coupon the sync manages), is dropped. Any other write to a real object is
+ * refused.
  */
 export function scratchOnly(
   actions: readonly Action[],
@@ -494,25 +441,36 @@ export function archivePlan(
   ];
 }
 
+export interface Recorded {
+  readonly productIds: readonly string[];
+  readonly priceIds: readonly string[];
+  readonly linkIds: readonly string[];
+}
+
 export interface Archived {
   readonly ops: readonly ArchiveOp[];
-  /** Ids of scratch links, prices and products still active after the run. */
+  /**
+   * Ids still active after the run: scratch objects found again by the prefix
+   * search, and every id this run recorded that reads back active, or that
+   * cannot be read back at all.
+   */
   readonly stillActive: readonly string[];
 }
 
 /**
  * Archives every scratch object, those of this run and of a crashed earlier
- * one, and reads again to name what is still active.
+ * one. It then reads again, by the prefix and by the ids this run recorded,
+ * so an object the search missed is still named.
  */
 export async function archiveScratch(
   gateway: StripeGateway,
   prefix: string,
   real: RealIds,
-  knownProductIds: readonly string[] = [],
+  recorded: Recorded = { productIds: [], priceIds: [], linkIds: [] },
 ): Promise<Archived> {
   const discover = async () => {
     const links = await gateway.listLinks();
-    const candidates = new Set(knownProductIds);
+    const candidates = new Set(recorded.productIds);
     for (const l of links) {
       const label = l.metadata.workshop;
       if (label?.startsWith(prefix) === true) {
@@ -535,14 +493,30 @@ export async function archiveScratch(
     else await gateway.updateProduct(op.id, { name: op.name, active: false });
   }
   const left = await discover();
-  return {
-    ops,
-    stillActive: [
+  const still = new Set(
+    [
       ...left.links.filter((l) => l.active),
       ...left.prices.filter((p) => p.active),
       ...left.products.filter((p) => p.active),
     ].map((o) => o.id),
-  };
+  );
+  const links = await gateway.listLinks();
+  for (const id of recorded.linkIds) {
+    if (links.find((l) => l.id === id)?.active !== false) still.add(id);
+  }
+  const prices = new Map<string, ObservedPrice>();
+  for (const productId of recorded.productIds) {
+    for (const price of await gateway.listPrices({ product: productId })) {
+      prices.set(price.id, price);
+    }
+  }
+  for (const id of recorded.priceIds) {
+    if (prices.get(id)?.active !== false) still.add(id);
+  }
+  for (const id of recorded.productIds) {
+    if ((await gateway.getProduct(id))?.active !== false) still.add(id);
+  }
+  return { ops, stillActive: [...still] };
 }
 
 export type Verdict = 'PASS' | 'FAIL';

@@ -7,6 +7,7 @@ import {
   archiveScratch,
   canonical,
   cleanupScope,
+  readReal,
   realExists,
   refuseKey,
   sameSnapshot,
@@ -26,6 +27,7 @@ import { observe } from '../../src/stripe/apply';
 import { desiredFrom } from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
 import type {
+  Action,
   ObservedCoupon,
   ObservedLink,
   ObservedPrice,
@@ -258,24 +260,40 @@ describe('snapshotReal and sameSnapshot', () => {
     active: true,
     ...over,
   });
-  const link = (id: string, over: Partial<ObservedLink> = {}): ObservedLink =>
-    ({
-      id,
-      active: true,
-      limit: 55,
-      count: 3,
-      priceId: 'price_real_std',
-      url: 'https://buy.stripe.com/test_a',
-      redirectUrl: 'https://site.example/thanks/',
-      inactiveMessage: 'sold out',
-      paymentMethodTypes: ['card'],
-      metadata: { workshop: REAL.lookupKey },
-      ...over,
-    }) as ObservedLink;
+  const link = (
+    id: string,
+    over: Partial<ObservedLink> = {},
+  ): ObservedLink => ({
+    id,
+    active: true,
+    url: 'https://buy.stripe.com/test_a',
+    created: 1_700_000_000,
+    priceId: 'price_real_std',
+    lineItemId: 'li_real',
+    quantity: 1,
+    adjustableQuantityEnabled: false,
+    limit: 55,
+    count: 3,
+    redirectUrl: 'https://site.example/thanks/',
+    inactiveMessage: 'sold out',
+    allowPromotionCodes: true,
+    automaticTax: false,
+    termsRequired: false,
+    paymentMethodTypes: ['card'],
+    metadata: { workshop: REAL.lookupKey, role: 'standard' },
+    nameRequired: true,
+    customerCreation: 'always',
+    paymentMetadata: { workshop: REAL.lookupKey },
+    customFields: [
+      { key: 'instagram', label: 'Instagram', type: 'text', optional: true },
+    ],
+    ...over,
+  });
   const promo = (over: Partial<ObservedPromo> = {}): ObservedPromo => ({
     id: 'promo_real',
     active: true,
     couponId: 'test-real-55',
+    couponManaged: true,
     expiresAt: null,
     maxRedemptions: 5,
     timesRedeemed: 0,
@@ -385,6 +403,52 @@ describe('snapshotReal and sameSnapshot', () => {
         links: [link('plink_real_std', { paymentMethodTypes: ['card', 'x'] })],
       },
     ],
+    [
+      'link promotion codes switched',
+      { links: [link('plink_real_std', { allowPromotionCodes: false })] },
+    ],
+    [
+      'link automatic tax switched',
+      { links: [link('plink_real_std', { automaticTax: true })] },
+    ],
+    [
+      'link terms switched',
+      { links: [link('plink_real_std', { termsRequired: true })] },
+    ],
+    [
+      'link metadata changed',
+      {
+        links: [
+          link('plink_real_std', {
+            metadata: { workshop: REAL.lookupKey, role: 'early' },
+          }),
+        ],
+      },
+    ],
+    [
+      'link name switched',
+      { links: [link('plink_real_std', { nameRequired: false })] },
+    ],
+    [
+      'link customer creation changed',
+      { links: [link('plink_real_std', { customerCreation: 'if_required' })] },
+    ],
+    [
+      'link payment metadata changed',
+      { links: [link('plink_real_std', { paymentMetadata: {} })] },
+    ],
+    [
+      'link custom fields changed',
+      { links: [link('plink_real_std', { customFields: [] })] },
+    ],
+    [
+      'link line item changed',
+      { links: [link('plink_real_std', { lineItemId: 'li_other' })] },
+    ],
+    [
+      'link quantity changed',
+      { links: [link('plink_real_std', { quantity: 2 })] },
+    ],
     ['link added', { links: [link('plink_real_std'), link('plink_new')] }],
     ['link removed', { links: [] }],
     [
@@ -405,11 +469,21 @@ describe('snapshotReal and sameSnapshot', () => {
     ],
     ['price added', { prices: [price('price_real_std'), price('price_new')] }],
     ['product archived', { product: { ...product, active: false } }],
+    [
+      'product generation stamp changed',
+      { product: { ...product, generation: 'g2' } },
+    ],
     ['product renamed', { product: { ...product, name: 'y' } }],
     ['product gone', { product: undefined }],
     ['promotion code switched off', { promos: [promo({ active: false })] }],
     ['promotion code redeemed', { promos: [promo({ timesRedeemed: 1 })] }],
     ['promotion code gone', { promos: [] }],
+    ['coupon percent changed', { coupon: { ...coupon, percentOff: 50 } }],
+    [
+      'coupon products changed',
+      { coupon: { ...coupon, appliesToProducts: ['prod_other'] } },
+    ],
+    ['coupon cap changed', { coupon: { ...coupon, maxRedemptions: 9 } }],
     ['coupon redeemed', { coupon: { ...coupon, timesRedeemed: 2 } }],
     ['coupon gone', { coupon: undefined }],
   ])('fails when %s', (_name, change) => {
@@ -467,40 +541,68 @@ describe('scratch sync against the fake', () => {
     return fake;
   }
 
-  it('would switch off the real promotion code if applied as planned', async () => {
-    const fake = await realFake();
-    const actions = plan(
-      scratchDesired(),
-      await observe(fake, scratchDesired()),
-    );
-    expect(
-      actions.filter((a) => a.kind === 'setPromoActive' && !a.active),
-    ).toHaveLength(1);
-  });
-
-  it('leaves every real object as it was, drops the promotion code switch-off and reports it', async () => {
-    const fake = await realFake();
-    const real = realState(fake);
-    const result = await syncScratch(fake, scratchDesired(), PREFIX);
-    expect(result).toMatchObject({ dropped: 1, refused: [] });
-    expect(result.applied).toBeGreaterThan(0);
-    expect(activePromos(fake)).toHaveLength(1);
-    expect(activePromos(fake)[0]?.active).toBe(true);
+  const unchanged = (fake: FakeStripe, was: string) => {
     const state = JSON.parse(realState(fake)) as Record<
       string,
       [string, unknown][]
     >;
-    const was = JSON.parse(real) as Record<string, [string, unknown][]>;
-    for (const [kind, entries] of Object.entries(was)) {
+    const before = JSON.parse(was) as Record<string, [string, unknown][]>;
+    for (const [kind, entries] of Object.entries(before)) {
       for (const [id, value] of entries) {
         expect(state[kind]?.find(([i]) => i === id)?.[1]).toEqual(value);
       }
     }
+  };
+
+  const switchOffs = (actions: readonly Action[]) =>
+    actions.filter((a) => a.kind === 'setPromoActive' && !a.active);
+
+  it('plans no switch-off of a labelled real promotion code, and leaves every real object as it was', async () => {
+    const fake = await realFake();
+    const was = realState(fake);
+    expect(first(fake.state.promos.values()).workshop).toBe(
+      workshopInput.stripeLookupKey,
+    );
+    expect(
+      switchOffs(plan(scratchDesired(), await observe(fake, scratchDesired()))),
+    ).toEqual([]);
+    const result = await syncScratch(fake, scratchDesired(), PREFIX);
+    expect(result).toMatchObject({ dropped: 0, refused: [] });
+    expect(result.applied).toBeGreaterThan(0);
+    expect(activePromos(fake)).toHaveLength(1);
+    unchanged(fake, was);
     const made = [...fake.state.links.values()].filter((l) =>
       l.metadata.workshop?.startsWith(PREFIX),
     );
     expect(made).toHaveLength(1);
     expect(made[0]).toMatchObject({ active: true, limit: 2, count: 0 });
+  });
+
+  it('still plans the switch-off of a real promotion code with no label on a managed coupon, and drops and counts it', async () => {
+    const fake = await realFake();
+    const promo = first(fake.state.promos.values());
+    promo.workshop = null;
+    expect(promo.couponManaged).toBe(true);
+    expect(
+      switchOffs(plan(scratchDesired(), await observe(fake, scratchDesired()))),
+    ).toHaveLength(1);
+    const was = realState(fake);
+    const result = await syncScratch(fake, scratchDesired(), PREFIX);
+    expect(result).toMatchObject({ dropped: 1, refused: [] });
+    expect(result.applied).toBeGreaterThan(0);
+    expect(activePromos(fake)).toHaveLength(1);
+    expect(activePromos(fake)[0]?.id).toBe(promo.id);
+    unchanged(fake, was);
+  });
+
+  it('does not touch an unlabelled promotion code on a coupon the sync does not manage', async () => {
+    const fake = await realFake();
+    const promo = first(fake.state.promos.values());
+    promo.workshop = null;
+    promo.couponManaged = false;
+    const result = await syncScratch(fake, scratchDesired(), PREFIX);
+    expect(result).toMatchObject({ dropped: 0, refused: [] });
+    expect(promo.active).toBe(true);
   });
 
   it('is empty a second time', async () => {
@@ -543,19 +645,141 @@ describe('scratch sync against the fake', () => {
     }
   });
 
-  it('applies nothing in a round that holds a refusal', async () => {
+  describe('refuses each write to a real object on its own', () => {
+    const settings = (workshop: string) => {
+      const tier = scratchDesired().tiers[0];
+      if (tier === undefined) throw new Error('no tier');
+      return { ...tier.link, metadata: { ...tier.link.metadata, workshop } };
+    };
+    const cases: [string, (fake: FakeStripe) => Action, string][] = [
+      [
+        'createLink for another workshop',
+        () => ({
+          kind: 'createLink',
+          tier: 'standard',
+          priceId: null,
+          priceLookupKey: PREFIX,
+          limit: 2,
+          settings: settings('beginner-heels-workshop'),
+        }),
+        'a link labelled for another workshop',
+      ],
+      [
+        'createTestLink for another workshop',
+        () => ({
+          kind: 'createTestLink',
+          priceId: null,
+          priceLookupKey: PREFIX,
+          limit: 2,
+          settings: settings('beginner-heels-workshop'),
+        }),
+        'a link labelled for another workshop',
+      ],
+      [
+        'createPrice on a real product',
+        () => ({
+          kind: 'createPrice',
+          productId: `workshop-${workshopInput.slug}`,
+          amount: 1,
+          currency: 'usd',
+          lookupKey: PREFIX,
+          transferLookupKey: false,
+        }),
+        'price',
+      ],
+      [
+        'createPrice with a real lookup key on a scratch product',
+        () => ({
+          kind: 'createPrice',
+          productId: `workshop-${PREFIX}`,
+          amount: 1,
+          currency: 'usd',
+          lookupKey: workshopInput.stripeLookupKey,
+          transferLookupKey: true,
+        }),
+        'price',
+      ],
+      [
+        'createCoupon for another coupon',
+        () => ({
+          kind: 'createCoupon',
+          id: 'test-beginner-heels-workshop-10',
+          productId: `workshop-${PREFIX}`,
+          maxRedemptions: 1,
+          workshop: PREFIX,
+        }),
+        'coupon test-beginner-heels-workshop-10',
+      ],
+      [
+        'createPromo for another coupon',
+        () => ({
+          kind: 'createPromo',
+          couponId: 'test-beginner-heels-workshop-10',
+          maxRedemptions: 1,
+          expiresAt: 1,
+          workshop: PREFIX,
+        }),
+        'promotion code of test-beginner-heels-workshop-10',
+      ],
+    ];
+    it.each(cases)('%s', (_name, make, reason) => {
+      const gated = scratchOnly([make(new FakeStripe())], PREFIX);
+      expect(gated.allowed).toEqual([]);
+      expect(gated.dropped).toEqual([]);
+      expect(gated.refused).toHaveLength(1);
+      expect(gated.refused[0]?.reason).toContain(reason);
+    });
+
+    it("allows the same actions when they are the scratch workshop's own", () => {
+      const own: Action[] = [
+        {
+          kind: 'createLink',
+          tier: 'standard',
+          priceId: null,
+          priceLookupKey: PREFIX,
+          limit: 2,
+          settings: settings(PREFIX),
+        },
+        {
+          kind: 'createPrice',
+          productId: `workshop-${PREFIX}`,
+          amount: 1,
+          currency: 'usd',
+          lookupKey: PREFIX,
+          transferLookupKey: false,
+        },
+        {
+          kind: 'createCoupon',
+          id: `test-${PREFIX}-10`,
+          productId: `workshop-${PREFIX}`,
+          maxRedemptions: 1,
+          workshop: PREFIX,
+        },
+      ];
+      const gated = scratchOnly(own, PREFIX);
+      expect(gated.allowed).toEqual(own);
+      expect(gated.refused).toEqual([]);
+    });
+  });
+
+  it('applies nothing in a round that holds a refusal, though the round also holds scratch writes', async () => {
     const fake = await realFake();
-    const writes = fake.writeCalls;
-    const wrong = scratchDesired();
-    const result = await syncScratch(
-      fake,
-      {
-        ...wrong,
-        product: { ...wrong.product, id: `workshop-${workshopInput.slug}` },
-      },
-      PREFIX,
+    const realProduct = first(fake.state.products.values());
+    const base = scratchDesired();
+    const aimed = {
+      ...base,
+      product: { id: realProduct.id, name: realProduct.name },
+    };
+    const seen = await observe(fake, aimed);
+    const gated = scratchOnly(plan(aimed, seen), PREFIX, seen.links);
+    expect(gated.allowed.map((a) => a.kind)).toContain('createLink');
+    expect(gated.refused.map((r) => r.action.kind)).toContain('createPrice');
+    expect(gated.refused.map((r) => r.action.kind)).not.toContain(
+      'updateProduct',
     );
-    expect(result.refused.length).toBeGreaterThan(0);
+    const writes = fake.writeCalls;
+    const result = await syncScratch(fake, aimed, PREFIX);
+    expect(result.refused.map((r) => r.action.kind)).toContain('createPrice');
     expect(result.applied).toBe(0);
     expect(fake.writeCalls).toBe(writes);
   });
@@ -572,6 +796,77 @@ describe('archiveScratch against the fake', () => {
     productId: `workshop-${workshopInput.slug}`,
     priceIds: [...fake.state.prices.values()].map((p) => p.id),
     linkIds: [...fake.state.links.values()].map((l) => l.id),
+  });
+
+  const recordedOf = (fake: FakeStripe, run: string) => ({
+    productIds: [`workshop-${SCRATCH_PREFIX}${run}`],
+    priceIds: [...fake.state.prices.values()]
+      .filter((p) => p.productId === `workshop-${SCRATCH_PREFIX}${run}`)
+      .map((p) => p.id),
+    linkIds: [...fake.state.links.values()]
+      .filter((l) => l.metadata.workshop === `${SCRATCH_PREFIX}${run}`)
+      .map((l) => l.id),
+  });
+
+  async function withScratch() {
+    const fake = new FakeStripe();
+    await sync(fake, desiredFrom(workshopWith({}), SITE, BEFORE));
+    const real = realOf(fake);
+    await syncScratch(
+      fake,
+      desiredFrom(
+        workshopSchema.parse(scratchWorkshop(workshopInput, 'abc1', 2)),
+        SITE,
+        BEFORE,
+      ),
+      `${SCRATCH_PREFIX}abc1`,
+    );
+    return { fake, real, recorded: recordedOf(fake, 'abc1') };
+  }
+
+  it('fails the self-check when a link this run made is missed by the search', async () => {
+    const { fake, real, recorded } = await withScratch();
+    const link = first(
+      [...fake.state.links.values()].filter((l) =>
+        l.metadata.workshop?.startsWith(SCRATCH_PREFIX),
+      ),
+    );
+    link.metadata = { ...link.metadata, workshop: 'lost-its-label' };
+    const archived = await archiveScratch(fake, SCRATCH_PREFIX, real, recorded);
+    expect(link.active).toBe(true);
+    expect(archived.stillActive).toEqual([link.id]);
+    expect(
+      step(
+        'cleanup',
+        { activeScratch: [] },
+        { activeScratch: archived.stillActive },
+      ).verdict,
+    ).toBe('FAIL');
+  });
+
+  it('fails the self-check when a product this run made is missed by the search', async () => {
+    const { fake, real, recorded } = await withScratch();
+    const id = `workshop-${SCRATCH_PREFIX}abc1`;
+    const product = first(
+      [...fake.state.products.values()].filter((p) => p.id === id),
+    );
+    fake.state.products.delete(id);
+    fake.state.products.set('prod_renamed', { ...product, id: 'prod_renamed' });
+    const archived = await archiveScratch(fake, SCRATCH_PREFIX, real, {
+      ...recorded,
+      productIds: [...recorded.productIds, 'prod_renamed'],
+    });
+    expect(fake.state.products.get('prod_renamed')?.active).toBe(true);
+    expect(archived.stillActive).toContain('prod_renamed');
+  });
+
+  it('fails the self-check for a recorded price it could not read back', async () => {
+    const { fake, real, recorded } = await withScratch();
+    const archived = await archiveScratch(fake, SCRATCH_PREFIX, real, {
+      ...recorded,
+      priceIds: [...recorded.priceIds, 'price_never_seen'],
+    });
+    expect(archived.stillActive).toEqual(['price_never_seen']);
   });
 
   it('archives scratch links, prices and products, of this run and an earlier one, and no real object', async () => {
@@ -594,9 +889,12 @@ describe('archiveScratch against the fake', () => {
         `${SCRATCH_PREFIX}${run}`,
       );
     }
-    const archived = await archiveScratch(fake, SCRATCH_PREFIX, real, [
-      `workshop-${SCRATCH_PREFIX}abc1`,
-    ]);
+    const archived = await archiveScratch(
+      fake,
+      SCRATCH_PREFIX,
+      real,
+      recordedOf(fake, 'abc1'),
+    );
     expect(archived.stillActive).toEqual([]);
     const kinds = archived.ops.map((o) => o.kind);
     expect(kinds.filter((k) => k === 'link')).toHaveLength(2);
@@ -640,6 +938,133 @@ describe('archiveScratch against the fake', () => {
       'price:p1',
       'product:workshop-capacity-proof-a',
     ]);
+  });
+});
+
+describe('readReal against the fake', () => {
+  async function realFake() {
+    const fake = new FakeStripe();
+    await sync(fake, desiredFrom(workshopWith(withTestBooking), SITE, BEFORE));
+    const coupon = first(fake.state.coupons.values());
+    const key = {
+      lookupKey: workshopInput.stripeLookupKey,
+      productId: `workshop-${workshopInput.slug}`,
+      couponId: coupon.id,
+    };
+    return { fake, key, coupon };
+  }
+  const differs = async (
+    fake: FakeStripe,
+    key: Awaited<ReturnType<typeof realFake>>['key'],
+    change: () => void,
+  ) => {
+    const was = await readReal(fake, key);
+    change();
+    return sameSnapshot(was, await readReal(fake, key));
+  };
+
+  it('reads the real product, prices, links, coupon and promotion code, and is stable', async () => {
+    const { fake, key } = await realFake();
+    const a = await readReal(fake, key);
+    expect(realExists(a)).toEqual({ product: true, prices: true, links: true });
+    expect(a.coupon?.id).toBe(key.couponId);
+    expect(a.promos.length).toBeGreaterThan(0);
+    expect(sameSnapshot(a, await readReal(fake, key)).same).toBe(true);
+  });
+
+  it('sees the real lookup key moved onto a price of another product', async () => {
+    const { fake, key } = await realFake();
+    fake.state.prices.set('price_stray', {
+      id: 'price_stray',
+      productId: 'prod_other',
+      amount: 1,
+      currency: 'usd',
+      lookupKey: 'unrelated',
+      active: true,
+    });
+    const result = await differs(fake, key, () => {
+      const stray = fake.state.prices.get('price_stray');
+      if (stray !== undefined) stray.lookupKey = key.lookupKey;
+    });
+    expect(result.same).toBe(false);
+    expect(result.differences.join()).toContain('price_stray');
+  });
+
+  it('sees the early lookup key moved onto a price of another product', async () => {
+    const { fake, key } = await realFake();
+    fake.state.prices.set('price_stray', {
+      id: 'price_stray',
+      productId: 'prod_other',
+      amount: 1,
+      currency: 'usd',
+      lookupKey: 'unrelated',
+      active: true,
+    });
+    const result = await differs(fake, key, () => {
+      const stray = fake.state.prices.get('price_stray');
+      if (stray !== undefined) stray.lookupKey = `${key.lookupKey}-early`;
+    });
+    expect(result.same).toBe(false);
+  });
+
+  it('sees a change to an inactive promotion code of the real coupon', async () => {
+    const { fake, key } = await realFake();
+    const promo = first(fake.state.promos.values());
+    promo.active = false;
+    const result = await differs(fake, key, () => {
+      promo.timesRedeemed += 1;
+    });
+    expect(result.same).toBe(false);
+    expect(result.differences.join()).toContain(promo.id);
+  });
+
+  it('sees a price of the real product that holds no lookup key', async () => {
+    const { fake, key } = await realFake();
+    fake.state.prices.set('price_keyless', {
+      id: 'price_keyless',
+      productId: key.productId,
+      amount: 1,
+      currency: 'usd',
+      lookupKey: null,
+      active: true,
+    });
+    const result = await differs(fake, key, () => {
+      const keyless = fake.state.prices.get('price_keyless');
+      if (keyless !== undefined) keyless.active = false;
+    });
+    expect(result.same).toBe(false);
+  });
+
+  it('sees an active promotion code of another coupon switched off', async () => {
+    const { fake, key } = await realFake();
+    fake.state.promos.set('promo_foreign', {
+      id: 'promo_foreign',
+      active: true,
+      couponId: 'someone-elses-coupon',
+      couponManaged: false,
+      expiresAt: null,
+      maxRedemptions: null,
+      timesRedeemed: 0,
+      workshop: null,
+    });
+    const result = await differs(fake, key, () => {
+      const foreign = fake.state.promos.get('promo_foreign');
+      if (foreign !== undefined) foreign.active = false;
+    });
+    expect(result.same).toBe(false);
+    expect(result.differences.join()).toContain('promo_foreign');
+  });
+
+  it('sees a real price archived and a real link closed', async () => {
+    const { fake, key } = await realFake();
+    const price = first(fake.state.prices.values());
+    expect(
+      (await differs(fake, key, () => void (price.active = false))).same,
+    ).toBe(false);
+    const link = first(fake.state.links.values());
+    expect(
+      (await differs(fake, key, () => void (link.active = false))).same,
+    ).toBe(false);
   });
 });
 

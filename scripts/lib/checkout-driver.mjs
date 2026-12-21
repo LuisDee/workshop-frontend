@@ -86,6 +86,8 @@ export async function driveBrowser(browser, linkUrl, origin, card, email) {
 }
 
 /**
+ * The test challenge ignores a click made before its page has settled, and it
+ * gives no ready signal. Click again every two seconds until the frame is gone.
  * @param {import('playwright').Frame} frame
  * @param {string} name
  */

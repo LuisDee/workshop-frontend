@@ -278,7 +278,7 @@ try {
     `${p.SCRATCH_PREFIX}${runId}`,
   );
   say(
-    `scratch sync: ${String(synced.applied)} writes, ${String(synced.dropped)} planner actions on other coupons' promotion codes dropped`,
+    `scratch sync: ${String(synced.applied)} writes, ${String(synced.dropped)} switch-offs of promotion codes on other coupons dropped`,
   );
   if (synced.refused.length > 0) {
     steps.push(
@@ -326,7 +326,7 @@ try {
         amount: prices.find((x) => x.active)?.amount,
         redirect: link.redirectUrl,
       },
-      `link ${link.id}; ${String(synced.dropped)} promotion-code actions dropped, the Link switch skipped`,
+      `link ${link.id}; ${String(synced.dropped)} promotion-code switch-offs dropped (0 expected: a labelled real code is not planned), the Link switch skipped`,
     ),
   );
 
@@ -603,7 +603,7 @@ try {
         gateway,
         p.SCRATCH_PREFIX,
         realIds,
-        scratch.productIds,
+        scratch,
       );
       const count = (kind) =>
         archived.ops.filter((o) => o.kind === kind).length;
