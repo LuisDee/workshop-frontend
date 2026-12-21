@@ -262,6 +262,9 @@ export function createRealGateway(
             url: l.url,
             created: links.length - index,
             priceId: item?.price?.id ?? '',
+            otherPriceIds: (l.line_items?.data ?? [])
+              .slice(1)
+              .map((other) => other.price?.id ?? ''),
             lineItemId: item?.id ?? '',
             quantity: item?.quantity ?? 0,
             adjustableQuantityEnabled:

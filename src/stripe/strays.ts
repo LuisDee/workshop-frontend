@@ -3,17 +3,35 @@ import type { ReadGateway, StripeGateway } from './gateway';
 
 export const OUR_PRODUCT_PREFIX = 'workshop-';
 
-export type Stray =
-  | { readonly kind: 'product'; readonly id: string }
-  | { readonly kind: 'price'; readonly id: string }
-  | { readonly kind: 'link'; readonly id: string }
-  | { readonly kind: 'promo'; readonly id: string }
-  | { readonly kind: 'coupon'; readonly id: string };
+export type StrayKind = 'product' | 'price' | 'link' | 'promo' | 'coupon';
+
+export interface Stray {
+  readonly kind: StrayKind;
+  readonly id: string;
+}
+
+export interface Strays {
+  /** Active copies of our products by name, their prices, and the links that use only those prices. */
+  readonly archive: readonly Stray[];
+  /** Everything else active that our sync did not make. Never written. */
+  readonly leftAlone: readonly Stray[];
+}
 
 const isOurProduct = (id: string) => id.startsWith(OUR_PRODUCT_PREFIX);
 
-/** Every active object our sync did not make, in the order it is archived. Coupons are listed, never archived. */
-export async function findStrays(gateway: ReadGateway): Promise<Stray[]> {
+const sameName = (name: string) => name.toLowerCase().replace(/\s+/g, '');
+
+/**
+ * Sorts every active object our sync did not make into "a copy of ours" and
+ * "someone else's". A copy is an active product whose name equals one of
+ * ourNames ignoring case and spaces; its prices, and a link only when every
+ * line item is one of those prices, go with it. Promotion codes and coupons
+ * are never copies.
+ */
+export async function findStrays(
+  gateway: ReadGateway,
+  ourNames: readonly string[],
+): Promise<Strays> {
   const [products, prices, links, promos, coupons] = await Promise.all([
     gateway.listProducts(),
     gateway.listPrices({ active: true }),
@@ -21,59 +39,69 @@ export async function findStrays(gateway: ReadGateway): Promise<Stray[]> {
     gateway.listActivePromoCodes(),
     gateway.listCoupons(),
   ]);
+  const names = new Set(ourNames.map(sameName));
+  const copies = products.filter(
+    (p) => p.active && !isOurProduct(p.id) && names.has(sameName(p.name)),
+  );
+  const copyIds = new Set(copies.map((p) => p.id));
+  const activePrices = prices.filter(
+    (p) => p.active && !isOurProduct(p.productId),
+  );
+  const copyPrices = activePrices.filter((p) => copyIds.has(p.productId));
+  const copyPriceIds = new Set(copyPrices.map((p) => p.id));
+  const strayLinks = links.filter(
+    (l) => l.active && !(WORKSHOP_METADATA_KEY in l.metadata),
+  );
+  const copyLinks = strayLinks.filter((l) =>
+    [l.priceId, ...(l.otherPriceIds ?? [])].every((id) => copyPriceIds.has(id)),
+  );
+  const archive: Stray[] = [
+    ...copyLinks.map((l) => ({ kind: 'link' as const, id: l.id })),
+    ...copyPrices.map((p) => ({ kind: 'price' as const, id: p.id })),
+    ...copies.map((p) => ({ kind: 'product' as const, id: p.id })),
+  ];
+  const archiveIds = new Set(archive.map((s) => s.id));
   const ourCoupons = new Set(
     promos.filter((p) => p.workshop !== null).map((p) => p.couponId),
   );
-  return [
-    ...promos
-      .filter((p) => p.active && p.workshop === null)
-      .map((p) => ({ kind: 'promo' as const, id: p.id })),
-    ...links
-      .filter((l) => l.active && !(WORKSHOP_METADATA_KEY in l.metadata))
-      .map((l) => ({ kind: 'link' as const, id: l.id })),
-    ...prices
-      .filter((p) => p.active && !isOurProduct(p.productId))
-      .map((p) => ({ kind: 'price' as const, id: p.id })),
+  const leftAlone: Stray[] = [
     ...products
       .filter((p) => p.active && !isOurProduct(p.id))
       .map((p) => ({ kind: 'product' as const, id: p.id })),
+    ...activePrices.map((p) => ({ kind: 'price' as const, id: p.id })),
+    ...strayLinks.map((l) => ({ kind: 'link' as const, id: l.id })),
+    ...promos
+      .filter((p) => p.active && p.workshop === null)
+      .map((p) => ({ kind: 'promo' as const, id: p.id })),
     ...coupons
       .filter((c) => !ourCoupons.has(c.id))
       .map((c) => ({ kind: 'coupon' as const, id: c.id })),
-  ];
+  ].filter((s) => !archiveIds.has(s.id));
+  return { archive, leftAlone };
 }
 
-const label = (kind: Stray['kind']) =>
-  kind === 'promo' ? 'promotion code' : kind === 'link' ? 'payment link' : kind;
-
-/** Archives each stray and prints one line per object, ids only. Never deletes. */
+/**
+ * Prints what it will archive as one block, then archives it, then prints
+ * what it left alone. Never deletes, never touches a promotion code or coupon.
+ */
 export async function archiveStrays(
   gateway: StripeGateway,
+  ourNames: readonly string[],
   out: (line: string) => void,
 ): Promise<number> {
-  let archived = 0;
-  for (const stray of await findStrays(gateway)) {
-    const name = `stray ${label(stray.kind)} ${stray.id}`;
-    switch (stray.kind) {
-      case 'promo':
-        await gateway.deactivatePromoCode(stray.id);
-        break;
-      case 'link':
-        await gateway.updateLink(stray.id, { active: false });
-        break;
-      case 'price':
-        await gateway.setPriceActive(stray.id, false);
-        break;
-      case 'product':
-        await gateway.setProductActive(stray.id, false);
-        break;
-      case 'coupon':
-        out(`${name} left in place (Stripe cannot archive a coupon)`);
-        continue;
+  const { archive, leftAlone } = await findStrays(gateway, ourNames);
+  for (const stray of archive) out(`will archive: ${stray.id} ${stray.kind}`);
+  for (const stray of archive) {
+    if (stray.kind === 'link') {
+      await gateway.updateLink(stray.id, { active: false });
+    } else if (stray.kind === 'price') {
+      await gateway.setPriceActive(stray.id, false);
+    } else {
+      await gateway.setProductActive(stray.id, false);
     }
-    archived += 1;
-    out(`${name} archived`);
+    out(`archived: ${stray.id} ${stray.kind}`);
   }
-  out(`strays archived: ${String(archived)}`);
-  return archived;
+  for (const stray of leftAlone) out(`left alone: ${stray.id} ${stray.kind}`);
+  out(`strays archived: ${String(archive.length)}`);
+  return archive.length;
 }

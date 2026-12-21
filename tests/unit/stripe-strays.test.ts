@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../../src/stripe/cli';
+import { WORKSHOP_METADATA_KEY } from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
 import { BEFORE, siteFileWith, workshopInput } from './stripe-support';
 
@@ -20,9 +21,20 @@ const env = {
 
 const SECRET_NAME = 'Secret Customer Name Product';
 
+const COPY_NAME = 'beginner  HEELS workshop';
+
 function seeded() {
   const fake = new FakeStripe();
   const { state } = fake;
+  const price = (id: string, productId: string, active = true) =>
+    state.prices.set(id, {
+      id,
+      productId,
+      amount: 100,
+      currency: 'USD',
+      lookupKey: null,
+      active,
+    });
   state.products.set('prod_stray', {
     id: 'prod_stray',
     name: SECRET_NAME,
@@ -33,22 +45,14 @@ function seeded() {
     name: 'Old',
     active: false,
   });
-  state.prices.set('price_stray', {
-    id: 'price_stray',
-    productId: 'prod_stray',
-    amount: 100,
-    currency: 'USD',
-    lookupKey: null,
+  state.products.set('prod_copy', {
+    id: 'prod_copy',
+    name: COPY_NAME,
     active: true,
   });
-  state.prices.set('price_old', {
-    id: 'price_old',
-    productId: 'prod_old',
-    amount: 100,
-    currency: 'USD',
-    lookupKey: null,
-    active: false,
-  });
+  price('price_stray', 'prod_stray');
+  price('price_old', 'prod_old', false);
+  price('price_copy', 'prod_copy');
   state.promos.set('promo_stray', {
     id: 'promo_stray',
     code: 'SECRETCODE',
@@ -63,6 +67,7 @@ function seeded() {
 
 async function go(fake: FakeStripe, argv: string[]) {
   const lines: string[] = [];
+  const writesAtLine: number[] = [];
   let made = 0;
   const result = await run({
     argv,
@@ -74,18 +79,17 @@ async function go(fake: FakeStripe, argv: string[]) {
       made += 1;
       return fake;
     },
-    out: (line) => lines.push(line),
+    out: (line) => {
+      lines.push(line);
+      writesAtLine.push(fake.writeCalls);
+    },
   });
-  return { lines, text: lines.join('\n'), made, result };
+  return { lines, writesAtLine, text: lines.join('\n'), made, result };
 }
 
-async function addStrayLink(fake: FakeStripe) {
-  const price = [...fake.state.prices.values()].find(
-    (p) => p.id === 'price_stray',
-  );
-  if (price === undefined) throw new Error('no price');
+async function addLink(fake: FakeStripe, priceId: string) {
   const { id } = await fake.createLink({
-    priceId: 'price_stray',
+    priceId,
     limit: 1,
     redirectUrl: 'https://x.example',
     inactiveMessage: 'm',
@@ -103,73 +107,143 @@ async function addStrayLink(fake: FakeStripe) {
   return id;
 }
 
+function ourState(fake: FakeStripe) {
+  return {
+    products: [...fake.state.products.values()]
+      .filter((p) => p.id.startsWith('workshop-'))
+      .map((p) => [p.id, p.active]),
+    prices: [...fake.state.prices.values()]
+      .filter((p) => p.productId.startsWith('workshop-'))
+      .map((p) => [p.id, p.active]),
+    links: [...fake.state.links.values()]
+      .filter((l) => WORKSHOP_METADATA_KEY in l.metadata)
+      .map((l) => [l.id, l.active]),
+  };
+}
+
 describe('stripe:sync --archive-strays', () => {
-  it('archives a stray of each kind and leaves ours and the inactive alone', async () => {
+  it('archives an active copy of our product by name, with its price and link, and nothing else', async () => {
     const fake = seeded();
-    const linkId = await addStrayLink(fake);
+    const copyLink = await addLink(fake, 'price_copy');
+    const unrelatedLink = await addLink(fake, 'price_stray');
     await go(fake, ['--apply']);
-    const ours = {
-      products: [...fake.state.products.values()]
-        .filter((p) => p.id.startsWith('workshop-'))
-        .map((p) => [p.id, p.active]),
-      links: [...fake.state.links.values()]
-        .filter((l) => l.id !== linkId)
-        .map((l) => [l.id, l.active]),
-      prices: [...fake.state.prices.values()]
-        .filter((p) => p.productId.startsWith('workshop-'))
-        .map((p) => [p.id, p.active]),
-    };
+    const ours = ourState(fake);
     expect(ours.products.length).toBeGreaterThan(0);
     const { text } = await go(fake, ['--apply', '--archive-strays']);
-    expect(text).toContain('stray promotion code promo_stray archived');
-    expect(text).toContain(`stray payment link ${linkId} archived`);
-    expect(text).toContain('stray price price_stray archived');
-    expect(text).toContain('stray product prod_stray archived');
-    expect(text).toContain('strays archived: 4');
-    expect(fake.state.promos.get('promo_stray')?.active).toBe(false);
-    expect(fake.state.links.get(linkId)?.active).toBe(false);
-    expect(fake.state.prices.get('price_stray')?.active).toBe(false);
-    expect(fake.state.products.get('prod_stray')?.active).toBe(false);
-    expect(
-      [...fake.state.products.values()]
-        .filter((p) => p.id.startsWith('workshop-'))
-        .map((p) => [p.id, p.active]),
-    ).toEqual(ours.products);
-    expect(
-      [...fake.state.links.values()]
-        .filter((l) => l.id !== linkId)
-        .map((l) => [l.id, l.active]),
-    ).toEqual(ours.links);
-    expect(
-      [...fake.state.prices.values()]
-        .filter((p) => p.productId.startsWith('workshop-'))
-        .map((p) => [p.id, p.active]),
-    ).toEqual(ours.prices);
-    expect(text).not.toContain('prod_old');
-    expect(text).not.toContain('price_old');
+    for (const line of [
+      'archived: prod_copy product',
+      'archived: price_copy price',
+      `archived: ${copyLink} link`,
+      'strays archived: 3',
+    ]) {
+      expect(text).toContain(line);
+    }
+    expect(fake.state.products.get('prod_copy')?.active).toBe(false);
+    expect(fake.state.prices.get('price_copy')?.active).toBe(false);
+    expect(fake.state.links.get(copyLink)?.active).toBe(false);
+    expect(fake.state.products.get('prod_stray')?.active).toBe(true);
+    expect(fake.state.prices.get('price_stray')?.active).toBe(true);
+    expect(fake.state.links.get(unrelatedLink)?.active).toBe(true);
+    expect(fake.state.promos.get('promo_stray')?.active).toBe(true);
+    expect(fake.state.coupons.has('coupon_stray')).toBe(true);
+    expect(ourState(fake)).toEqual(ours);
   });
 
-  it('lists a coupon, says Stripe cannot archive it, and leaves it', async () => {
+  it('leaves an unrelated product, price, link, promotion code and coupon alone and says so', async () => {
     const fake = seeded();
+    const unrelatedLink = await addLink(fake, 'price_stray');
     const { text } = await go(fake, ['--apply', '--archive-strays']);
-    expect(text).toContain(
-      'stray coupon coupon_stray left in place (Stripe cannot archive a coupon)',
+    for (const line of [
+      'left alone: prod_stray product',
+      'left alone: price_stray price',
+      `left alone: ${unrelatedLink} link`,
+      'left alone: promo_stray promo',
+      'left alone: coupon_stray coupon',
+    ]) {
+      expect(text).toContain(line);
+    }
+    expect(text).not.toContain('left alone: prod_old');
+    expect(text).not.toContain('left alone: price_old');
+    expect(text).not.toContain('left alone: prod_copy');
+    expect(fake.state.promos.get('promo_stray')?.active).toBe(true);
+    expect(fake.calls).not.toContain('deactivatePromoCode');
+  });
+
+  it('archives nothing when no name matches', async () => {
+    const fake = seeded();
+    fake.state.products.delete('prod_copy');
+    fake.state.prices.delete('price_copy');
+    await addLink(fake, 'price_stray');
+    const { text } = await go(fake, ['--apply', '--archive-strays']);
+    expect(text).toContain('strays archived: 0');
+    expect(text).not.toContain('will archive');
+    expect(fake.calls).not.toContain('setProductActive');
+    expect(fake.calls).not.toContain('setPriceActive');
+    expect(fake.state.products.get('prod_stray')?.active).toBe(true);
+    expect(fake.state.prices.get('price_stray')?.active).toBe(true);
+  });
+
+  it('leaves a link alone unless every line item is a price of a copy', async () => {
+    const fake = seeded();
+    const mixed = await addLink(fake, 'price_copy');
+    for (const link of fake.state.links.values()) {
+      link.otherPriceIds = ['price_stray'];
+    }
+    const { text } = await go(fake, ['--apply', '--archive-strays']);
+    expect(text).toContain(`left alone: ${mixed} link`);
+    expect(text).not.toContain(`archived: ${mixed}`);
+    expect(fake.state.links.get(mixed)?.active).toBe(true);
+  });
+
+  it('prints the whole will-archive list before the first archive write', async () => {
+    const fake = seeded();
+    await addLink(fake, 'price_copy');
+    const { lines, writesAtLine } = await go(fake, [
+      '--apply',
+      '--archive-strays',
+    ]);
+    const will = lines.flatMap((l, i) =>
+      l.startsWith('will archive: ') ? [i] : [],
     );
-    expect(fake.state.coupons.has('coupon_stray')).toBe(true);
+    const done = lines.flatMap((l, i) =>
+      l.startsWith('archived: ') ? [i] : [],
+    );
+    expect(will.length).toBe(3);
+    expect(done.length).toBe(3);
+    expect(Math.max(...will)).toBeLessThan(Math.min(...done));
+    const atWill = new Set(will.map((i) => writesAtLine[i]));
+    expect(atWill.size).toBe(1);
+    expect(writesAtLine[Math.min(...done)]).toBeGreaterThan(
+      [...atWill][0] ?? 0,
+    );
+    expect(lines).toContain('will archive: prod_copy product');
+    expect(lines).toContain('will archive: price_copy price');
+  });
+
+  it('matches our name ignoring case and every space', async () => {
+    const fake = seeded();
+    fake.state.products.set('prod_copy', {
+      id: 'prod_copy',
+      name: ' beginnerheelsWORKSHOP\t',
+      active: true,
+    });
+    const { text } = await go(fake, ['--apply', '--archive-strays']);
+    expect(text).toContain('archived: prod_copy product');
   });
 
   it('prints ids only, never a name or a code', async () => {
     const { text } = await go(seeded(), ['--apply', '--archive-strays']);
     expect(text).not.toContain(SECRET_NAME);
+    expect(text).not.toContain(COPY_NAME);
     expect(text).not.toContain('SECRETCODE');
   });
 
-  it('never calls a delete on the gateway', async () => {
+  it('never calls a delete or a promotion-code write on the gateway', async () => {
     const fake = seeded();
     await go(fake, ['--apply', '--archive-strays']);
-    expect(fake.calls.length).toBeGreaterThan(0);
     expect(fake.calls.some((c) => /^(delete|remove)/i.test(c))).toBe(false);
     expect(fake.calls).toContain('setProductActive');
+    expect(fake.calls).not.toContain('deactivatePromoCode');
   });
 
   it('a second run makes no write', async () => {

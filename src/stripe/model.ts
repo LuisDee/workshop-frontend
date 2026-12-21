@@ -63,6 +63,8 @@ export interface ObservedLink {
   url: string;
   created: number;
   priceId: string;
+  /** Prices of any line items after the first; absent on a one-item link. */
+  otherPriceIds?: readonly string[];
   lineItemId: string;
   quantity: number;
   adjustableQuantityEnabled: boolean;

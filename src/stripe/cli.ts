@@ -262,7 +262,11 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   }
   if (flags.archiveStrays) {
     out('');
-    await archiveStrays(gateway, out);
+    await archiveStrays(
+      gateway,
+      workshops.map((w) => desiredFrom(w, siteUrl, now).product.name),
+      out,
+    );
   }
   const writeCalls = gateway.writeCalls - writesBefore;
   out(`\nwrite calls: ${String(writeCalls)}`);
