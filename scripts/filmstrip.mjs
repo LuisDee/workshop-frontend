@@ -122,6 +122,15 @@ async function photograph(context, origin, name, progress) {
     { trackSelector: `[data-scene="${name}"]`, p: progress },
   );
   await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() =>
+    Promise.all(
+      [...document.querySelectorAll('video')].map((video) => {
+        const image = new Image();
+        image.src = getComputedStyle(video).backgroundImage.slice(5, -2);
+        return image.decode().catch(() => undefined);
+      }),
+    ),
+  );
   await page.evaluate(
     () =>
       new Promise((resolve) => {
