@@ -34,6 +34,7 @@ const SUITE = [
   `--project=phone-${slugOf(IPHONES[0] ?? '')}`,
   '--reporter=json',
 ];
+const STOP_AT_FIRST_CATCH = ['--max-failures=1'];
 const SHOWN = 3;
 
 /**
@@ -123,10 +124,12 @@ async function apply(copy, edits) {
 /**
  * @param {string} copy
  * @param {Exec} exec
+ * @param {boolean} [stopAtFirstFailure]
  */
-async function runSuite(copy, exec) {
+async function runSuite(copy, exec, stopAtFirstFailure = false) {
   const report = path.join(copy, REPORT);
-  const { status } = await exec('npx', SUITE, copy, {
+  const args = stopAtFirstFailure ? [...SUITE, ...STOP_AT_FIRST_CATCH] : SUITE;
+  const { status } = await exec('npx', args, copy, {
     PLAYWRIGHT_JSON_OUTPUT_NAME: report,
   });
   const failed = failedTests(await readFile(report, 'utf8').catch(() => ''));
@@ -195,7 +198,7 @@ export async function runSabotage({
       const stale = await apply(copy.dir, patch.edits);
       const outcome =
         stale === null
-          ? await runSuite(copy.dir, exec)
+          ? await runSuite(copy.dir, exec, true)
           : { status: 1, failed: /** @type {string[]} */ ([]) };
       const verdict = classify({
         applied: stale === null,

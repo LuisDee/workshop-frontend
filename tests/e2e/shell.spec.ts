@@ -132,17 +132,13 @@ for (const built of pages) {
       page,
     }) => {
       await page.goto(built.visit);
-      await expect(page.getByRole('banner')).toHaveCount(1);
+      await expect(page.getByRole('banner'), 'no top bar').toHaveCount(0);
       await expect(page.getByRole('main')).toHaveCount(1);
       await expect(page.getByRole('contentinfo')).toHaveCount(1);
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
-      await expect(page.getByRole('banner').getByRole('link')).toHaveAttribute(
-        'href',
-        '/',
-      );
 
       const footer = page.getByRole('contentinfo');
-      await expect(footer.getByRole('listitem')).toHaveText(
+      await expect(footer.getByRole('link')).toHaveText(
         POLICY_LINKS.map((link) => link.label),
       );
       for (const link of POLICY_LINKS) {
@@ -152,7 +148,20 @@ for (const built of pages) {
       }
       await expect(
         footer.getByRole('link', { name: 'Contact us' }),
-      ).toHaveAttribute('href', '/#contact');
+        'no contact button in the footer',
+      ).toHaveCount(0);
+    });
+
+    test('links back to the home page unless it is the home page', async ({
+      page,
+    }) => {
+      test.skip(built.canonicalPath === '/', 'this is the home page');
+      await page.goto(built.visit);
+      await expect(
+        page
+          .getByRole('main')
+          .getByRole('link', { name: /workshop|home|ticket/i }),
+      ).toHaveAttribute('href', '/');
     });
 
     test('has a skip link that is first in the page and moves focus into main', async ({
@@ -192,12 +201,12 @@ for (const built of pages) {
         page,
       }) => {
         await page.goto(built.visit);
-        await expect(page.getByRole('banner')).toHaveCount(1);
+        await expect(page.getByRole('banner')).toHaveCount(0);
         await expect(page.getByRole('main')).toHaveCount(1);
         await expect(page.getByRole('contentinfo')).toHaveCount(1);
         await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
         await expect(
-          page.getByRole('contentinfo').getByRole('listitem'),
+          page.getByRole('contentinfo').getByRole('link'),
         ).toHaveCount(POLICY_LINKS.length);
         const skip = page.getByRole('link', { name: /skip to main/i });
         await skip.focus();

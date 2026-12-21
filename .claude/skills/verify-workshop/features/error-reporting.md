@@ -9,8 +9,8 @@ The page tells the owner when something breaks. A script error, a failed availab
 ## Sub-features
 
 - `report-script` an uncaught error or an unhandled rejection posts `{kind:'script', message, path}`.
-- `report-availability` the availability address answering non-2xx or failing to connect posts `{kind:'availability', message, path}`. The page still shows "Limited places".
-- `report-video` an `error` event on a `<video>` or `<source>` posts `{kind:'video', message, path}` with the file path only. No video exists on the page yet. The listener covers the ones that come.
+- `report-availability` the availability address answering non-2xx or failing to connect posts `{kind:'availability', message, path}`. The page still shows the buy link and no places line.
+- `report-video` an `error` event on a `<video>` or `<source>` posts `{kind:'video', message, path}` with the file path only. The four film clips are covered by the same listener.
 - `report-allowlist` the body holds three fields. The message is cut at the first `?` and limited to 200 characters. The path is `location.pathname`, never the query or the hash.
 - `report-cap` at most three reports leave one page load.
 - `report-transport` `navigator.sendBeacon`, with a `fetch` and `keepalive` fallback. Both are fire and forget inside `try`.

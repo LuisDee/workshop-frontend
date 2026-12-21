@@ -1,4 +1,5 @@
 ---
+import '../styles/film.css';
 import { getEntry } from 'astro:content';
 import { POLICY_LINKS } from '../lib/policy-links';
 
@@ -15,6 +16,11 @@ if (!site) {
   throw new Error('src/content/site.json is missing');
 }
 const canonical = new URL(Astro.url.pathname, site.data.url).href;
+const FIRST_SCREEN_FONTS = [
+  'instrument-serif-400-latin',
+  'instrument-serif-400-italic-latin',
+  'inter-tight-latin',
+];
 ---
 
 <html lang="en" {...htmlAttrs}>
@@ -27,69 +33,37 @@ const canonical = new URL(Astro.url.pathname, site.data.url).href;
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="theme-color" content={site.data.themeColor} />
     {robots === 'noindex' && <meta name="robots" content="noindex" />}
+    {FIRST_SCREEN_FONTS.map((font): astroHTML.JSX.Element => (
+      <link
+        rel="preload"
+        as="font"
+        type="font/woff2"
+        href={`/fonts/${font}.woff2`}
+        crossorigin=""
+      />
+    ))}
     <slot name="head" />
-    <style is:global>
-      body {
-        margin: 0;
-        font-family: system-ui, sans-serif;
-      }
-      main > h1,
-      main > p,
-      body > header,
-      body > footer {
-        margin: 0;
-        padding: 1rem;
-      }
-      main:focus {
-        outline: none;
-      }
-      .skip-link {
-        position: absolute;
-        left: 0;
-        top: 0;
-        padding: 0.5rem 1rem;
-        background: #fff;
-        color: #111;
-        transform: translateY(-100%);
-      }
-      .skip-link:focus {
-        transform: none;
-      }
-      body > footer ul {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem 1rem;
-      }
-      body > footer p {
-        margin: 0.5rem 0 0;
-        padding: 0;
-      }
-    </style>
   </head>
   <body>
+    <div class="grain" aria-hidden="true"></div>
     <a class="skip-link" href="#main">
       Skip to main content
     </a>
-    <header>
-      <a href="/">{site.data.name}</a>
-    </header>
-    <main id="main" tabindex="-1">
-      <slot />
-    </main>
-    <footer>
-      <ul>
-        {POLICY_LINKS.map((link): astroHTML.JSX.Element => (
-          <li>
-            <a href={link.href}>{link.label}</a>
-          </li>
-        ))}
-      </ul>
-      <p>
-        <a href={site.data.contact.email ?? '/#contact'}>Contact us</a>
-      </p>
-    </footer>
+    <div class="page">
+      <main id="main" tabindex="-1">
+        <slot />
+      </main>
+      <footer class="foot wrap">
+        <slot name="foot-line" />
+        <nav aria-label="Policies">
+          {POLICY_LINKS.map((link): astroHTML.JSX.Element => (
+            <a href={link.href} data-open={link.id}>
+              {link.label}
+            </a>
+          ))}
+        </nav>
+      </footer>
+    </div>
+    <slot name="dialogs" />
   </body>
 </html>

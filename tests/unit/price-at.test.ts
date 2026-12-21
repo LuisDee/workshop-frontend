@@ -159,9 +159,9 @@ describe('priceAt for the beginner heels workshop', () => {
 
   vitest.each([
     ['2026-12-01T00:00:00Z', 'early', 5000],
-    ['2027-01-01T07:59:58Z', 'early', 5000],
-    ['2027-01-01T07:59:59Z', 'early', 5000],
-    ['2027-01-01T08:00:00Z', 'standard', 6500],
+    ['2027-01-01T04:59:58Z', 'early', 5000],
+    ['2027-01-01T04:59:59Z', 'early', 5000],
+    ['2027-01-01T05:00:00Z', 'standard', 6500],
     ['2027-01-23T20:00:00Z', 'standard', 6500],
   ])('at %s the tier is %s at %i cents of USD', (now, tier, amount) => {
     const quote = priceAt(workshop, new Date(now));
@@ -173,7 +173,7 @@ describe('priceAt for the beginner heels workshop', () => {
   vitest('the early quote carries the deadline from the file', () => {
     const quote = priceAt(workshop, new Date('2026-12-12T00:00:00Z'));
     expect(quote).toHaveProperty('deadline.at', '2026-12-31T23:59:59');
-    expect(quote).toHaveProperty('deadline.zone', 'America/Los_Angeles');
+    expect(quote).toHaveProperty('deadline.zone', 'America/New_York');
   });
 
   vitest('the standard quote has no deadline', () => {

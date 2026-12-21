@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* global window, getComputedStyle */
+/* global window, getComputedStyle, DOMMatrix */
 import process from 'node:process';
 import { buildProfiles, ENGINES } from './profiles.mjs';
 
@@ -22,11 +22,15 @@ function record(name, ok, detail) {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}  ${detail}`);
 }
 
-/** @param {import('@playwright/test').Page} page */
-const heroTransform = (page) =>
-  page
-    .getByTestId('hero-video')
-    .evaluate((el) => getComputedStyle(el).transform);
+/**
+ * How far the footage frame sits down, as a share of its own height.
+ * @param {import('@playwright/test').Page} page
+ */
+const reelShift = (page) =>
+  page.getByTestId('hero-reel').evaluate((el) => {
+    const { m42 } = new DOMMatrix(getComputedStyle(el).transform);
+    return m42 / /** @type {HTMLElement} */ (el).offsetHeight;
+  });
 
 for (const { engine: engineName, slug: label, options } of buildProfiles()) {
   const engine = ENGINES[engineName];
@@ -46,8 +50,12 @@ for (const { engine: engineName, slug: label, options } of buildProfiles()) {
       motion.scenes.includes('hero-parallax'),
     JSON.stringify(motion),
   );
-  const held = await heroTransform(page);
-  record(`${label} frozen at 1`, held.startsWith('matrix(1.12, 0, 0, 1.12,'), held);
+  const held = await reelShift(page);
+  record(
+    `${label} frozen at 1`,
+    Math.abs(held - 0.22) < 0.01,
+    `reel is ${held.toFixed(3)} of its height down`,
+  );
   await page.close();
 
   const reduced = await browser.newContext({
@@ -56,12 +64,14 @@ for (const { engine: engineName, slug: label, options } of buildProfiles()) {
   });
   const quiet = await reduced.newPage();
   await quiet.goto(`${origin}/`);
-  const first = quiet.getByTestId('steps').getByRole('listitem').first();
-  const position = await first.evaluate((el) => getComputedStyle(el).position);
+  const reelStill = await reelShift(quiet);
+  const scrubbing = await quiet
+    .getByTestId('expect-steps')
+    .evaluate((el) => el.classList.contains('is-scrub'));
   record(
     `${label} reduced motion`,
-    (await first.isVisible()) && position === 'static',
-    `first step position=${position}`,
+    reelStill === 0 && !scrubbing,
+    `reel shift=${String(reelStill)} scrub=${String(scrubbing)}`,
   );
 
   const bare = await browser.newContext({ ...options, javaScriptEnabled: false });
@@ -69,7 +79,7 @@ for (const { engine: engineName, slug: label, options } of buildProfiles()) {
   await plain.goto(`${origin}/`);
   record(
     `${label} javascript off`,
-    (await plain.getByRole('heading', { name: 'The workshop' }).isVisible()) &&
+    (await plain.getByRole('heading', { name: 'What to expect' }).isVisible()) &&
       (await plain.getByTestId('buy-link').isVisible()),
     'heading and buy link visible',
   );

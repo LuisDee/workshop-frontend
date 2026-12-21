@@ -29,6 +29,8 @@ export interface Stop {
 
 export interface TextOverVideo {
   text: string;
+  video: number;
+  selector: string;
   ratio: number;
   needed: number;
   time: number;
@@ -80,7 +82,10 @@ function reasonOf(node: { any: { data?: unknown }[] }): string {
   return 'no reason given';
 }
 
-export async function scan(page: Page): Promise<string[]> {
+export async function scan(
+  page: Page,
+  undecided = new Map<string, string>(),
+): Promise<string[]> {
   const results = await new AxeBuilder({ page })
     .options({ rules: { 'target-size': { enabled: true } } })
     .analyze();
@@ -98,9 +103,12 @@ export async function scan(page: Page): Promise<string[]> {
       rest.length === 0 &&
       (await page.evaluate(overlapsVideo, selector));
     if (!measured) {
-      problems.push(
-        `color-contrast could not be decided and no video sample covers it: ${node.target.join(' ')} (${reasonOf(node)})`,
-      );
+      const message = `color-contrast could not be decided and no video sample covers it: ${node.target.join(' ')} (${reasonOf(node)})`;
+      if (typeof selector === 'string' && rest.length === 0) {
+        undecided.set(selector, message);
+      } else {
+        problems.push(message);
+      }
     }
   }
   return problems;
@@ -110,16 +118,26 @@ export const lowContrast = (measured: TextOverVideo[]) =>
   measured.filter((item) => item.ratio < item.needed);
 
 export async function pageProblems(page: Page): Promise<string[]> {
-  const problems = await scan(page);
+  const undecided = new Map<string, string>();
+  const problems = await scan(page, undecided);
   const unmeasured: string[] = [];
-  const measured = await worstFrameContrast(page, PAGE_FRAMES, (message) => {
-    unmeasured.push(message);
-  });
+  const measured = await worstFrameContrast(
+    page,
+    PAGE_FRAMES,
+    (message) => {
+      unmeasured.push(message);
+    },
+    [...undecided.keys()],
+  );
   problems.push(...unmeasured);
   for (const item of lowContrast(measured)) {
     problems.push(
-      `text over video "${item.text}" is ${item.ratio.toFixed(2)}:1, needs ${String(item.needed)}:1, at ${item.time.toFixed(2)}s`,
+      `text over ${item.video < 0 ? 'backdrop' : 'video'} "${item.text}" is ${item.ratio.toFixed(2)}:1, needs ${String(item.needed)}:1, at ${item.time.toFixed(2)}s`,
     );
+  }
+  const measuredTexts = new Set(measured.map((item) => item.selector));
+  for (const [selector, message] of undecided) {
+    if (!measuredTexts.has(selector)) problems.push(message);
   }
   return problems;
 }
@@ -267,9 +285,10 @@ interface Probe {
   large: boolean;
   box: { x: number; y: number; width: number; height: number };
   video: number;
+  selector: string;
 }
 
-function probeTexts(): Probe[] {
+function probeTexts(extra: string[]): Probe[] {
   const videos = [...document.querySelectorAll('video')];
   const found: Probe[] = [];
   let index = 0;
@@ -291,7 +310,8 @@ function probeTexts(): Probe[] {
         box.bottom > clipBox.top
       );
     });
-    if (video < 0) continue;
+    const selector = extra.find((candidate) => element.matches(candidate));
+    if (video < 0 && selector === undefined) continue;
     const style = getComputedStyle(element);
     const scale = style.color.startsWith('color(') ? 255 : 1;
     const [red = 0, green = 0, blue = 0] = (style.color.match(/[\d.]+/g) ?? [])
@@ -312,6 +332,7 @@ function probeTexts(): Probe[] {
         height: box.height,
       },
       video,
+      selector: selector ?? '',
     });
     index += 1;
   }
@@ -435,8 +456,9 @@ export async function worstFrameContrast(
   page: Page,
   cap = FRAME_CAP,
   onUnmeasured: (message: string) => void = refuseUnmeasured,
+  extra: string[] = [],
 ): Promise<TextOverVideo[]> {
-  const probes = await page.evaluate(probeTexts);
+  const probes = await page.evaluate(probeTexts, extra);
   if (probes.length === 0) return [];
   await page.evaluate(() => {
     const hide = new CSSStyleSheet();
@@ -451,7 +473,7 @@ export async function worstFrameContrast(
     const videos = [...new Set(probes.map((probe) => probe.video))];
     for (const video of videos) {
       const onVideo = probes.filter((item) => item.video === video);
-      const state = await clipState(page, video);
+      const state = video < 0 ? 'poster' : await clipState(page, video);
       if (state === 'dead') {
         for (const probe of onVideo) {
           onUnmeasured(
@@ -503,6 +525,8 @@ export async function worstFrameContrast(
           if (before === undefined || ratio < before.ratio) {
             worst.set(probe.index, {
               text: probe.text,
+              video: probe.video,
+              selector: probe.selector,
               ratio,
               needed: probe.large ? 3 : 4.5,
               time,

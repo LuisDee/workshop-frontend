@@ -62,7 +62,7 @@ try {
   while (posted.length < 2) {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  await page.getByTestId('availability').scrollIntoViewIfNeeded();
+  await page.getByTestId('buy-link').scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(out, 'page.png') });
   await browser.close();
   await new Promise((resolve) => setTimeout(resolve, 500));

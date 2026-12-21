@@ -1,7 +1,7 @@
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { imageRef, siteSchema, workshopSchema } from './lib/content-schema';
-import { pageSchema } from './lib/pages-schema';
+import { policiesSchema } from './lib/policies-schema';
 
 const workshops = defineCollection({
   loader: glob({
@@ -30,13 +30,13 @@ const images = defineCollection({
   schema: ({ image }) => imageRef(image),
 });
 
-const pages = defineCollection({
+const policies = defineCollection({
   loader: glob({
-    pattern: '*.json',
-    base: './src/content/pages',
+    pattern: 'policies.json',
+    base: './src/content',
     generateId: ({ entry }) => entry.replace(/\.json$/, ''),
   }),
-  schema: pageSchema,
+  schema: policiesSchema,
 });
 
-export const collections = { workshops, site, images, pages };
+export const collections = { workshops, site, images, policies };

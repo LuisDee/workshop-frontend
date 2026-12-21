@@ -16,66 +16,30 @@ const file = JSON.parse(
   readFileSync('src/content/workshops/beginner-heels-workshop.json', 'utf8'),
 ) as WorkshopFile;
 
-const months = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-const weekdays = [
-  'Sunday',
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-];
-const symbols: Record<string, string> = { USD: '$', EUR: '€', GBP: '£' };
-
-function parts(at: string) {
-  const [date = '', time = ''] = at.split('T');
-  const [year = 0, month = 0, day = 0] = date.split('-').map(Number);
-  const [hour = 0, minute = 0] = time.split(':').map(Number);
-  return { year, month, day, hour, minute };
+const early = file.earlyBird;
+if (early === undefined) {
+  throw new Error('the workshop file needs an early bird for this page test');
 }
-
-function longDate(at: string) {
-  const { year, month, day } = parts(at);
-  const weekday =
-    weekdays[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
-  return `${weekday ?? ''}, ${months[month - 1] ?? ''} ${String(day)}, ${String(year)}`;
-}
-
-function clockDigits(at: string) {
-  const { hour, minute } = parts(at);
-  const h = hour % 12 === 0 ? 12 : hour % 12;
-  return `${String(h)}:${String(minute).padStart(2, '0')}`;
-}
-
-function money(minorUnits: number, currency: string) {
-  const whole = String(Math.floor(minorUnits / 100)).replace(
-    /\B(?=(\d{3})+(?!\d))/g,
-    ',',
-  );
-  const cents = String(minorUnits % 100).padStart(2, '0');
-  return `${symbols[currency] ?? ''}${whole}.${cents}`;
-}
-
-const earlyBirdOpen =
-  file.earlyBird !== undefined &&
+const earlyOpen =
   Date.now() <=
-    Temporal.PlainDateTime.from(file.earlyBird.deadline.at).toZonedDateTime(
-      file.earlyBird.deadline.zone,
-    ).epochMilliseconds;
+  Temporal.PlainDateTime.from(early.deadline.at).toZonedDateTime(
+    early.deadline.zone,
+  ).epochMilliseconds;
+const tier = earlyOpen ? 'early' : 'standard';
+const owed = earlyOpen ? early.price : file.price;
+const dollars = (minor: number) => `$${String(minor / 100)}`;
+const zoneName =
+  new Intl.DateTimeFormat('en-US', {
+    timeZone: file.start.zone,
+    timeZoneName: 'short',
+  })
+    .formatToParts(
+      Temporal.PlainDateTime.from(file.start.at).toZonedDateTime(
+        file.start.zone,
+      ).epochMilliseconds,
+    )
+    .find((part) => part.type === 'timeZoneName')?.value ?? file.start.zone;
+const zoneRow = `Time (${zoneName})`;
 
 test('the page shows the workshop facts from the content file', async ({
   page,
@@ -86,16 +50,24 @@ test('the page shows the workshop facts from the content file', async ({
     /[\u202f\u2009\u00a0]/g,
     ' ',
   );
-  expect(text).toContain(longDate(file.start.at));
-  expect(text).toContain(file.start.zone);
-  expect(text).toContain(clockDigits(file.start.at));
-  expect(text).toContain(clockDigits(file.end.at));
+  const start = Temporal.PlainDateTime.from(file.start.at);
+  const end = Temporal.PlainDateTime.from(file.end.at);
+  const hour12 = (hour: number) => String(hour % 12 === 0 ? 12 : hour % 12);
   expect(text).toContain(
-    `${money(file.price, file.currency)} ${file.currency}`,
+    `${start.toPlainDate().toLocaleString('en-GB', { weekday: 'long' })} ${String(start.day)} ${start.toPlainDate().toLocaleString('en-GB', { month: 'long' })} ${String(start.year)}`,
   );
-  await expect(page.getByTestId('workshop-early-bird')).toHaveCount(
-    earlyBirdOpen ? 1 : 0,
+  expect(text).toContain(`${hour12(start.hour)} – ${hour12(end.hour)} PM`);
+  const price = page.getByTestId('price-today');
+  await expect(price).toHaveAttribute('data-tier', tier);
+  expect((await price.innerText()).replace(/\s+/g, ' ').trim()).toBe(
+    `${dollars(owed)} ${file.currency}`,
   );
+  const sentence = page.getByTestId('workshop-early-bird');
+  await expect(sentence).toHaveCount(1);
+  const words = (await sentence.innerText()).replace(/\s+/g, ' ');
+  expect(words).toContain(`${dollars(early.price)}.00 ${file.currency}`);
+  expect(words).toContain(`${dollars(file.price)}.00 ${file.currency}`);
+  await expect(page.getByRole('main').getByText(zoneRow)).toHaveCount(1);
 });
 
 test('the page has no accessibility violations', async ({ page }) => {

@@ -17,8 +17,8 @@ Every page shares one layout, so a browser, a screen reader and a search engine 
 
 ## How to get to it (user POV)
 
-- A visitor opens `/` and presses Tab once. The skip link appears at the top left. Enter jumps past the header to the content.
-- A screen reader user lists landmarks: banner, main, contentinfo.
+- A visitor opens `/` and presses Tab once. The skip link appears at the top left. Enter jumps to the content.
+- A screen reader user lists landmarks: main, contentinfo (no banner: the page has no top bar).
 - A crawler reads the head of `/` and finds a canonical link, a description and no `noindex`.
 
 ## Driving it with Playwright
