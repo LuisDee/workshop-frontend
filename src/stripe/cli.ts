@@ -209,7 +209,9 @@ async function printAccountChecks(
   out(`charges enabled: ${yesNo(checks.chargesEnabled)}`);
   out(`payouts enabled: ${yesNo(checks.payoutsEnabled)}`);
   out(`business name: ${checks.businessName ?? 'none'}`);
-  out(`bank on file: ${yesNo(checks.bankOnFile)}`);
+  out(
+    `bank on file: ${checks.bankOnFile === 'unknown' ? 'unknown (key cannot read it)' : yesNo(checks.bankOnFile)}`,
+  );
 }
 
 async function runUnscrubbed(options: RunOptions): Promise<Outcome> {

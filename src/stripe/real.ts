@@ -126,7 +126,10 @@ export function createRealGateway(
           chargesEnabled: account.charges_enabled,
           payoutsEnabled: account.payouts_enabled,
           businessName: account.business_profile?.name ?? null,
-          bankOnFile: (account.external_accounts?.data.length ?? 0) > 0,
+          bankOnFile:
+            account.external_accounts === undefined
+              ? 'unknown'
+              : account.external_accounts.data.length > 0,
         };
       }),
 

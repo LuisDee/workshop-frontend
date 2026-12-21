@@ -92,13 +92,16 @@ export interface ObservedPromo {
   workshop: string | null;
 }
 
+/** `unknown` when the key has no permission to read the bank list. */
+export type BankOnFile = boolean | 'unknown';
+
 /** The only account facts the live job prints: ids and yes/no, nothing personal. */
 export interface AccountChecks {
   readonly id: string;
   readonly chargesEnabled: boolean;
   readonly payoutsEnabled: boolean;
   readonly businessName: string | null;
-  readonly bankOnFile: boolean;
+  readonly bankOnFile: BankOnFile;
 }
 
 export interface ObservedCoupon {

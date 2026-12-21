@@ -84,6 +84,17 @@ describe('the account checks the live job prints', () => {
     expect(lines).toContain('bank on file: yes');
   });
 
+  it('prints unknown, not no, when the key cannot read the bank', async () => {
+    const fake = liveFake();
+    fake.accountChecksState = {
+      ...fake.accountChecksState,
+      bankOnFile: 'unknown',
+    };
+    const lines = await liveRun(['--live', '--check'], fake);
+    expect(lines).toContain('bank on file: unknown (key cannot read it)');
+    expect(lines).not.toContain('bank on file: no');
+  });
+
   it('prints no for a missing bank, disabled payouts and charges, and none for a missing name', async () => {
     const fake = liveFake();
     fake.accountChecksState = {
@@ -178,6 +189,12 @@ describe('the real account read', () => {
     }).accountChecks();
     expect(checks.bankOnFile).toBe(false);
     expect(checks.businessName).toBeNull();
+  });
+
+  it('reads an account whose bank list the key cannot see as unknown', async () => {
+    const hidden = { ...richAccount, external_accounts: undefined };
+    const checks = await realWith(hidden).accountChecks();
+    expect(checks.bankOnFile).toBe('unknown');
   });
 
   it('never lets a personal field reach the printed output', async () => {
