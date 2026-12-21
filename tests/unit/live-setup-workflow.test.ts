@@ -145,8 +145,8 @@ describe('the shape check refuses a workflow that breaks a rule', () => {
       'a sync step that ignores failure',
       () =>
         without(
-          'run: npm run stripe:sync -- --live --apply',
-          'run: npm run stripe:sync -- --live --apply || true',
+          'run: npm run stripe:sync -- --live --apply --archive-strays',
+          'run: npm run stripe:sync -- --live --apply --archive-strays || true',
         ),
       'only the three Stripe steps read the secret, each as production, and none can fail quietly',
     ],
@@ -154,7 +154,7 @@ describe('the shape check refuses a workflow that breaks a rule', () => {
       'the final verify run before the sync',
       () =>
         without(
-          'run: npm run stripe:sync -- --live --apply',
+          'run: npm run stripe:sync -- --live --apply --archive-strays',
           'run: npm run stripe:verify -- --live',
         ),
       'the steps run in order: verify (drift allowed), sync --apply, verify (must pass)',
@@ -229,7 +229,7 @@ describe('the shape check refuses a workflow that breaks a rule', () => {
       () =>
         without(
           '      - name: Check Stripe agrees with the workshop file\n',
-          '      - run: npm run stripe:sync -- --live --apply\n      - name: Check Stripe agrees with the workshop file\n',
+          '      - run: npm run stripe:sync -- --live --apply --archive-strays\n      - name: Check Stripe agrees with the workshop file\n',
         ),
       'the steps run in order: verify (drift allowed), sync --apply, verify (must pass)',
     ],

@@ -40,7 +40,7 @@ const FIRST_VERIFY = [
 const EXPECTED_RUNS = [
   'npm ci',
   FIRST_VERIFY,
-  'npm run stripe:sync -- --live --apply',
+  'npm run stripe:sync -- --live --apply --archive-strays',
   'npm run stripe:verify -- --live',
 ];
 

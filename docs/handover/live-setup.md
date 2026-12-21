@@ -12,8 +12,10 @@ The workflow is `.github/workflows/live-setup.yml`. Its only trigger is a manual
 2. The `live` environment holds the one secret, `STRIPE_LIVE_SETUP_KEY`. Its rules ask you to approve each run, and only `main` can use it.
 3. The job checks out the repository and runs `npm ci`. Neither step can see the key.
 4. `npm run stripe:verify -- --live` prints what differs between Stripe and the workshop file. On a fresh account it reports drift. The job carries on after drift (exit code 2) and stops on any other failure.
-5. `npm run stripe:sync -- --live --apply` creates the products, prices and Payment Links.
+5. `npm run stripe:sync -- --live --apply --archive-strays` creates the products, prices and Payment Links, then archives strays (below).
 6. `npm run stripe:verify -- --live` runs again. It must report `in sync`, or the job fails.
+
+The sync step also archives every active product, price, Payment Link and promotion code in the account that our sync did not make. Ours means a product whose id starts `workshop-`, a price on one of those products, a Payment Link that carries the `workshop` label, and a promotion code that carries it. The job archives and never deletes. A coupon cannot be archived in Stripe, so the job only lists the ids of coupons it left in place. It prints one line per object with ids only, then `strays archived: N`. A second run finds nothing new.
 
 Every line the sync script prints passes through the key scrub before it reaches the log. The job has `contents: read` and nothing else. It uploads no artifact and uses no cache. Two runs never overlap.
 
@@ -30,7 +32,7 @@ Every line the sync script prints passes through the key scrub before it reaches
    - Deployment branches: **Selected branches**, only `main`.
    - Required reviewers: the owner.
    - One environment secret, `STRIPE_LIVE_SETUP_KEY`, left empty for now.
-3. Steph creates a restricted live key in her Stripe Dashboard, under **Developers**, then **API keys**, then **Create restricted key**. The job needs read access to **Accounts** and write access to **Products**, **Prices**, **Payment Links**, **Coupons** and **Promotion Codes**, and no other permission. This is the set the sync script ran with in the sandbox (`docs/decisions/stripe.md`). She pastes the key into the `live` environment secret herself. She does not send it in a chat, an email or a file.
+3. Steph creates a restricted live key in her Stripe Dashboard, under **Developers**, then **API keys**, then **Create restricted key**. The job needs read access to **Accounts** and write access to **Products**, **Prices**, **Payment Links** and **Promotion Codes**, and read access to **Coupons** (write is also fine; the sync script already needs it), and no other permission. This is the set the sync script ran with in the sandbox (`docs/decisions/stripe.md`). She pastes the key into the `live` environment secret herself. She does not send it in a chat, an email or a file.
 4. The owner opens the **Actions** tab, picks **Live set-up**, chooses **Run workflow** on `main`, types `create live links` and starts it. The owner then approves the run when GitHub asks.
 5. The owner reads the result (below).
 6. Steph or the owner deletes `STRIPE_LIVE_SETUP_KEY` from the `live` environment. Steph also revokes the restricted key in Stripe.
@@ -40,7 +42,7 @@ Every line the sync script prints passes through the key scrub before it reaches
 Open the run and read the three Stripe steps.
 
 - First verify: `drift: N fields differ from the workshop file` is expected. It lists what the sync will create.
-- Sync: each line starting `applied` is one object made. The last lines print the buy link for each tier and `write calls: N`.
+- Sync: each line starting `applied` is one object made, and each line starting `stray` is one object archived or left in place. The last lines print the buy link for each tier and `write calls: N`.
 - Second verify: it must end with `in sync`. A green job means Stripe now matches the workshop file.
 
 The failures you may meet:
