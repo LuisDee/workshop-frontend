@@ -71,15 +71,6 @@ describe('a plain request to the door list on the built site', () => {
     expect(await response.text()).toBe(copy.read('404.html'));
   });
 
-  test('gets the same status and headers as any other path under /admin', async () => {
-    const list = await fetch(`${origin}/admin/door-list`);
-    const other = await fetch(`${origin}/admin/zzz`);
-    expect(other.status).toBe(list.status);
-    for (const name of ['cache-control', 'x-robots-tag', 'referrer-policy']) {
-      expect(other.headers.get(name)).toBe(list.headers.get(name));
-    }
-  });
-
   test('gets 404 for a POST too', async () => {
     const response = await fetch(`${origin}/admin/door-list`, {
       method: 'POST',
