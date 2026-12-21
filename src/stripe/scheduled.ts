@@ -5,7 +5,7 @@ import { sync } from './apply';
 import { generationOf } from './generation';
 import { clockOnly } from './plan';
 import { connectGateway } from './connect';
-import { desiredFrom } from './desired';
+import { desiredFrom, placesReturnedOn } from './desired';
 import type { StripeGateway } from './gateway';
 
 export interface CutoffSyncInput {
@@ -53,6 +53,7 @@ async function tick(input: CutoffSyncInput): Promise<CutoffSyncResult> {
       const generation = await generationOf(workshop, input.siteUrl);
       const desired = {
         ...desiredFrom(workshop, input.siteUrl, input.now),
+        ...placesReturnedOn(workshop, input.environment),
         generation,
       };
       const result = await sync(gateway, desired, undefined, {
