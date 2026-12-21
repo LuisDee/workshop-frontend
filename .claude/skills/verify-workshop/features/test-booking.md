@@ -4,7 +4,7 @@ summary: Covers the free test booking (task 6.26): the owner books with the prom
 
 # Test booking
 
-The owner makes one real booking that costs nothing, to see Checkout, Stripe's notification, the payment record and the confirmation email work on the live account. The booking is a `payment` row with status `no_payment_required` and amount 0. It is never an attendee and never a place. Code: `src/record/derive.ts` (`isTestBooking`, `testBookings`), `src/record/reconcile.ts`, `src/record/attendees-render.ts`, `src/email/render.ts`. Nothing is stored as a flag (rule 14).
+The owner makes one real booking that costs nothing, to see Checkout, Stripe's notification, the payment record and the confirmation email work on the live account. The booking is a `payment` row with status `paid` (what Stripe sends for a 100% off order) or `no_payment_required`, and amount 0. It is never an attendee and never a place. Code: `src/record/derive.ts` (`isTestBooking`, `testBookings`), `src/record/reconcile.ts`, `src/record/attendees-render.ts`, `src/email/render.ts`. Nothing is stored as a flag (rule 14).
 
 ## Sub-features
 
