@@ -604,6 +604,8 @@ async function freeBooking(ctx) {
       );
     }
     await fillFreeBuyer(page, email);
+    const instagram = page.getByLabel(/instagram/i).first();
+    if (await instagram.isVisible()) await instagram.fill(INSTAGRAM);
     await tickWaiverIfRequired(page, ctx.workshop);
     await pressPay(page);
     await page.waitForURL(`${ctx.site}/thanks/?session_id=*`, {

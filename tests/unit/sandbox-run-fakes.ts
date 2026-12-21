@@ -14,7 +14,7 @@ export function plan(id: string) {
 export interface Loc {
   sel: string;
   count(): Promise<number>;
-  fill(): Promise<void>;
+  fill(value?: string): Promise<void>;
   press(): Promise<void>;
   click(): Promise<void>;
   check(): Promise<void>;
@@ -109,6 +109,11 @@ export function fakePage(o: PageOptions = {}) {
     getByLabel: () =>
       loc('instagram', {
         count: () => Promise.resolve(o.hasInstagram === false ? 0 : 1),
+        isVisible: () => Promise.resolve(o.hasInstagram !== false),
+        fill: (value?: string) => {
+          events.push(`fill instagram ${String(value)}`);
+          return Promise.resolve();
+        },
       }),
     getByRole: () =>
       loc('checkbox', { count: () => Promise.resolve(o.waiverBoxes ?? 0) }),

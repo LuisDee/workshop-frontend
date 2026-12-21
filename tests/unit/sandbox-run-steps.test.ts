@@ -265,6 +265,23 @@ describe('step free-booking', () => {
     expect(filled).not.toContain('pagefill input[name=billingName]');
   });
 
+  it('fills the Instagram field on the zero-total checkout when it is visible', async () => {
+    const page = fakePage({ body: 'Total due today $0.00' });
+    const { ctx } = fakeCtx({ pages: [page], stripe: freeStripe() });
+    await (await plan('free-booking')).run(ctx);
+    expect(page.events).toContain('fill instagram @sandbox_run_test');
+  });
+
+  it('does not throw or fill when the zero-total checkout has no Instagram field', async () => {
+    const page = fakePage({
+      body: 'Total due today $0.00',
+      hasInstagram: false,
+    });
+    const { ctx } = fakeCtx({ pages: [page], stripe: freeStripe() });
+    await (await plan('free-booking')).run(ctx);
+    expect(page.events.some((e) => e.startsWith('fill instagram'))).toBe(false);
+  });
+
   it('fails when a notice with the right subject exists but this session has no sent notice row', async () => {
     const { ctx } = fakeCtx({
       pages: [fakePage({ body: 'Total due today $0.00' })],
