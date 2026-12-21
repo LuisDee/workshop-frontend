@@ -5,9 +5,9 @@ The `Go live` job in GitHub Actions builds the site with the live Stripe key and
 ## Before the first run
 
 1. Run the `Live set-up` job, so the live Stripe links exist. `Go live` checks them against the workshop file and stops when they differ.
-2. Apply the migrations to the real database: `npx cf d1 migrations apply 70ef8875-8128-41b0-a629-c0753504120a`.
-3. Set the Worker's seven private settings in Cloudflare: `ACCESS_TEAM_DOMAIN`, `ACCESS_AUDIENCE`, `ACCESS_ALLOWED_EMAILS`, `EMAIL_MODE`, `EMAIL_FROM`, `RESEND_API_KEY`, `ORGANISER_EMAILS`. Use `npx cf workers secrets bulk-edit --worker workshop-frontend --file <file>` with a file only you can read, so no value appears in a process list. `docs/handover/door-list.md` and `docs/decisions/email.md` say what each one holds. The organisers' addresses go here and never into the repository.
-4. In the GitHub environment `live`, set the secret `STRIPE_LIVE_WORKER_KEY` to the restricted live key the Worker runs with. It needs what `docs/decisions/payment-record.md` lists for the webhook endpoint and reconciliation, and what `docs/decisions/early-bird.md` lists for the deadline.
+2. Check the real database has every migration: `npx cf d1 migrations list 70ef8875-8128-41b0-a629-c0753504120a` lists none waiting. If it lists any, apply them with `npx cf d1 migrations apply 70ef8875-8128-41b0-a629-c0753504120a`.
+3. Set the Worker's seven private settings in Cloudflare: `ACCESS_TEAM_DOMAIN`, `ACCESS_AUDIENCE`, `ACCESS_ALLOWED_EMAILS`, `EMAIL_MODE`, `EMAIL_FROM`, `RESEND_API_KEY`, `ORGANISER_EMAILS`. Use `npx cf workers secrets bulk-edit --worker workshop-frontend --file <file>` with a file only you can read, so no value appears in a process list. The file is the API request body: `{"secrets": {"NAME": {"name": "NAME", "text": "value", "type": "secret_text"}}}`, one entry per setting. Check with `npx cf workers secrets list --worker workshop-frontend`, which prints names only. `docs/handover/door-list.md` and `docs/decisions/email.md` say what each one holds. The organisers' addresses go here and never into the repository.
+4. In the GitHub environment `live`, set the secret `STRIPE_LIVE_WORKER_KEY` to the restricted live key the Worker runs with. It needs what `docs/decisions/payment-record.md` lists for the webhook endpoint and reconciliation, and what `docs/decisions/early-bird.md` lists for the deadline. The job's first step checks the live links, so the key also needs read access to Coupons and Promotion Codes.
 5. The domain must be free: no other DNS record or redirect rule may hold `stephxdeja.com` or `www.stephxdeja.com`. The deploy token cannot edit DNS, so remove them by hand.
 
 ## Running it
@@ -24,6 +24,10 @@ Actions, `Go live`, Run workflow, on `main`. Type `put the real site up`. Then a
 
 Opening sales is the same job again with `sales` set to `open` and `endpoint` set to `keep`.
 
+The `live` environment's required reviewer and its main-only rule are the gate. GitHub keeps them free only while the repository is public; see `docs/handover/live-setup.md` before making it private.
+
+While sales are closed, leave `CANARY_URL` unset. The canary expects a Buy button and would fail every hour.
+
 ## What it checks
 
 - The live links match the workshop file (`npm run stripe:verify -- --live`).
@@ -38,4 +42,5 @@ The job prints no key and no signing secret. Its scratch files are deleted when 
 ## Not covered yet
 
 - Migrations are applied by hand. A schema change needs step 2 again before the job.
+- The structured data in the page says the workshop is in stock even while sales are closed.
 - The production Worker also answers at its `workers.dev` address.

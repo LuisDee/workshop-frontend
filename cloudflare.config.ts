@@ -36,7 +36,7 @@ export default defineConfig(({ isPreview }) => ({
       // The real site's scheduled handlers read these at run time. They are
       // secrets, not text, because `cf` hands a text binding's value to every
       // build, where it would override the build's own environment. The go-live
-      // job uploads both; a preview gets them from its secrets file.
+      // job uploads both. A preview declares neither and reads its own values.
       ...(isPreview
         ? {}
         : { APP_ENV: bindings.secret(), STRIPE_ACCOUNT_ID: bindings.secret() }),

@@ -52,6 +52,18 @@ function run(command, args, childEnv) {
   return result;
 }
 
+/**
+ * The endpoint step talks only to Stripe, so it gets no Cloudflare token.
+ * @param {NodeJS.ProcessEnv} childEnv
+ */
+function withoutCloudflare(childEnv) {
+  return Object.fromEntries(
+    Object.entries(childEnv).filter(
+      ([name]) => name !== 'CLOUDFLARE_API_TOKEN',
+    ),
+  );
+}
+
 /** @param {string} url */
 async function askStatus(url) {
   try {
@@ -140,7 +152,10 @@ async function main() {
           '--apply',
           ...(endpoint === 'recreate' ? ['--recreate'] : []),
         ],
-        { ...buildEnv, STRIPE_ENDPOINT_STORE_FILE: storeFile },
+        {
+          ...withoutCloudflare(buildEnv),
+          STRIPE_ENDPOINT_STORE_FILE: storeFile,
+        },
       );
       if (made.status !== 0) {
         throw new Error(
@@ -172,7 +187,9 @@ async function main() {
       throw new Error(
         endpoint === 'keep'
           ? 'the deploy failed; read the lines above'
-          : 'the deploy failed after the webhook endpoint was made, so its signing secret is lost. Run the job again with endpoint set to recreate.',
+          : endpoint === 'recreate'
+            ? 'the deploy failed after the webhook endpoint was replaced. Stripe now signs with a secret the Worker may not hold, so live webhooks can fail until a run succeeds; the scheduled check still records bookings. Run the job again with endpoint set to recreate.'
+            : 'the deploy failed after the webhook endpoint was made, and its signing secret may not have reached the Worker. Run the job again with endpoint set to recreate.',
       );
     }
   } finally {

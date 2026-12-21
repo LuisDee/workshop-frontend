@@ -10,6 +10,14 @@ const storeFile =
   env.STRIPE_ENDPOINT_STORE_FILE === ''
     ? undefined
     : env.STRIPE_ENDPOINT_STORE_FILE;
+// Only the gated go-live job may keep a signing secret in a plain file. On any
+// other machine the secret goes to `pass`, so a stray setting refuses here.
+if (storeFile !== undefined && env.GITHUB_ACTIONS !== 'true') {
+  console.error(
+    'stripe:endpoint refused: STRIPE_ENDPOINT_STORE_FILE is honoured only inside the GitHub go-live job. Unset it and the signing secret goes to pass.',
+  );
+  process.exit(1);
+}
 
 const server = await createServer({
   root,
