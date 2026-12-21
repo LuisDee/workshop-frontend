@@ -23,6 +23,10 @@
         {
           "heading": "If we cancel",
           "text": "If we cancel the workshop, you receive a full refund. If we move it to a new date, your ticket stays valid, and you can ask for a refund if you cannot make the new date."
+        },
+        {
+          "heading": "If more people pay than there are places",
+          "text": "If more payments arrive than there are places, the latest payments are refunded in full."
         }
       ]
     },
