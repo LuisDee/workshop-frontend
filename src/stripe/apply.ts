@@ -1,12 +1,14 @@
 import { closingSteps, plan } from './plan';
 import {
   EARLY_ENDED_KEY,
+  roleOfLink,
   tierLookupKey,
   WORKSHOP_METADATA_KEY,
   type ReadTarget,
 } from './desired';
 import {
   TIERS,
+  type LinkRole,
   type Action,
   type Desired,
   type Observed,
@@ -57,6 +59,11 @@ export async function observe(
   return { ...selling, coupon, promos: [...promos.values()] };
 }
 
+export interface Closed {
+  readonly id: string;
+  readonly role: LinkRole;
+}
+
 export interface Done {
   readonly action: Action;
   readonly id: string | undefined;
@@ -65,6 +72,7 @@ export interface Done {
 export async function apply(
   gateway: StripeGateway,
   actions: readonly Action[],
+  deactivated?: Closed[],
 ): Promise<Done[]> {
   const done: Done[] = [];
   const createdPrices = new Map<string, string>();
@@ -139,13 +147,20 @@ export async function apply(
         if (priceId === undefined) {
           throw new Error('plan error: a link needs a price that was not made');
         }
-        return (
-          await gateway.createLink({
-            ...action.settings,
-            priceId,
-            limit: action.limit,
-          })
-        ).id;
+        const { id } = await gateway.createLink({
+          ...action.settings,
+          priceId,
+          limit: action.limit,
+        });
+        const role = action.kind === 'createLink' ? action.tier : 'test';
+        if (deactivated !== undefined) {
+          deactivated.splice(
+            0,
+            deactivated.length,
+            ...deactivated.filter((c) => c.role !== role),
+          );
+        }
+        return id;
       }
       case 'updateLink':
         await gateway.updateLink(action.id, action.changes);
@@ -157,12 +172,24 @@ export async function apply(
             ? {}
             : { metadata: { [EARLY_ENDED_KEY]: action.retire } }),
         });
+        if (action.retire === undefined) {
+          deactivated?.push({
+            id: action.link.id,
+            role: roleOfLink(action.link),
+          });
+        }
         return action.link.id;
     }
   }
 }
 
 const MAX_ROUNDS = 10;
+
+class Unsettled extends Error {
+  constructor() {
+    super('sync did not settle: the account kept changing');
+  }
+}
 
 /**
  * A link that is closed has a final count, and lowering a link to its count
@@ -183,6 +210,26 @@ export class StaleBundle extends Error {
     this.name = 'StaleBundle';
   }
 }
+
+export class SyncFailed extends Error {
+  constructor(
+    cause: unknown,
+    readonly restored: readonly string[],
+    readonly restoreFailures: readonly string[],
+    failures: readonly string[],
+  ) {
+    super(
+      [messageOf(cause), ...failures.map((f) => `could not restore ${f}`)].join(
+        '; ',
+      ),
+      { cause },
+    );
+    this.name = 'SyncFailed';
+  }
+}
+
+const messageOf = (e: unknown): string =>
+  e instanceof Error ? e.message : String(e);
 
 export interface Fence {
   readonly generation: string;
@@ -234,22 +281,54 @@ export async function sync(
   };
   let seen = observed ?? (await read());
   if (observed !== undefined) await fenceCheck();
-  for (let round = 0; round < MAX_ROUNDS; round += 1) {
-    const wanted = plan(desired, seen);
-    const actions =
-      fence === undefined
-        ? wanted
-        : wanted.flatMap((a) => fence.restrict(a) ?? []);
-    if (actions.length === 0) {
-      return fence === undefined
-        ? done
-        : Object.assign(done, { skipped: wanted.length });
+  const deactivated: Closed[] = [];
+  try {
+    return await rounds();
+  } catch (error) {
+    if (
+      error instanceof StaleBundle ||
+      error instanceof Unsettled ||
+      deactivated.length === 0
+    ) {
+      throw error;
     }
-    const closing = closingSteps(actions, seen, desired.capacity);
-    done.push(
-      ...(await apply(gateway, closing.length > 0 ? closing : actions)),
-    );
-    seen = await read();
+    const restored: string[] = [];
+    const restoreFailures: string[] = [];
+    const failures: string[] = [];
+    for (const { id } of [...deactivated].reverse()) {
+      try {
+        await gateway.updateLink(id, { active: true });
+        restored.push(id);
+      } catch (restoreError) {
+        restoreFailures.push(id);
+        failures.push(`${id}: ${messageOf(restoreError)}`);
+      }
+    }
+    throw new SyncFailed(error, restored, restoreFailures, failures);
   }
-  throw new Error('sync did not settle: the account kept changing');
+
+  async function rounds(): Promise<Done[]> {
+    for (let round = 0; round < MAX_ROUNDS; round += 1) {
+      const wanted = plan(desired, seen);
+      const actions =
+        fence === undefined
+          ? wanted
+          : wanted.flatMap((a) => fence.restrict(a) ?? []);
+      if (actions.length === 0) {
+        return fence === undefined
+          ? done
+          : Object.assign(done, { skipped: wanted.length });
+      }
+      const closing = closingSteps(actions, seen, desired.capacity);
+      done.push(
+        ...(await apply(
+          gateway,
+          closing.length > 0 ? closing : actions,
+          deactivated,
+        )),
+      );
+      seen = await read();
+    }
+    throw new Unsettled();
+  }
 }
