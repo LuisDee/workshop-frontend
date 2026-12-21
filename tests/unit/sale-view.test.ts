@@ -81,7 +81,7 @@ describe('what a visitor sees in each sale state', () => {
   });
 
   test.each([
-    ['cancelled', 'Cancelled', 'This workshop is cancelled'],
+    ['cancelled', 'Canceled', 'This workshop is canceled'],
     ['past', 'Sales closed', 'Ticket sales have closed'],
   ] as const)('a %s workshop has no link', (status, label, note) => {
     const page = frontPageView(withStatus(status), BEFORE_CUTOFF);

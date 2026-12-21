@@ -61,7 +61,7 @@ describe('the home page for a sold out workshop', () => {
 });
 
 describe.each([
-  ['cancelled', () => cancelled, 'Cancelled', 'This workshop is cancelled'],
+  ['cancelled', () => cancelled, 'Canceled', 'This workshop is canceled'],
   ['past', () => over, 'Sales closed', 'Ticket sales have closed'],
 ])('the home page for a %s workshop', (_status, copy, label, note) => {
   test('shows its label and note with no buy link', () => {

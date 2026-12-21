@@ -205,7 +205,7 @@ describe('the availability wording', () => {
     ['on-sale', knownPlaces(50, 50), 'Sold out'],
     ['sold-out', unknownPlaces, 'Sold out'],
     ['draft', unknownPlaces, 'Tickets are not on sale yet'],
-    ['cancelled', unknownPlaces, 'This workshop is cancelled'],
+    ['cancelled', unknownPlaces, 'This workshop is canceled'],
     ['past', unknownPlaces, 'Ticket sales have closed'],
   ] as const)('%s with %j reads %s', (status, places, wording) => {
     expect(textFor(status, places).text).toBe(wording);

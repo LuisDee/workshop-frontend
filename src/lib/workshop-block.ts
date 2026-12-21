@@ -10,7 +10,7 @@ const STATE_TEXT: Record<Exclude<Kind, 'few-left'>, string> = {
   'on-sale': 'Limited places',
   'sold-out': 'Sold out',
   draft: 'Tickets are not on sale yet',
-  cancelled: 'This workshop is cancelled',
+  cancelled: 'This workshop is canceled',
   closed: 'Ticket sales have closed',
 };
 

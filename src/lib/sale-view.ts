@@ -60,7 +60,7 @@ export const SALE_VIEWS: Record<SaleState, SaleView> = {
   early: OPEN,
   'on-sale': OPEN,
   'sold-out': closed('Sold out', () => undefined),
-  cancelled: closed('Cancelled', () => availabilityText({ kind: 'cancelled' })),
+  cancelled: closed('Canceled', () => availabilityText({ kind: 'cancelled' })),
   over: closed('Sales closed', () => availabilityText({ kind: 'closed' })),
 };
 
