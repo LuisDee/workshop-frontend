@@ -30,6 +30,9 @@ export const workshopInput = {
 
 export const SITE = 'https://workshop.example';
 
+/** A site address the live job accepts; SITE is a placeholder it refuses. */
+export const LIVE_SITE = 'https://workshop.dance';
+
 export const DEADLINE_EPOCH = 1798790399;
 export const BEFORE = new Date('2026-12-20T12:00:00Z');
 export const LAST_EARLY_MOMENT = new Date(DEADLINE_EPOCH * 1000);
@@ -116,7 +119,7 @@ export function siteFileWith(extra: Record<string, string>): string {
     file,
     JSON.stringify({
       name: 'Workshop',
-      url: SITE,
+      url: LIVE_SITE,
       themeColor: '#111111',
       contact: {
         emailLabel: 'Contact us',

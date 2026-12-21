@@ -1,0 +1,79 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { run } from '../../src/stripe/cli';
+import { FakeStripe } from '../../src/stripe/fake';
+import { BEFORE, siteFileWith, workshopInput } from './stripe-support';
+
+const workshopsDir = mkdtempSync(path.join(tmpdir(), 'live-site-'));
+writeFileSync(
+  path.join(workshopsDir, 'one.json'),
+  JSON.stringify(workshopInput),
+);
+
+const liveKey = ['rk', 'live', 'SECRETSECRET1234567890'].join('_');
+const LIVE_ACCOUNT = 'acct_1UotGCBgKkXm2pI9';
+
+function liveRun(url: string, argv = ['--live', '--apply']) {
+  const fake = new FakeStripe(LIVE_ACCOUNT);
+  const lines: string[] = [];
+  let made = 0;
+  const outcome = run({
+    argv,
+    env: { APP_ENV: 'production', STRIPE_SECRET_KEY: liveKey },
+    workshopsDir,
+    siteFile: siteFileWith({ url }),
+    now: BEFORE,
+    createGateway: () => {
+      made += 1;
+      return fake;
+    },
+    out: (line) => lines.push(line),
+  });
+  return { outcome, fake, lines, made: () => made };
+}
+
+describe('--live needs a real site address', () => {
+  it.each([
+    ['https://workshop.example', 'workshop.example'],
+    ['https://studio.test', 'studio.test'],
+    ['https://studio.invalid', 'studio.invalid'],
+    ['https://localhost', 'localhost'],
+    ['https://sub.localhost', 'sub.localhost'],
+    ['https://sandbox-workshop.someone.workers.dev', 'workers.dev'],
+    ['http://workshop.dance', 'Invalid URL'],
+    ['not a url', 'Invalid URL'],
+  ])(
+    'refuses %s before any gateway exists and before any write',
+    async (url, named) => {
+      const { outcome, fake, made } = liveRun(url);
+      await expect(outcome).rejects.toThrow(named);
+      expect(made()).toBe(0);
+      expect(fake.writeCalls).toBe(0);
+      expect(fake.calls).toEqual([]);
+    },
+  );
+
+  it('names the host and never a key', async () => {
+    const { outcome } = liveRun('https://workshop.example');
+    const error = await outcome.catch((e: unknown) => String(e));
+    expect(error).toContain('workshop.example');
+    expect(error).not.toContain('rk_live');
+  });
+
+  it('refuses on --check too', async () => {
+    const { outcome, made } = liveRun('https://workshop.example', [
+      '--live',
+      '--check',
+    ]);
+    await expect(outcome).rejects.toThrow('workshop.example');
+    expect(made()).toBe(0);
+  });
+
+  it('accepts a real https address', async () => {
+    const { outcome, made } = liveRun('https://workshop.dance');
+    await outcome;
+    expect(made()).toBe(1);
+  });
+});

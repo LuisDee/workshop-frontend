@@ -81,6 +81,19 @@ function parseFlags(argv: readonly string[]): Flags {
   };
 }
 
+const PLACEHOLDER_HOST =
+  /(^|\.)(localhost|workers\.dev)$|\.(example|test|invalid)$/;
+
+/** The live job returns buyers to this address, so it must be a real https site. */
+function assertRealLiveSite(url: string): void {
+  const { protocol, hostname } = new URL(url);
+  if (protocol !== 'https:' || PLACEHOLDER_HOST.test(hostname)) {
+    throw new Error(
+      `--live needs the real https site address, but the site file has ${hostname}`,
+    );
+  }
+}
+
 export function resolveSiteUrl(flags: Flags, siteFile: string): string {
   if (flags.siteUrl !== undefined) return flags.siteUrl;
   const parsed = siteSchema.safeParse(
@@ -97,6 +110,7 @@ export function resolveSiteUrl(flags: Flags, siteFile: string): string {
       'no site url: pass --site-url or set sandboxUrl in the site file, so the payment link returns to a real site',
     );
   }
+  if (flags.live) assertRealLiveSite(url);
   return url;
 }
 
