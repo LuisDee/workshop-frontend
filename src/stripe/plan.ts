@@ -400,7 +400,8 @@ export function plan(desired: Desired, observed: Observed): Action[] {
     });
   }
 
-  const sold = ours.reduce((sum, l) => sum + l.count, 0);
+  const paid = ours.reduce((sum, l) => sum + l.count, 0);
+  const sold = Math.max(0, paid - (desired.placesReturned ?? 0));
   const share = shares(wanted, Math.max(0, capacity - sold));
 
   const linkActions: Action[] = [];

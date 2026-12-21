@@ -758,6 +758,25 @@ describe('plan on links', () => {
     );
   });
 
+  it('sells a refunded place again when the content file returns it', () => {
+    const sold = early({ count: 10 });
+    expect(
+      plan(
+        { ...desired, placesReturned: 1 },
+        settledWith({ links: [sold, standard()] }),
+      ),
+    ).toEqual([{ kind: 'updateLink', id: 'plink_e', changes: { limit: 50 } }]);
+  });
+
+  it('never returns more places than were paid for', () => {
+    expect(
+      plan(
+        { ...desired, placesReturned: 5 },
+        settledWith({ links: [early({ count: 0 }), standard()] }),
+      ),
+    ).toEqual([]);
+  });
+
   it('gives the standard link another place when it sells its one, and takes it from the early link first', () => {
     const closed = standard({ active: false, count: 1 });
     const actions = plan(

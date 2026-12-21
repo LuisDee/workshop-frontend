@@ -160,6 +160,9 @@ export function desiredFrom(
     product: { id: productIdOf(workshop.slug), name: workshop.title },
     workshop: key,
     capacity: workshop.capacity,
+    ...((workshop.placesReturned ?? 0) > 0
+      ? { placesReturned: workshop.placesReturned }
+      : {}),
     tiers,
     testBooking,
     ...(workshop.earlyBird === undefined

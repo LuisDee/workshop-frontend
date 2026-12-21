@@ -107,6 +107,10 @@ export const workshopSchema = z
       .min(1),
     tone: text,
     capacity: z.number().int().positive(),
+    // Refunded places to sell again. Stripe counts a completed payment
+    // against a link's place limit and never gives it back on a refund, so
+    // each refund that should free a place adds one here.
+    placesReturned: z.number().int().nonnegative().optional(),
     waiverRequired: z.boolean().default(true),
     testBooking: z
       .strictObject({
