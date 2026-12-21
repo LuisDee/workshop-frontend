@@ -5,6 +5,7 @@ import Contact from '../components/Contact.astro';
 import Layout from '../layouts/Layout.astro';
 import { assertUniqueSlugs } from '../lib/content-schema';
 import { buildClock } from '../lib/clock';
+import { POLICY_LINKS } from '../lib/policy-links';
 import { OWNER_MARKER } from '../lib/policies-schema';
 import { priceAt } from '../lib/price';
 import { frontPageView } from '../lib/sale-view';
@@ -50,6 +51,7 @@ const perks = [
   'Community connections',
   'Made for beginners, open to everyone',
 ];
+const termsHref = POLICY_LINKS.find((link) => link.id === 'terms')?.href;
 const buy = (testid: string, extra: Record<string, string> = {}) => ({
   class: 'btn',
   'data-testid': testid,
@@ -147,6 +149,15 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
         {page.heroNote && (
           <p class="hero__note" data-testid="sale-note">
             {page.heroNote}
+          </p>
+        )}
+        {buyHref !== undefined && termsHref !== undefined && (
+          <p class="hero__note" data-testid="terms-note">
+            Buying means you agree to the{' '}
+            <a href={termsHref} data-open="terms">
+              terms
+            </a>
+            .
           </p>
         )}
         {buyHref !== undefined && (
@@ -295,6 +306,15 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
           <p class="ticket__fine" data-testid="price-note">
             {block.priceNote}
           </p>
+          {termsHref !== undefined && (
+            <p class="ticket__fine" data-testid="terms-note-ticket">
+              Buying means you agree to the{' '}
+              <a href={termsHref} data-open="terms">
+                terms
+              </a>
+              .
+            </p>
+          )}
         </Fragment>
       )}
     </div>
