@@ -323,25 +323,56 @@ section {
   padding: 112px 0 0;
 }
 .statement h2 {
-  font: 400 clamp(2.5rem, 10.6vw, 3.25rem)/1 var(--serif);
+  font: 400 clamp(2.5rem, 11vw, 3.625rem)/1.02 var(--serif);
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
 .statement__panel {
-  margin: 0 16px;
-  padding: 28px 24px 24px;
+  max-width: 35rem;
+  margin: 0 18px;
+  margin-inline: max(18px, env(safe-area-inset-left))
+    max(18px, env(safe-area-inset-right));
+  padding: 34px 26px 30px;
+}
+/* 35rem plus 18px each side, in em so it follows the reader's font size. */
+@media (min-width: 37.25em) {
+  .statement__panel {
+    margin-inline: auto;
+  }
 }
 .statement__body {
   margin-top: 28px;
   max-width: 32rem;
 }
-.statement__body p {
-  font-size: 1.25rem;
-  line-height: 1.5;
-  color: var(--soft);
+.statement__lead {
+  font-size: 1.1875rem;
+  line-height: 1.45;
+  text-wrap: pretty;
 }
-.statement__body p + p {
-  margin-top: 20px;
+.statement__points {
+  margin-top: 36px;
+  padding: 0;
+  list-style: none;
+}
+.statement__points li {
+  padding: 16px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+.statement__points h3 {
+  font: 500 1.0625rem/1.35 var(--sans);
+  color: var(--text);
+}
+.statement__points p {
+  margin-top: 4px;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: rgba(245, 240, 234, 0.72);
+  text-wrap: pretty;
+}
+.statement__close {
+  margin-top: 22px;
+  font: 400 1.5rem/1.25 var(--serif);
+  text-wrap: pretty;
 }
 
 .expect {
@@ -454,6 +485,16 @@ section {
   backdrop-filter: blur(26px) saturate(125%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 40px 80px -40px rgba(0, 0, 0, 0.8);
+}
+/* Steph's intro card: a lighter blur, a fainter rim and a soft lilac glow. */
+.statement__panel {
+  border-color: rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  backdrop-filter: blur(18px) saturate(125%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 0 80px -20px #6f63c9,
     0 40px 80px -40px rgba(0, 0, 0, 0.8);
 }
 @supports not (
@@ -689,6 +730,7 @@ section {
   }
   .statement__panel {
     width: min(100% - 2 * var(--gutter), 76rem);
+    max-width: none;
     margin-inline: auto;
     padding: 48px 56px;
     display: grid;
@@ -923,7 +965,8 @@ section {
       transparent 72%
     );
 }
-.statement__body p {
+.statement__lead,
+.statement__close {
   color: var(--text);
 }
 .step__more {

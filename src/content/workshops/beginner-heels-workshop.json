@@ -26,12 +26,22 @@
   },
   "intro": {
     "heading": "Building on heels basics",
-    "paragraphs": [
-      "Join Deja & Steph for a four-hour beginner-friendly heels workshop, designed to give you the time and space to really get into the details.",
-      "We’ll break down movements step by step, focus on technique and give you time to practice, ask questions and build your confidence.",
-      "Expect a positive, uplifting atmosphere, plenty of encouragement and the opportunity to meet new people while learning and dancing together!",
-      "Whether you’re completely new to heels or have been wanting to develop your foundations, this workshop is a chance to learn, grow and enjoy the process!"
-    ]
+    "lead": "Join Deja & Steph for a four-hour, beginner-friendly heels workshop with the time and space to really get into the details.",
+    "highlights": [
+      {
+        "title": "Movements broken down",
+        "description": "We’ll go step by step and focus on technique."
+      },
+      {
+        "title": "Time to practice",
+        "description": "Ask questions and build your confidence."
+      },
+      {
+        "title": "A positive, uplifting room",
+        "description": "Plenty of encouragement, and the chance to meet new people while dancing together."
+      }
+    ],
+    "closing": "Whether you’re new to heels or building your foundations, it’s a chance to learn, grow and enjoy the process."
   },
   "whatToExpect": [
     {

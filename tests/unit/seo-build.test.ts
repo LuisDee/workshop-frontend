@@ -30,7 +30,12 @@ interface WorkshopFile {
   price: number;
   currency: string;
   earlyBird: { price: number; deadline: Local };
-  intro: { heading: string; paragraphs: string[] };
+  intro: {
+    heading: string;
+    lead: string;
+    highlights: { title: string; description: string }[];
+    closing: string;
+  };
 }
 
 const content = JSON.parse(readFileSync(workshopFile, 'utf8')) as WorkshopFile;
@@ -119,17 +124,26 @@ const decoded = (markup: string) =>
     .trim();
 
 describe('the built page shows the intro from the content file', () => {
-  test('the visible heading and every paragraph are the content', () => {
+  test('the visible heading, lead, highlights and closing line are the content', () => {
     const html = before.read('index.html');
     const section = /<section id="workshop"[^>]*>([\s\S]*?)<\/section>/.exec(
       html,
     )?.[1];
     const heading = /<h2[^>]*>([\s\S]*?)<\/h2>/.exec(section ?? '')?.[1];
     expect(decoded(heading ?? '')).toBe(content.intro.heading);
-    const paragraphs = [
-      ...(section ?? '').matchAll(/<p[^>]*>([\s\S]*?)<\/p>/g),
-    ].map((match) => decoded(match[1] ?? ''));
-    expect(paragraphs).toEqual(content.intro.paragraphs);
+    const texts = (tag: string) =>
+      [
+        ...(section ?? '').matchAll(
+          new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'g'),
+        ),
+      ].map((match) => decoded(match[1] ?? '').trim());
+    const { lead, highlights, closing } = content.intro;
+    expect(texts('h3')).toEqual(highlights.map((point) => point.title));
+    expect(texts('p')).toEqual([
+      lead,
+      ...highlights.map((point) => point.description),
+      closing,
+    ]);
   });
 
   test('the heading is not hidden from view', () => {

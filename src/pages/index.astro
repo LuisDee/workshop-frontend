@@ -198,9 +198,20 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
     <div class="statement__panel" data-testid="intro-panel">
       <h2 id="workshop-h">{workshop.intro.heading}</h2>
       <div class="statement__body">
-        {workshop.intro.paragraphs.map((paragraph): astroHTML.JSX.Element => (
-          <p data-testid="intro-paragraph">{paragraph}</p>
-        ))}
+        <p class="statement__lead" data-testid="intro-lead">
+          {workshop.intro.lead}
+        </p>
+        <ul class="statement__points" data-testid="intro-highlights">
+          {workshop.intro.highlights.map((point): astroHTML.JSX.Element => (
+            <li data-testid="intro-highlight">
+              <h3>{point.title}</h3>
+              <p>{point.description}</p>
+            </li>
+          ))}
+        </ul>
+        <p class="statement__close" data-testid="intro-closing">
+          {workshop.intro.closing}
+        </p>
       </div>
     </div>
   </section>
