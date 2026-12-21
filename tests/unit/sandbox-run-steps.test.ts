@@ -311,6 +311,7 @@ describe('step refund', () => {
       'the key cannot refund: it needs the Charges and Refunds write permission',
     );
     expect(JSON.stringify(out)).not.toMatch(/req_/);
+    expect(JSON.stringify(out)).not.toMatch(/rk_/);
   });
 
   it('fails when the webhook never delivers the refund row', async () => {
