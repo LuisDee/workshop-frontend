@@ -1,0 +1,22 @@
+---
+import { env } from 'cloudflare:workers';
+import { remoteKeys } from '../../admin/access-keys';
+import { decideIndex } from '../../admin/door-list-handler';
+import { notFound } from '../../admin/not-found';
+
+export const prerender = false;
+
+const decision = await decideIndex({
+  request: Astro.request,
+  env,
+  keysFor: remoteKeys,
+  log: (line) => {
+    console.log(JSON.stringify(line));
+  },
+});
+
+if (decision.kind === 'refuse') {
+  return notFound(env.ASSETS, Astro.url);
+}
+return Astro.redirect(decision.location, decision.status);
+---

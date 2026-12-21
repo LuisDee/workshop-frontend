@@ -59,7 +59,11 @@ A flag that skips the check is one wrong environment value away from a public li
 
 ## What the page shows
 
-Name, Instagram handle or "not given", ticket, amount, time paid, state, and the count of places taken against the capacity in the content file. It shows no email address. The door needs a name to find a person. An address adds risk and no use there.
+Name, Instagram handle or "not given", ticket, amount, time paid, state, and the count of places taken against the capacity in the content file. It shows the buyer's email address, the one Stripe collected at Checkout, because the owner asked for it on 2026-12-20. It adds no card detail, postal address, phone number or Stripe id. The email makes the list more sensitive, so the lock is the only protection and the rules above do not change.
+
+2026-12-20: the owner asked for the email on the list, in these words: "jkust names na d emails and amount paid and ig handle if given and date". The workshop facts are read after the lock passes, so a stranger gets the 404 whatever the content folder holds. A failure while building the list gives the 503 page.
+
+`/admin` and `/admin/` go through the same lock (`lock()` in `src/admin/door-list-handler.ts`). A signed-in organiser is sent to `/admin/door-list` with a 302. A stranger gets the same 404 as for the list, with no `Location` header, and nothing is read. `/admin` is in `runWorkerFirst` next to `/admin/*`, so the Worker answers it and the admin headers apply.
 
 Times are in Los Angeles time, because the workshop is held there and the door staff read the clock there.
 

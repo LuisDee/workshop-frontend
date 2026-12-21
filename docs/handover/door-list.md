@@ -87,9 +87,13 @@ Source: https://developers.cloudflare.com/workers/configuration/secrets/
 
 1. Open `https://<your site>/admin/door-list` in a browser.
 2. Access shows its sign-in page. Type an allowed address and choose **Send login code**. Type the code from the email.
-3. The door list opens. It shows each buyer's name, Instagram handle, ticket, amount, time paid in Los Angeles time and state, with the places taken against the capacity. It shows no email address.
+3. The door list opens. It shows each buyer's name, email address, Instagram handle, ticket, amount, time paid in Los Angeles time and state, with the places taken against the capacity. A booking with no email or no handle shows "not given".
 
-If nobody has paid, the page says so in one line. If the record cannot be read, it says so and answers with an error. It never shows half a list.
+2026-12-20: you asked for the email on the list ("jkust names na d emails and amount paid and ig handle if given and date"), so it is there.
+
+You can also open `https://<your site>/admin`. Signed in, it sends you to the door list. Signed out, it shows the same missing page.
+
+If nobody has paid, the page says so in one line. If the record or the workshop facts cannot be read, or the list cannot be built, it says so and answers with an error. It never shows half a list.
 
 ## On the sandbox preview
 
