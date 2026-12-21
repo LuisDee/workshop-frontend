@@ -162,6 +162,12 @@ export function prepare(
   if (config.stripeSecretKey === undefined) {
     throw new Error('STRIPE_SECRET_KEY is missing');
   }
+  if (flags.live && !config.stripeSecretKey.startsWith('rk_live_')) {
+    const prefix = /^[a-z]{2}_live_/.exec(config.stripeSecretKey)?.[0];
+    throw new Error(
+      `--live needs a restricted key (rk_live_), got ${prefix ?? 'another kind of key'}`,
+    );
+  }
   return {
     flags,
     environment,
