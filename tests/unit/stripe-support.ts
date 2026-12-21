@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { workshopSchema, type Workshop } from '../../src/lib/content-schema';
 import { apply, observe } from '../../src/stripe/apply';
-import { desiredFrom } from '../../src/stripe/desired';
+import { desiredFrom, roleOfLink } from '../../src/stripe/desired';
 import { generationOf } from '../../src/stripe/generation';
 import type { FakeStripe } from '../../src/stripe/fake';
 import type { Desired, Tier } from '../../src/stripe/model';
@@ -33,7 +33,7 @@ export const withTestBooking = {
   testBooking: { enabled: true, limit: 10 },
 };
 
-/** A made-up value no real code looks like. Tests prove no output holds it. */
+/** Tests prove no output holds it. */
 export const FAKE_PROMO_CODE = 'FAKE-NOT-A-REAL-CODE';
 
 export const SITE = 'https://workshop.example';
@@ -105,6 +105,7 @@ export function stateOf(fake: FakeStripe) {
     prices: [...fake.state.prices.values()],
     links: [...fake.state.links.values()],
     promos: [...fake.state.promos.values()],
+    coupons: [...fake.state.coupons.values()],
   };
 }
 
@@ -143,9 +144,7 @@ export function siteFileWith(extra: Record<string, string>): string {
 }
 
 export const linksOf = (fake: FakeStripe, tier: Tier) =>
-  [...fake.state.links.values()].filter(
-    (l) => (l.metadata.tier ?? 'standard') === tier,
-  );
+  [...fake.state.links.values()].filter((l) => roleOfLink(l) === tier);
 
 export function activeLinkOf(fake: FakeStripe, tier: Tier) {
   const [found, ...rest] = linksOf(fake, tier).filter((l) => l.active);
@@ -168,10 +167,23 @@ export function priceByKey(fake: FakeStripe, lookupKey: string) {
 export function committedPlaces(fake: FakeStripe): number {
   let total = 0;
   for (const link of fake.state.links.values()) {
+    if (roleOfLink(link) === 'test') continue;
     total += link.count;
     if (link.active) {
       total += Math.max(0, (link.limit ?? 1_000_000) - link.count);
     }
   }
   return total;
+}
+
+export const testBookingModes = [
+  { name: 'test booking off', enabled: false },
+  { name: 'test booking on', enabled: true },
+] as const;
+
+export function testBookingWorkshop(
+  enabled: boolean,
+  changes: Record<string, unknown> = {},
+): Workshop {
+  return workshopWith({ testBooking: { enabled, limit: 10 }, ...changes });
 }

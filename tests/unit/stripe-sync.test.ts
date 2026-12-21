@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkoutCollection } from '../../src/stripe/desired';
+import { checkoutCollection, desiredFrom } from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
 import type { Desired } from '../../src/stripe/model';
 import {
@@ -7,6 +7,8 @@ import {
   activeLinks,
   activePrices,
   activePromos,
+  AFTER,
+  BEFORE,
   committedPlaces,
   desired,
   desiredAfter,
@@ -14,9 +16,13 @@ import {
   planFor,
   priceByKey,
   repriced,
+  SITE,
   stateOf,
   sync,
+  testBookingModes,
+  testBookingWorkshop,
   withoutEarlyBird,
+  workshopInput,
   writesDuring,
 } from './stripe-support';
 
@@ -28,6 +34,19 @@ async function synced(want: Desired = desired) {
   await sync(fake, want);
   return fake;
 }
+
+const variants = (enabled: boolean) => ({
+  desired: desiredFrom(testBookingWorkshop(enabled), SITE, BEFORE),
+  desiredAfter: desiredFrom(testBookingWorkshop(enabled), SITE, AFTER),
+  repriced: desiredFrom(
+    testBookingWorkshop(enabled, {
+      price: 7000,
+      earlyBird: { price: 5500, deadline: workshopInput.earlyBird.deadline },
+    }),
+    SITE,
+    BEFORE,
+  ),
+});
 
 const only = <T>(items: readonly T[]): T => {
   expect(items).toHaveLength(1);
@@ -383,108 +402,160 @@ describe('one pool of places across both links', () => {
   });
 });
 
-describe('an earlier run that stopped half way', () => {
-  type Start = () => Promise<FakeStripe>;
-  const scenarios: [string, Start, Desired][] = [
-    ['fresh account', () => Promise.resolve(new FakeStripe()), desired],
+describe.each(testBookingModes)(
+  'an earlier run that stopped half way, $name',
+  ({ enabled }) => {
+    const v = variants(enabled);
+    type Start = () => Promise<FakeStripe>;
+    const scenarios: [string, Start, Desired][] = [
+      ['fresh account', () => Promise.resolve(new FakeStripe()), v.desired],
+      [
+        'early sales, then the standard link sells its place',
+        async () => {
+          const fake = await synced(v.desired);
+          fake.sell(activeLinkOf(fake, 'early').id, 10);
+          fake.sell(activeLinkOf(fake, 'standard').id, 1);
+          return fake;
+        },
+        v.desired,
+      ],
+      [
+        'the cut-off, after early sales',
+        async () => {
+          const fake = await synced(v.desired);
+          fake.sell(activeLinkOf(fake, 'early').id, 10);
+          return fake;
+        },
+        v.desiredAfter,
+      ],
+      [
+        'the cut-off, with the last early place gone',
+        async () => {
+          const fake = await synced(v.desired);
+          fake.sell(activeLinkOf(fake, 'early').id, 49);
+          return fake;
+        },
+        v.desiredAfter,
+      ],
+      [
+        'price change after sales',
+        async () => {
+          const fake = await synced(v.desired);
+          fake.sell(activeLinkOf(fake, 'early').id, 3);
+          fake.sell(activeLinkOf(fake, 'standard').id, 1);
+          return fake;
+        },
+        v.repriced,
+      ],
+      [
+        'waiver switched off by hand after sales',
+        async () => {
+          const fake = await synced(v.desired);
+          const link = activeLinkOf(fake, 'early');
+          fake.sell(link.id, 3);
+          link.termsRequired = false;
+          return fake;
+        },
+        v.desired,
+      ],
+    ];
+
+    it.each(scenarios)(
+      '%s converges after a stop at every write, and never commits more than the capacity',
+      async (_n, start, want) => {
+        const reference = await start();
+        const total = await writesDuring(reference, () =>
+          sync(reference, want),
+        );
+        for (let stopAfter = 0; stopAfter < total; stopAfter += 1) {
+          const fake = await start();
+          fake.crashAfter(stopAfter);
+          await expect(sync(fake, want)).rejects.toThrow('crashed');
+          expect(committedPlaces(fake)).toBeLessThanOrEqual(CAPACITY);
+          fake.crashAfter(Infinity);
+          await sync(fake, want);
+          expect(committedPlaces(fake)).toBeLessThanOrEqual(CAPACITY);
+          expect(stateOf(fake)).toEqual(stateOf(reference));
+          expect(await planFor(fake, want)).toEqual([]);
+        }
+        expect(total).toBeGreaterThan(0);
+      },
+    );
+
+    it('stays within the capacity after every write of every plan from many starting counts', async () => {
+      for (const earlySold of [0, 1, 10, 48, 49]) {
+        for (const standardSold of [0, 1]) {
+          for (const want of [v.desired, v.desiredAfter]) {
+            const start = async () => {
+              const fake = await synced(v.desired);
+              if (earlySold > 0)
+                fake.sell(activeLinkOf(fake, 'early').id, earlySold);
+              if (standardSold > 0) {
+                fake.sell(activeLinkOf(fake, 'standard').id, standardSold);
+              }
+              return fake;
+            };
+            const reference = await start();
+            const total = await writesDuring(reference, () =>
+              sync(reference, want),
+            );
+            for (let stopAfter = 0; stopAfter <= total; stopAfter += 1) {
+              const fake = await start();
+              fake.crashAfter(stopAfter);
+              await sync(fake, want).catch(() => undefined);
+              expect(committedPlaces(fake)).toBeLessThanOrEqual(CAPACITY);
+            }
+          }
+        }
+      }
+    });
+  },
+);
+
+describe('a test booking step that stopped half way', () => {
+  const on = desiredFrom(testBookingWorkshop(true), SITE, BEFORE);
+  const off = desiredFrom(testBookingWorkshop(false), SITE, BEFORE);
+  const raised = desiredFrom(
+    testBookingWorkshop(true, { testBooking: { enabled: true, limit: 20 } }),
+    SITE,
+    BEFORE,
+  );
+  const scenarios: [string, () => Promise<FakeStripe>, Desired][] = [
     [
-      'early sales, then the standard link sells its place',
+      'a coupon with the wrong terms is rebuilt',
       async () => {
-        const fake = await synced();
-        fake.sell(activeLinkOf(fake, 'early').id, 10);
-        fake.sell(activeLinkOf(fake, 'standard').id, 1);
+        const fake = await synced(on);
+        for (const coupon of fake.state.coupons.values()) {
+          coupon.appliesToProducts = [];
+        }
         return fake;
       },
-      desired,
+      on,
     ],
-    [
-      'the cut-off, after early sales',
-      async () => {
-        const fake = await synced();
-        fake.sell(activeLinkOf(fake, 'early').id, 10);
-        return fake;
-      },
-      desiredAfter,
-    ],
-    [
-      'the cut-off, with the last early place gone',
-      async () => {
-        const fake = await synced();
-        fake.sell(activeLinkOf(fake, 'early').id, 49);
-        return fake;
-      },
-      desiredAfter,
-    ],
-    [
-      'price change after sales',
-      async () => {
-        const fake = await synced();
-        fake.sell(activeLinkOf(fake, 'early').id, 3);
-        fake.sell(activeLinkOf(fake, 'standard').id, 1);
-        return fake;
-      },
-      repriced,
-    ],
-    [
-      'waiver switched off by hand after sales',
-      async () => {
-        const fake = await synced();
-        const link = activeLinkOf(fake, 'early');
-        fake.sell(link.id, 3);
-        link.termsRequired = false;
-        return fake;
-      },
-      desired,
-    ],
+    ['the switch goes off', () => synced(on), off],
+    ['the switch goes on', () => synced(off), on],
+    ['the limit changes', () => synced(on), raised],
   ];
 
   it.each(scenarios)(
-    '%s converges after a stop at every write, and never commits more than the capacity',
+    '%s: converges after a stop at every write',
     async (_n, start, want) => {
       const reference = await start();
       const total = await writesDuring(reference, () => sync(reference, want));
+      expect(total).toBeGreaterThan(0);
       for (let stopAfter = 0; stopAfter < total; stopAfter += 1) {
         const fake = await start();
         fake.crashAfter(stopAfter);
         await expect(sync(fake, want)).rejects.toThrow('crashed');
         expect(committedPlaces(fake)).toBeLessThanOrEqual(CAPACITY);
+        expect(activePromos(fake).length).toBeLessThanOrEqual(1);
         fake.crashAfter(Infinity);
         await sync(fake, want);
-        expect(committedPlaces(fake)).toBeLessThanOrEqual(CAPACITY);
         expect(stateOf(fake)).toEqual(stateOf(reference));
         expect(await planFor(fake, want)).toEqual([]);
       }
-      expect(total).toBeGreaterThan(0);
     },
   );
-
-  it('stays within the capacity after every write of every plan from many starting counts', async () => {
-    for (const earlySold of [0, 1, 10, 48, 49]) {
-      for (const standardSold of [0, 1]) {
-        for (const want of [desired, desiredAfter]) {
-          const start = async () => {
-            const fake = await synced();
-            if (earlySold > 0)
-              fake.sell(activeLinkOf(fake, 'early').id, earlySold);
-            if (standardSold > 0) {
-              fake.sell(activeLinkOf(fake, 'standard').id, standardSold);
-            }
-            return fake;
-          };
-          const reference = await start();
-          const total = await writesDuring(reference, () =>
-            sync(reference, want),
-          );
-          for (let stopAfter = 0; stopAfter <= total; stopAfter += 1) {
-            const fake = await start();
-            fake.crashAfter(stopAfter);
-            await sync(fake, want).catch(() => undefined);
-            expect(committedPlaces(fake)).toBeLessThanOrEqual(CAPACITY);
-          }
-        }
-      }
-    }
-  });
 });
 
 describe('a link whose payment methods differ from the file', () => {
