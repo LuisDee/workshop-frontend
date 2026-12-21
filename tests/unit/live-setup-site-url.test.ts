@@ -42,6 +42,12 @@ describe('--live needs a real site address', () => {
     ['https://localhost', 'localhost'],
     ['https://sub.localhost', 'sub.localhost'],
     ['https://sandbox-workshop.someone.workers.dev', 'workers.dev'],
+    ['https://127.0.0.1', '127.0.0.1'],
+    ['https://10.0.0.5', '10.0.0.5'],
+    ['https://192.168.1.20:8443', '192.168.1.20'],
+    ['https://[::1]', '::1'],
+    ['https://[2001:db8::1]', '2001:db8::1'],
+    ['https://shop', 'shop'],
     ['http://workshop.dance', 'Invalid URL'],
     ['not a url', 'Invalid URL'],
   ])(

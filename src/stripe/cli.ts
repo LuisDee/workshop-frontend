@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'astro/zod';
@@ -84,10 +85,16 @@ function parseFlags(argv: readonly string[]): Flags {
 const PLACEHOLDER_HOST =
   /(^|\.)(localhost|workers\.dev)$|\.(example|test|invalid)$/;
 
-/** The live job returns buyers to this address, so it must be a real https site. */
+/** The live job returns buyers to this address, so it must be a real https site: no placeholder, IP address or dotless host. */
 function assertRealLiveSite(url: string): void {
   const { protocol, hostname } = new URL(url);
-  if (protocol !== 'https:' || PLACEHOLDER_HOST.test(hostname)) {
+  const bare = hostname.replace(/^\[|\]$/g, '');
+  if (
+    protocol !== 'https:' ||
+    PLACEHOLDER_HOST.test(hostname) ||
+    isIP(bare) !== 0 ||
+    !bare.includes('.')
+  ) {
     throw new Error(
       `--live needs the real https site address, but the site file has ${hostname}`,
     );
