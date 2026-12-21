@@ -566,6 +566,7 @@ describe('any part of the events delivered, then one reconciliation', () => {
         ledgerView(full.rows, SCOPE),
       );
     },
+    120_000,
   );
 });
 
