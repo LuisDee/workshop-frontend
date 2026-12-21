@@ -42,12 +42,12 @@ describe('the liability waiver is on', () => {
     );
   });
 
-  it('leads the terms with the safety entry and keeps the document unapproved', () => {
+  it('leads the terms with the safety entry, and the owner has approved the document', () => {
     const policies = policiesSchema.parse(
       JSON.parse(readFileSync('src/content/policies.json', 'utf8')),
     );
     const terms = policies.documents.find((d) => d.id === 'terms');
     expect(terms?.entries[0]?.heading).toBe('Your safety and responsibility');
-    expect(terms?.approved).toBe(false);
+    expect(terms?.approved).toBe(true);
   });
 });

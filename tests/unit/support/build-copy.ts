@@ -40,16 +40,21 @@ export function linkNodeModules(dir: string) {
   }
 }
 
-export function buildCopy(options: {
-  env?: Record<string, string>;
-  edit?: (dir: string) => void;
-}): SiteCopy {
+export function copySite(edit?: (dir: string) => void): string {
   const dir = mkdtempSync(path.join(tmpdir(), 'build-copy-'));
   for (const name of COPIED) {
     cpSync(path.join(root, name), path.join(dir, name), { recursive: true });
   }
   linkNodeModules(dir);
-  options.edit?.(dir);
+  edit?.(dir);
+  return dir;
+}
+
+export function buildCopy(options: {
+  env?: Record<string, string>;
+  edit?: (dir: string) => void;
+}): SiteCopy {
+  const dir = copySite(options.edit);
   const result = spawnSync('npm', ['run', 'build'], {
     cwd: dir,
     encoding: 'utf8',
