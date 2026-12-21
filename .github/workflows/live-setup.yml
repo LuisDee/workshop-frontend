@@ -1,0 +1,53 @@
+name: Live set-up
+
+# One-off launch job. It creates the real products, prices and Payment Links in
+# Steph's live Stripe account with the sync script. Only the owner starts it,
+# by hand. The key lives only in the `live` environment secret and is read by
+# the three Stripe steps, never by checkout or npm ci. See docs/handover/live-setup.md.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "create live links" to start'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-setup
+  cancel-in-progress: false
+
+jobs:
+  live-setup:
+    if: ${{ inputs.confirm == 'create live links' && github.actor == 'LuisDee' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: live
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Report what differs before the sync (drift is expected on a fresh account)
+        env:
+          APP_ENV: production
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_LIVE_SETUP_KEY }}
+        run: |
+          status=0
+          npm run stripe:verify -- --live || status=$?
+          if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then exit "$status"; fi
+      - name: Create the live products, prices and Payment Links
+        env:
+          APP_ENV: production
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_LIVE_SETUP_KEY }}
+        run: npm run stripe:sync -- --live --apply
+      - name: Check Stripe agrees with the workshop file
+        env:
+          APP_ENV: production
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_LIVE_SETUP_KEY }}
+        run: npm run stripe:verify -- --live
