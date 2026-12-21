@@ -240,11 +240,23 @@ async function printAccountChecks(
 
 type LinkStep = 'checked' | 'not checked';
 
+export const LINK_LEFT_TO_ORGANISER =
+  'link: left to the organiser (Dashboard > Settings > Payment methods)';
+
 async function linkStep(
   gateway: StripeGateway,
   mode: 'check' | 'dry run' | 'apply',
+  live: boolean,
   out: (line: string) => void,
 ): Promise<{ step: LinkStep; drifted: number }> {
+  if (live) {
+    // Link is an account-wide setting on the organiser's default payment
+    // method configuration. A Payment Link cannot be tied to another
+    // configuration, so the live job neither reads nor writes it.
+    out('');
+    out(LINK_LEFT_TO_ORGANISER);
+    return { step: 'checked', drifted: 0 };
+  }
   out('\naccount payment methods');
   let state: LinkAtCheckout;
   try {
@@ -309,7 +321,7 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
       for (const line of drifts) out(`  ${renderDrift(line)}`);
       drifted += drifts.length;
     }
-    const link = await linkStep(gateway, 'check', out);
+    const link = await linkStep(gateway, 'check', flags.live, out);
     drifted += link.drifted;
     const note = link.step === 'checked' ? '' : ' (link setting not checked)';
     out(
@@ -360,7 +372,12 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
       out,
     );
   }
-  const link = await linkStep(gateway, flags.apply ? 'apply' : 'dry run', out);
+  const link = await linkStep(
+    gateway,
+    flags.apply ? 'apply' : 'dry run',
+    flags.live,
+    out,
+  );
   const writeCalls = gateway.writeCalls - writesBefore;
   out(`\nwrite calls: ${String(writeCalls)}`);
   return { writeCalls, drifted: link.drifted };
