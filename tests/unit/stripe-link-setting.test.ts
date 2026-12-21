@@ -254,6 +254,20 @@ describe('the real gateway and the default payment method configuration', () => 
       gateway.switchLinkOff(state.configId, state.others),
     ).rejects.toThrow('refused: Stripe changed google_pay');
   });
+
+  it('chooses the configuration that is the default, whatever the order', async () => {
+    const { gateway, updates } = stubClient(
+      [
+        config('on', { is_default: false }, 'pmc_not_default'),
+        config('on', {}, 'pmc_default_one'),
+      ],
+      () => config('off', {}, 'pmc_default_one'),
+    );
+    const state = await presentState(gateway);
+    expect(state.configId).toBe('pmc_default_one');
+    await gateway.switchLinkOff(state.configId, state.others);
+    expect(updates[0]?.[0]).toBe('pmc_default_one');
+  });
 });
 
 describe('stripe:sync with the real gateway', () => {
