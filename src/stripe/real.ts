@@ -18,7 +18,9 @@ import type {
   ObservedCoupon,
   ObservedLink,
   ObservedPrice,
+  ObservedProduct,
   ObservedPromo,
+  AccountChecks,
 } from './model';
 
 export const API_VERSION = '2026-11-18.endive';
@@ -157,6 +159,21 @@ export function createRealGateway(
         id: (await client.accounts.retrieve(null)).id,
       })),
 
+    accountChecks: () =>
+      call('accountChecks', async (): Promise<AccountChecks> => {
+        const account = await client.accounts.retrieve(null);
+        return {
+          id: account.id,
+          chargesEnabled: account.charges_enabled,
+          payoutsEnabled: account.payouts_enabled,
+          businessName: account.business_profile?.name ?? null,
+          bankOnFile:
+            account.external_accounts === undefined
+              ? 'unknown'
+              : account.external_accounts.data.length > 0,
+        };
+      }),
+
     getProduct: (id: string) =>
       call('getProduct', async () => {
         try {
@@ -250,6 +267,40 @@ export function createRealGateway(
         await client.prices.update(id, { active });
       }),
 
+    listProducts: () =>
+      call('listProducts', async (): Promise<ObservedProduct[]> => {
+        const products = await client.products
+          .list({ limit: 100 })
+          .autoPagingToArray({ limit: PAGE_LIMIT });
+        return products.map((p) => ({
+          id: p.id,
+          name: p.name,
+          active: p.active,
+        }));
+      }),
+
+    setProductActive: (id: string, active: boolean) =>
+      write('setProductActive', async () => {
+        await client.products.update(id, { active });
+      }),
+
+    listCoupons: () =>
+      call('listCoupons', async (): Promise<ObservedCoupon[]> => {
+        const coupons = await client.coupons
+          .list({ limit: 100, expand: ['data.applies_to'] })
+          .autoPagingToArray({ limit: PAGE_LIMIT });
+        return coupons.map((c) => ({
+          id: c.id,
+          percentOff: c.percent_off,
+          appliesToProducts: c.applies_to?.products ?? [],
+          maxRedemptions: c.max_redemptions,
+          timesRedeemed: c.times_redeemed,
+          valid: c.valid,
+          managed: c.metadata?.[MANAGED_BY_KEY] === MANAGED_BY_VALUE,
+          workshop: c.metadata?.[WORKSHOP_METADATA_KEY] ?? null,
+        }));
+      }),
+
     listLinks: () =>
       call('listLinks', async (): Promise<ObservedLink[]> => {
         // Stripe lists newest first and links carry no created time.
@@ -264,6 +315,9 @@ export function createRealGateway(
             url: l.url,
             created: links.length - index,
             priceId: item?.price?.id ?? '',
+            otherPriceIds: (l.line_items?.data ?? [])
+              .slice(1)
+              .map((other) => other.price?.id ?? ''),
             lineItemId: item?.id ?? '',
             quantity: item?.quantity ?? 0,
             adjustableQuantityEnabled:

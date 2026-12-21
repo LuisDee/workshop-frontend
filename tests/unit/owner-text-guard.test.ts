@@ -30,7 +30,10 @@ function build(variables: Record<string, string>) {
 
 describe('npm run build with owner text still to confirm', () => {
   test('a production build stops and names this guard next to the environment guard', () => {
-    const { status, output } = build({ APP_ENV: 'production' });
+    const { status, output } = build({
+      APP_ENV: 'production',
+      STRIPE_ACCOUNT_ID: 'acct_1Uot77PUNjop5cR2',
+    });
     expect(status).not.toBe(0);
     expect(output).toContain('owner text guard');
     expect(output).toMatch(/placeholder\(s\) remain \(OWNER TO CONFIRM\) in /);

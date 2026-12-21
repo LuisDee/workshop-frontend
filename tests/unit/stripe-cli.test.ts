@@ -198,18 +198,18 @@ describe('stripe:sync --apply beside a code that is not ours', () => {
     expect(fake.state.promos.get(foreign.id)).toEqual(foreign);
   });
 
-  it('refuses --live with no pinned account before any gateway or write exists', async () => {
+  it('refuses --live with a key from another account before any write exists', async () => {
     const fake = new FakeStripe();
     fake.state.promos.set(foreign.id, { ...foreign });
     await expect(
       sync(
-        ['--live', '--apply'],
+        ['--live', '--apply', '--expect-digest', '0'.repeat(64)],
         { APP_ENV: 'production', STRIPE_SECRET_KEY: liveKey },
         fake,
         testBookingDir,
       ),
-    ).rejects.toThrow(/no Stripe account is pinned for production/);
-    expect(fake.calls).toEqual([]);
+    ).rejects.toThrow(/the key belongs to acct_/);
+    expect(fake.writeCalls).toBe(0);
     expect(fake.state.promos.get(foreign.id)).toEqual(foreign);
   });
 });
@@ -227,12 +227,6 @@ describe('stripe:sync refusals', () => {
       [],
       { APP_ENV: 'production', STRIPE_SECRET_KEY: liveKey },
       /needs --live/,
-    ],
-    [
-      '--live in production, which has no pinned account yet',
-      ['--live'],
-      { APP_ENV: 'production', STRIPE_SECRET_KEY: liveKey },
-      /no Stripe account is pinned for production/,
     ],
     [
       '--live outside production',
