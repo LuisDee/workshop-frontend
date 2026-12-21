@@ -19,24 +19,21 @@ Every line the sync script prints passes through the key scrub before it reaches
 
 ## The account pin
 
-`PINNED_ACCOUNTS.production` in `src/env/guard.ts` is `undefined` until launch. While it is unset, the first step fails before any call to Stripe, with this message:
+`PINNED_ACCOUNTS.production` in `src/env/guard.ts` is `acct_1UotGCBgKkXm2pI9`, the organiser's live account. Every step refuses a key that belongs to any other account, including the sandbox, before it writes anything:
 
-> environment guard: rule "account-pinned" broken: no Stripe account is pinned for production yet, so it is refused until launch
-
-Once the pin holds Steph's account id, the job also refuses a key that belongs to a different account.
+> the key belongs to acct_..., but production is pinned to acct_1UotGCBgKkXm2pI9
 
 ## The order at launch
 
-1. Steph sends her live Stripe account id. It starts with `acct_`.
-2. The overseer sets `PINNED_ACCOUNTS.production` to that id in a change of its own, and merges it.
-3. The overseer sets up the `live` environment in the repository settings, under **Environments**:
+1. The overseer checks that `src/env/guard.ts` holds the live account id on `main`.
+2. The overseer sets up the `live` environment in the repository settings, under **Environments**:
    - Deployment branches: **Selected branches**, only `main`.
    - Required reviewers: the owner.
    - One environment secret, `STRIPE_LIVE_SETUP_KEY`, left empty for now.
-4. Steph creates a restricted live key in her Stripe Dashboard, under **Developers**, then **API keys**, then **Create restricted key**. The job needs read access to **Accounts** and write access to **Products**, **Prices**, **Payment Links**, **Coupons** and **Promotion Codes**, and no other permission. This is the set the sync script ran with in the sandbox (`docs/decisions/stripe.md`). She pastes the key into the `live` environment secret herself. She does not send it in a chat, an email or a file.
-5. The owner opens the **Actions** tab, picks **Live set-up**, chooses **Run workflow** on `main`, types `create live links` and starts it. The owner then approves the run when GitHub asks.
-6. The owner reads the result (below).
-7. Steph or the owner deletes `STRIPE_LIVE_SETUP_KEY` from the `live` environment. Steph also revokes the restricted key in Stripe.
+3. Steph creates a restricted live key in her Stripe Dashboard, under **Developers**, then **API keys**, then **Create restricted key**. The job needs read access to **Accounts** and write access to **Products**, **Prices**, **Payment Links**, **Coupons** and **Promotion Codes**, and no other permission. This is the set the sync script ran with in the sandbox (`docs/decisions/stripe.md`). She pastes the key into the `live` environment secret herself. She does not send it in a chat, an email or a file.
+4. The owner opens the **Actions** tab, picks **Live set-up**, chooses **Run workflow** on `main`, types `create live links` and starts it. The owner then approves the run when GitHub asks.
+5. The owner reads the result (below).
+6. Steph or the owner deletes `STRIPE_LIVE_SETUP_KEY` from the `live` environment. Steph also revokes the restricted key in Stripe.
 
 ## How to read the result
 
@@ -48,7 +45,6 @@ Open the run and read the three Stripe steps.
 
 The failures you may meet:
 
-- `no Stripe account is pinned for production yet`: step 2 of the order was skipped.
 - `the key belongs to acct_..., but production is pinned to acct_...`: the key is from another account. Nothing was written.
 - A permission error naming a Stripe permission: the restricted key lacks it. Add it in Stripe and start the job again. The sync converges, so a second run is safe.
 - The job never appears to start: `confirm` was mistyped, or someone else started it. The run shows as skipped.
