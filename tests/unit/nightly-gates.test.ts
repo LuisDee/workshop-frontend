@@ -34,14 +34,16 @@ test('the pull request list is every other gate and leaves out the nightly ones'
   expect([...PR_GATES, ...NIGHTLY_GATES].length).toBe(GATES.length);
 });
 
-test('the pull request matrix has no nightly gate and one row for each phone shard', async () => {
+test('the pull request matrix has no nightly gate and one row for each phone and test shard', async () => {
   const names = printed('matrix').map((gate) => gate.name);
   for (const gate of NIGHTLY_GATES) expect(names).not.toContain(gate.name);
   const phoneShards = await phoneUnitCount();
   expect(names.filter((name) => name === 'check-the-phones')).toHaveLength(
     phoneShards,
   );
-  expect(names).toHaveLength(PR_GATES.length - 1 + phoneShards);
+  const testRows = names.filter((name) => name === 'test').length;
+  expect([1, 3]).toContain(testRows);
+  expect(names).toHaveLength(PR_GATES.length - 2 + phoneShards + testRows);
 });
 
 test('every nightly gate script appears in the nightly matrix', () => {

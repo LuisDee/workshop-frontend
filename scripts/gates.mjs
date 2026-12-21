@@ -271,9 +271,16 @@ if (
 ) {
   const [command, name] = process.argv.slice(2);
   if (command === 'matrix') {
+    const gates = withoutBrowserGates(PR_GATES);
+    const testShards = gates.some(
+      (gate) => gate.name === 'test' && gate.script === 'test:gate',
+    )
+      ? 3
+      : 1;
     console.log(
-      matrixJson(withoutBrowserGates(PR_GATES), {
+      matrixJson(gates, {
         'check-the-phones': await phoneUnitCount(),
+        test: testShards,
       }),
     );
   } else if (command === 'nightly-matrix') {
