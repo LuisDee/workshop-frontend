@@ -129,6 +129,26 @@ function checkFacts() {
     expect(panel.filter).not.toBe('none');
   });
 
+  test("the intro card has Steph's lighter blur, faint rim and lilac glow", async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const card = await page.getByTestId('intro-panel').evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        filter:
+          style.backdropFilter ||
+          style.getPropertyValue('-webkit-backdrop-filter'),
+        border: style.borderTopColor,
+        shadow: style.boxShadow,
+      };
+    });
+    test.skip(card.filter === 'none', 'this browser draws no glass');
+    expect(card.filter).toContain('blur(18px)');
+    expect(card.border).toBe('rgba(255, 255, 255, 0.14)');
+    expect(card.shadow).toContain('rgb(111, 99, 201) 0px 0px 80px -20px');
+  });
+
   test('both buy controls are plain links to the checkout', async ({
     page,
   }) => {
