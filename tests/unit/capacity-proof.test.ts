@@ -824,6 +824,26 @@ describe('archiveScratch against the fake', () => {
     return { fake, real, recorded: recordedOf(fake, 'abc1') };
   }
 
+  it('archives a crashed earlier run whose link was never made, found by its product id prefix', async () => {
+    const { fake, real } = await withScratch();
+    const orphanProduct = `workshop-${SCRATCH_PREFIX}crashed`;
+    await fake.createProduct({ id: orphanProduct, name: 'orphan' });
+    await fake.createPrice({
+      productId: orphanProduct,
+      amount: 100,
+      currency: 'usd',
+      lookupKey: `${SCRATCH_PREFIX}crashed`,
+    });
+    const archived = await archiveScratch(fake, SCRATCH_PREFIX, real);
+    expect(fake.state.products.get(orphanProduct)?.active).toBe(false);
+    expect(
+      [...fake.state.prices.values()].filter(
+        (p) => p.productId === orphanProduct && p.active,
+      ),
+    ).toEqual([]);
+    expect(archived.stillActive).toEqual([]);
+  });
+
   it('fails the self-check when a link this run made is missed by the search', async () => {
     const { fake, real, recorded } = await withScratch();
     const link = first(

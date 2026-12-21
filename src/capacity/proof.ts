@@ -477,6 +477,9 @@ export async function archiveScratch(
         candidates.add(productIdOf(label));
       }
     }
+    for (const price of await gateway.listPrices({})) {
+      if (owned(price.productId, prefix)) candidates.add(price.productId);
+    }
     const products: ObservedProduct[] = [];
     const prices: ObservedPrice[] = [];
     for (const id of candidates) {
