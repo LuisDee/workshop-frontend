@@ -495,7 +495,7 @@ export function clockOnly(
   return (action) => {
     switch (action.kind) {
       case 'deactivateLink':
-        return action;
+        return action.swap === true ? undefined : action;
       case 'updateLink': {
         const { limit, active, metadata } = action.changes;
         const early = Object.fromEntries(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld } from '../../src/payments/fake-checkout/core';
-import { StaleBundle, sync } from '../../src/stripe/apply';
+import { StaleBundle, sync, SyncFailed } from '../../src/stripe/apply';
 import { desiredFrom } from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
 import { generationOf } from '../../src/stripe/generation';
@@ -192,6 +192,27 @@ describe('the stamp is read after the links', () => {
   });
 });
 
+describe('the Worker after a failed and restored link swap', () => {
+  it('makes no write and leaves the restored link live', async () => {
+    const world = await createWorld(workshop, SITE, LAST_EARLY_MOMENT);
+    const old = activeLinkOf(world.stripe, 'early');
+    old.termsRequired = !old.termsRequired;
+    world.stripe.failOn('createLink');
+    const operator = await sync(
+      world.stripe,
+      desiredFrom(workshop, SITE, LAST_EARLY_MOMENT),
+    ).catch((error: unknown) => error);
+    expect(operator).toBeInstanceOf(SyncFailed);
+    expect(activeLinkOf(world.stripe, 'early').id).toBe(old.id);
+    const before = stateOf(world.stripe);
+    const writes = world.stripe.writeCalls;
+    await tick(world.stripe, LAST_EARLY_MOMENT);
+    expect(world.stripe.writeCalls).toBe(writes);
+    expect(stateOf(world.stripe)).toEqual(before);
+    expect(activeLinkOf(world.stripe, 'early').id).toBe(old.id);
+  });
+});
+
 describe('clockOnly', () => {
   const want = desiredFrom(workshop, SITE, LAST_EARLY_MOMENT);
   const restrict = clockOnly(want);
@@ -229,6 +250,11 @@ describe('clockOnly', () => {
 
   it.each<[string, Action, Action | 'whole' | undefined]>([
     ['closing any link', { kind: 'deactivateLink', link }, 'whole'],
+    [
+      'closing a link that a new link replaces',
+      { kind: 'deactivateLink', link, swap: true },
+      undefined,
+    ],
     [
       'moving places',
       { kind: 'updateLink', id: 'l', changes: { limit: 3 } },
