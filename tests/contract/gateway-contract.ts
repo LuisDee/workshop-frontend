@@ -454,6 +454,7 @@ export function gatewayContract(label: string, make: () => ContractRun) {
             id: made.id,
             active: true,
             couponId: names.couponId,
+            couponManaged: true,
             expiresAt,
             maxRedemptions: 4,
             timesRedeemed: 0,

@@ -42,6 +42,8 @@ const fromStripeField = (f: Stripe.PaymentLink.CustomField): CustomField => ({
   optional: f.optional,
 });
 
+const PROMO_EXPAND = ['data.promotion.coupon'];
+
 const fromStripePromo = (p: Stripe.PromotionCode): ObservedPromo => ({
   id: p.id,
   active: p.active,
@@ -49,6 +51,9 @@ const fromStripePromo = (p: Stripe.PromotionCode): ObservedPromo => ({
     typeof p.promotion.coupon === 'string'
       ? p.promotion.coupon
       : (p.promotion.coupon?.id ?? ''),
+  couponManaged:
+    typeof p.promotion.coupon === 'object' &&
+    p.promotion.coupon?.metadata?.[MANAGED_BY_KEY] === MANAGED_BY_VALUE,
   expiresAt: p.expires_at,
   maxRedemptions: p.max_redemptions,
   timesRedeemed: p.times_redeemed,
@@ -493,7 +498,11 @@ export function createRealGateway(
       call('listActivePromoCodes', async () =>
         (
           await client.promotionCodes
-            .list({ active: true, limit: 100 })
+            .list({
+              active: true,
+              limit: 100,
+              expand: PROMO_EXPAND,
+            })
             .autoPagingToArray({ limit: PAGE_LIMIT })
         ).map(fromStripePromo),
       ),
@@ -502,7 +511,11 @@ export function createRealGateway(
       call('listPromoCodes', async () =>
         (
           await client.promotionCodes
-            .list({ coupon: filter.coupon, limit: 100 })
+            .list({
+              coupon: filter.coupon,
+              limit: 100,
+              expand: PROMO_EXPAND,
+            })
             .autoPagingToArray({ limit: PAGE_LIMIT })
         ).map(fromStripePromo),
       ),

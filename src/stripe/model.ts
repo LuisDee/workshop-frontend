@@ -101,6 +101,8 @@ export interface ObservedPromo {
   id: string;
   active: boolean;
   couponId: string;
+  /** The promo's coupon carries managed_by=workshop-sync. False when not expanded. */
+  couponManaged: boolean;
   expiresAt: number | null;
   maxRedemptions: number | null;
   timesRedeemed: number;
