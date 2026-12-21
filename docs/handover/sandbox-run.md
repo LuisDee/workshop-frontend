@@ -24,12 +24,14 @@ Put these in your shell or in `.env` (never commit them). The run reads names on
 
 | Name | What it is |
 | --- | --- |
-| `STRIPE_SECRET_KEY` | A test key (`sk_test_` or `rk_test_`). A live key is refused. |
+| `STRIPE_SECRET_KEY` | A test key (`sk_test_` or `rk_test_`) of the sandbox account. A live key is refused. A restricted key needs the Account read permission (`GET /v1/account`). |
 | `RESEND_API_KEY` | A Resend key that can read sent mail. |
 | `CLOUDFLARE_API_TOKEN` | Token with only the D1 Read permission. |
 | `CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account. |
 | `ATTENDEES_DATABASE_ID` | The D1 database of the record. |
 | `SANDBOX_TEST_LINK_ID` | The id of the hidden test payment link (`plink_...`). Take it from the Stripe Dashboard under Payment Links, or from the sync output. Or pass `--test-link <id>`. |
+
+Before any browser opens or anything is written, the run reads the account the key belongs to and compares it with the sandbox account the project pins (`SANDBOX_ACCOUNT_ID` in `src/env/guard.ts`). A key from another account, or a restricted key that cannot read its account, is refused with a plain line. `APP_ENV=production` is refused too. `--dry` makes no call, so it skips the account check.
 
 The 100% code is read from Stripe while the run goes. It is never written to the result files or the log, and the code on the Stripe page is masked in the screenshot.
 
@@ -52,10 +54,10 @@ The folder holds:
 
 - `summary.md`: one table. A row says PASS or FAIL, what the run saw, and the evidence (screenshot file or Stripe id). The line `Result:` at the top is the verdict.
 - `results.json`: the same rows for a program.
-- `shots/`: screenshots (home on both widths, checkout, thanks page, free checkout).
+- `shots/`: screenshots (home on both widths, checkout, thanks page, free checkout). The buyer's email and name fields are masked in the checkout shots; the thanks page shows no email.
 - `emails/confirmation.html`: the confirmation email as Resend stored it, when Resend gives it.
 
-The command ends with a non-zero exit code when any row fails.
+The command ends with a non-zero exit code when any row fails. When the run itself stops (a browser will not launch, say), both files are still written, with one failing `run` row that says why.
 
 ## What a failed row means
 
