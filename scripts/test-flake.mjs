@@ -8,6 +8,7 @@ import {
   RUNS,
   shardFromEnv,
   shardOfFiles,
+  vitestConfigArgs,
 } from './lib/flake.mjs';
 
 /**
@@ -99,7 +100,13 @@ function runPlaywright(files) {
 /** @param {string} file */
 function runVitest(file) {
   for (let attempt = 1; attempt <= RUNS; attempt += 1) {
-    const result = run(['npx', 'vitest', 'run', file]);
+    const result = run([
+      'npx',
+      'vitest',
+      'run',
+      ...vitestConfigArgs(file),
+      file,
+    ]);
     if (result.status !== 0) {
       console.error(`${result.stdout}${result.stderr}`);
       console.error(

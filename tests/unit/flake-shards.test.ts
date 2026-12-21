@@ -23,6 +23,7 @@ import {
   shardWeights,
   vitestShardSeconds,
   allTestFiles,
+  vitestConfigArgs,
 } from '../../scripts/lib/flake.mjs';
 
 const root = path.resolve('.');
@@ -162,6 +163,24 @@ describe('the project cost table', () => {
     expect(
       Object.keys(VITEST_SECONDS_PER_FILE).filter((file) => !files.has(file)),
     ).toEqual([]);
+  });
+});
+
+describe('the config a vitest file runs under', () => {
+  test('includes every vitest file the nightly check lists', async () => {
+    const { default: unit } = await import('../../vitest.config');
+    const { default: email } = await import('../../vitest.email.config');
+    const includes: Record<string, string[]> = {
+      '': unit.test?.include ?? [],
+      '--config vitest.email.config.ts': email.test?.include ?? [],
+    };
+    const files = allTestFiles().filter((file) => file.endsWith('.test.ts'));
+    expect(files).toContain('tests/email/catcher.test.ts');
+    const left = files.filter((file) => {
+      const globs = includes[vitestConfigArgs(file).join(' ')] ?? [];
+      return !globs.some((glob) => path.matchesGlob(file, glob));
+    });
+    expect(left).toEqual([]);
   });
 });
 

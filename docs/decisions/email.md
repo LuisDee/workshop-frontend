@@ -103,6 +103,8 @@ The overseer sent a message to an `example.com` recipient through the real Resen
 
 `npm run test:email` runs `tests/email/catcher.test.ts` with `vitest.email.config.ts`. The unit config does not include `tests/email/`, because this test needs a program that `npm run test:unit` must not need.
 
+The nightly flake check repeats the same file 20 times with the same config (`vitestConfigArgs` in `scripts/lib/flake.mjs`), and its job installs Mailpit (`scripts/gates/70-flake.mjs`).
+
 The test starts Mailpit itself (`scripts/lib/mailpit.mjs`): it finds the binary on `PATH` or in `MAILPIT_BIN`, picks free loopback ports at run time, waits for `GET /readyz`, and stops it in `afterAll`. It then opens a Miniflare D1 with the real migrations, builds the real webhook handler with the real email runtime in `catcher` mode (`tests/email/support/stack.ts`, the same wiring as `src/pages/api/stripe/webhook.ts` without the Cloudflare imports), and sends Stripe-signed `checkout.session.completed` fixtures to it, awaiting the `waitUntil` work. Then it reads the inbox over Mailpit's REST API.
 
 What it proves: one message with the buyer as the only recipient, the right subject, From and reply-to, an HTML part and a text part, and the title, venue, address line, amount and date in Los Angeles equal to the content file. The same event again and a second, different event for the same payment leave one message. A buyer name or Instagram handle with HTML, a line break plus `Bcc:`, 5000 characters or right-to-left text arrives as text, and the real MIME has one `To` and no `Bcc` header. The message links only to the addresses in `site.json`, over https.
