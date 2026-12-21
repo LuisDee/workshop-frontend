@@ -417,16 +417,14 @@ const methodsOffered = async (k, shop, email, context) => {
   await page.goto(need(shop).url, { timeout: WAIT });
   await useUsd(page);
   const items = await accordionItems(page);
-  const extra = items.filter(
-    (i) => i !== 'card' && i !== 'cashapp' && i !== 'link_instant_debit',
-  );
+  const extra = items.filter((i) => i !== 'card' && i !== 'cashapp');
   return {
     saw: `US buyer, USD: accordion items: ${items.length === 0 ? 'none (card form only)' : items.join(', ')}`,
     finalUrl: page.url(),
     error:
       extra.length === 0
         ? null
-        : `methods offered besides card, Cash App Pay and Link's bank option: ${extra.join(', ')}`,
+        : `methods offered besides card and Cash App Pay: ${extra.join(', ')}`,
   };
 };
 
@@ -889,7 +887,7 @@ const SPECS = [
     id: 'methods-offered-us-usd',
     group: 'payment methods',
     expect: UNPAID,
-    note: 'a US buyer with the USD toggle is offered only card, Cash App Pay and Link (link_instant_debit)',
+    note: 'a US buyer with the USD toggle is offered only card and Cash App Pay',
     shop: 'main',
     expectOpen: true,
     byTime: true,
@@ -910,8 +908,7 @@ const SPECS = [
     group: 'payment methods',
     expect: PAID,
     note: 'Link instant bank debit',
-    cannot:
-      'Link sign-in rejects the sandbox test emails, so the bank test page is not reachable',
+    cannot: 'Link is off, so Checkout offers no Link bank debit to drive',
   },
   {
     id: 'discount-code-box',
