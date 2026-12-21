@@ -1,16 +1,32 @@
-const GESTURES = ['pointerdown', 'touchend', 'keydown'] as const;
+// Events that count as a user gesture for media on phones and laptops. A
+// finger's pointerdown and a swipe's touchend may not, so a refused retry
+// stays armed for the next one.
+const GESTURES = ['pointerup', 'touchend', 'click', 'keydown'] as const;
+const REDUCED = '(prefers-reduced-motion: reduce)';
+const armed = new WeakSet<HTMLVideoElement>();
 
 /**
  * A phone in Low Power Mode refuses to start a video by itself but lets a
- * touch start it. When `play()` is refused, the first touch or key press on
- * the page starts the loop. Until then the poster shows.
+ * touch start it. When `play()` is refused, each later gesture on the page
+ * tries again until one starts the loop. Until then the poster shows. A
+ * visitor who has since asked for reduced motion, or a clip that is now
+ * hidden, is left on its poster.
  */
 function retryOnGesture(video: HTMLVideoElement) {
-  const retry = () => {
+  if (armed.has(video)) return;
+  armed.add(video);
+  const disarm = () => {
+    armed.delete(video);
     GESTURES.forEach((name) => {
       document.removeEventListener(name, retry, true);
     });
-    video.play().catch(() => undefined);
+  };
+  const retry = () => {
+    if (window.matchMedia(REDUCED).matches || video.offsetParent === null) {
+      disarm();
+      return;
+    }
+    video.play().then(disarm, () => undefined);
   };
   GESTURES.forEach((name) => {
     document.addEventListener(name, retry, { capture: true, passive: true });
