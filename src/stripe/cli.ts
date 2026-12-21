@@ -55,7 +55,10 @@ interface Flags {
   readonly siteUrl: string | undefined;
 }
 
-function parseFlags(argv: readonly string[]): Flags {
+function parseFlags(
+  argv: readonly string[],
+  liveApplyNeedsDigest: boolean,
+): Flags {
   let siteUrl: string | undefined;
   let applyFlag = false;
   let check = false;
@@ -103,7 +106,7 @@ function parseFlags(argv: readonly string[]): Flags {
   if (expectDigest !== undefined && !applyFlag) {
     throw new Error('--expect-digest only works with --apply');
   }
-  if (live && applyFlag && expectDigest === undefined) {
+  if (liveApplyNeedsDigest && live && applyFlag && expectDigest === undefined) {
     throw new Error(
       '--live --apply needs --expect-digest: run the dry run (--live without --apply) and pass its plan digest',
     );
@@ -191,8 +194,10 @@ export function run(options: RunOptions): Promise<Outcome> {
 /** Flags, environment and site address, before any call to Stripe. */
 export function prepare(
   options: Pick<RunOptions, 'argv' | 'env' | 'siteFile'>,
+  /** The sync applies a plan, so a live apply names the plan it read. The endpoint command has no plan. */
+  { liveApplyNeedsDigest = true }: { liveApplyNeedsDigest?: boolean } = {},
 ) {
-  const flags = parseFlags(options.argv);
+  const flags = parseFlags(options.argv, liveApplyNeedsDigest);
   const config = parseEnvironment(options.env);
   const { environment } = config;
   if (flags.live && environment !== 'production') {

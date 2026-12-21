@@ -1,5 +1,5 @@
 ---
-import { APP_ENV, SOURCE_DATE_EPOCH } from 'astro:env/server';
+import { APP_ENV, SALES_OPEN, SOURCE_DATE_EPOCH } from 'astro:env/server';
 import { getCollection, getEntry } from 'astro:content';
 import Contact from '../components/Contact.astro';
 import Layout from '../layouts/Layout.astro';
@@ -9,7 +9,6 @@ import { POLICY_LINKS } from '../lib/policy-links';
 import { OWNER_MARKER } from '../lib/policies-schema';
 import { priceAt } from '../lib/price';
 import { frontPageView } from '../lib/sale-view';
-import { isSelling } from '../lib/sale-state';
 import { eventJsonLd, headTags, serializeJsonLd } from '../lib/seo';
 import { workshopBlockView } from '../lib/workshop-block';
 import { unknownPlaces } from '../lib/availability';
@@ -38,12 +37,13 @@ const seo = {
   now: buildClock(SOURCE_DATE_EPOCH, new Date()),
 };
 const head = headTags(seo);
-const page = frontPageView(workshop, seo.now);
+const page = frontPageView(workshop, seo.now, SALES_OPEN);
 const hosts = siteEntry.data.contact.hosts;
 const block = workshopBlockView(workshop, unknownPlaces, seo.now);
-const buyHref = isSelling(page.sale)
-  ? await payments.checkoutUrl(workshop.slug, priceAt(workshop, seo.now).tier)
-  : undefined;
+const buyHref =
+  page.buy.kind === 'link'
+    ? await payments.checkoutUrl(workshop.slug, priceAt(workshop, seo.now).tier)
+    : undefined;
 const { title: titleParts } = page;
 const [rowDate, rowTime, rowWhere] = page.rows;
 const perks = [
@@ -139,11 +139,11 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
         </p>
         {buyHref !== undefined ? (
           <a {...buy('buy-link')} href={buyHref}>
-            {page.view.label}
+            {page.buy.label}
           </a>
         ) : (
           <span {...buy('sale-status', { 'data-status': '' })}>
-            {page.view.label}
+            {page.buy.label}
           </span>
         )}
         {page.heroNote && (
@@ -298,10 +298,20 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
           </li>
         ))}
       </ul>
-      {page.view.control === 'buy' && buyHref !== undefined && (
+      {page.buy.kind === 'soon' && (
+        <Fragment>
+          <span {...buy('sale-status-ticket', { 'data-status': '' })}>
+            {page.buy.label}
+          </span>
+          <p class="ticket__fine" data-testid="price-note">
+            {block.priceNote}
+          </p>
+        </Fragment>
+      )}
+      {page.buy.kind === 'link' && buyHref !== undefined && (
         <Fragment>
           <a {...buy('buy-link-ticket')} href={buyHref}>
-            {page.view.label}
+            {page.buy.label}
           </a>
           <p class="ticket__fine" data-testid="price-note">
             {block.priceNote}

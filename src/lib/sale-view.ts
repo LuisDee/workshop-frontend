@@ -1,7 +1,7 @@
 import { availabilityText } from './workshop-block';
 import type { Workshop } from './content-schema';
 import { formatPriceShort, priceAt } from './price';
-import { saleStateOf, type SaleState } from './sale-state';
+import { isSelling, saleStateOf, type SaleState } from './sale-state';
 import { timeRange, zoneAbbreviation } from './your-time';
 import { venueLine } from './workshop-when';
 
@@ -64,6 +64,26 @@ export const SALE_VIEWS: Record<SaleState, SaleView> = {
   over: closed('Sales closed', () => availabilityText({ kind: 'closed' })),
 };
 
+export type BuyControl =
+  | { readonly kind: 'link'; readonly label: string }
+  | { readonly kind: 'soon'; readonly label: string }
+  | { readonly kind: 'closed'; readonly label: string };
+
+export const SOON_LABEL = 'On sale soon';
+
+export function buyControl(
+  view: SaleView,
+  selling: boolean,
+  salesOpen: boolean,
+): BuyControl {
+  if (!selling || view.control !== 'buy') {
+    return { kind: 'closed', label: view.label };
+  }
+  return salesOpen
+    ? { kind: 'link', label: view.label }
+    : { kind: 'soon', label: SOON_LABEL };
+}
+
 export interface Row {
   readonly term: string;
   readonly value: string;
@@ -72,6 +92,7 @@ export interface Row {
 export interface FrontPageView {
   readonly sale: SaleState;
   readonly view: SaleView;
+  readonly buy: BuyControl;
   readonly title: { before: string; italic: string; after: string };
   readonly withHosts: string;
   readonly date: string;
@@ -103,7 +124,11 @@ export function titleParts(title: string): FrontPageView['title'] {
   return { before: first, italic: second, after: rest.join(' ') };
 }
 
-export function frontPageView(workshop: Workshop, now: Date): FrontPageView {
+export function frontPageView(
+  workshop: Workshop,
+  now: Date,
+  salesOpen = true,
+): FrontPageView {
   const sale = saleStateOf(workshop, now);
   const view = SALE_VIEWS[sale];
   const quote = priceAt(workshop, now);
@@ -133,6 +158,7 @@ export function frontPageView(workshop: Workshop, now: Date): FrontPageView {
   return {
     sale,
     view,
+    buy: buyControl(view, isSelling(sale), salesOpen),
     title: titleParts(workshop.title),
     withHosts: `with ${workshop.hosts.join(' & ')}`,
     date,

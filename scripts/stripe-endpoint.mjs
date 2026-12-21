@@ -6,6 +6,10 @@ import { createServer, loadEnv } from 'vite';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const env = loadEnv('development', root, '');
 const argv = process.argv.slice(2);
+const storeFile =
+  env.STRIPE_ENDPOINT_STORE_FILE === ''
+    ? undefined
+    : env.STRIPE_ENDPOINT_STORE_FILE;
 
 const server = await createServer({
   root,
@@ -27,6 +31,8 @@ try {
   );
   /** @type {typeof import('../src/stripe/pass-store')} */
   const pass = await server.ssrLoadModule('/src/stripe/pass-store.ts');
+  /** @type {typeof import('../src/stripe/file-store')} */
+  const files = await server.ssrLoadModule('/src/stripe/file-store.ts');
   const outcome = await cli.runEndpoint({
     argv,
     env,
@@ -34,13 +40,24 @@ try {
     createGateway: (key) => real.createRealGateway(key),
     createEndpointGateway: (key) =>
       endpoints.createRealEndpointGateway(key, real.createStripeClient(key)),
-    store: pass.createPassStore(
-      argv.includes('--live')
-        ? pass.LIVE_SECRET_ENTRY
-        : pass.SANDBOX_SECRET_ENTRY,
-      undefined,
-      env.PASSWORD_STORE_DIR,
-    ),
+    // The gated go-live job names a private file, because a live key never
+    // reaches a laptop and so never reaches `pass`. Everything else uses `pass`.
+    ...(storeFile === undefined
+      ? {
+          store: pass.createPassStore(
+            argv.includes('--live')
+              ? pass.LIVE_SECRET_ENTRY
+              : pass.SANDBOX_SECRET_ENTRY,
+            undefined,
+            env.PASSWORD_STORE_DIR,
+          ),
+        }
+      : {
+          store: files.createFileStore(storeFile),
+          savedNote: () => [
+            '  signing secret kept in this run only; the deploy step puts it on the Worker',
+          ],
+        }),
     out: (line) => {
       console.log(line);
     },

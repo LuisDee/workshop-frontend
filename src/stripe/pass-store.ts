@@ -51,7 +51,8 @@ const ENDPOINT_LINE = /^endpoint=(\S+)$/;
 export const entryText = (stored: StoredSecret): string =>
   `${stored.secret}\nendpoint=${stored.endpointId}\n`;
 
-function endpointOf(shown: string): string | undefined {
+/** The endpoint a stored two-line record belongs to, or undefined when it is not such a record. */
+export function endpointOf(shown: string): string | undefined {
   const [secret, line, ...rest] = shown.trimEnd().split('\n');
   const match = line === undefined ? null : ENDPOINT_LINE.exec(line);
   return secret !== undefined &&

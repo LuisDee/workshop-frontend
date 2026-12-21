@@ -1,0 +1,63 @@
+name: Go live
+
+# Puts the real site up on its own address, built with the live Stripe key.
+# docs/handover/go-live.md says when to run it and what each choice does.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "put the real site up" to start'
+        required: true
+        type: string
+      sales:
+        description: 'closed shows "On sale soon" in place of the Buy button; open shows the Buy button'
+        required: true
+        type: choice
+        default: closed
+        options:
+          - closed
+          - open
+      endpoint:
+        description: 'The Stripe webhook endpoint: create on the first run, keep on later runs, recreate when its signing secret is lost'
+        required: true
+        type: choice
+        default: keep
+        options:
+          - keep
+          - create
+          - recreate
+
+permissions:
+  contents: read
+
+concurrency:
+  group: go-live
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ inputs.confirm == 'put the real site up' && github.actor == 'LuisDee' && github.triggering_actor == 'LuisDee' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: live
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - run: npm ci
+      - name: Check the live Stripe links still match the workshop file
+        env:
+          APP_ENV: production
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_LIVE_WORKER_KEY }}
+        run: npm run stripe:verify -- --live
+      - name: Put the real site up
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GO_LIVE_ENDPOINT: ${{ inputs.endpoint }}
+          GO_LIVE_SALES: ${{ inputs.sales }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_LIVE_WORKER_KEY }}
+        run: npm run go-live
