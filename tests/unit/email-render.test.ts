@@ -49,6 +49,14 @@ describe('the confirmation message, for a made-up buyer', () => {
   });
 });
 
+describe('the venue address in the message', () => {
+  it('is the street address the owner gave, in both parts', () => {
+    const { html, text } = render();
+    expect(html).toContain('135 N Victory Blvd, Burbank, CA 91502');
+    expect(text).toContain('Address: 135 N Victory Blvd, Burbank, CA 91502');
+  });
+});
+
 describe('the facts in the message', () => {
   const { subject, html, text } = render();
   const row = payment();

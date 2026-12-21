@@ -271,8 +271,9 @@ video {
     180deg,
     rgba(10, 9, 16, 0.18) 0,
     rgba(10, 9, 16, 0) 14%,
-    rgba(10, 9, 16, 0) 22%,
-    rgba(10, 9, 16, 0.74) 50%,
+    rgba(10, 9, 16, 0) 20%,
+    rgba(10, 9, 16, 0.52) 34%,
+    rgba(10, 9, 16, 0.78) 50%,
     rgba(10, 9, 16, 0.96) 92%,
     var(--ink) 100%
   );
@@ -308,6 +309,12 @@ video {
   font-size: 0.875rem;
   color: #d3cbdc;
 }
+.hero__note a,
+.ticket__fine a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 
 section {
   scroll-margin-top: 24px;
@@ -315,17 +322,26 @@ section {
 .statement {
   padding: 112px 0 0;
 }
-.statement p:first-of-type {
+.statement h2 {
   font: 400 clamp(2.5rem, 10.6vw, 3.25rem)/1 var(--serif);
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
-.statement p + p {
+.statement__panel {
+  margin: 0 16px;
+  padding: 28px 24px 24px;
+}
+.statement__body {
   margin-top: 28px;
+  max-width: 32rem;
+}
+.statement__body p {
   font-size: 1.25rem;
   line-height: 1.5;
   color: var(--soft);
-  max-width: 32rem;
+}
+.statement__body p + p {
+  margin-top: 20px;
 }
 
 .expect {
@@ -428,10 +444,9 @@ section {
     var(--ink) 100%
   );
 }
-.ticket {
+.ticket,
+.statement__panel {
   position: relative;
-  margin: -17rem 16px 0;
-  padding: 28px 24px 24px;
   border-radius: 28px;
   background: rgba(14, 11, 22, 0.5);
   border: 1px solid rgba(245, 240, 234, 0.26);
@@ -440,6 +455,26 @@ section {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     0 40px 80px -40px rgba(0, 0, 0, 0.8);
+}
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .ticket,
+  .statement__panel {
+    background: rgba(14, 11, 22, 0.9);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ticket,
+  .statement__panel {
+    background: rgba(14, 11, 22, 0.9);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+.ticket {
+  margin: -17rem 16px 0;
+  padding: 28px 24px 24px;
 }
 .ticket__label {
   font-size: 0.9375rem;
@@ -651,18 +686,23 @@ section {
   }
   .statement {
     padding-top: 176px;
-    display: grid;
-    grid-template-columns: 8fr 4fr;
-    gap: 72px;
-    align-items: end;
   }
-  .statement p:first-of-type {
+  .statement__panel {
+    width: min(100% - 2 * var(--gutter), 76rem);
+    margin-inline: auto;
+    padding: 48px 56px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 72px;
+    align-items: start;
+  }
+  .statement h2 {
     font-size: 5.25rem;
     line-height: 0.96;
   }
-  .statement p + p {
+  .statement__body {
     margin-top: 0;
-    padding-bottom: 10px;
+    padding-top: 10px;
   }
   .expect {
     padding-top: 200px;
@@ -883,7 +923,7 @@ section {
       transparent 72%
     );
 }
-.statement p + p {
+.statement__body p {
   color: var(--text);
 }
 .step__more {

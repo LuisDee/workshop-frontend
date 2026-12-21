@@ -22,7 +22,7 @@ Text colours over footage and glass: `#E2DBE8` (facts, early-bird line, fine pri
 
 Indigo glow, behind type and glass only, never over footage: `rgba(75,76,207,.86)`, `rgba(75,76,207,.34)`, `rgba(75,76,207,.5)`, `rgba(75,76,207,.46)`, `rgba(110,104,224,.5)`, `rgba(110,104,224,.4)`, `rgba(200,180,255,.5)`, `rgba(200,180,255,.46)`, `rgba(200,180,255,.34)`, `rgba(200,180,255,.3)`, `rgba(200,180,255,.26)`. The placement of each glow is in `film.css` (`.statement::before`, `.expect::before`, `.tickets::before`, `.contact::before`).
 
-Neutral dark fades on footage, the only layer over a video: hero `rgba(10,9,16,.18)` to `0` at 14%, `0` to 22% on phones (46% from 1024px), `.74` at 50% on phones (`.7` at 76%; the phone stops moved up from 40% and 68% on 2026-12-20 because the title sat on bright footage at 1.3:1), `.96` at 92% (`.97` at 96%), `--ink` at 100%. Tickets footage: `--ink` to `0` at 14%, `.2` at 60%, `--ink` at 100%; from 1024px a side fade `0` at 62%, `.86` at 90%, `--ink` at 100%.
+Neutral dark fades on footage, the only layer over a video: hero `rgba(10,9,16,.18)` to `0` at 14%, `0` to 20% on phones (46% from 1024px), `.52` at 34% and `.78` at 50% on phones (`.7` at 76%; the phone stops moved up from 40% and 68% on 2026-12-20 because the title sat on bright footage at 1.3:1; the `.52` stop was added with the terms line under the hero button, which lifts the title into lighter footage and took it to 2.7:1), `.96` at 92% (`.97` at 96%), `--ink` at 100%. Tickets footage: `--ink` to `0` at 14%, `.2` at 60%, `--ink` at 100%; from 1024px a side fade `0` at 62%, `.86` at 90%, `--ink` at 100%.
 
 Film grain: a fixed, pointer-transparent noise layer at `opacity .42`, `mix-blend-mode: overlay`, z-index 40, on every page.
 
@@ -35,6 +35,7 @@ Film grain: a fixed, pointer-transparent noise layer at `opacity .42`, `mix-blen
 - Hero title `clamp(3.25rem, 14.6vw, 4.25rem)`, line height .92, `letter-spacing -.02em`; from 1024px `7rem`, line height .88. "Heels" is italic, the last word is `--lilac`.
 - Section titles `clamp(2.75rem, 11vw, 3.5rem)`, line height .98, `letter-spacing -.015em`; from 1024px `4.5rem`.
 - Statement `clamp(2.5rem, 10.6vw, 3.25rem)`; from 1024px `5.25rem`, line height .96.
+- Intro, the `#workshop` section (`.statement`, `workshop.intro` in the content file): the heading is set at the statement size and the visible `h2`. Its four paragraphs are `1.25rem / 1.5` in `--text`, at most `32rem` wide, `20px` apart, `28px` below the heading. From 1024px the heading and the paragraphs sit in two equal columns, tops aligned, `72px` apart.
 - Price `5rem / 1`. Step titles `1.625rem`; from 1024px `2.25rem`. Contact names `2rem`; from 1024px `2.5rem`.
 - Buy button: Inter Tight 600, `1.0625rem`, `min-height 56px`, padding `0 34px`.
 
@@ -51,6 +52,8 @@ Film grain: a fixed, pointer-transparent noise layer at `opacity .42`, `mix-blen
 Buy button (`.btn`): clear glass over footage. A neutral dark base layer `rgba(10,9,16,.3)` sits under a white sheen (`radial-gradient` top light, then a vertical `.14 / .03 / .13`), `backdrop-filter: blur(12px) saturate(190%) brightness(1.05)`, a lit rim (`::before`, a 1px mask ring from `.95` to `.08` to `.75`), a specular sweep (`::after`, `blur(4px)`, top half), inset highlights and a deep drop shadow. Hover brightens the sheen. Pressed (`:active` only, never a script) is a solid lilac key with ink text, moved down 2px, the sweep gone. The exact rules are in `film.css` under `.btn`, copied from the comp.
 
 Ticket card: `rgba(14,11,22,.5)`, 1px border `rgba(245,240,234,.26)`, `backdrop-filter: blur(26px) saturate(125%)`.
+
+Intro panel (`.statement__panel`): the heading and paragraphs of the intro sit on the ticket card's material, one rule in `film.css` shared with `.ticket` (fill, border, blur, top highlight, shadow, 28px radius, never a pill). Where `backdrop-filter` is missing, or with `prefers-reduced-transparency`, both use a solid fill `rgba(14,11,22,.9)` and no blur.
 
 Dialog sheet and its close button (`.sheet`, `.sheet__x`): a white sheen over `rgba(28,22,56,.46)`, border `rgba(245,240,234,.28)`, `backdrop-filter: blur(30px) saturate(140%)`; backdrop `rgba(10,9,16,.5)` with `blur(3px)`. Rules copied from the comp. Port fix: on phones the sheet fill is `rgba(28,22,56,.62)` instead of `.46`, so the page behind never competes with the sheet text when a browser does not draw the blur. The comp's looker saw the page nearly sharp behind the sheet on a phone. The cause is the screenshot tool, not the markup: Playwright's headless WebKit draws no `backdrop-filter` at all, even on a plain fixed `div` (checked 2026-12-20). The blur is in the CSS (`-webkit-backdrop-filter` too) and is unchanged; only the fill moved, and only below 1024px.
 
