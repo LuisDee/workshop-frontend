@@ -46,6 +46,8 @@ async function loadLib() {
   const reader = await vite.ssrLoadModule('/src/record/reader.ts');
   /** @type {typeof import('../src/lib/workshop-files')} */
   const files = await vite.ssrLoadModule('/src/lib/workshop-files.ts');
+  /** @type {typeof import('../src/email/render')} */
+  const email = await vite.ssrLoadModule('/src/email/render.ts');
   const [workshop] = files.loadWorkshops(
     path.join(root, 'src/content/workshops'),
   );
@@ -65,6 +67,7 @@ async function loadLib() {
       formatPrice: price.formatPrice,
       workshopWhen: when.workshopWhen,
       testCouponId: desired.testCouponId,
+      confirmationSubject: email.confirmationSubject,
     },
   };
 }

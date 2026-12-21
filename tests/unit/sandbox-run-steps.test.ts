@@ -135,6 +135,17 @@ describe('step email', () => {
     expect(out.pass).toBe(true);
   });
 
+  it('looks for the subject the site sends, so a mail with another subject does not count', async () => {
+    const other = mail({ subject: 'Booking confirmed: Rumba Intensive' });
+    const { ctx } = fakeCtx({ mails: [other, notice], outbox: sent });
+    start(ctx);
+    const out = await (await plan('email')).run(ctx);
+    expect(out.pass).toBe(false);
+    expect(out.saw).toContain(
+      `no Resend message "You're in! Rumba Intensive" to the buyer`,
+    );
+  });
+
   it('fails when the confirmation never reaches the buyer and the outbox row is unsent', async () => {
     const { ctx } = fakeCtx({
       mails: [notice],

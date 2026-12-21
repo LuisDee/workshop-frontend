@@ -79,6 +79,10 @@ function detailRow(detail: Detail): string {
 </tr>`;
 }
 
+export function confirmationSubject(workshop: Pick<Workshop, 'title'>): string {
+  return `You're in! ${workshop.title}`;
+}
+
 export function confirmationFields(input: RenderInput): ConfirmationFields {
   const { workshop, site, payment } = input;
   const date = dateParts(workshop.start);
@@ -89,7 +93,7 @@ export function confirmationFields(input: RenderInput): ConfirmationFields {
   const testBooking = isTestBooking(payment);
   const preheader = `${testBooking ? 'This was a test booking.' : 'Your spot is confirmed.'} ${date.weekday}, ${date.month} ${String(date.day)}${date.suffix}, ${time.range} ${time.zone}${city === undefined ? '' : `, ${city}`}.`;
   return {
-    subject: `You're in! ${workshop.title}`,
+    subject: confirmationSubject(workshop),
     title: workshop.title,
     hosts: workshop.hosts,
     firstName: firstName(payment.buyerName),
