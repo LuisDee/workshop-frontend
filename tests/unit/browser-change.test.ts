@@ -165,6 +165,7 @@ test('has-work says true for lighthouse when the pull request changes a driver s
 interface Row {
   name: string;
   script: string;
+  shard?: string;
 }
 const matrixRows = (cwd: string, event: string) =>
   (JSON.parse(gates(cwd, event, 'matrix')) as { include: Row[] }).include;
@@ -172,21 +173,27 @@ const matrixRows = (cwd: string, event: string) =>
 test('the matrix runs only the unit tests for the test gate on a docs-only pull request', () => {
   const docsOnly = repoWith('docs/handover/a.md');
   const rows = matrixRows(docsOnly, 'pull_request');
-  expect(rows.find((row) => row.name === 'test')?.script).toBe('test:unit');
+  const testRows = rows.filter((row) => row.name === 'test');
+  expect(testRows.map((row) => row.script)).toEqual(['test:unit']);
+  expect(testRows[0]?.shard).toBeUndefined();
   expect(rows.find((row) => row.name === 'lighthouse')?.script).toBe(
     'lighthouse',
   );
 }, 30_000);
 
-test('the matrix keeps the full test script on a push and on a pull request that changes a page', () => {
+test('the matrix runs the full test script in three shards on a push and on a pull request that changes a page', () => {
   const docsOnly = repoWith('docs/handover/a.md');
-  expect(
-    matrixRows(docsOnly, 'push').find((row) => row.name === 'test')?.script,
-  ).toBe('test');
   const page = repoWith('src/pages/index.astro');
-  expect(
-    matrixRows(page, 'pull_request').find((row) => row.name === 'test')?.script,
-  ).toBe('test');
+  for (const rows of [
+    matrixRows(docsOnly, 'push'),
+    matrixRows(page, 'pull_request'),
+  ]) {
+    const testRows = rows.filter((row) => row.name === 'test');
+    expect(testRows.map((row) => row.shard)).toEqual(['1/3', '2/3', '3/3']);
+    expect(testRows.map((row) => row.script)).toEqual(
+      Array(3).fill('test:gate'),
+    );
+  }
 }, 30_000);
 
 test('every withoutBrowser value is skip or a script in package.json', () => {
