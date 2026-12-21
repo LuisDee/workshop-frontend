@@ -27,6 +27,7 @@ const REQUIRED_CHECKS = [
   ['command', 'door list: missing value let through'],
   ['command', 'live setup: actor condition removed'],
   ['command', 'live setup: strays are archived with ours'],
+  ['command', 'live setup: account checks leak a personal field'],
 ] as const;
 
 const REQUIRED_PHONES = ['fixed bar covers the title and buy link'];

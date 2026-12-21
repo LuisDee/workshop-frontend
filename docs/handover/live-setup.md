@@ -17,6 +17,8 @@ The workflow is `.github/workflows/live-setup.yml`. Its only trigger is a manual
 
 The sync step also archives every active product, price, Payment Link and promotion code in the account that our sync did not make. Ours means a product whose id starts `workshop-`, a price on one of those products, a Payment Link that carries the `workshop` label, and a promotion code that carries it. The job archives and never deletes. A coupon cannot be archived in Stripe, so the job only lists the ids of coupons it left in place. It prints one line per object with ids only, then `strays archived: N`. A second run finds nothing new.
 
+Before the sync, the job prints five account checks: the account id, whether charges are enabled, whether payouts are enabled, the business name and whether a bank is on file (yes or no). It prints nothing personal: no bank numbers, address, email, phone or owner details. Read these lines in the log before you approve the run and before you trust the result. A `no` does not stop the job; it is there for you to see. The key needs read access to **Accounts** for this, and the setup steps below already list it.
+
 Every line the sync script prints passes through the key scrub before it reaches the log. The job has `contents: read` and nothing else. It uploads no artifact and uses no cache. Two runs never overlap.
 
 ## The account pin
@@ -41,6 +43,7 @@ Every line the sync script prints passes through the key scrub before it reaches
 
 Open the run and read the three Stripe steps.
 
+- First verify and sync: the lines `account id`, `charges enabled`, `payouts enabled`, `business name` and `bank on file` come first and hold nothing personal. Read them before you approve. Charges and payouts should say `yes`, and a bank should be on file, or Steph is paid nothing.
 - First verify: `drift: N fields differ from the workshop file` is expected. It lists what the sync will create.
 - Sync: each line starting `applied` is one object made, and each line starting `stray` is one object archived or left in place. The last lines print the buy link for each tier and `write calls: N`.
 - Second verify: it must end with `in sync`. A green job means Stripe now matches the workshop file.
