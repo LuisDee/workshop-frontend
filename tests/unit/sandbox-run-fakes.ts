@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import type { Ctx } from '../../scripts/lib/sandbox-run/steps.mjs';
+import { confirmationSubject } from '../../src/email/render';
 
 export const SITE = 'https://site.test';
 
@@ -226,6 +227,7 @@ export function fakeCtx(o: CtxOptions = {}) {
         place: 'The Hall',
       }),
       testCouponId: () => 'coupon_1',
+      confirmationSubject,
     },
     now: () => new Date(),
     sleep: (ms: number) => {
@@ -265,7 +267,7 @@ export function mail(over: Record<string, unknown> = {}) {
   return {
     id: 'em_1',
     to: ['delivered+run01@resend.dev'],
-    subject: 'Booking confirmed: Rumba Intensive',
+    subject: confirmationSubject(WORKSHOP),
     created_at: '2027-01-01T00:00:30Z',
     last_event: 'delivered',
     ...over,

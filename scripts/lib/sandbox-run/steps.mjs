@@ -25,6 +25,7 @@ import { row } from './output.mjs';
  * @property {typeof import('../../../src/lib/price').formatPrice} formatPrice
  * @property {typeof import('../../../src/lib/workshop-when').workshopWhen} workshopWhen
  * @property {typeof import('../../../src/stripe/desired').testCouponId} testCouponId
+ * @property {typeof import('../../../src/email/render').confirmationSubject} confirmationSubject
  */
 
 /**
@@ -112,7 +113,7 @@ export function buyerEmail(ctx, what = '') {
  * @param {Ctx} ctx
  */
 export function confirmationSubject(ctx) {
-  return `Booking confirmed: ${ctx.workshop.title}`;
+  return ctx.lib.confirmationSubject(ctx.workshop);
 }
 
 /**
