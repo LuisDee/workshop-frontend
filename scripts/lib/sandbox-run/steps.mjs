@@ -189,8 +189,14 @@ async function home(ctx) {
       if (!(await card.isVisible()))
         problems.push(`${size.name}: intro panel not visible`);
       const text = await pageText(page);
-      if (!text.includes(w.venue.name)) {
-        problems.push(`${size.name}: venue "${w.venue.name}" not on the page`);
+      const facts = [
+        { what: 'venue', value: w.venue.name },
+        { what: 'venue address', value: w.venue.address },
+      ];
+      for (const { what, value } of facts) {
+        if (!text.includes(value)) {
+          problems.push(`${size.name}: ${what} "${value}" not on the page`);
+        }
       }
       const html = await page.content();
       if (EMAIL_ON_PAGE.test(text) || /mailto:/i.test(html)) {
