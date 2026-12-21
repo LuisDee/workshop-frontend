@@ -153,7 +153,11 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
         )}
         {buyHref !== undefined && termsHref !== undefined && (
           <p class="hero__note" data-testid="terms-note">
-            Buying means you agree to the <a href={termsHref}>terms</a>.
+            Buying means you agree to the{' '}
+            <a href={termsHref} data-open="terms">
+              terms
+            </a>
+            .
           </p>
         )}
         {buyHref !== undefined && (
@@ -306,7 +310,11 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
           </p>
           {termsHref !== undefined && (
             <p class="ticket__fine" data-testid="terms-note-ticket">
-              Buying means you agree to the <a href={termsHref}>terms</a>.
+              Buying means you agree to the{' '}
+              <a href={termsHref} data-open="terms">
+                terms
+              </a>
+              .
             </p>
           )}
         </Fragment>
