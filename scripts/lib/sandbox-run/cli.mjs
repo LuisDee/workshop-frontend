@@ -49,7 +49,7 @@ export function parseArgs(argv) {
 
 /**
  * @param {Deps} deps
- * @returns {Promise<number>} the exit code
+ * @returns {Promise<number>}
  */
 export async function main(deps) {
   try {

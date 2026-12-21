@@ -15,7 +15,6 @@ const argv = process.argv.slice(2);
 /** @type {import('vite').ViteDevServer | undefined} */
 let server;
 
-/** Loads the pure pieces of src the same way scripts/attendees.mjs does. */
 async function loadLib() {
   server = await createServer({
     root,

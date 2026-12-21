@@ -5,7 +5,7 @@ import { STEPS } from './steps.mjs';
  * @typedef {object} Step
  * @property {string} id
  * @property {string} title
- * @property {readonly string[]} needs env names the step reads
+ * @property {readonly string[]} needs
  * @property {(ctx: import('./steps.mjs').Ctx) => Promise<import('./output.mjs').Row>} run
  */
 
@@ -32,8 +32,6 @@ export function planText(plan) {
 }
 
 /**
- * Runs every step in order. A step that throws, or whose env is missing,
- * is a failed row; nothing is skipped silently.
  * @param {readonly Step[]} plan
  * @param {import('./steps.mjs').Ctx} ctx
  * @returns {Promise<import('./output.mjs').Row[]>}

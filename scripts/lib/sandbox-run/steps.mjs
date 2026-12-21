@@ -11,7 +11,7 @@ import {
 import { row } from './output.mjs';
 
 /**
- * @typedef {object} Lib the pure pieces of src, loaded by the entry script
+ * @typedef {object} Lib
  * @property {typeof import('../../../src/record/derive').ledgerView} ledgerView
  * @property {typeof import('../../../src/record/derive').placesTaken} placesTaken
  * @property {typeof import('../../../src/record/derive').bookingNumber} bookingNumber
@@ -26,7 +26,7 @@ import { row } from './output.mjs';
  */
 
 /**
- * @typedef {object} State what earlier steps hand to later ones
+ * @typedef {object} State
  * @property {{ sessionId: string; email: string; amount: number; tier: string }} [paid]
  * @property {string} [buyStartedAt]
  * @property {number | undefined} [bookingNumber]
@@ -104,7 +104,6 @@ export function buyerEmail(ctx, what = '') {
 }
 
 /**
- * The subject the confirmation email carries, from src/email/render.ts.
  * @param {Ctx} ctx
  */
 export function confirmationSubject(ctx) {

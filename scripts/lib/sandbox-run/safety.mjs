@@ -11,8 +11,6 @@ const LIVE_KEY = /^(?:sk|rk)_live_/;
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1']);
 
 /**
- * Refuses a missing key, a live key and anything that is not a test key.
- * The message never holds the key.
  * @param {Readonly<Record<string, string | undefined>>} env
  * @returns {string}
  */
@@ -35,10 +33,8 @@ export function assertSafeKey(env) {
 }
 
 /**
- * Accepts the sandbox workers.dev host over https, or a localhost preview.
- * Nothing else: no other host, no userinfo, no other port on the sandbox host.
  * @param {string} site
- * @param {string} sandboxUrl the `sandboxUrl` of src/content/site.json
+ * @param {string} sandboxUrl
  * @returns {string} the origin to drive
  */
 export function assertSafeSite(site, sandboxUrl) {
@@ -66,7 +62,6 @@ export function assertSafeSite(site, sandboxUrl) {
 }
 
 /**
- * Masks every secret value in a text. Longer secrets go first.
  * @param {string} text
  * @param {readonly string[]} secrets
  * @returns {string}
