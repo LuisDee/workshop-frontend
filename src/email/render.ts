@@ -6,7 +6,6 @@ import {
 } from '../lib/content-schema';
 import { formatPrice } from '../lib/price';
 import { formatInstant } from '../lib/when';
-import { venueLine } from '../lib/workshop-when';
 import { isTestBooking } from '../record/derive';
 import type { PaymentRow } from '../record/row';
 import {
@@ -97,7 +96,10 @@ export function confirmationFields(input: RenderInput): ConfirmationFields {
     preheader,
     date,
     time,
-    venue: venueLine(workshop.venue),
+    venue:
+      city === undefined
+        ? workshop.venue.name
+        : `${workshop.venue.name}, ${city}`,
     address,
     mapUrl: known ? mapsUrl(address) : null,
     paid: formatPrice(payment.amount, payment.currency.toUpperCase()),

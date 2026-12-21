@@ -83,7 +83,7 @@ What the run showed:
 - A sold-out link keeps showing the card form for about 10 seconds after the last place is paid. Then it shows the sold-out message. The page must not promise that a sold-out link closes at once.
 - Cash App Pay is driven on Stripe's test pages (a "Simulate scan" step, then authorise or fail).
 - The buy page offers cards (with Apple Pay and Google Pay) and Cash App Pay. Sync pins `payment_method_types` to those two from the workshop file, and `stripe:verify` flags drift. WeChat Pay is gone.
-- Link stays for now. Pinning `payment_method_types` does not hide it, because Link is an account setting. The owner turns it off in the Dashboard under Settings, Payment methods, Link, and the `link-offered` row then needs to change.
+- Link is off. The owner chose this on 2026-12-20, and the sync turns it off. Pinning `payment_method_types` alone does not hide Link, because it is an account setting. The matrix row `link-not-offered` expects Link absent at Checkout.
 - The code box is off. With the box off a prefilled code gives no discount (the total stayed 65.00), so the early bird cannot use a prefilled code. It becomes a second payment link in task 6.15, and the `early-bird` row is CANNOT until then.
 - The waiver row passes as "not required". The owner dropped the checkbox on 2026-12-13.
 - A buyer in the United Kingdom is offered GBP and Card only. Every session was still USD 65.00.

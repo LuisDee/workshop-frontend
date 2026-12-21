@@ -8,8 +8,8 @@ Three pages answer a buyer who pays, backs out or mistypes an address. None clai
 
 ## Sub-features
 
-- `status-thanks` `/thanks/` has `h1` `Thank you`, a line saying that if the visitor paid Stripe emails the receipt, then the workshop title, date, time range with zone and place from `src/content/workshops/`. While the address is to be confirmed the place says so.
-- `status-thanks-claims` `/thanks/` has no order number, never shows the `session_id` from the URL, and has none of `confirmed` (apart from `to be confirmed`), `successful`, `order`.
+- `status-thanks` `/thanks/` has `h1` `Thank you`, a line saying that if the visitor paid Stripe emails the receipt, then the workshop title, date, time range with zone and place from `src/content/workshops/`. The place is the venue name and the street address from the file; it says "address to be confirmed" only while the file does.
+- `status-thanks-claims` `/thanks/` has no order number, never shows the `session_id` from the URL, and has none of `confirmed`, `successful`, `order`.
 - `status-cancelled` `/cancelled/` has `h1` `You left checkout`, a link `Back to the ticket` to `/`, and no claim about charges.
 - `status-404` a missing path answers HTTP 404 with `h1` `Page not found` and a link to `/`.
 - `status-contact` every page has a `Contact us` link, now in the shared footer, whose href is `contact.email` in `src/content/site.json`.

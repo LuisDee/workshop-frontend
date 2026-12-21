@@ -23,7 +23,7 @@
 
 <!-- Preheader (hidden preview text) -->
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#1a1530;">
-  Your spot is confirmed. Saturday, January 23rd, 1pm – 5pm PST, Burbank.
+  Your spot is confirmed. Saturday, January 23rd, 1pm – 5pm PST.
 </div>
 
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#1a1530" style="background:#1a1530;background-image:linear-gradient(160deg,#2a2150 0%,#1a1530 55%,#241a3d 100%);">
@@ -73,15 +73,21 @@
             </tr>
             <tr>
               <td class="label-col" width="130" valign="top" style="padding:16px 0;border-bottom:1px solid #43377f;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b8a9e8;font-weight:600;">Location</td>
-              <td class="value-col" valign="top" style="padding:14px 0;border-bottom:1px solid #43377f;color:#ffffff;">Mihran K, Burbank</td>
+              <td class="value-col" valign="top" style="padding:14px 0;border-bottom:1px solid #43377f;color:#ffffff;">Mihran K Studios</td>
             </tr>
             <tr>
               <td class="label-col" width="130" valign="top" style="padding:16px 0;border-bottom:1px solid #43377f;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b8a9e8;font-weight:600;">Address</td>
-              <td class="value-col" valign="top" style="padding:14px 0;border-bottom:1px solid #43377f;color:#ffffff;">to be confirmed</td>
+              <td class="value-col" valign="top" style="padding:14px 0;border-bottom:1px solid #43377f;color:#ffffff;">135 N Victory Blvd, Burbank, CA 91502</td>
             </tr>
             <tr>
-              <td class="label-col" width="130" valign="top" style="padding:16px 0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b8a9e8;font-weight:600;">Paid</td>
-              <td class="value-col" valign="top" style="padding:14px 0;color:#ffffff;">$65.00</td>
+              <td class="label-col" width="130" valign="top" style="padding:16px 0;border-bottom:1px solid #43377f;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b8a9e8;font-weight:600;">Paid</td>
+              <td class="value-col" valign="top" style="padding:14px 0;border-bottom:1px solid #43377f;color:#ffffff;">$65.00</td>
+            </tr>
+            <tr>
+              <td class="label-col" width="130" valign="top" style="padding:16px 0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b8a9e8;font-weight:600;">Map</td>
+              <td class="value-col" valign="top" style="padding:12px 0;">
+                <a href="https://maps.apple.com/?q=135+N+Victory+Blvd%2C+Burbank%2C+CA+91502" style="display:inline-block;background:#e8dcff;color:#251d49;text-decoration:none;font-weight:600;font-size:14px;padding:10px 20px;border-radius:999px;">Open in Apple Maps</a>
+              </td>
             </tr>
 
           </table>

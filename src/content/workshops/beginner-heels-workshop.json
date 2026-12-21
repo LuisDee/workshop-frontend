@@ -11,9 +11,9 @@
     "zone": "America/Los_Angeles"
   },
   "venue": {
-    "name": "Mihran K",
-    "city": "Burbank",
-    "address": "to be confirmed"
+    "name": "Mihran K Studios",
+    "address": "135 N Victory Blvd, Burbank, CA 91502",
+    "country": "United States"
   },
   "price": 6500,
   "currency": "USD",
@@ -23,6 +23,15 @@
       "at": "2026-12-31T23:59:59",
       "zone": "America/New_York"
     }
+  },
+  "intro": {
+    "heading": "Building on heels basics",
+    "paragraphs": [
+      "Join Deja & Steph for a four-hour beginner-friendly heels workshop, designed to give you the time and space to really get into the details.",
+      "We’ll break down movements step by step, focus on technique and give you time to practise, ask questions and build your confidence.",
+      "Expect a positive, uplifting atmosphere, plenty of encouragement and the opportunity to meet new people while learning and dancing together!",
+      "Whether you’re completely new to heels or have been wanting to develop your foundations, this workshop is a chance to learn, grow and enjoy the process!"
+    ]
   },
   "whatToExpect": [
     {

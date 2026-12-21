@@ -52,6 +52,14 @@ const workshopWith = (changes: Record<string, unknown>): Workshop =>
     ...changes,
   });
 
+const PENDING_ADDRESS = workshopWith({
+  venue: {
+    name: WORKSHOP.venue.name,
+    city: 'Burbank',
+    address: 'to be confirmed',
+  },
+});
+
 const WITH_ADDRESS = workshopWith({
   venue: {
     name: WORKSHOP.venue.name,
@@ -92,6 +100,14 @@ describe('the confirmation message, for a made-up buyer', () => {
     await expect(render(payment(), WITH_ADDRESS).text).toMatchFileSnapshot(
       './__snapshots__/email-confirmation-text-with-address.snap',
     );
+  });
+});
+
+describe('the venue address in the message', () => {
+  it('is the street address the owner gave, in both parts', () => {
+    const { html, text } = render();
+    expect(html).toContain('135 N Victory Blvd, Burbank, CA 91502');
+    expect(text).toContain('Address: 135 N Victory Blvd, Burbank, CA 91502');
   });
 });
 
@@ -193,7 +209,9 @@ describe('what the message does not carry', () => {
         'https://maps.apple.com/?q=135+N+Victory+Blvd%2C+Burbank%2C+CA+91502',
       ].sort(),
     );
-    expect(html).not.toContain('maps.apple.com');
+    expect(render(payment(), PENDING_ADDRESS).html).not.toContain(
+      'maps.apple.com',
+    );
   });
 
   it('offers no WhatsApp route in either part', () => {
@@ -357,7 +375,7 @@ describe("Steph's design, filled in from the content file", () => {
     expect(known.html).toContain('Open in Apple Maps');
     expect(known.html).toContain(STREET_ADDRESS);
     expect(known.text).toContain(`Map: ${link}`);
-    const pending = render();
+    const pending = render(payment(), PENDING_ADDRESS);
     expect(pending.html).not.toContain('Open in Apple Maps');
     expect(pending.text).not.toContain('Map:');
   });
