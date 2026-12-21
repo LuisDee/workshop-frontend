@@ -37,3 +37,16 @@ So the methods that exist for this price are card, Apple Pay, Link, Cash App Pay
 The buy page offers cards (Apple Pay and Google Pay come with cards) and Cash App Pay. No pay-later method and no WeChat Pay. The workshop file holds the list as `paymentMethods`, and `stripe:sync` writes it to `payment_method_types` on the link. Stripe allows that update on an existing link, so no new link is needed.
 
 Link stays for now. `payment_method_types` does not remove it, because it is an account setting. When the owner turns it off in the Dashboard, the express button and the bank option disappear and the matrix row `link-offered` flips to FAIL until its expectation changes.
+
+## Link off (2026-12-21)
+
+Owner, 2026-12-20: "can you use that to customise the checkout and remove link?"
+
+Owner, 2026-12-21, asked whether to switch off Stripe's Link quick-pay button: "yes".
+
+Link is an account setting on the default payment method configuration, not a field of a payment link. AGENTS.md rule 3 gives Stripe objects to the sync script, so the sync script owns this setting as a fixed rule (`LINK_AT_CHECKOUT` in `src/stripe/desired.ts`). It is not a workshop-file field: it is not a workshop fact and no page reads it.
+
+- `npm run stripe:verify` reports drift when the default configuration shows Link on. `npm run stripe:sync -- --apply` sends one update that sets only `link.display_preference.preference` to `off`, and refuses if the response shows another method changed. A second run finds Link off and writes nothing.
+- The key needs Payment Method Configurations Read and Write (`payment_method_configurations_read`, `payment_method_configurations_write`). Without them both commands say Link was not checked, never that it is off, and carry on with the workshops.
+
+This supersedes the "Link stays for now" paragraph above and the owner's earlier plan to switch Link off in the Dashboard. Once the sync has run, the matrix row `link-offered` (`scripts/buy-matrix.mjs`) should expect Link not to be shown. Its expectation is not changed here.
