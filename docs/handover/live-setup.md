@@ -17,15 +17,15 @@ The job has two parts, `plan` and `apply`. Both use the `live` environment, so G
 5. `npm run stripe:sync -- --live --archive-strays` (no `--apply`) is the dry run. It prints every write the sync would make, with ids and kinds only, the `will archive:` and `left alone:` lists, and one line, `plan digest: <64 hex characters>`. It writes nothing.
 6. `plan` passes the digest to `apply` and prints it again.
 7. You read the plan and approve `apply`.
-8. `apply` runs the same dry run again against the account as it is now and compares its digest with the one from `plan`. If they differ, `apply` stops before any write and says `refused: the plan changed since the plan job`. Nothing was written. Start the job again and read the new plan.
-9. When the digests match, `npm run stripe:sync -- --live --apply --archive-strays` creates the products, prices and Payment Links, then archives strays (below).
+8. `apply` runs the sync once, with `--apply` and the digest from `plan` (`--expect-digest`). It reads Stripe one time, works out the plan from that read, and compares the plan's digest with the one you read. If they differ, it stops before any write, archive included, and says `refused: the plan changed since the plan job`. Nothing was written. Start the job again and read the new plan.
+9. When the digests match, the same run, on the same read of Stripe and at the same moment, creates the products, prices and Payment Links, then archives strays (below). There is no second plan between the check and the writes, so nothing can change in between.
 10. `npm run stripe:verify -- --live` runs again. It must report `in sync`, or the job fails.
 
 ## The plan digest
 
 The digest is a SHA-256 hash of the lines that say what the sync would write: one line for each create, change or deactivation of a product, price, coupon, promotion code or Payment Link, and one `will archive:` line for each stray. The lines are sorted and their spacing is normalised. The account check lines, the `left alone:` lines, the buy links and every timestamp are left out, so a change in any of those does not change the digest. Nothing in it is personal.
 
-The digest is how the second approval stays tied to the plan you read. If anyone changes the account between the two approvals, or the workshop file changes, the plan changes, the hash differs and `apply` refuses. A refusal costs nothing: it wrote nothing, and a new run starts from a new plan.
+The digest is how the second approval stays tied to the plan you read. If anyone changes the account between the two approvals, or the workshop file changes, the plan changes, the hash differs and `apply` refuses. A deadline that passes between the two approvals counts: an early-bird price that has ended changes the plan, so `apply` refuses. A refusal costs nothing: it wrote nothing, and a new run starts from a new plan.
 
 The sync step also archives leftovers, but only copies of our own workshops. It archives an active product that our sync did not make when its name equals the title of one of our workshops (capitals and spaces ignored), with its active prices and the Payment Links that use only those prices. A price that any other Payment Link still uses stays, and so does its product, and a link goes only when every price it uses goes. Those stay listed as `left alone`. It archives and never deletes.
 

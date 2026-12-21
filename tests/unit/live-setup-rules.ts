@@ -56,27 +56,19 @@ const PASS_DIGEST = [
   'echo "digest=$digest" >> "$GITHUB_OUTPUT"',
 ].join('\n');
 
-const COMPARE_DIGEST = [
-  ...READ_DIGEST,
-  'if [ "$digest" != "$PLAN_DIGEST" ]; then',
-  '  echo "refused: the plan changed since the plan job (plan $PLAN_DIGEST, now $digest). Nothing was written. Start the job again and read the new plan."',
-  '  exit 1',
-  'fi',
-  'echo "plan matches: $digest"',
-].join('\n');
-
-const APPLY = 'npm run stripe:sync -- --live --apply --archive-strays';
+const APPLY =
+  'npm run stripe:sync -- --live --apply --archive-strays --expect-digest "$PLAN_DIGEST"';
 const FINAL_VERIFY = 'npm run stripe:verify -- --live';
 
 /** Exact run text of every step, in order, per job. */
 const EXPECTED_RUNS: Readonly<Record<string, readonly string[]>> = {
   plan: ['npm ci', FIRST_VERIFY, DRY_RUN, PASS_DIGEST],
-  apply: ['npm ci', DRY_RUN, COMPARE_DIGEST, APPLY, FINAL_VERIFY],
+  apply: ['npm ci', APPLY, FINAL_VERIFY],
 };
 const JOB_NAMES = Object.keys(EXPECTED_RUNS);
 const SECRET_STEPS_PER_JOB: Readonly<Record<string, number>> = {
   plan: 2,
-  apply: 3,
+  apply: 2,
 };
 const SECRET_STEP_COUNT = Object.values(SECRET_STEPS_PER_JOB).reduce(
   (a, b) => a + b,
@@ -105,6 +97,13 @@ const STRIPE_ENV = JSON.stringify({
   APP_ENV: 'production',
   STRIPE_SECRET_KEY: `\${{ ${SECRET_REFERENCE} }}`,
 });
+
+const STRIPE_ENV_WITH_DIGEST = JSON.stringify({
+  APP_ENV: 'production',
+  PLAN_DIGEST: DIGEST_INPUT,
+  STRIPE_SECRET_KEY: `\${{ ${SECRET_REFERENCE} }}`,
+});
+const isApplyWrite = (s: Step) => (s.run ?? '').includes('--apply');
 
 const only = (keys: string[], allowed: readonly string[]) =>
   keys.every((key) => allowed.includes(key));
@@ -242,7 +241,7 @@ export const RULES: readonly Rule[] = [
       ),
   },
   {
-    name: 'only the five Stripe steps read the secret, each as production, and none can fail quietly',
+    name: 'only the four Stripe steps read the secret, each as production, and none can fail quietly',
     holds: (w, text) => {
       const steps = stepsOf(w);
       const reading = steps.filter(readsSecret);
@@ -253,7 +252,9 @@ export const RULES: readonly Rule[] = [
         references.every((reference) => reference === SECRET_REFERENCE) &&
         reading.every(
           (s) =>
-            JSON.stringify(s.env) === STRIPE_ENV &&
+            (JSON.stringify(s.env) === STRIPE_ENV ||
+              (isApplyWrite(s) &&
+                JSON.stringify(s.env) === STRIPE_ENV_WITH_DIGEST)) &&
             /npm run stripe:(verify|sync)/.test(s.run ?? ''),
         ) &&
         JOB_NAMES.every(
@@ -266,16 +267,11 @@ export const RULES: readonly Rule[] = [
     },
   },
   {
-    name: 'no step but the digest comparison reads the plan output, and it sets nothing else',
+    name: 'no step but the apply sync reads the plan output, and no other step sets a variable',
     holds: (w) =>
       stepsOf(w)
         .filter((s) => !readsSecret(s))
-        .every(
-          (s) =>
-            s.env === undefined ||
-            JSON.stringify(s.env) ===
-              JSON.stringify({ PLAN_DIGEST: DIGEST_INPUT }),
-        ),
+        .every((s) => s.env === undefined),
   },
   {
     name: 'plan runs verify (drift allowed), a dry run and the digest hand-off, in that order',
@@ -284,24 +280,23 @@ export const RULES: readonly Rule[] = [
       JSON.stringify(EXPECTED_RUNS.plan),
   },
   {
-    name: 'apply plans again, compares the digest, then syncs with --apply and verifies (must pass), in that order',
+    name: 'apply syncs once with --apply and --expect-digest, then verifies (must pass), in that order',
     holds: (w) =>
       JSON.stringify(runsOf(w.jobs?.apply)) ===
       JSON.stringify(EXPECTED_RUNS.apply),
   },
   {
-    name: 'apply compares the digest before its first write and gets it from the plan job',
+    name: 'apply writes only through the one step that checks the digest from the plan job',
     holds: (w) => {
       const steps = w.jobs?.apply?.steps ?? [];
-      const compare = steps.findIndex((s) =>
-        (s.run ?? '').includes('"$PLAN_DIGEST"'),
+      const writers = steps.filter(isApplyWrite);
+      const flagged = writers.filter((s) =>
+        (s.run ?? '').includes('--expect-digest "$PLAN_DIGEST"'),
       );
-      const write = steps.findIndex((s) => (s.run ?? '').includes('--apply'));
       return (
-        compare !== -1 &&
-        write > compare &&
-        JSON.stringify(steps[compare]?.env) ===
-          JSON.stringify({ PLAN_DIGEST: DIGEST_INPUT })
+        writers.length === 1 &&
+        flagged.length === 1 &&
+        JSON.stringify(flagged[0]?.env) === STRIPE_ENV_WITH_DIGEST
       );
     },
   },

@@ -26,7 +26,7 @@ import {
   renderLinkSwitch,
 } from './link-setting';
 import { plan } from './plan';
-import { archiveStrays } from './strays';
+import { findStrays, reportStrays } from './strays';
 import {
   renderAction,
   renderBuyLink,
@@ -49,6 +49,7 @@ interface Flags {
   readonly apply: boolean;
   readonly archiveStrays: boolean;
   readonly check: boolean;
+  readonly expectDigest: string | undefined;
   readonly live: boolean;
   readonly recreate: boolean;
   readonly siteUrl: string | undefined;
@@ -58,6 +59,7 @@ function parseFlags(argv: readonly string[]): Flags {
   let siteUrl: string | undefined;
   let applyFlag = false;
   let check = false;
+  let expectDigest: string | undefined;
   let live = false;
   let recreate = false;
   let strays = false;
@@ -68,7 +70,17 @@ function parseFlags(argv: readonly string[]): Flags {
     else if (arg === '--live') live = true;
     else if (arg === '--recreate') recreate = true;
     else if (arg === '--archive-strays') strays = true;
-    else if (arg === '--site-url') {
+    else if (arg === '--expect-digest') {
+      const value = argv[i + 1];
+      if (value === undefined) throw new Error('--expect-digest needs a value');
+      if (!/^[0-9a-f]{64}$/.test(value)) {
+        throw new Error(
+          '--expect-digest needs 64 lower-case hex characters, the plan digest of a dry run',
+        );
+      }
+      expectDigest = value;
+      i += 1;
+    } else if (arg === '--site-url') {
       const value = argv[i + 1];
       if (value === undefined) throw new Error('--site-url needs a value');
       siteUrl = value;
@@ -88,10 +100,14 @@ function parseFlags(argv: readonly string[]): Flags {
   if (recreate && !applyFlag) {
     throw new Error('--recreate only works with --apply');
   }
+  if (expectDigest !== undefined && !applyFlag) {
+    throw new Error('--expect-digest only works with --apply');
+  }
   return {
     apply: applyFlag,
     archiveStrays: strays,
     check,
+    expectDigest,
     live,
     recreate,
     siteUrl,
@@ -349,19 +365,40 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   );
   if (flags.live) await printAccountChecks(gateway, out);
 
+  // One read of Stripe, one clock: the plan the digest covers is the plan applied.
   const wouldWrite: string[] = [];
+  const planned = [];
   for (const workshop of workshops) {
     const desired = {
       ...desiredFrom(workshop, siteUrl, now),
       generation: await generationOf(workshop, siteUrl),
     };
-    out(`\nworkshop ${workshop.slug}`);
     const observed = await observe(gateway, desired);
     const actions = plan(desired, observed);
-    for (const line of renderPlan(actions)) out(`  ${line}`);
     for (const action of actions) {
       wouldWrite.push(`${workshop.slug}: ${renderAction(action)}`);
     }
+    planned.push({ workshop, desired, observed, actions });
+  }
+  const strays = flags.archiveStrays
+    ? await findStrays(
+        gateway,
+        workshops.map((w) => desiredFrom(w, siteUrl, now).product.name),
+      )
+    : undefined;
+  for (const stray of strays?.archive ?? []) {
+    wouldWrite.push(`will archive: ${stray.id} ${stray.kind}`);
+  }
+  const digest = digestOf(wouldWrite);
+  if (flags.expectDigest !== undefined && flags.expectDigest !== digest) {
+    throw new Error(
+      `refused: the plan changed since the plan job (expected ${flags.expectDigest}, now ${digest}). Nothing was written.`,
+    );
+  }
+
+  for (const { workshop, desired, observed, actions } of planned) {
+    out(`\nworkshop ${workshop.slug}`);
+    for (const line of renderPlan(actions)) out(`  ${line}`);
     if (flags.apply) {
       for (const { action, id } of await sync(gateway, desired, observed)) {
         out(`  applied ${action.kind} ${id ?? ''}`.trimEnd());
@@ -380,17 +417,9 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
     }
     for (const line of renderTestBooking(desired, after)) out(`  ${line}`);
   }
-  if (flags.archiveStrays) {
+  if (strays !== undefined) {
     out('');
-    await archiveStrays(
-      gateway,
-      workshops.map((w) => desiredFrom(w, siteUrl, now).product.name),
-      (line) => {
-        if (line.startsWith('will archive: ')) wouldWrite.push(line);
-        out(line);
-      },
-      flags.apply,
-    );
+    await reportStrays(gateway, strays, out, flags.apply);
   }
   const link = await linkStep(
     gateway,
@@ -398,7 +427,7 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
     flags.live,
     out,
   );
-  if (!flags.apply) out(`plan digest: ${digestOf(wouldWrite)}`);
+  if (!flags.apply) out(`plan digest: ${digest}`);
   const writeCalls = gateway.writeCalls - writesBefore;
   out(`\nwrite calls: ${String(writeCalls)}`);
   return { writeCalls, drifted: link.drifted };

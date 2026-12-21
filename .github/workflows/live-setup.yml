@@ -68,29 +68,12 @@ jobs:
         with:
           node-version-file: .nvmrc
       - run: npm ci
-      - name: Plan again, no writes
+      - name: Create the live products, prices and Payment Links, then archive strays we did not make, only if the plan is the one the owner read
         env:
           APP_ENV: production
-          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_LIVE_SETUP_KEY }}
-        run: |
-          set -o pipefail
-          npm run stripe:sync -- --live --archive-strays | tee "$RUNNER_TEMP/plan.log"
-      - name: Refuse when the plan differs from the one the owner read
-        env:
           PLAN_DIGEST: ${{ needs.plan.outputs.digest }}
-        run: |
-          digest=$(sed -n 's/^plan digest: \([0-9a-f]\{64\}\)$/\1/p' "$RUNNER_TEMP/plan.log")
-          [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || { echo "no plan digest in the dry run"; exit 1; }
-          if [ "$digest" != "$PLAN_DIGEST" ]; then
-            echo "refused: the plan changed since the plan job (plan $PLAN_DIGEST, now $digest). Nothing was written. Start the job again and read the new plan."
-            exit 1
-          fi
-          echo "plan matches: $digest"
-      - name: Create the live products, prices and Payment Links, then archive strays we did not make
-        env:
-          APP_ENV: production
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_LIVE_SETUP_KEY }}
-        run: npm run stripe:sync -- --live --apply --archive-strays
+        run: npm run stripe:sync -- --live --apply --archive-strays --expect-digest "$PLAN_DIGEST"
       - name: Check Stripe agrees with the workshop file
         env:
           APP_ENV: production

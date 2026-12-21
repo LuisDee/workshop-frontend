@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../../src/stripe/cli';
 import { FakeStripe } from '../../src/stripe/fake';
-import { BEFORE, siteFileWith, workshopInput } from './stripe-support';
+import { AFTER, BEFORE, siteFileWith, workshopInput } from './stripe-support';
 
 const workshopsDir = mkdtempSync(path.join(tmpdir(), 'live-plan-'));
 writeFileSync(
@@ -16,14 +16,14 @@ const liveKey = ['rk', 'live', 'SECRETSECRET1234567890'].join('_');
 const LIVE_ACCOUNT = 'acct_1UotGCBgKkXm2pI9';
 const COPY_NAME = 'beginner  HEELS workshop';
 
-async function live(argv: string[], fake: FakeStripe) {
+async function live(argv: string[], fake: FakeStripe, now = BEFORE) {
   const lines: string[] = [];
   const outcome = await run({
     argv: ['--live', ...argv],
     env: { APP_ENV: 'production', STRIPE_SECRET_KEY: liveKey },
     workshopsDir,
     siteFile,
-    now: BEFORE,
+    now,
     createGateway: () => fake,
     out: (line) => lines.push(line),
   });
@@ -151,5 +151,70 @@ describe('the plan digest', () => {
     const first = digestOf((await live(['--archive-strays'], a)).lines);
     const second = digestOf((await live(['--archive-strays'], b)).lines);
     expect(second).toBe(first);
+  });
+});
+
+describe('--expect-digest ties the apply to the plan that was read', () => {
+  const APPLY = ['--apply', '--archive-strays'];
+
+  async function planned(fake: FakeStripe) {
+    return digestOf((await live(['--archive-strays'], fake)).lines);
+  }
+
+  it('applies when the state is the one the dry run read', async () => {
+    const fake = withCopy();
+    const digest = await planned(fake);
+    const { text, outcome } = await live(
+      [...APPLY, '--expect-digest', digest],
+      fake,
+    );
+    expect(outcome.writeCalls).toBeGreaterThan(0);
+    expect(text).toContain('archived: prod_copy product');
+  });
+
+  it('refuses with zero writes when the early-bird deadline passed between the dry run and the apply', async () => {
+    const fake = new FakeStripe(LIVE_ACCOUNT);
+    const digest = await planned(fake);
+    const before = snapshot(fake);
+    await expect(
+      live([...APPLY, '--expect-digest', digest], fake, AFTER),
+    ).rejects.toThrow(
+      `refused: the plan changed since the plan job (expected ${digest}, now `,
+    );
+    expect(fake.writeCalls).toBe(0);
+    expect(snapshot(fake)).toBe(before);
+  });
+
+  it('refuses with zero writes when Stripe changed after the dry run', async () => {
+    const fake = new FakeStripe(LIVE_ACCOUNT);
+    const digest = await planned(fake);
+    withCopy(fake);
+    const before = snapshot(fake);
+    await expect(
+      live([...APPLY, '--expect-digest', digest], fake),
+    ).rejects.toThrow('Nothing was written.');
+    expect(fake.writeCalls).toBe(0);
+    expect(snapshot(fake)).toBe(before);
+  });
+
+  it('refuses a malformed digest before any gateway exists', async () => {
+    const fake = withCopy();
+    for (const bad of ['abc', 'A'.repeat(64), `${'a'.repeat(63)}g`, '']) {
+      await expect(
+        live([...APPLY, '--expect-digest', bad], fake),
+      ).rejects.toThrow('--expect-digest needs 64 lower-case hex');
+    }
+    await expect(live([...APPLY, '--expect-digest'], fake)).rejects.toThrow(
+      '--expect-digest needs a value',
+    );
+    expect(fake.calls).toEqual([]);
+  });
+
+  it('is refused without --apply, before any gateway exists', async () => {
+    const fake = withCopy();
+    await expect(
+      live(['--expect-digest', 'a'.repeat(64)], fake),
+    ).rejects.toThrow('--expect-digest only works with --apply');
+    expect(fake.calls).toEqual([]);
   });
 });

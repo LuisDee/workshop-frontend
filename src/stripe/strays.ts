@@ -112,13 +112,12 @@ export async function findStrays(
  * apply is true), then prints what it left alone. Never deletes, never
  * touches a promotion code or coupon.
  */
-export async function archiveStrays(
+export async function reportStrays(
   gateway: StripeGateway,
-  ourNames: readonly string[],
+  { archive, leftAlone }: Strays,
   out: (line: string) => void,
   apply = true,
 ): Promise<number> {
-  const { archive, leftAlone } = await findStrays(gateway, ourNames);
   for (const stray of archive) out(`will archive: ${stray.id} ${stray.kind}`);
   if (apply) {
     for (const stray of archive) {
@@ -139,4 +138,13 @@ export async function archiveStrays(
       : `strays to archive: ${String(archive.length)}`,
   );
   return archive.length;
+}
+
+export async function archiveStrays(
+  gateway: StripeGateway,
+  ourNames: readonly string[],
+  out: (line: string) => void,
+  apply = true,
+): Promise<number> {
+  return reportStrays(gateway, await findStrays(gateway, ourNames), out, apply);
 }

@@ -67,17 +67,18 @@ describe('the shape check refuses a workflow that breaks a rule', () => {
     artifacts: 'no artifact upload and no cache',
     pinned: 'every action is pinned by commit sha',
     secret:
-      'only the five Stripe steps read the secret, each as production, and none can fail quietly',
+      'only the four Stripe steps read the secret, each as production, and none can fail quietly',
     planOutput:
-      'no step but the digest comparison reads the plan output, and it sets nothing else',
+      'no step but the apply sync reads the plan output, and no other step sets a variable',
     planRuns:
       'plan runs verify (drift allowed), a dry run and the digest hand-off, in that order',
     applyRuns:
-      'apply plans again, compares the digest, then syncs with --apply and verifies (must pass), in that order',
+      'apply syncs once with --apply and --expect-digest, then verifies (must pass), in that order',
     compare:
-      'apply compares the digest before its first write and gets it from the plan job',
+      'apply writes only through the one step that checks the digest from the plan job',
   };
-  const APPLY = 'run: npm run stripe:sync -- --live --apply --archive-strays';
+  const APPLY =
+    'run: npm run stripe:sync -- --live --apply --archive-strays --expect-digest "$PLAN_DIGEST"';
   const NPM_CI = '      - run: npm ci\n';
 
   /** The same fault in the plan job and in the apply job. */
@@ -241,15 +242,6 @@ describe('the shape check refuses a workflow that breaks a rule', () => {
       R.secret,
     ),
     [
-      'the secret read by the digest comparison',
-      () =>
-        without(
-          '          PLAN_DIGEST: ${{ needs.plan.outputs.digest }}\n',
-          '          PLAN_DIGEST: ${{ needs.plan.outputs.digest }}\n          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_LIVE_SETUP_KEY }}\n',
-        ),
-      R.secret,
-    ],
-    [
       'the secret read by the digest hand-off in the plan job',
       () =>
         without(
@@ -297,8 +289,8 @@ describe('the shape check refuses a workflow that breaks a rule', () => {
       'an extra variable on a Stripe step',
       () =>
         without(
-          '          APP_ENV: production\n          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_LIVE_SETUP_KEY }}\n        run: npm run stripe:sync -- --live --apply',
-          '          APP_ENV: production\n          HTTPS_PROXY: http://proxy.example:3128\n          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_LIVE_SETUP_KEY }}\n        run: npm run stripe:sync -- --live --apply',
+          '          PLAN_DIGEST: ${{ needs.plan.outputs.digest }}\n          STRIPE_SECRET_KEY',
+          '          PLAN_DIGEST: ${{ needs.plan.outputs.digest }}\n          HTTPS_PROXY: http://proxy.example:3128\n          STRIPE_SECRET_KEY',
         ),
       R.secret,
     ],
@@ -306,8 +298,19 @@ describe('the shape check refuses a workflow that breaks a rule', () => {
       'an extra variable on a step that reads no secret',
       () =>
         without(
-          '          PLAN_DIGEST: ${{ needs.plan.outputs.digest }}\n',
-          '          PLAN_DIGEST: ${{ needs.plan.outputs.digest }}\n          HTTPS_PROXY: http://proxy.example:3128\n',
+          '      - run: npm ci\n',
+          '      - run: npm ci\n        env:\n          HTTPS_PROXY: http://proxy.example:3128\n',
+          'apply',
+        ),
+      R.planOutput,
+    ],
+    [
+      'the plan digest handed to a step that reads no secret',
+      () =>
+        without(
+          '      - run: npm ci\n',
+          '      - run: npm ci\n        env:\n          PLAN_DIGEST: ${{ needs.plan.outputs.digest }}\n',
+          'apply',
         ),
       R.planOutput,
     ],
@@ -350,51 +353,36 @@ describe('the shape check refuses a workflow that breaks a rule', () => {
       R.planRuns,
     ],
     [
-      'an apply job that skips the digest comparison',
-      () => {
-        const start = good.indexOf(
-          '      - name: Refuse when the plan differs',
-        );
-        const end = good.indexOf('      - name: Create the live products');
-        return good.slice(0, start) + good.slice(end);
-      },
+      'an apply job that writes without --expect-digest',
+      () => without(' --expect-digest "$PLAN_DIGEST"', ''),
       R.compare,
     ],
     [
-      'an apply job whose comparison is a no-op',
-      () =>
-        without(
-          'if [ "$digest" != "$PLAN_DIGEST" ]; then',
-          'if [ "$digest" != "$digest" ]; then',
-        ),
-      R.applyRuns,
-    ],
-    [
-      'an apply job that writes before it compares',
-      () => {
-        const compareAt = good.indexOf(
-          '      - name: Refuse when the plan differs',
-        );
-        const writeAt = good.indexOf('      - name: Create the live products');
-        const verifyAt = good.indexOf(
-          '      - name: Check Stripe agrees with the workshop file',
-        );
-        const compare = good.slice(compareAt, writeAt);
-        const write = good.slice(writeAt, verifyAt);
-        return (
-          good.slice(0, compareAt) + write + compare + good.slice(verifyAt)
-        );
-      },
-      R.compare,
-    ],
-    [
-      'an apply job that compares against something other than the plan output',
+      'an apply job whose expect-digest is not from the plan output',
       () =>
         without(
           'PLAN_DIGEST: ${{ needs.plan.outputs.digest }}',
           'PLAN_DIGEST: ${{ inputs.confirm }}',
         ),
       R.compare,
+    ],
+    [
+      'an apply job that writes through a second step with no flag',
+      () =>
+        without(
+          '      - name: Check Stripe agrees with the workshop file\n',
+          '      - run: npm run stripe:sync -- --live --apply --archive-strays\n      - name: Check Stripe agrees with the workshop file\n',
+        ),
+      R.compare,
+    ],
+    [
+      'an apply job that plans again with a separate dry run first',
+      () =>
+        without(
+          '      - name: Create the live products',
+          '      - run: npm run stripe:sync -- --live --archive-strays\n      - name: Create the live products',
+        ),
+      R.applyRuns,
     ],
     [
       'an apply job with no needs',
