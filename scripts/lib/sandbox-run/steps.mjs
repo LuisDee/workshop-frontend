@@ -639,11 +639,23 @@ async function freeBooking(ctx) {
     const notice = await resendFind(ctx, noticeSubject, startedAt);
     if (notice === undefined)
       problems.push(`no organiser notice "${noticeSubject}"`);
+    const noticeRows = await until(ctx, async () => {
+      const rows = await ctx.outbox(sessionId);
+      return outboxProblem(rows, 'organiser-notice') === undefined
+        ? rows
+        : undefined;
+    });
+    const noticeSaid = outboxProblem(
+      noticeRows ?? (await ctx.outbox(sessionId)),
+      'organiser-notice',
+    );
+    if (noticeSaid !== undefined)
+      problems.push(`this run's session ${sessionId}: ${noticeSaid}`);
     return row(
       'free-booking',
       problems.length === 0,
       problems.length === 0
-        ? `test link, code applied, total $0.00, record row ${sessionId} is a test booking, places taken stayed ${String(before)}, organiser notice marked test`
+        ? `test link, code applied, total $0.00, record row ${sessionId} is a test booking, places taken stayed ${String(before)}, organiser notice marked test and its outbox row for this session is sent`
         : problems.join('; '),
       [shot, sessionId],
     );

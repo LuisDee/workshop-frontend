@@ -167,6 +167,7 @@ describe('step free-booking', () => {
       stripe: freeStripe(),
       rows: [payment({ sessionId: 'cs_test_1', amount: 0, test: true })],
       mails: [testNotice],
+      outbox: [{ kind: 'organiser-notice', event: 'sent', seq: 1 }],
     });
     const out = await (await plan('free-booking')).run(ctx);
     expect(out.saw).toMatch(/total \$0\.00/);
@@ -181,6 +182,19 @@ describe('step free-booking', () => {
     const out = await (await plan('free-booking')).run(ctx);
     expect(out.pass).toBe(false);
     expect(out.saw).toMatch(/did not reach \$0\.00/);
+  });
+
+  it('fails when a notice with the right subject exists but this session has no sent notice row', async () => {
+    const { ctx } = fakeCtx({
+      pages: [fakePage({ body: 'Total due today $0.00' })],
+      stripe: freeStripe(),
+      rows: [payment({ amount: 0, test: true })],
+      mails: [testNotice],
+      outbox: [],
+    });
+    const out = await (await plan('free-booking')).run(ctx);
+    expect(out.pass).toBe(false);
+    expect(out.saw).toMatch(/cs_test_1: no organiser-notice outbox row/);
   });
 
   it('fails when the booking holds a place or is not marked as a test', async () => {
