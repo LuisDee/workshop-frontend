@@ -64,6 +64,7 @@ export const RULES: readonly Rule[] = [
           parts.join(' && ') ===
           [
             "github.actor == 'LuisDee'",
+            "github.triggering_actor == 'LuisDee'",
             "inputs.confirm == 'create live links'",
           ].join(' && ')
         );

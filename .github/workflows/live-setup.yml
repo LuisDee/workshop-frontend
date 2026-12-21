@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   live-setup:
-    if: ${{ inputs.confirm == 'create live links' && github.actor == 'LuisDee' }}
+    if: ${{ inputs.confirm == 'create live links' && github.actor == 'LuisDee' && github.triggering_actor == 'LuisDee' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: live

@@ -59,6 +59,11 @@ describe('the shape check refuses a workflow that breaks a rule', () => {
       'the job runs only for the confirm phrase and the owner',
     ],
     [
+      'a missing re-run actor check',
+      () => without(" && github.triggering_actor == 'LuisDee'", ''),
+      'the job runs only for the confirm phrase and the owner',
+    ],
+    [
       'a missing confirm phrase check',
       () => without("inputs.confirm == 'create live links' && ", ''),
       'the job runs only for the confirm phrase and the owner',

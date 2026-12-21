@@ -8,7 +8,7 @@ AGENTS.md rule 4 keeps live keys off laptops and previews, and rule 3 says Strip
 
 The workflow is `.github/workflows/live-setup.yml`. Its only trigger is a manual start with one text box, `confirm`.
 
-1. It starts only when `confirm` is exactly `create live links` and the person starting it is `LuisDee`. Any other start ends at once. The job never asks for the `live` environment and never reads the secret.
+1. It starts only when `confirm` is exactly `create live links` and both the person who started it and the person who re-ran it are `LuisDee`. A re-run by anyone else ends at once too. Any other start ends at once. The job never asks for the `live` environment and never reads the secret.
 2. The `live` environment holds the one secret, `STRIPE_LIVE_SETUP_KEY`. Its rules ask you to approve each run, and only `main` can use it.
 3. The job checks out the repository and runs `npm ci`. Neither step can see the key.
 4. `npm run stripe:verify -- --live` prints what differs between Stripe and the workshop file. On a fresh account it reports drift. The job carries on after drift (exit code 2) and stops on any other failure.
@@ -33,7 +33,7 @@ Once the pin holds Steph's account id, the job also refuses a key that belongs t
    - Deployment branches: **Selected branches**, only `main`.
    - Required reviewers: the owner.
    - One environment secret, `STRIPE_LIVE_SETUP_KEY`, left empty for now.
-4. Steph creates a restricted live key in her Stripe Dashboard, under **Developers**, then **API keys**, then **Create restricted key**. The job needs write access to **Products**, **Prices** and **Payment Links**, and no other permission. She pastes the key into the `live` environment secret herself. She does not send it in a chat, an email or a file.
+4. Steph creates a restricted live key in her Stripe Dashboard, under **Developers**, then **API keys**, then **Create restricted key**. The job needs read access to **Accounts** and write access to **Products**, **Prices**, **Payment Links**, **Coupons** and **Promotion Codes**, and no other permission. This is the set the sync script ran with in the sandbox (`docs/decisions/stripe.md`). She pastes the key into the `live` environment secret herself. She does not send it in a chat, an email or a file.
 5. The owner opens the **Actions** tab, picks **Live set-up**, chooses **Run workflow** on `main`, types `create live links` and starts it. The owner then approves the run when GitHub asks.
 6. The owner reads the result (below).
 7. Steph or the owner deletes `STRIPE_LIVE_SETUP_KEY` from the `live` environment. Steph also revokes the restricted key in Stripe.
