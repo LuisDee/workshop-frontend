@@ -8,7 +8,7 @@ import {
 } from './support/build-copy';
 
 const MARK = /<mark data-owner-text[^>]*>OWNER TO CONFIRM<\/mark>/g;
-let copy: SiteCopy;
+let copy: SiteCopy | undefined;
 
 beforeAll(() => {
   copy = buildCopy({
@@ -28,11 +28,25 @@ beforeAll(() => {
 }, 600_000);
 
 afterAll(() => {
-  removeCopy(copy);
+  if (copy) removeCopy(copy);
 });
 
+function built(page: string) {
+  if (!copy) throw new Error('the site copy was not built');
+  return copy.read(page);
+}
+
 function marks(page: string) {
-  return copy.read(page).match(MARK)?.length ?? 0;
+  return built(page).match(MARK)?.length ?? 0;
+}
+
+/** The home page holds one dialog per document: count the marks inside one. */
+function marksInSheet(id: string) {
+  const sheet = new RegExp(
+    `<dialog[^>]*\\bid="m-${id}"[^>]*>[\\s\\S]*?</dialog>`,
+  ).exec(built('index.html'));
+  if (!sheet) throw new Error(`no sheet for ${id} on the home page`);
+  return sheet[0].match(MARK)?.length ?? 0;
 }
 
 describe('the owner mark on a built site with one document unapproved', () => {
@@ -47,7 +61,18 @@ describe('the owner mark on a built site with one document unapproved', () => {
     },
   );
 
-  test('the home page marks only the unapproved document', () => {
+  test('the home page marks the sheet of the unapproved document', () => {
+    expect(marksInSheet('privacy')).toBe(1);
+  });
+
+  test.each(['refund', 'terms', 'faq'])(
+    'the home page sheet of the approved %s document carries no mark',
+    (id) => {
+      expect(marksInSheet(id)).toBe(0);
+    },
+  );
+
+  test('the home page carries the mark once in all', () => {
     expect(marks('index.html')).toBe(1);
   });
 });
