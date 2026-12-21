@@ -59,6 +59,7 @@ function seeded() {
     id: 'promo_stray',
     active: true,
     couponId: 'coupon_stray',
+    couponManaged: false,
     expiresAt: null,
     maxRedemptions: null,
     timesRedeemed: 0,

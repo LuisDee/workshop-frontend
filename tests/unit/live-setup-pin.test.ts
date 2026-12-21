@@ -161,4 +161,24 @@ describe('the live path and the production account pin', () => {
       ]),
     ).toBe(state);
   });
+  it('a promotion code that is not ours survives a full --live --apply --archive-strays run', async () => {
+    const fake = new FakeStripe(LIVE_ACCOUNT);
+    const hers = {
+      id: 'promo_hers',
+      active: true,
+      couponId: 'her-own-coupon',
+      couponManaged: false,
+      workshop: null,
+      expiresAt: null,
+      maxRedemptions: null,
+      timesRedeemed: 0,
+    };
+    fake.state.promos.set(hers.id, { ...hers });
+    const run = await liveRun(['--live', '--apply', '--archive-strays'], fake);
+    expect(run.outcome.writeCalls).toBeGreaterThan(0);
+    expect(fake.state.promos.get(hers.id)).toEqual(hers);
+    expect(fake.calls).not.toContain('setPromoActive');
+    expect(fake.calls).not.toContain('setPromoCodeActive');
+    expect(run.lines.join('\n')).not.toContain('~ promo code  promo_hers');
+  });
 });
