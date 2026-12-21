@@ -23,6 +23,7 @@ jobs:
       GATES_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before || 'origin/main' }}
       GATES_FULL: ${{ github.event_name != 'pull_request' && '1' || '0' }}
       GATES_NIGHTLY: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
+      GATES_EVENT: ${{ github.event_name }}
     outputs:
       matrix: ${{ steps.nightly.outputs.matrix || steps.matrix.outputs.matrix }}
     steps:
@@ -54,6 +55,7 @@ jobs:
       GATES_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before || 'origin/main' }}
       GATES_FULL: ${{ github.event_name != 'pull_request' && '1' || '0' }}
       GATES_NIGHTLY: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '0' }}
+      GATES_EVENT: ${{ github.event_name }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.gates.outputs.matrix) }}

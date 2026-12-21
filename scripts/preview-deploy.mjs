@@ -12,15 +12,29 @@ import {
 } from './lib/preview-deploy-notes.mjs';
 import { passEntryFrom } from './lib/pass-entry.mjs';
 import { judgeStatusAnswer, previewUrlFrom } from './lib/preview-health.mjs';
+import {
+  hideValues,
+  loadSettings,
+  settingsEntriesFrom,
+  valuesToHide,
+  webhookSecretFrom,
+  secretsFileText,
+} from './lib/preview-settings.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const loadedEnv = loadEnv('production', root, '');
 const SECRET_ENTRY = passEntryFrom(loadedEnv);
 const KEY_SHAPE = /\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]+/g;
 
+/** @type {string[]} */
+let settingValues = [];
+
 /** @param {string} text */
 const scrub = (text) =>
-  text.replace(KEY_SHAPE, (key) => `${key.slice(0, 8)}...`);
+  hideValues(text, settingValues).replace(
+    KEY_SHAPE,
+    (key) => `${key.slice(0, 8)}...`,
+  );
 
 /** @param {string} entry */
 function fromPass(entry) {
@@ -31,6 +45,32 @@ function fromPass(entry) {
     }).trim();
   } catch {
     throw new Error(`pass has no readable entry ${entry}`);
+  }
+}
+
+async function webhookEntryName() {
+  const server = await createServer({
+    root,
+    appType: 'custom',
+    server: { middlewareMode: true },
+    logLevel: 'error',
+    optimizeDeps: { noDiscovery: true },
+  });
+  try {
+    /** @type {typeof import('../src/stripe/pass-store')} */
+    const store = await server.ssrLoadModule('/src/stripe/pass-store.ts');
+    return store.SANDBOX_SECRET_ENTRY;
+  } finally {
+    await server.close();
+  }
+}
+
+/** @param {string} entry @returns {string | null} */
+function fromPassOrNull(entry) {
+  try {
+    return fromPass(entry);
+  } catch {
+    return null;
   }
 }
 
@@ -100,6 +140,12 @@ let deployOutput = '';
 try {
   const secret = fromPass(SECRET_ENTRY);
   requireTestKey(secret, 'rk_test_', SECRET_ENTRY);
+  const say = (/** @type {string} */ line) => process.stdout.write(`${line}\n`);
+  const settings = {
+    ...loadSettings(settingsEntriesFrom(loadedEnv), fromPassOrNull, say),
+    ...webhookSecretFrom(await webhookEntryName(), fromPassOrNull, say),
+  };
+  settingValues = valuesToHide(settings);
   const account = await new Stripe(secret).accounts.retrieve(null);
 
   const buildEnv = {
@@ -125,7 +171,7 @@ try {
   const secretsFile = path.join(scratch, 'secrets.json');
   writeFileSync(
     secretsFile,
-    JSON.stringify({
+    secretsFileText(settings, {
       STRIPE_SECRET_KEY: secret,
       STRIPE_ACCOUNT_ID: account.id,
       APP_ENV: 'preview',

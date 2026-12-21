@@ -10,6 +10,7 @@ export interface RawEmailEnv {
   readonly RESEND_API_KEY?: string | undefined;
   readonly EMAIL_FROM?: string | undefined;
   readonly EMAIL_REPLY_TO?: string | undefined;
+  readonly ORGANISER_EMAILS?: string | undefined;
   readonly MAILPIT_URL?: string | undefined;
   readonly APP_ENV?: string | undefined;
 }
@@ -29,8 +30,18 @@ export type EmailConfig =
       readonly replyTo: EmailAddress | null;
     };
 
+export interface Organisers {
+  readonly organisers: readonly EmailAddress[];
+  readonly organiserProblem: string | null;
+}
+
 export type EmailConfigResult =
-  | { readonly ok: true; readonly config: EmailConfig }
+  | {
+      readonly ok: true;
+      readonly config: EmailConfig;
+      readonly organisers: readonly EmailAddress[];
+      readonly organiserProblem: string | null;
+    }
   | { readonly ok: false; readonly message: string };
 
 const MODES: readonly EmailMode[] = ['off', 'resend', 'catcher'];
@@ -44,9 +55,10 @@ const refuse = (message: string): EmailConfigResult => ({
   message: `email config: ${message}`,
 });
 
-const accept = (config: EmailConfig): EmailConfigResult => ({
+const accept = (config: EmailConfig, raw: RawEmailEnv): EmailConfigResult => ({
   ok: true,
   config,
+  ...parseOrganisers(raw.ORGANISER_EMAILS),
 });
 
 const isMode = (value: string): value is EmailMode =>
@@ -60,6 +72,40 @@ const given = (value: string | undefined): string | undefined =>
 
 const isAddress = (value: string): value is EmailAddress =>
   value.length <= MAX_ADDRESS && PLAIN_ADDRESS.test(value);
+
+export const MAX_ORGANISERS = 10;
+
+export function parseOrganisers(value: string | undefined): Organisers {
+  const none = (problem: string | null): Organisers => ({
+    organisers: [],
+    organiserProblem: problem,
+  });
+  const text = given(value);
+  if (text === undefined) return none(null);
+  const entries = text
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== '');
+  const unusable = entries.findIndex((entry) => !isAddress(entry));
+  if (unusable !== -1) {
+    return none(
+      `ORGANISER_EMAILS entry ${String(unusable + 1)} must be one plain address such as name@example.com, with no name part, space or line break`,
+    );
+  }
+  const seen = new Set<string>();
+  const unique = entries.filter((entry) => {
+    const key = entry.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  if (unique.length > MAX_ORGANISERS) {
+    return none(
+      `ORGANISER_EMAILS lists ${String(unique.length)} addresses, at most ${String(MAX_ORGANISERS)} are accepted`,
+    );
+  }
+  return { organisers: unique as EmailAddress[], organiserProblem: null };
+}
 
 type Parsed<T> =
   | { readonly ok: true; readonly value: T }
@@ -133,7 +179,7 @@ function catcherUrl(value: string | undefined): Parsed<URL> {
 export function parseEmailConfig(raw: RawEmailEnv): EmailConfigResult {
   const modeText = given(raw.EMAIL_MODE);
   if (modeText === undefined || modeText === 'off') {
-    return accept({ mode: 'off' });
+    return accept({ mode: 'off' }, raw);
   }
   if (!isMode(modeText)) {
     return refuse(
@@ -156,11 +202,14 @@ export function parseEmailConfig(raw: RawEmailEnv): EmailConfigResult {
     const url = catcherUrl(raw.MAILPIT_URL);
     if (!url.ok) return url.result;
     if (!parsedAddresses.ok) return parsedAddresses.result;
-    return accept({
-      mode: 'catcher',
-      url: url.value,
-      ...parsedAddresses.value,
-    });
+    return accept(
+      {
+        mode: 'catcher',
+        url: url.value,
+        ...parsedAddresses.value,
+      },
+      raw,
+    );
   }
 
   const key = given(raw.RESEND_API_KEY);
@@ -173,9 +222,12 @@ export function parseEmailConfig(raw: RawEmailEnv): EmailConfigResult {
     );
   }
   if (!parsedAddresses.ok) return parsedAddresses.result;
-  return accept({
-    mode: 'resend',
-    apiKey: key as ResendApiKey,
-    ...parsedAddresses.value,
-  });
+  return accept(
+    {
+      mode: 'resend',
+      apiKey: key as ResendApiKey,
+      ...parsedAddresses.value,
+    },
+    raw,
+  );
 }

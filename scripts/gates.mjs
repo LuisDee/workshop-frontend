@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { phoneUnitCount } from './lib/phone-units.mjs';
 import { loadRegistry } from './lib/registry.mjs';
 import { selectGates } from './lib/affected.mjs';
+import { browserDecision } from './lib/browser-change.mjs';
 import { FLAKE_PATHSPEC, MUTATION_PATHSPEC } from './lib/pathspecs.mjs';
 import {
   allTestFiles,
@@ -18,7 +19,7 @@ import {
 export { FLAKE_PATHSPEC, MUTATION_PATHSPEC };
 
 /**
- * @typedef {{ name: string; script: string; setup?: string; reads?: string[]; nightly?: boolean }} Gate
+ * @typedef {{ name: string; script: string; setup?: string; reads?: string[]; nightly?: boolean; withoutBrowser?: string }} Gate
  */
 
 export const BASE = process.env.GATES_BASE ?? 'origin/main';
@@ -28,7 +29,14 @@ export const GATES_DIR =
   process.env.GATES_DIR ??
   path.join(path.dirname(fileURLToPath(import.meta.url)), 'gates');
 
-const GATE_KEYS = new Set(['name', 'script', 'setup', 'reads', 'nightly']);
+const GATE_KEYS = new Set([
+  'name',
+  'script',
+  'setup',
+  'reads',
+  'nightly',
+  'withoutBrowser',
+]);
 
 /**
  * @param {Gate} gate
@@ -49,6 +57,12 @@ function checkGate(gate) {
   }
   if (entry.nightly !== undefined && typeof entry.nightly !== 'boolean') {
     throw new Error('nightly must be a boolean');
+  }
+  if (
+    entry.withoutBrowser !== undefined &&
+    (typeof entry.withoutBrowser !== 'string' || entry.withoutBrowser === '')
+  ) {
+    throw new Error("withoutBrowser must be 'skip' or an npm script name");
   }
   const reads = entry.reads;
   if (
@@ -218,7 +232,36 @@ export function whyGate(gate, diff = changedFiles) {
   const gates = GATES.includes(gate) ? GATES : [gate];
   const row = plan(gates, diff).find((entry) => entry.gate === gate);
   if (row === undefined) throw new Error(`no plan row for ${gate.name}`);
+  if (row.run && gate.withoutBrowser === 'skip' && !browserRuns(diff)) {
+    return {
+      gate,
+      run: false,
+      reason: 'SKIP no changed file is one a browser sees',
+    };
+  }
   return row;
+}
+
+/**
+ * @param {() => string[] | null} diff
+ * @returns {boolean}
+ */
+function browserRuns(diff) {
+  return browserDecision(process.env.GATES_EVENT, isFull() ? null : diff()).run;
+}
+
+/**
+ * @param {readonly Gate[]} gates
+ * @param {() => string[] | null} [diff]
+ * @returns {readonly Gate[]}
+ */
+export function withoutBrowserGates(gates, diff = changedFiles) {
+  if (browserRuns(diff)) return gates;
+  return gates.map((gate) =>
+    gate.withoutBrowser === undefined || gate.withoutBrowser === 'skip'
+      ? gate
+      : { ...gate, script: gate.withoutBrowser },
+  );
 }
 
 const entry = process.argv[1];
@@ -229,7 +272,7 @@ if (
   const [command, name] = process.argv.slice(2);
   if (command === 'matrix') {
     console.log(
-      matrixJson(PR_GATES, {
+      matrixJson(withoutBrowserGates(PR_GATES), {
         'check-the-phones': await phoneUnitCount(),
       }),
     );
