@@ -1,6 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import config from '../../cloudflare.config';
 import { RECONCILE_PERIOD_SECONDS } from '../../src/record/status';
 import { RECONCILE_CRON } from '../../src/record/cron';
 import { runReconcileFromEnv } from '../../src/record/scheduled';
@@ -20,6 +29,10 @@ import {
   type TestDatabase,
 } from './support/record';
 import { StrictStripe, emptyWorld, stripeHas } from './support/stripe-reader';
+
+vi.mock('@astrojs/cloudflare/handler', () => ({
+  handle: () => new Response('page'),
+}));
 
 const KEY = fakeKey('sk_test_', 'scheduledReconcile0001');
 const ACCOUNT = 'acct_1Uot77PUNjop5cR2';
@@ -117,20 +130,34 @@ describe('the scheduled entry the Worker calls', () => {
     expect(await d1RunLog(database).latest()).toEqual(run);
   });
 
-  it('is registered as a cron trigger the Worker answers', () => {
-    const root = path.join(import.meta.dirname, '../..');
-    const config = readFileSync(
-      path.join(root, 'cloudflare.config.ts'),
-      'utf8',
-    );
-    const worker = readFileSync(path.join(root, 'src/worker.ts'), 'utf8');
-    const scheduled = readFileSync(path.join(root, 'src/scheduled.ts'), 'utf8');
-    expect(config).toContain(
-      'triggers.scheduled({ schedule: RECONCILE_CRON })',
-    );
-    expect(worker).toContain('runScheduled(controller, env)');
-    expect(config).toContain('RECONCILE_CRON: bindings.text(RECONCILE_CRON)');
-    expect(scheduled).toMatch(/controller\.cron === env\.RECONCILE_CRON/);
+  it('answers every cron the deployed config registers, through the Worker', async () => {
+    const { default: worker } = await import('../../src/worker');
+    const deployed = config({ isPreview: false, mode: 'production' }).worker;
+    const bound = deployed.env.RECONCILE_CRON as { value: string };
+    const schedules = deployed.triggers.map((trigger) => trigger.schedule);
+    expect(schedules).toContain(bound.value);
+    const withCron = {
+      ...env({ STRIPE_SECRET_KEY: undefined }),
+      RECONCILE_CRON: bound.value,
+    };
+    for (const cron of schedules) {
+      const outcome = await worker
+        .scheduled({ cron, scheduledTime: NOW_MS }, withCron as never)
+        .then(
+          () => 'ran',
+          (error: unknown) => (error as Error).message,
+        );
+      expect(outcome).not.toMatch(/RECONCILE_CRON|neither the reconcile cron/);
+    }
+    await expect(
+      worker.scheduled(
+        { cron: bound.value, scheduledTime: NOW_MS },
+        withCron as never,
+      ),
+    ).rejects.toThrow(/did not start/);
+    expect(await d1RunLog(database).latest()).toMatchObject({
+      complete: false,
+    });
   });
 
   it('sends the link lookup and the record lists to the same Stripe address', async () => {

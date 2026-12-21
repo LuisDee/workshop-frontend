@@ -6,5 +6,6 @@ export default {
     'public/**',
     'migrations/**',
     'scripts/check-dev-server.mjs',
+    'scripts/lib/dev-server.mjs',
   ],
 };
