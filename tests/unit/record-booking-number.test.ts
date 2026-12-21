@@ -61,7 +61,6 @@ describe('the place of a booking among the paid bookings', () => {
       rowOf(
         sessionEvent({
           sessionId,
-          paymentStatus: 'no_payment_required',
           paymentIntent: null,
           amount: 0,
         }),

@@ -148,7 +148,6 @@ describe('the scheduled entry the Worker calls', () => {
       sessionId: 'cs_test_free',
       created: NOW_S - 500,
       paymentLink: 'plink_test',
-      paymentStatus: 'no_payment_required',
       paymentIntent: null,
       amount: 0,
       listedEvent: false,

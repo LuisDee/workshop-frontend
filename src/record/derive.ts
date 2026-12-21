@@ -18,9 +18,16 @@ export interface Attendee {
 
 export const NO_PAYMENT_REQUIRED = 'no_payment_required';
 
-/** A checkout that cost nothing. */
+/**
+ * A checkout that cost nothing. Stripe reports a 100% off order in payment mode
+ * as `paid` with an amount_total of 0, so the amount decides; a row marked
+ * `no_payment_required` counts too.
+ */
 export function isTestBooking(row: Row): boolean {
-  return row.kind === 'payment' && row.status === NO_PAYMENT_REQUIRED;
+  return (
+    row.kind === 'payment' &&
+    (row.status === NO_PAYMENT_REQUIRED || row.amount === 0)
+  );
 }
 
 export interface TestBooking {

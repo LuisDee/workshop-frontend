@@ -110,9 +110,7 @@ describe('Stripe calls the webhook', () => {
 
   it('records a checkout that needs no payment', async () => {
     const h = harness(d1Ledger(database));
-    await h.deliver(
-      sessionEvent({ paymentStatus: 'no_payment_required', amount: 0 }),
-    );
+    await h.deliver(sessionEvent({ paymentIntent: null, amount: 0 }));
     expect(await rows()).toHaveLength(1);
   });
 

@@ -815,7 +815,6 @@ describe('the booking notice to the organisers', () => {
     await recordEvent(stack.ledger, bookingEvent(bookingAt(1)), NOW_MS);
     const free = sessionEvent({
       sessionId: 'cs_free',
-      paymentStatus: 'no_payment_required',
       paymentIntent: null,
       amount: 0,
       workshop: WORKSHOP.stripeLookupKey,
