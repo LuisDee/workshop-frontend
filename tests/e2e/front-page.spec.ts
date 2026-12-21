@@ -78,7 +78,10 @@ function checkFacts() {
   }) => {
     await page.goto('/');
     const width = page.viewportSize()?.width ?? 0;
-    test.skip(width >= 596, 'wider screens center the card');
+    test.skip(
+      width >= 596,
+      'wider screens center the card under its 35rem cap',
+    );
     const box = await page.getByTestId('intro-panel').boundingBox();
     expect(box).not.toBeNull();
     const left = box?.x ?? 0;

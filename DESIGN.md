@@ -34,8 +34,8 @@ Film grain: a fixed, pointer-transparent noise layer at `opacity .42`, `mix-blen
 - Body `1.0625rem / 1.55`, weight 400, `-webkit-font-smoothing: antialiased`.
 - Hero title `clamp(3.25rem, 14.6vw, 4.25rem)`, line height .92, `letter-spacing -.02em`; from 1024px `7rem`, line height .88. "Heels" is italic, the last word is `--lilac`.
 - Section titles `clamp(2.75rem, 11vw, 3.5rem)`, line height .98, `letter-spacing -.015em`; from 1024px `4.5rem`.
-- Statement `clamp(2.5rem, 10.6vw, 3.25rem)`; from 1024px `5.25rem`, line height .96.
-- Intro, the `#workshop` section (`.statement`, `workshop.intro` in the content file): the heading is set at the statement size and the visible `h2`. Its four paragraphs are `1.25rem / 1.5` in `--text`, at most `32rem` wide, `20px` apart, `28px` below the heading. From 1024px the heading and the paragraphs sit in two equal columns, tops aligned, `72px` apart.
+- Statement `clamp(2.5rem, 11vw, 3.625rem)`, line height 1.02; from 1024px `5.25rem`, line height .96.
+- Intro, the `#workshop` section (`.statement`, `workshop.intro` in the content file): the heading is set at the statement size and the visible `h2`. Below it, `28px` down and at most `32rem` wide: a lead line `1.1875rem / 1.45` in `--text`; then, `36px` down, the highlights, a list where each row has a `1px` top rule `rgba(255,255,255,.14)`, `16px` padding above and below, an `h3` title in Inter Tight 500 `1.0625rem` in `--text` and one line `1rem / 1.5` at `rgba(245,240,234,.72)`; then, `22px` down, a closing line in Instrument Serif `1.5rem / 1.25` in `--text`. No pills, icons or numbers. On phones the panel is `18px` from each screen edge (more where a safe-area inset is larger), padded `34px 26px 30px`, at most `35rem` wide and centered from `37.25em`. From 1024px the heading and the body sit in two equal columns, tops aligned, `72px` apart, at the content width. Steph's redesign, 2026-12-21.
 - Price `5rem / 1`. Step titles `1.625rem`; from 1024px `2.25rem`. Contact names `2rem`; from 1024px `2.5rem`.
 - Buy button: Inter Tight 600, `1.0625rem`, `min-height 56px`, padding `0 34px`.
 
@@ -53,7 +53,7 @@ Buy button (`.btn`): clear glass over footage. A neutral dark base layer `rgba(1
 
 Ticket card: `rgba(14,11,22,.5)`, 1px border `rgba(245,240,234,.26)`, `backdrop-filter: blur(26px) saturate(125%)`.
 
-Intro panel (`.statement__panel`): the heading and paragraphs of the intro sit on the ticket card's material, one rule in `film.css` shared with `.ticket` (fill, border, blur, top highlight, shadow, 28px radius, never a pill). Where `backdrop-filter` is missing, or with `prefers-reduced-transparency`, both use a solid fill `rgba(14,11,22,.9)` and no blur.
+Intro panel (`.statement__panel`): the heading, lead, highlights and closing line of the intro sit on the ticket card's material, one rule in `film.css` shared with `.ticket` (fill, border, blur, top highlight, shadow, 28px radius, never a pill). Where `backdrop-filter` is missing, or with `prefers-reduced-transparency`, both use a solid fill `rgba(14,11,22,.9)` and no blur.
 
 Dialog sheet and its close button (`.sheet`, `.sheet__x`): a white sheen over `rgba(28,22,56,.46)`, border `rgba(245,240,234,.28)`, `backdrop-filter: blur(30px) saturate(140%)`; backdrop `rgba(10,9,16,.5)` with `blur(3px)`. Rules copied from the comp. Port fix: on phones the sheet fill is `rgba(28,22,56,.62)` instead of `.46`, so the page behind never competes with the sheet text when a browser does not draw the blur. The comp's looker saw the page nearly sharp behind the sheet on a phone. The cause is the screenshot tool, not the markup: Playwright's headless WebKit draws no `backdrop-filter` at all, even on a plain fixed `div` (checked 2026-12-20). The blur is in the CSS (`-webkit-backdrop-filter` too) and is unchanged; only the fill moved, and only below 1024px.
 

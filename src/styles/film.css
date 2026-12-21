@@ -329,11 +329,13 @@ section {
 }
 .statement__panel {
   max-width: 35rem;
+  margin: 0 18px;
   margin-inline: max(18px, env(safe-area-inset-left))
     max(18px, env(safe-area-inset-right));
   padding: 34px 26px 30px;
 }
-@media (min-width: 596px) {
+/* 35rem plus 18px each side, in em so it follows the reader's font size. */
+@media (min-width: 37.25em) {
   .statement__panel {
     margin-inline: auto;
   }
