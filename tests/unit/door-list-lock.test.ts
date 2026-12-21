@@ -3,9 +3,11 @@ import { ACCESS_HEADER } from '../../src/admin/door-list-handler';
 import {
   ALLOWED,
   ALLOWED_TWO,
+  BUYER_EMAILS,
   AUDIENCE,
   ENV,
   TEAM,
+  WORKSHOP,
   hs256WithPublicKey,
   keyPair,
   keysOf,
@@ -29,7 +31,10 @@ const header = (token: string) => ({ [ACCESS_HEADER]: token });
 
 describe('the door list answers 404 and reads nothing unless the lock passes', () => {
   const refusal = async (options: Parameters<typeof runDoor>[0]) => {
-    const { decision, reads } = await runDoor(options);
+    const { decision, reads, workshopReads } = await runDoor(options);
+    const answer = JSON.stringify(decision);
+    for (const buyer of BUYER_EMAILS) expect(answer).not.toContain(buyer);
+    expect(workshopReads.count).toBe(0);
     return { decision, reads: reads.count };
   };
   const refused = (reason: string) => ({
@@ -221,5 +226,45 @@ describe('what a refusal logs', () => {
     for (const secret of [token, 'someone.else', AUDIENCE, TEAM, 'Ana']) {
       expect(text).not.toContain(secret);
     }
+  });
+});
+
+describe('what the door list does when the workshop or the list cannot be built', () => {
+  const entry = async () => ({
+    headers: header(await signed(pair, { email: ALLOWED })),
+  });
+
+  it('answers a request with no token 404 and never reads the workshop facts', async () => {
+    const { decision, workshopReads, reads } = await runDoor({
+      keys,
+      workshop: () => {
+        throw new Error('expected one workshop, found 0');
+      },
+    });
+    expect(decision).toEqual({ kind: 'refuse', reason: 'no-header' });
+    expect(workshopReads.count).toBe(0);
+    expect(reads.count).toBe(0);
+  });
+
+  it('answers a valid token 503 when the workshop facts cannot be read', async () => {
+    const { decision, logs } = await runDoor({
+      keys,
+      ...(await entry()),
+      workshop: () => {
+        throw new Error('expected one workshop, found 2');
+      },
+    });
+    expect(decision).toEqual({ kind: 'unreadable' });
+    expect(logs).toEqual([{ event: 'door-list', outcome: 'unreadable' }]);
+  });
+
+  it('answers a valid token 503 when building the list throws', async () => {
+    const { decision, logs } = await runDoor({
+      keys,
+      ...(await entry()),
+      workshop: () => ({ ...WORKSHOP, zone: 'Not/AZone' }),
+    });
+    expect(decision).toEqual({ kind: 'unreadable' });
+    expect(logs).toEqual([{ event: 'door-list', outcome: 'unreadable' }]);
   });
 });

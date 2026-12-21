@@ -21,14 +21,22 @@ export interface DoorDeps {
   readonly env: RawAccessEnv;
   readonly keysFor: (config: AccessConfig) => AccessKeys;
   readonly readRows: () => Promise<readonly Row[]>;
-  readonly workshop: DoorWorkshop;
+  readonly workshop: () => DoorWorkshop;
   readonly log: (line: Record<string, unknown>) => void;
 }
 
 export const ACCESS_HEADER = 'Cf-Access-Jwt-Assertion';
 
-export async function decide(deps: DoorDeps): Promise<DoorDecision> {
-  const refuse = (reason: ReasonCode): DoorDecision => {
+export const DOOR_LIST_PATH = '/admin/door-list';
+
+export type LockDeps = Pick<DoorDeps, 'request' | 'env' | 'keysFor' | 'log'>;
+
+export type LockDecision =
+  | { readonly kind: 'refuse'; readonly reason: ReasonCode }
+  | { readonly kind: 'ok' };
+
+export async function lock(deps: LockDeps): Promise<LockDecision> {
+  const refuse = (reason: ReasonCode): LockDecision => {
     deps.log({ event: 'door-list', outcome: 'refused', reason });
     return { kind: 'refuse', reason };
   };
@@ -43,12 +51,32 @@ export async function decide(deps: DoorDeps): Promise<DoorDecision> {
     keys: deps.keysFor(config),
   });
   if (!access.ok) return refuse(access.reason);
-  let rows: readonly Row[];
+  return { kind: 'ok' };
+}
+
+export type IndexDecision =
+  | { readonly kind: 'refuse'; readonly reason: ReasonCode }
+  | {
+      readonly kind: 'redirect';
+      readonly location: typeof DOOR_LIST_PATH;
+      readonly status: 302;
+    };
+
+export async function decideIndex(deps: LockDeps): Promise<IndexDecision> {
+  const locked = await lock(deps);
+  if (locked.kind === 'refuse') return locked;
+  return { kind: 'redirect', location: DOOR_LIST_PATH, status: 302 };
+}
+
+export async function decide(deps: DoorDeps): Promise<DoorDecision> {
+  const locked = await lock(deps);
+  if (locked.kind === 'refuse') return locked;
   try {
-    rows = await deps.readRows();
+    const workshop = deps.workshop();
+    const rows = await deps.readRows();
+    return { kind: 'list', view: buildDoorList(rows, workshop) };
   } catch {
     deps.log({ event: 'door-list', outcome: 'unreadable' });
     return { kind: 'unreadable' };
   }
-  return { kind: 'list', view: buildDoorList(rows, deps.workshop) };
 }

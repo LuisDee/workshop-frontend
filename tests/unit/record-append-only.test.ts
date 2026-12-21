@@ -88,9 +88,15 @@ describe('only the webhook and the scheduled reconciliation write the payment re
     expect(importing(/cloudflare:workers/)).toEqual([
       'src/cloudflare-workers.d.ts',
       'src/pages/admin/door-list.astro',
+      'src/pages/admin/index.astro',
       'src/pages/api/record/status.ts',
       'src/pages/api/stripe/webhook.ts',
     ]);
+  });
+
+  it('keeps the admin index to the lock: it never touches the D1 binding', () => {
+    const source = readFileSync('src/pages/admin/index.astro', 'utf8');
+    expect(source).not.toMatch(/\bDB\b|selectLedgerRows/);
   });
 
   it('reads the record for the door list through one function that sends only SELECT', async () => {
