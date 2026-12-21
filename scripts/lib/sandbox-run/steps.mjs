@@ -232,6 +232,15 @@ async function home(ctx) {
   );
 }
 
+/**
+ * @param {import('playwright').Page} page
+ * @param {{ waiverRequired: boolean }} w
+ */
+export async function tickWaiverIfRequired(page, w) {
+  if (!w.waiverRequired) return;
+  await page.getByRole('checkbox', { name: /terms|waiver|agree/i }).check();
+}
+
 /** @param {Ctx} ctx @returns {Promise<import('./output.mjs').Row>} */
 async function buy(ctx) {
   const w = ctx.workshop;
@@ -559,6 +568,7 @@ async function freeBooking(ctx) {
       );
     }
     await fillBuyer(page, email);
+    await tickWaiverIfRequired(page, ctx.workshop);
     await pressPay(page);
     await page.waitForURL(`${ctx.site}/thanks/?session_id=*`, {
       timeout: 60_000,
