@@ -138,12 +138,12 @@ describe('the account checks the live job prints', () => {
 });
 
 const PERSONAL = {
-  email: 'steph.private@example.com',
+  email: 'private.person@example.com',
   phone: '+34600111222',
   address: 'Calle Privada 12',
   last4: '9876',
   routing: '110000000',
-  owner: 'Stephanie Privateperson',
+  owner: 'Private Person',
 };
 
 const richAccount = {

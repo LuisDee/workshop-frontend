@@ -177,7 +177,6 @@ describe('the live path and the production account pin', () => {
     const run = await liveRun(['--live', '--apply', '--archive-strays'], fake);
     expect(run.outcome.writeCalls).toBeGreaterThan(0);
     expect(fake.state.promos.get(hers.id)).toEqual(hers);
-    expect(fake.calls).not.toContain('setPromoActive');
     expect(fake.calls).not.toContain('setPromoCodeActive');
     expect(run.lines.join('\n')).not.toContain('~ promo code  promo_hers');
   });

@@ -227,6 +227,17 @@ describe('--expect-digest ties the apply to the plan that was read', () => {
     expect(fake.calls).toEqual([]);
   });
 
+  it('refuses the --expect-digest=<hex> spelling and an empty value, with no gateway made', async () => {
+    const fake = withCopy();
+    await expect(
+      live([...APPLY, `--expect-digest=${'a'.repeat(64)}`], fake),
+    ).rejects.toThrow('unknown flag --expect-digest=');
+    await expect(live([...APPLY, '--expect-digest', ''], fake)).rejects.toThrow(
+      '--expect-digest needs 64 lower-case hex',
+    );
+    expect(fake.calls).toEqual([]);
+  });
+
   it('is refused without --apply, before any gateway exists', async () => {
     const fake = withCopy();
     await expect(

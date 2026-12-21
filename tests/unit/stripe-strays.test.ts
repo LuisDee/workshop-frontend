@@ -194,8 +194,7 @@ describe('stripe:sync --archive-strays', () => {
     await archiveStrays(fake, [COPY_NAME], (line) => lines.push(line));
     expect(lines).toContain('left alone: promo_stray promo');
     expect(fake.state.promos.get('promo_stray')?.active).toBe(true);
-    expect(fake.calls).not.toContain('setPromoActive');
-    expect(fake.calls).not.toContain('deactivatePromoCode');
+    expect(fake.calls).not.toContain('setPromoCodeActive');
   });
 
   it('archives nothing when no name matches', async () => {
