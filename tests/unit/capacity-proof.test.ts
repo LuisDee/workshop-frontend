@@ -833,6 +833,7 @@ describe('archiveScratch against the fake', () => {
       amount: 100,
       currency: 'usd',
       lookupKey: `${SCRATCH_PREFIX}crashed`,
+      transferLookupKey: false,
     });
     const archived = await archiveScratch(fake, SCRATCH_PREFIX, real);
     expect(fake.state.products.get(orphanProduct)?.active).toBe(false);
