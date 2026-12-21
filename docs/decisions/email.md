@@ -139,7 +139,7 @@ The gate is `email-catcher` (`scripts/gates/62-email-catcher.mjs`, script `test:
 1. A Resend account.
 2. An API key for the sandbox, stored as `RESEND_API_KEY` inside the JSON entry `resend/workshop/sandbox-email-settings` in the password store (see "How to switch it on"). Make a separate key for production when the time comes.
 3. A sending domain verified in Resend, with SPF, DKIM and DMARC records. Without a verified domain Resend sends from `onboarding@resend.dev` to the Resend account's own address and to `delivered@resend.dev` only, so no real buyer would get a message. Production refuses an `@resend.dev` From.
-4. The From address, on that domain (for example `bookings@<the domain>`).
+4. The From address, on that domain (for example `bookings@<the domain>`). No reply-to address: the owner decided on 2026-12-21 that replies are not read, so `EMAIL_REPLY_TO` stays unset and the email tells buyers to message Steph or Deja on Instagram.
 
 ## How to switch it on
 

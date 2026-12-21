@@ -255,7 +255,7 @@ describe('the confirmation email for a test booking', () => {
       payment: row,
     });
     expect(text).not.toMatch(/test booking/i);
-    expect(text).toContain('is confirmed');
+    expect(text).toContain('Booking confirmed');
   });
 });
 

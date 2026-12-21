@@ -863,7 +863,7 @@ describe('plan on links', () => {
     expect(
       plan(desired, settledWith({ links: [noWaiver, standard()] })),
     ).toEqual([
-      { kind: 'deactivateLink', link: noWaiver },
+      { kind: 'deactivateLink', link: noWaiver, swap: true },
       {
         kind: 'createLink',
         tier: 'early',

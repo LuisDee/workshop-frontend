@@ -295,7 +295,7 @@ function planTestBooking(
   for (const link of testLinks.filter(
     (l) => l.active && !current.includes(l),
   )) {
-    actions.push({ kind: 'deactivateLink', link });
+    actions.push({ kind: 'deactivateLink', link, swap: true });
   }
   const [primary, ...extraLinks] = current.filter((l) => l.active);
   const [oldest] = current;
@@ -453,7 +453,7 @@ export function plan(desired: Desired, observed: Observed): Action[] {
     const [switchedOff] = [...current].sort(oldestFirst);
 
     for (const link of superseded.filter((l) => l.active)) {
-      linkActions.push({ kind: 'deactivateLink', link });
+      linkActions.push({ kind: 'deactivateLink', link, swap: true });
     }
     const limitFor = (link: ObservedLink) => link.count + share[tier];
     if (primary !== undefined) {
@@ -510,7 +510,7 @@ export function clockOnly(
   return (action) => {
     switch (action.kind) {
       case 'deactivateLink':
-        return action;
+        return action.swap === true ? undefined : action;
       case 'updateLink': {
         const { limit, active, metadata } = action.changes;
         const early = Object.fromEntries(
