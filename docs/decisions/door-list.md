@@ -61,6 +61,8 @@ A flag that skips the check is one wrong environment value away from a public li
 
 Name, Instagram handle or "not given", ticket, amount, time paid, state, and the count of places taken against the capacity in the content file. It shows the buyer's email address, the one Stripe collected at Checkout, because the owner asked for it on 2026-12-20. It adds no card detail, postal address, phone number or Stripe id. The email makes the list more sensitive, so the lock is the only protection and the rules above do not change.
 
+2026-12-20: the owner asked for the email on the list, in these words: "jkust names na d emails and amount paid and ig handle if given and date". The workshop facts are read after the lock passes, so a stranger gets the 404 whatever the content folder holds. A failure while building the list gives the 503 page.
+
 Times are in Los Angeles time, because the workshop is held there and the door staff read the clock there.
 
 Every answer carries `Cache-Control: no-store`, `X-Robots-Tag: noindex` and `Referrer-Policy: no-referrer`. The route is not in `robots.txt` or the sitemap, and no page links to it.

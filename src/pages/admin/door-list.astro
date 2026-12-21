@@ -14,7 +14,7 @@ const decision = await decide({
   env,
   keysFor: remoteKeys,
   readRows: () => selectLedgerRows(env.DB),
-  workshop: doorWorkshop(),
+  workshop: doorWorkshop,
   log: (line) => {
     console.log(JSON.stringify(line));
   },

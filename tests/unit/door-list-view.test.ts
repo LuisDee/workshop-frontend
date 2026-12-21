@@ -164,8 +164,8 @@ describe('the door list view', () => {
   it('shows the email Stripe collected and nothing else about the buyer', () => {
     const { bookings } = buildDoorList(paidRows(), WORKSHOP);
     expect(bookings.map((b) => b.email)).toEqual([
-      'ana.buyer@example.org',
-      'bo.buyer@example.org',
+      'ana.buyer@example.com',
+      'bo.buyer@example.com',
     ]);
     for (const booking of bookings) {
       expect(Object.keys(booking).sort()).toEqual([
@@ -179,6 +179,13 @@ describe('the door list view', () => {
       ]);
     }
     expect(JSON.stringify(bookings)).not.toMatch(/cs_|pi_|ch_|cus_/);
+  });
+
+  it('gives no email for a booking Stripe collected none for', () => {
+    const rows = rowsFor(
+      sessionEvent({ sessionId: 'cs_n', name: 'No Mail', email: null }),
+    );
+    expect(buildDoorList(rows, WORKSHOP).bookings[0]?.email).toBeNull();
   });
 
   it('has an empty list and no places taken when nobody has paid', () => {

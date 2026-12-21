@@ -8,9 +8,9 @@ summary: Covers `/admin/door-list`, the private page that lists who paid, closed
 
 ## Sub-features
 
-- `door-list-closed` no header, a malformed or badly signed token, a wrong audience or issuer, an expired token, `alg` none, an off-list address, any one of the three values missing, and a key fetch failure each answer 404 with the ordinary 404 body. The record is never read.
-- `door-list-open` a valid token for an allowed address gets the list. Each row shows name, email address, Instagram handle or "not given", ticket, amount, time paid in Los Angeles time and state. The page shows the places taken against the capacity.
-- `door-list-empty-and-unreadable` no bookings gives one plain line. An unreadable record gives a plain message and HTTP 503, never a partial list.
+- `door-list-closed` no header, a malformed or badly signed token, a wrong audience or issuer, an expired token, `alg` none, an off-list address, any one of the three values missing, and a key fetch failure each answer 404 with the ordinary 404 body. Neither the record nor the workshop facts are read, and the answer holds no buyer email. A stranger gets the same 404 whatever the content folder holds.
+- `door-list-open` a valid token for an allowed address gets the list. Each row shows name, email address or "not given", Instagram handle or "not given", ticket, amount, time paid in Los Angeles time and state. The page shows the places taken against the capacity.
+- `door-list-empty-and-unreadable` no bookings gives one plain line. An unreadable record, unreadable workshop facts or a failure while building the list gives a plain message and HTTP 503, never a partial list.
 - `door-list-headers` every answer, allowed or refused, carries `Cache-Control: no-store`, `X-Robots-Tag: noindex` and `Referrer-Policy: no-referrer`.
 - `door-list-hidden` the route is not in `robots.txt` or the sitemap, and no page links to it.
 

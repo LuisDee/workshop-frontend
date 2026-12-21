@@ -21,7 +21,7 @@ export interface DoorDeps {
   readonly env: RawAccessEnv;
   readonly keysFor: (config: AccessConfig) => AccessKeys;
   readonly readRows: () => Promise<readonly Row[]>;
-  readonly workshop: DoorWorkshop;
+  readonly workshop: () => DoorWorkshop;
   readonly log: (line: Record<string, unknown>) => void;
 }
 
@@ -43,12 +43,12 @@ export async function decide(deps: DoorDeps): Promise<DoorDecision> {
     keys: deps.keysFor(config),
   });
   if (!access.ok) return refuse(access.reason);
-  let rows: readonly Row[];
   try {
-    rows = await deps.readRows();
+    const workshop = deps.workshop();
+    const rows = await deps.readRows();
+    return { kind: 'list', view: buildDoorList(rows, workshop) };
   } catch {
     deps.log({ event: 'door-list', outcome: 'unreadable' });
     return { kind: 'unreadable' };
   }
-  return { kind: 'list', view: buildDoorList(rows, deps.workshop) };
 }

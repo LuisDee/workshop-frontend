@@ -104,19 +104,24 @@ export async function hs256WithPublicKey(
 export const rowsFor = (...events: unknown[]): Row[] =>
   events.map((event) => rowOf(event as Parameters<typeof rowOf>[0]));
 
+export const BUYER_EMAILS = [
+  'ana.buyer@example.com',
+  'bo.buyer@example.com',
+] as const;
+
 export const paidRows = (): Row[] =>
   rowsFor(
     sessionEvent({
       sessionId: 'cs_a',
       name: 'Ana Dancer',
-      email: 'ana.buyer@example.org',
+      email: BUYER_EMAILS[0],
       instagram: '@ana.dances',
       amount: 5000,
     }),
     sessionEvent({
       sessionId: 'cs_b',
       name: 'Bo Mover',
-      email: 'bo.buyer@example.org',
+      email: BUYER_EMAILS[1],
       instagram: null,
       amount: 6500,
     }),
@@ -126,6 +131,7 @@ export interface Run {
   readonly decision: DoorDecision;
   readonly reads: { count: number };
   readonly logs: Record<string, unknown>[];
+  readonly workshopReads: { count: number };
 }
 
 export async function runDoor(options: {
@@ -135,8 +141,10 @@ export async function runDoor(options: {
   readonly keys: ReturnType<typeof keysOf> | (() => never);
   readonly rows?: Row[];
   readonly readFails?: boolean;
+  readonly workshop?: () => DoorWorkshop;
 }): Promise<Run> {
   const reads = { count: 0 };
+  const workshopReads = { count: 0 };
   const logs: Record<string, unknown>[] = [];
   const decision = await decide({
     request: new Request('https://example.com/admin/door-list', {
@@ -151,8 +159,11 @@ export async function runDoor(options: {
         ? Promise.reject(new Error('database is down'))
         : Promise.resolve(options.rows ?? paidRows());
     },
-    workshop: WORKSHOP,
+    workshop: () => {
+      workshopReads.count += 1;
+      return (options.workshop ?? (() => WORKSHOP))();
+    },
     log: (line) => logs.push(line),
   });
-  return { decision, reads, logs };
+  return { decision, reads, logs, workshopReads };
 }
