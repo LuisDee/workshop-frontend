@@ -24,7 +24,7 @@ Put these in your shell or in `.env` (never commit them). The run reads names on
 
 | Name | What it is |
 | --- | --- |
-| `STRIPE_SECRET_KEY` | A test key (`sk_test_` or `rk_test_`) of the sandbox account. A live key is refused. A restricted key needs the Account read permission (`GET /v1/account`). |
+| `STRIPE_SECRET_KEY` | A test key (`sk_test_` or `rk_test_`) of the sandbox account. A live key is refused. A restricted key needs the Account read permission (`GET /v1/account`) and the Charges and Refunds write permission (step 7 refunds the test payment; without it the row fails with "the key cannot refund"). |
 | `RESEND_API_KEY` | A Resend key that can read sent mail. |
 | `CLOUDFLARE_API_TOKEN` | Token with only the D1 Read permission. |
 | `CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account. |

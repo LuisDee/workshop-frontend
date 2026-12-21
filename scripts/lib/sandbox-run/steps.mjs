@@ -674,10 +674,27 @@ async function refund(ctx) {
   if (intent === undefined)
     return row('refund', false, 'the session has no payment intent');
   const before = taken(ctx, await recordRows(ctx));
-  const made = await stripe.refunds.create(
-    { payment_intent: intent },
-    { idempotencyKey: `sandbox-run-refund-${ctx.runId}` },
-  );
+  const made = await stripe.refunds
+    .create(
+      { payment_intent: intent },
+      { idempotencyKey: `sandbox-run-refund-${ctx.runId}` },
+    )
+    .catch((/** @type {unknown} */ error) => {
+      if (
+        error instanceof Error &&
+        'type' in error &&
+        error.type === 'StripePermissionError'
+      )
+        return undefined;
+      throw error;
+    });
+  if (made === undefined) {
+    return row(
+      'refund',
+      false,
+      'the key cannot refund: it needs the Charges and Refunds write permission',
+    );
+  }
   const found = await until(ctx, async () => {
     const rows = await recordRows(ctx);
     const mine = rows.find(

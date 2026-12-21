@@ -287,6 +287,32 @@ describe('step refund', () => {
     expect(out.saw).toMatch(/1 to 0/);
   });
 
+  it('fails in plain words, with no request id, when the key cannot refund', async () => {
+    const rows = [payment()];
+    const stripe = refundStripe(rows, false);
+    stripe.refunds.create = () =>
+      Promise.reject(
+        Object.assign(
+          new Error(
+            'The provided key rk_test_x does not have the required permissions for this endpoint. Request req_abc123',
+          ),
+          {
+            type: 'StripePermissionError',
+            statusCode: 403,
+            requestId: 'req_abc123',
+          },
+        ),
+      );
+    const { ctx } = fakeCtx({ rows, stripe });
+    ctx.state.paid = paid;
+    const out = await (await plan('refund')).run(ctx);
+    expect(out.pass).toBe(false);
+    expect(out.saw).toBe(
+      'the key cannot refund: it needs the Charges and Refunds write permission',
+    );
+    expect(JSON.stringify(out)).not.toMatch(/req_/);
+  });
+
   it('fails when the webhook never delivers the refund row', async () => {
     const rows = [payment()];
     const { ctx } = fakeCtx({ rows, stripe: refundStripe(rows, false) });
