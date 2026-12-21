@@ -71,6 +71,25 @@ describe('--live needs a real site address', () => {
     expect(made()).toBe(0);
   });
 
+  it.each([
+    ['https://localhost:4321'],
+    ['https://studio.example'],
+    ['https://workshop.dance'],
+  ])(
+    'refuses --site-url %s under --live, in either order, before any gateway exists',
+    async (flagUrl) => {
+      for (const argv of [
+        ['--live', '--apply', '--site-url', flagUrl],
+        ['--site-url', flagUrl, '--live', '--apply'],
+      ]) {
+        const { outcome, fake, made } = liveRun('https://workshop.dance', argv);
+        await expect(outcome).rejects.toThrow('--live takes its site url');
+        expect(made()).toBe(0);
+        expect(fake.calls).toEqual([]);
+      }
+    },
+  );
+
   it('accepts a real https address', async () => {
     const { outcome, made } = liveRun('https://workshop.dance');
     await outcome;
