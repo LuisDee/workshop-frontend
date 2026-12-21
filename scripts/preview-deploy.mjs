@@ -10,25 +10,70 @@ import {
   SANDBOX_HAS_NO_CLOCK,
   deployFailedAfterSync,
 } from './lib/preview-deploy-notes.mjs';
+import { passEntryFrom } from './lib/pass-entry.mjs';
 import { judgeStatusAnswer, previewUrlFrom } from './lib/preview-health.mjs';
+import {
+  hideValues,
+  loadSettings,
+  passFailureNotFound,
+  settingsEntriesFrom,
+  valuesToHide,
+  webhookSecretFrom,
+  secretsFileText,
+} from './lib/preview-settings.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SECRET_ENTRY = 'stripe/workshop/sandbox-restricted';
+const loadedEnv = loadEnv('production', root, '');
+const SECRET_ENTRY = passEntryFrom(loadedEnv);
 const KEY_SHAPE = /\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]+/g;
+
+/** @type {string[]} */
+let settingValues = [];
 
 /** @param {string} text */
 const scrub = (text) =>
-  text.replace(KEY_SHAPE, (key) => `${key.slice(0, 8)}...`);
+  hideValues(text, settingValues).replace(
+    KEY_SHAPE,
+    (key) => `${key.slice(0, 8)}...`,
+  );
 
-/** @param {string} entry */
-function fromPass(entry) {
+/** @param {string} entry @returns {string | null} */
+function readPass(entry) {
   try {
     return execFileSync('pass', ['show', entry], {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     }).trim();
-  } catch {
-    throw new Error(`pass has no readable entry ${entry}`);
+  } catch (error) {
+    const stderr =
+      error !== null && typeof error === 'object' && 'stderr' in error
+        ? String(error.stderr)
+        : '';
+    return passFailureNotFound(entry, stderr);
+  }
+}
+
+/** @param {string} entry */
+function fromPass(entry) {
+  const text = readPass(entry);
+  if (text === null) throw new Error(`pass has no readable entry ${entry}`);
+  return text;
+}
+
+async function webhookEntryName() {
+  const server = await createServer({
+    root,
+    appType: 'custom',
+    server: { middlewareMode: true },
+    logLevel: 'error',
+    optimizeDeps: { noDiscovery: true },
+  });
+  try {
+    /** @type {typeof import('../src/stripe/pass-store')} */
+    const store = await server.ssrLoadModule('/src/stripe/pass-store.ts');
+    return store.SANDBOX_SECRET_ENTRY;
+  } finally {
+    await server.close();
   }
 }
 
@@ -98,10 +143,16 @@ let deployOutput = '';
 try {
   const secret = fromPass(SECRET_ENTRY);
   requireTestKey(secret, 'rk_test_', SECRET_ENTRY);
+  const say = (/** @type {string} */ line) => process.stdout.write(`${line}\n`);
+  const settings = {
+    ...loadSettings(settingsEntriesFrom(loadedEnv), readPass, say),
+    ...webhookSecretFrom(await webhookEntryName(), readPass, say),
+  };
+  settingValues = valuesToHide(settings);
   const account = await new Stripe(secret).accounts.retrieve(null);
 
   const buildEnv = {
-    ...loadEnv('production', root, ''),
+    ...loadedEnv,
     APP_ENV: 'preview',
     OFFLINE: 'false',
     STRIPE_SECRET_KEY: secret,
@@ -123,7 +174,7 @@ try {
   const secretsFile = path.join(scratch, 'secrets.json');
   writeFileSync(
     secretsFile,
-    JSON.stringify({
+    secretsFileText(settings, {
       STRIPE_SECRET_KEY: secret,
       STRIPE_ACCOUNT_ID: account.id,
       APP_ENV: 'preview',

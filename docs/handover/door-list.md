@@ -87,9 +87,24 @@ Source: https://developers.cloudflare.com/workers/configuration/secrets/
 
 1. Open `https://<your site>/admin/door-list` in a browser.
 2. Access shows its sign-in page. Type an allowed address and choose **Send login code**. Type the code from the email.
-3. The door list opens. It shows each buyer's name, Instagram handle, ticket, amount, time paid in Los Angeles time and state, with the places taken against the capacity. It shows no email address.
+3. The door list opens. It shows each buyer's name, email address, Instagram handle, ticket, amount, time paid in Los Angeles time and state, with the places taken against the capacity. A booking with no email or no handle shows "not given".
 
-If nobody has paid, the page says so in one line. If the record cannot be read, it says so and answers with an error. It never shows half a list.
+2026-12-20: you asked for the email on the list ("jkust names na d emails and amount paid and ig handle if given and date"), so it is there.
+
+You can also open `https://<your site>/admin`. Signed in, it sends you to the door list. Signed out, it shows the same missing page.
+
+If nobody has paid, the page says so in one line. If the record or the workshop facts cannot be read, or the list cannot be built, it says so and answers with an error. It never shows half a list.
+
+## On the sandbox preview
+
+The sandbox preview takes the three door list settings from your password store, so a deploy does not leave the page closed.
+
+- The settings live in the `pass` entry `cloudflare/workshop/door-list-access`. It holds one JSON object with the three names from step 6 as keys and text values.
+- `npm run preview:deploy` reads that entry, adds its keys to the secrets it uploads next to the Stripe values, and deletes the file when it finishes. It never prints a value.
+- The sandbox webhook signing secret is separate. `npm run stripe:endpoint -- --apply` stores it as one plain line, not JSON, in the `pass` entry `stripe/workshop/sandbox-webhook-secret`. The deploy reads the first line of that entry, when it exists, and uploads it as `STRIPE_WEBHOOK_SECRET`. If the entry is missing, the deploy prints a notice and goes on.
+- To read other entries, set `PREVIEW_SETTINGS_ENTRIES` to a comma-separated list of `pass` entries. The list replaces the door list entry above.
+- A missing default entry is not an error. The deploy prints a notice that names what is missing, such as "door list not configured on this preview", and goes on. A missing entry that you named, or an entry that is not a JSON object of text values, stops the deploy before anything is deployed.
+- A settings entry may carry only the Worker's declared secrets, which are the names from step 6 and `STRIPE_WEBHOOK_SECRET`. Any other key stops the deploy and the message names the key. An entry can never replace the Stripe key, the Stripe account or the environment.
 
 ## When the page stays closed
 

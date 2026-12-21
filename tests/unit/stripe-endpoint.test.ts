@@ -1003,7 +1003,7 @@ describe('npm run stripe:endpoint', () => {
         stripe: new FakeStripe('acct_someoneelse'),
         endpoints,
       }),
-    ).rejects.toThrow(/acct_someoneelse.*pinned to acct_1UlmcvDGJ9tJxXeB/);
+    ).rejects.toThrow(/acct_someoneelse.*pinned to acct_1Uot77PUNjop5cR2/);
     expect(endpoints.calls).toEqual([]);
   });
 

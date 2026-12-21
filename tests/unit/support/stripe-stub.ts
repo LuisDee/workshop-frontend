@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '../../..');
-export const PINNED = 'acct_1UlmcvDGJ9tJxXeB';
+export const PINNED = 'acct_1Uot77PUNjop5cR2';
 
 const content = JSON.parse(
   readFileSync(

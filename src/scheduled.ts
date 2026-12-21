@@ -17,9 +17,11 @@ const files = import.meta.glob<unknown>('./content/workshops/*.json', {
   import: 'default',
 });
 
+const MINUTE_CRON = '* * * * *';
+
 export interface WorkerEnv extends ReconcileEnv, EmailEnv {
   readonly APP_ENV?: string;
-  readonly RECONCILE_CRON: string;
+  readonly RECONCILE_CRON?: string;
   readonly STRIPE_SECRET_KEY?: string;
 }
 
@@ -74,9 +76,19 @@ export async function runScheduled(
   env: WorkerEnv,
   jobs: ScheduledJobs = defaultJobs,
 ): Promise<void> {
+  if (typeof env.RECONCILE_CRON !== 'string' || env.RECONCILE_CRON === '') {
+    throw new Error(
+      `RECONCILE_CRON is not set on the Worker, so the firing "${controller.cron}" cannot be told apart`,
+    );
+  }
   if (controller.cron === env.RECONCILE_CRON) {
     await jobs.reconcile(env, controller.scheduledTime);
     return;
+  }
+  if (controller.cron !== MINUTE_CRON) {
+    throw new Error(
+      `the firing "${controller.cron}" is neither the reconcile cron "${env.RECONCILE_CRON}" nor the minute cron "${MINUTE_CRON}"`,
+    );
   }
   const results = await Promise.allSettled([
     (async () => jobs.cutoff(env))(),

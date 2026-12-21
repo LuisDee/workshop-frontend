@@ -1,3 +1,4 @@
+import { SANDBOX_ACCOUNT_ID } from '../env/guard';
 import type { NewLink, StripeGateway } from './gateway';
 import type {
   LinkChanges,
@@ -32,7 +33,7 @@ export class FakeStripe implements StripeGateway {
     places: number;
   }[] = [];
 
-  constructor(readonly accountId = 'acct_1UlmcvDGJ9tJxXeB') {}
+  constructor(readonly accountId = SANDBOX_ACCOUNT_ID) {}
 
   crashAfter(writes: number): void {
     this.writesLeft = writes;

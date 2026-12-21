@@ -77,7 +77,7 @@ Refund policy, Privacy policy, Terms and FAQ open as frosted glass over the page
 
 ### Motion
 
-All scroll scenes are timelines on `src/motion/registry.ts`, scrubbed by ScrollTrigger, with Lenis smooth scroll (`lerp .12`) on the GSAP ticker. A scene can be held with `?freeze=<name>:<0..1>`. With `prefers-reduced-motion: reduce` no scene runs, no video plays, no smooth scroll starts, and the hero entrance does not animate.
+All scroll scenes are timelines on `src/motion/registry.ts`, scrubbed by ScrollTrigger, with Lenis smooth scroll (`lerp .12`) on the GSAP ticker. A scene can be held with `?freeze=<name>:<0..1>`. A held page shows the posters, pauses every clip and drops `backdrop-filter`, because Chromium rasters the glass differently from one run to the next and the filmstrip must be byte-identical. With `prefers-reduced-motion: reduce` no scene runs, no video plays, no smooth scroll starts, and the hero entrance does not animate.
 
 | Scene | Track | Motion |
 | --- | --- | --- |

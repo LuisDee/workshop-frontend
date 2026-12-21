@@ -5,6 +5,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { chromium, devices } from '@playwright/test';
+import sharp from 'sharp';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PROGRESS = [0, 0.25, 0.5, 0.75, 1];
@@ -122,6 +123,43 @@ async function photograph(context, origin, name, progress) {
     { trackSelector: `[data-scene="${name}"]`, p: progress },
   );
   await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => {
+    const copied = [
+      'position',
+      'top',
+      'left',
+      'right',
+      'bottom',
+      'width',
+      'height',
+      'transform',
+      'object-fit',
+      'object-position',
+      'z-index',
+      'opacity',
+      'border-radius',
+      'filter',
+    ];
+    document.querySelector('.grain')?.remove();
+    const decoded = [];
+    const videos = /** @type {NodeListOf<HTMLVideoElement>} */ (
+      document.querySelectorAll('video[poster]')
+    );
+    for (const video of videos) {
+      const box = getComputedStyle(video);
+      if (box.display === 'none') continue;
+      const image = new Image();
+      image.alt = '';
+      image.src = video.poster;
+      for (const property of copied) {
+        image.style.setProperty(property, box.getPropertyValue(property));
+      }
+      video.before(image);
+      video.style.visibility = 'hidden';
+      decoded.push(image.decode());
+    }
+    return Promise.all(decoded);
+  });
   await page.evaluate(
     () =>
       new Promise((resolve) => {
@@ -146,7 +184,13 @@ async function photograph(context, origin, name, progress) {
  * @returns {Promise<Buffer>}
  */
 export async function sheet(browser, tiles) {
-  const cells = tiles
+  const scaled = await Promise.all(
+    tiles.map(async ({ progress, png }) => ({
+      progress,
+      png: await sharp(png).resize({ width: TILE_WIDTH }).png().toBuffer(),
+    })),
+  );
+  const cells = scaled
     .map(
       ({ progress, png }) =>
         `<figure><img src="data:image/png;base64,${png.toString('base64')}"><figcaption>${String(progress)}</figcaption></figure>`,

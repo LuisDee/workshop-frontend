@@ -50,14 +50,15 @@ function bound(
   return value ?? fallback;
 }
 
-function runFrozen(held: { name: string; progress: number }) {
+async function runFrozen(held: { name: string; progress: number }) {
   document.documentElement.classList.add('frozen');
   gsap.globalTimeline.pause();
   document.querySelectorAll('video').forEach((video) => {
     video.autoplay = false;
     video.pause();
-    video.currentTime = 0;
+    video.preload = 'none';
   });
+  await document.fonts.ready;
   const found = present();
   for (const { scene, root } of found) scene.prepare?.(root);
   for (const { scene, root } of found) {
@@ -123,10 +124,16 @@ function runLive() {
   });
 }
 
-if (freeze === null) runLive();
-else runFrozen(freeze);
+function publish() {
+  window.__motion = {
+    scenes: scenes.map((scene) => scene.name),
+    frozen: freeze?.name ?? null,
+  };
+}
 
-window.__motion = {
-  scenes: scenes.map((scene) => scene.name),
-  frozen: freeze?.name ?? null,
-};
+if (freeze === null) {
+  runLive();
+  publish();
+} else {
+  void runFrozen(freeze).then(publish);
+}

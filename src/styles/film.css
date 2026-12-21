@@ -1251,3 +1251,9 @@ html.frozen .hero__card > * {
   scale: none;
   transform: none;
 }
+html.frozen *,
+html.frozen *::before,
+html.frozen *::after {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

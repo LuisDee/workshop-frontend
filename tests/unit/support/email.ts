@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { expect } from 'vitest';
+import { parseOrganisers, type EmailAddress } from '../../../src/email/config';
 import { createD1EmailStore } from '../../../src/email/store';
 import type { DrainDeps } from '../../../src/email/drain';
 import {
-  EMAIL_KIND,
+  type EmailKind,
   type EmailLogEvent,
   type EmailMessage,
   type EmailSender,
@@ -66,7 +67,8 @@ export function fakeSender(): FakeSender {
         (m) => m.idempotencyKey === message.idempotencyKey,
       );
       const same =
-        first?.to === message.to &&
+        first !== undefined &&
+        JSON.stringify(first.to) === JSON.stringify(message.to) &&
         first.subject === message.subject &&
         first.html === message.html &&
         first.text === message.text;
@@ -111,7 +113,7 @@ export function fakeSender(): FakeSender {
 
 export interface MemoryEmailStore extends EmailStore {
   readonly log: EmailLogEvent[];
-  addIntent(sessionId: string, createdAt?: number): void;
+  addIntent(sessionId: string, createdAt?: number, kind?: EmailKind): void;
 }
 
 export function memoryEmailStore(): MemoryEmailStore {
@@ -119,14 +121,17 @@ export function memoryEmailStore(): MemoryEmailStore {
   const log: EmailLogEvent[] = [];
   return {
     log,
-    addIntent: (sessionId, createdAt = NOW_S) => {
-      intentList.push({ sessionId, kind: EMAIL_KIND, createdAt });
+    addIntent: (sessionId, createdAt = NOW_S, kind = 'confirmation') => {
+      intentList.push({ sessionId, kind, createdAt });
     },
     intents: () => Promise.resolve([...intentList]),
     events: () => Promise.resolve([...log]),
     append: (event) => {
       const taken = log.some(
-        (row) => row.sessionId === event.sessionId && row.seq === event.seq,
+        (row) =>
+          row.sessionId === event.sessionId &&
+          row.kind === event.kind &&
+          row.seq === event.seq,
       );
       if (!taken) log.push(event);
       return Promise.resolve(taken ? 'taken' : 'inserted');
@@ -158,12 +163,14 @@ export function drainDeps(
     store: EmailStore;
     ledger: Ledger;
     sender: EmailSender;
+    organisers?: readonly EmailAddress[];
   },
   time: Clock,
   logs: Record<string, unknown>[] = [],
 ): DrainDeps {
   return {
     ...parts,
+    organisers: parts.organisers ?? [],
     workshop: WORKSHOP,
     site: SITE,
     now: time.now,
@@ -214,7 +221,14 @@ export interface Stack {
   pay(booking: Booking): Promise<string>;
 }
 
-export function d1Stack(database: TestDatabase): Stack {
+export const ORGANISERS = parseOrganisers(
+  'steph@example.com,deja@example.com',
+).organisers;
+
+export function d1Stack(
+  database: TestDatabase,
+  organisers: readonly EmailAddress[] = [],
+): Stack {
   const ledger = d1Ledger(database);
   const store = createD1EmailStore(database.db);
   const sender = fakeSender();
@@ -226,7 +240,7 @@ export function d1Stack(database: TestDatabase): Stack {
     sender,
     time,
     logs,
-    deps: drainDeps({ store, ledger, sender }, time, logs),
+    deps: drainDeps({ store, ledger, sender, organisers }, time, logs),
     pay: (booking) =>
       recordEvent(ledger, bookingEvent(booking), NOW_MS).then((outcome) => {
         expect(['inserted', 'duplicate']).toContain(outcome);
@@ -238,9 +252,10 @@ export function d1Stack(database: TestDatabase): Stack {
 export const eventsFor = async (
   store: EmailStore,
   sessionId: string,
+  kind: EmailKind = 'confirmation',
 ): Promise<EmailLogEvent[]> =>
   (await store.events())
-    .filter((event) => event.sessionId === sessionId)
+    .filter((event) => event.sessionId === sessionId && event.kind === kind)
     .sort((a, b) => a.seq - b.seq);
 
 export const rowsOf = (events: readonly EmailLogEvent[]) =>
