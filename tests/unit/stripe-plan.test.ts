@@ -10,7 +10,7 @@ import type {
   ObservedPromo,
   Tier,
 } from '../../src/stripe/model';
-import { closingSteps, plan } from '../../src/stripe/plan';
+import { closingSteps, ownsPromo, plan } from '../../src/stripe/plan';
 import { renderAction, renderPlan } from '../../src/stripe/render';
 import {
   AFTER,
@@ -21,6 +21,7 @@ import {
   LAST_EARLY_MOMENT,
   SITE,
   withoutEarlyBird,
+  withTestBooking,
   workshopWith,
 } from './stripe-support';
 
@@ -78,10 +79,13 @@ const link = (tier: Tier, over: Partial<ObservedLink> = {}): ObservedLink => ({
 const early = (over: Partial<ObservedLink> = {}) => link('early', over);
 const standard = (over: Partial<ObservedLink> = {}) => link('standard', over);
 
+const desiredOn = desiredFrom(workshopWith(withTestBooking), SITE, BEFORE);
+
 const promo = (over: Partial<ObservedPromo> = {}): ObservedPromo => ({
   id: 'promo_a',
   active: true,
   couponId: 'c1',
+  couponManaged: false,
   workshop: null,
   expiresAt: 1798790399,
   maxRedemptions: null,
@@ -549,13 +553,64 @@ describe('plan on prices', () => {
 });
 
 describe('plan on promotion codes, switch off', () => {
-  it('deactivates every active promotion code, since none is the owned one', () => {
-    const other = promo({ id: 'promo_b' });
-    const actions = plan(desired, settledWith({ promos: [promo(), other] }));
-    expect(actions).toEqual([
-      { kind: 'setPromoActive', promo: promo(), active: false },
-      { kind: 'setPromoActive', promo: other, active: false },
-    ]);
+  it('leaves an unrelated active code alone, with the switch on and off', () => {
+    const unrelated = promo({ id: 'promo_dash', couponId: 'dashboard-10' });
+    for (const want of [desired, desiredOn]) {
+      const actions = plan(want, settledWith({ promos: [unrelated] }));
+      expect(actions.filter((a) => a.kind === 'setPromoActive')).toEqual([]);
+    }
+  });
+
+  it.each([
+    ['our workshop metadata on another coupon', { workshop: KEY }],
+    ['a coupon our sync made', { couponManaged: true }],
+    ['an old limit of our coupon scheme', { couponId: `test-${KEY}-7` }],
+  ])('deactivates a code with %s, and only that one', (_name, over) => {
+    const ours = promo({ id: 'promo_b', couponId: 'c2', ...over });
+    const unrelated = promo({ id: 'promo_dash', couponId: 'dashboard-10' });
+    for (const want of [desired, desiredOn]) {
+      const actions = plan(want, settledWith({ promos: [unrelated, ours] }));
+      expect(actions.filter((a) => a.kind === 'setPromoActive')).toEqual([
+        { kind: 'setPromoActive', promo: ours, active: false },
+      ]);
+    }
+  });
+
+  it('does not mistake a coupon of another workshop for ours', () => {
+    const other = promo({ id: 'promo_o', couponId: `test-other-${KEY}-10` });
+    const longer = promo({ id: 'promo_p', couponId: `test-${KEY}-x-10` });
+    expect(
+      plan(desired, settledWith({ promos: [other, longer] })).filter(
+        (a) => a.kind === 'setPromoActive',
+      ),
+    ).toEqual([]);
+  });
+
+  it('leaves alone a managed code that carries another workshop', () => {
+    const sibling = promo({
+      id: 'promo_sib',
+      couponId: 'test-sibling-10',
+      couponManaged: true,
+      workshop: 'sibling',
+    });
+    for (const want of [desired, desiredOn]) {
+      expect(
+        plan(want, settledWith({ promos: [sibling] })).filter(
+          (a) => a.kind === 'setPromoActive',
+        ),
+      ).toEqual([]);
+    }
+  });
+
+  it('says which codes it leaves alone with ownsPromo', () => {
+    expect(
+      ownsPromo(promo({ workshop: 'other', couponManaged: true }), KEY),
+    ).toBe(false);
+    expect(ownsPromo(promo(), KEY)).toBe(false);
+    expect(ownsPromo(promo({ workshop: KEY }), KEY)).toBe(true);
+    expect(ownsPromo(promo({ workshop: 'other' }), KEY)).toBe(false);
+    expect(ownsPromo(promo({ couponManaged: true }), KEY)).toBe(true);
+    expect(ownsPromo(promo({ couponId: `test-${KEY}-99` }), KEY)).toBe(true);
   });
 
   it('plans no coupon, promotion code or test link with the switch off', () => {

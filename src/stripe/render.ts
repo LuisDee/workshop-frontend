@@ -1,5 +1,6 @@
 import { formatPrice } from '../lib/price';
 import { roleOfLink } from './desired';
+import { ownsPromo } from './plan';
 import type { Action, Desired, Drift, Observed, Tier } from './model';
 
 const money = (amount: number, currency: string) =>
@@ -79,10 +80,14 @@ export function renderDrift(drift: Drift): string {
 }
 
 export function renderTestBooking(
-  desired: Pick<Desired, 'testBooking'>,
+  desired: Pick<Desired, 'testBooking' | 'workshop'>,
   observed: Pick<Observed, 'links' | 'promos'>,
 ): string[] {
-  if (!desired.testBooking.enabled) return ['test booking: off'];
+  const leftAlone = observed.promos
+    .filter((p) => p.active && !ownsPromo(p, desired.workshop))
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((p) => `left alone: ${p.id}`);
+  if (!desired.testBooking.enabled) return ['test booking: off', ...leftAlone];
   const hasCode = observed.promos.some(
     (p) => p.couponId === desired.testBooking.couponId,
   );
@@ -96,5 +101,6 @@ export function renderTestBooking(
     hasLink
       ? 'test booking: the test link is open. Find it in the Stripe Dashboard under Payment Links.'
       : 'test booking: no open test link yet',
+    ...leftAlone,
   ];
 }
