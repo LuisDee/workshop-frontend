@@ -7,6 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import net from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
@@ -26,6 +27,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const env = loadEnv('development', root, '');
 const secret = env.STRIPE_SECRET_KEY;
 const realDir = path.join(root, 'src/content/workshops');
+const REFUSAL_TEXT = /can no longer accept payments/i;
 
 /** @param {number} ms */
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -58,7 +60,6 @@ function parseArgs(argv) {
       '--capacity above 5 means more checkouts than a proof needs',
     );
   }
-  if (options.out === undefined) throw new Error('--out needs a folder');
   return { capacity: options.capacity, out: options.out };
 }
 
@@ -92,9 +93,13 @@ async function waitForSite(url, timeoutMs) {
   );
 }
 
-const options = parseArgs(process.argv.slice(2));
-mkdirSync(options.out, { recursive: true });
+const parsed = parseArgs(process.argv.slice(2));
 const runId = Date.now().toString(36);
+const options = {
+  capacity: parsed.capacity,
+  out: parsed.out ?? path.join(root, 'evidence/capacity-proof', runId),
+};
+mkdirSync(options.out, { recursive: true });
 const server = await createServer({
   root,
   appType: 'custom',
@@ -119,6 +124,8 @@ const hashes = { before: '', after: '' };
 let before;
 /** @type {import('../src/capacity/proof').RealIds | undefined} */
 let realIds;
+/** @type {import('../src/capacity/proof').SnapshotKey | undefined} */
+let realKey;
 let accountId = 'unknown';
 /** @type {(line: string) => void} */
 let say = (line) => {
@@ -159,8 +166,8 @@ try {
   const availabilityParse = await server.ssrLoadModule(
     '/src/availability/parse.ts',
   );
-  /** @type {typeof import('../src/stripe/cli')} */
-  const cli = await server.ssrLoadModule('/src/stripe/cli.ts');
+  /** @type {typeof import('../src/stripe/generation')} */
+  const generation = await server.ssrLoadModule('/src/stripe/generation.ts');
 
   const verdict = p.refuseKey(env);
   if (!verdict.ok) {
@@ -190,14 +197,17 @@ try {
   }
   const stripe = new Stripe(key, { apiVersion: real.API_VERSION });
 
+  const realFiles = readdirSync(realDir).filter((n) => n.endsWith('.json'));
+  if (realFiles.length !== 1) {
+    throw new Error(
+      `the real workshop folder holds ${String(realFiles.length)} files, the proof needs exactly one`,
+    );
+  }
   const [realWorkshop] = files.loadWorkshops(realDir);
   if (realWorkshop === undefined) throw new Error('no real workshop file');
-  const realFile = readdirSync(realDir)
-    .filter((n) => n.endsWith('.json'))
-    .sort()[0];
   /** @type {unknown} */
   const raw = JSON.parse(
-    readFileSync(path.join(realDir, String(realFile)), 'utf8'),
+    readFileSync(path.join(realDir, String(realFiles[0])), 'utf8'),
   );
   if (typeof raw !== 'object' || raw === null) {
     throw new Error('the real workshop file is not an object');
@@ -205,29 +215,15 @@ try {
   /** @type {Record<string, unknown>} */
   const base = { ...raw };
   const realProductId = desired.productIdOf(realWorkshop.slug);
-  const readReal = async () => {
-    const prices = new Map();
-    for (const filter of [
-      { lookupKey: realWorkshop.stripeLookupKey },
-      { lookupKey: `${realWorkshop.stripeLookupKey}-early` },
-      { product: realProductId },
-    ]) {
-      for (const price of await reader.listPrices(filter)) {
-        prices.set(price.id, price);
-      }
-    }
-    return {
-      product: await reader.getProduct(realProductId),
-      prices: [...prices.values()],
-      links: await reader.listLinks(),
-    };
-  };
-  const realNow = await readReal();
-  const realKey = {
+  realKey = {
     lookupKey: realWorkshop.stripeLookupKey,
     productId: realProductId,
+    couponId: desired.testCouponId(
+      realWorkshop.stripeLookupKey,
+      realWorkshop.testBooking.limit,
+    ),
   };
-  before = p.snapshotReal(realKey, realNow);
+  before = await p.readReal(reader, realKey);
   hashes.before = createHash('sha256')
     .update(p.canonical(before))
     .digest('hex');
@@ -238,9 +234,20 @@ try {
     priceIds: before.prices.map((x) => x.id),
     linkIds: before.links.map((x) => x.id),
   };
+  const found = p.realExists(before);
   steps.push(
-    p.step('real-before', { read: true }, { read: true }, hashes.before),
+    p.step(
+      'real-before',
+      { product: true, prices: true, links: true },
+      found,
+      hashes.before,
+    ),
   );
+  if (!isDeepStrictEqual(found, { product: true, prices: true, links: true })) {
+    throw new Error(
+      'the real workshop is not in the sandbox, nothing to protect',
+    );
+  }
 
   const port = await freePort();
   const origin = `http://localhost:${String(port)}`;
@@ -261,17 +268,29 @@ try {
     throw new Error('the scratch workshop is unreadable');
   scratch.productIds.push(`workshop-${workshop.slug}`);
 
-  const syncLines = [];
-  await cli.run({
-    argv: ['--apply', '--site-url', origin],
-    env,
-    workshopsDir: scratchDir,
-    siteFile: path.join(root, 'src/content/site.json'),
-    createGateway: (k) => real.createRealGateway(k),
-    out: (line) => {
-      syncLines.push(line);
-    },
-  });
+  const scratchDesired = {
+    ...desired.desiredFrom(workshop, origin, new Date()),
+    generation: await generation.generationOf(workshop, origin),
+  };
+  const synced = await p.syncScratch(
+    gateway,
+    scratchDesired,
+    `${p.SCRATCH_PREFIX}${runId}`,
+  );
+  say(
+    `scratch sync: ${String(synced.applied)} writes, ${String(synced.dropped)} planner actions on other coupons' promotion codes dropped`,
+  );
+  if (synced.refused.length > 0) {
+    steps.push(
+      p.step(
+        'scratch-sync',
+        { refused: [] },
+        { refused: synced.refused.map((r) => r.reason) },
+        'the plan reached for a real object; nothing was applied',
+      ),
+    );
+    throw new Error(`refused: ${String(synced.refused[0]?.reason)}`);
+  }
   const want = desired.tierOf(
     desired.desiredFrom(workshop, origin, new Date()),
     'standard',
@@ -307,7 +326,7 @@ try {
         amount: prices.find((x) => x.active)?.amount,
         redirect: link.redirectUrl,
       },
-      `link ${link.id}`,
+      `link ${link.id}; ${String(synced.dropped)} promotion-code actions dropped, the Link switch skipped`,
     ),
   );
 
@@ -496,12 +515,14 @@ try {
   let seen = '';
   if ((await door.locator('input[name=cardNumber]').count()) > 0) {
     await fillCheckout(door, 'success', thirdEmail);
-    await door
-      .getByText(/no longer accept|sold out/i)
+    const refusal = await door
+      .getByText(REFUSAL_TEXT)
       .first()
       .waitFor({ timeout: WAIT })
-      .catch(() => undefined);
-    how = door.url().includes('/thanks/') ? 'bought' : 'refused-at-submit';
+      .then(() => true)
+      .catch(() => false);
+    if (door.url().includes('/thanks/')) how = 'bought';
+    else how = refusal ? 'refused-at-submit' : 'inconclusive';
   } else {
     how = 'not-offered';
   }
@@ -518,12 +539,25 @@ try {
     path: path.join(options.out, '3-third-checkout.png'),
   });
   await third.close();
-  const after = await stripe.checkout.sessions.list({
-    payment_link: link.id,
-    limit: 100,
-  });
-  const complete = after.data.filter((s) => s.status === 'complete');
-  const final = await findLink();
+  let complete = [];
+  let final;
+  const settleEnd = Date.now() + 10_000;
+  for (;;) {
+    const after = await stripe.checkout.sessions.list({
+      payment_link: link.id,
+      limit: 100,
+    });
+    complete = after.data.filter((s) => s.status === 'complete');
+    final = await findLink();
+    if (
+      complete.length > options.capacity ||
+      (final?.count ?? 0) > options.capacity ||
+      Date.now() >= settleEnd
+    ) {
+      break;
+    }
+    await sleep(2000);
+  }
   steps.push(
     p.step(
       'third-checkout',
@@ -565,47 +599,20 @@ try {
   }
   try {
     if (p !== undefined && gateway !== undefined && realIds !== undefined) {
-      const links = await gateway.listLinks();
-      const candidates = new Set(scratch.productIds);
-      for (const l of links) {
-        const label = l.metadata.workshop;
-        if (label?.startsWith(p.SCRATCH_PREFIX) === true) {
-          candidates.add(`workshop-${label}`);
-        }
-      }
-      const products = [];
-      const prices = [];
-      for (const id of candidates) {
-        const product = await gateway.getProduct(id);
-        if (product !== undefined) products.push(product);
-        prices.push(...(await gateway.listPrices({ product: id })));
-      }
-      const scope = p.cleanupScope(
-        { products, prices, links },
+      const archived = await p.archiveScratch(
+        gateway,
         p.SCRATCH_PREFIX,
         realIds,
+        scratch.productIds,
       );
-      for (const l of scope.links.filter((x) => x.active)) {
-        await gateway.updateLink(l.id, { active: false });
-      }
-      for (const x of scope.prices.filter((y) => y.active)) {
-        await gateway.setPriceActive(x.id, false);
-      }
-      for (const x of scope.products.filter((y) => y.active)) {
-        await gateway.updateProduct(x.id, { name: x.name, active: false });
-      }
-      const left = await gateway.listLinks();
-      const stillOpen = left.filter(
-        (l) =>
-          l.active &&
-          l.metadata.workshop?.startsWith(p.SCRATCH_PREFIX) === true,
-      );
+      const count = (kind) =>
+        archived.ops.filter((o) => o.kind === kind).length;
       steps.push(
         p.step(
           'cleanup',
-          { activeScratchLinks: 0 },
-          { activeScratchLinks: stillOpen.length },
-          `archived ${String(scope.links.length)} links, ${String(scope.prices.length)} prices, ${String(scope.products.length)} products`,
+          { activeScratch: [] },
+          { activeScratch: archived.stillActive },
+          `archived ${String(count('link'))} links, ${String(count('price'))} prices, ${String(count('product'))} products`,
         ),
       );
     }
@@ -617,28 +624,10 @@ try {
     if (
       p !== undefined &&
       gateway !== undefined &&
-      realIds !== undefined &&
+      realKey !== undefined &&
       before !== undefined
     ) {
-      const reader = gateway;
-      const prices = new Map();
-      for (const filter of [
-        { lookupKey: realIds.lookupKey },
-        { lookupKey: `${realIds.lookupKey}-early` },
-        { product: realIds.productId },
-      ]) {
-        for (const price of await reader.listPrices(filter)) {
-          prices.set(price.id, price);
-        }
-      }
-      const afterSnapshot = p.snapshotReal(
-        { lookupKey: realIds.lookupKey, productId: realIds.productId },
-        {
-          product: await reader.getProduct(realIds.productId),
-          prices: [...prices.values()],
-          links: await reader.listLinks(),
-        },
-      );
+      const afterSnapshot = await p.readReal(gateway, realKey);
       hashes.after = createHash('sha256')
         .update(p.canonical(afterSnapshot))
         .digest('hex');

@@ -7,13 +7,13 @@ This page explains how to show that the last place sells and the next buyer cann
 The proof makes a scratch workshop with 2 places (you can pick 1 to 5). It then checks, in order, that
 
 1. The key is a sandbox test key and the Stripe account is the pinned sandbox account.
-2. The scratch workshop gets its product, price and payment link only through the sync, with a limit of 2 and a count of 0.
+2. The scratch workshop gets its product, price and payment link through the sync's own `observe`, `plan` and `apply`, with a limit of 2 and a count of 0. Every planned action passes `scratchOnly` first (see "Why the sync cannot touch a real object").
 3. Two buyers pay through the real hosted Checkout, and each paid session matches the workshop file in amount, currency, link and account.
 4. The site's own `/api/availability/<slug>` route then answers `known`, `limit` 2, `count` 2, `left` 0, `soldOut` true.
 5. The page, built from the scratch workshop, shows "Sold out" after loading that answer.
 6. A third buyer does not buy. No third paid session exists and the link's count stays at 2.
 7. Every scratch object is archived and no scratch link is left active.
-8. The real workshop's product, prices and links, with their active flags, limits and counts, are the same as before the run.
+8. The real workshop's product, prices, links, test coupon and every active promotion code are the same as before the run (active flags, limits, counts, amounts, lookup keys, urls, redirect and sold-out messages, payment method types, redemption counts). The `real-before` step fails when the real product, a price or a link is missing, because "unchanged" would then prove nothing.
 
 Any step that fails, or any step that never ran, makes the verdict FAIL.
 
@@ -21,10 +21,10 @@ Any step that fails, or any step that never ran, makes the verdict FAIL.
 
 ```
 STRIPE_SECRET_KEY=$(pass stripe/workshop/sandbox-restricted) APP_ENV=development \
-  npm run -s sandbox:capacity -- --capacity 2 --out <folder>
+  npm run -s sandbox:capacity -- --capacity 2
 ```
 
-`--out` is required. The exit code is 0 for PASS and 1 for FAIL. A run takes a few minutes, most of it the build and the waits for Stripe.
+`--out <folder>` is optional. The default is `evidence/capacity-proof/<runId>` under the repo root, which git ignores, so run output is never committed. The exit code is 0 for PASS and 1 for FAIL. A run takes a few minutes, most of it the build and the waits for Stripe.
 
 ## What it needs
 
@@ -57,14 +57,30 @@ The script waits until Stripe has closed the link (up to 40 seconds), then opens
 
 The availability route and the page read the same limit and count. `readPlaces` in `src/availability/read.ts` sums the places each active link still has, and reports sold out when none are left.
 
+## Why the sync cannot touch a real object
+
+`npm run stripe:sync` plans one workshop at a time, and the planner switches off every active promotion code whose coupon is not that workshop's own (`src/stripe/plan.ts`). Run with only the scratch workshop in the folder, it would switch off the real workshop's test-booking promotion code. So the proof does not call the CLI. `syncScratch` in `src/capacity/proof.ts` runs the same `observe`, `plan` and `apply`, and passes each round's actions through `scratchOnly(actions, prefix)`, which returns `allowed`, `dropped` and `refused`.
+
+- A switch-off of a promotion code of another coupon is `dropped`. The count is printed and put in the `scratch-sync` detail.
+- Any other action on an object without the scratch prefix (a real product, price, link, coupon or promotion code) is `refused`. A round with a refusal applies nothing, the `scratch-sync` step fails and the run stops.
+- The account-wide Link switch (`switchLinkOff` in `src/stripe/cli.ts`) is not run at all.
+
+The before and after snapshot holds the real product, prices and links, the real test coupon and every active promotion code of any coupon, so a change there fails `real-after`.
+
 ## What it archives
 
 At the end, in a `finally` block that also runs after a failure, the script archives (active false) only what `cleanupScope` returns for the prefix `capacity-proof-`. That is products whose id starts with `workshop-capacity-proof-`, prices whose lookup key or product starts with the prefix, and links whose `workshop` label starts with it. It also sweeps scratch objects left by an earlier crashed run. `cleanupScope` throws if the prefix is not the scratch prefix, if the real workshop wears the prefix, or if the selection holds any real product, price or link id. Archiving goes through the existing gateway (`updateLink`, `setPriceActive`, `updateProduct`). The sync cannot archive a workshop whose file is gone, which is the gap named in `capacity.md`.
 
+## What a run does not cover
+
+- Ctrl-C or a kill skips the `finally` block (`die()` in `scripts/lib/scratch-copy.mjs` calls `process.exit`). The scratch objects, the preview process and the scratch copy stay behind until the next run, which sweeps every `capacity-proof-` object.
+- Two runs at the same time are not safe. Cleanup takes the whole prefix, so each run archives the other's links while it is still buying. Run one at a time.
+- A third checkout that shows neither the card form nor the refusal text "This link can no longer accept payments" is recorded as `inconclusive` and fails the step. After the third attempt the script reads the session list and the link count again for up to 10 seconds, and fails if either goes above the capacity.
+
 ## How to read results.json
 
 - `verdict` is `PASS` or `FAIL`. It comes from `verdictOf`, which is `PASS` only when every step in `REQUIRED_STEPS` ran and passed.
-- `steps` has one row per step with `id`, `expected`, `observed`, `verdict` and a short `detail`. A failed row shows what differed. The `detail` of `third-checkout` starts with `not-offered` or `refused-at-submit`.
+- `steps` has one row per step with `id`, `expected`, `observed`, `verdict` and a short `detail`. A failed row shows what differed. The `detail` of `third-checkout` starts with `not-offered` or `refused-at-submit`; `bought` and `inconclusive` fail.
 - `scratch` lists the ids of the scratch product, prices and links.
 - `buyers` lists the test buyers (addresses at `example.com`) and whether each paid.
 - `realSnapshotHashes` holds the sha256 of the real workshop's state before and after, and `realSnapshot` holds the state before. The two hashes must be equal. The `real-after` step lists any difference.
@@ -74,4 +90,4 @@ Next to it are `1-page-before.png`, `2-page-sold-out.png` and `3-third-checkout.
 
 ## What the tests cover without a key
 
-`tests/unit/capacity-proof.test.ts` covers the scratch file, key refusal, the cleanup scope, the snapshot comparison and the verdict with fake objects. `check:checks` has two seeded faults, `capacity proof: real id let into the cleanup scope` and `capacity proof: snapshot ignores the link count`. Nothing in `verify` runs Stripe or the browser steps, so the first keyed run is the first proof of those.
+`tests/unit/capacity-proof.test.ts` covers the scratch file, key refusal, the cleanup scope, the snapshot comparison and the verdict with fake objects. `check:checks` has four seeded faults: `capacity proof: real id let into the cleanup scope`, `capacity proof: snapshot ignores the link count`, `capacity proof: scratch sync touches a real promo code` and `capacity proof: snapshot drops a price on another product`. The scratch sync and the archive run against `FakeStripe` there, with a real workshop synced first and checked byte for byte afterward. Nothing in `verify` runs Stripe or the browser steps, so the first keyed run is the first proof of those.

@@ -3,25 +3,46 @@ import { describe, expect, it } from 'vitest';
 import {
   REQUIRED_STEPS,
   SCRATCH_PREFIX,
+  archivePlan,
+  archiveScratch,
   canonical,
   cleanupScope,
+  realExists,
   refuseKey,
   sameSnapshot,
+  scratchOnly,
   scratchWorkshop,
   snapshotReal,
   step,
+  syncScratch,
   verdictOf,
   type Objects,
   type RealIds,
+  type Snapshot,
   type Step,
 } from '../../src/capacity/proof';
 import { workshopSchema } from '../../src/lib/content-schema';
+import { observe } from '../../src/stripe/apply';
+import { desiredFrom } from '../../src/stripe/desired';
+import { FakeStripe } from '../../src/stripe/fake';
 import type {
+  ObservedCoupon,
   ObservedLink,
   ObservedPrice,
   ObservedProduct,
+  ObservedPromo,
 } from '../../src/stripe/model';
+import { plan } from '../../src/stripe/plan';
 import { fakeKey } from './fake-keys';
+import {
+  BEFORE,
+  SITE,
+  activePromos,
+  sync,
+  withTestBooking,
+  workshopInput,
+  workshopWith,
+} from './stripe-support';
 
 const real = JSON.parse(
   readFileSync('src/content/workshops/beginner-heels-workshop.json', 'utf8'),
@@ -117,9 +138,9 @@ describe('refuseKey', () => {
 
   it('refuses a production environment even with a test key, and never shows the key', () => {
     const verdict = refuseKey({ ...good, APP_ENV: 'production' });
-    expect(verdict).toMatchObject({
+    expect(verdict).toEqual({
       ok: false,
-      message: expect.stringMatching(/production/) as string,
+      message: 'the capacity proof never runs when APP_ENV is production',
     });
     expect(JSON.stringify(verdict)).not.toContain(TEST_KEY);
   });
@@ -219,18 +240,23 @@ describe('cleanupScope', () => {
 });
 
 describe('snapshotReal and sameSnapshot', () => {
+  const KEY = { ...REAL, couponId: 'test-real-55' };
   const product: ObservedProduct = {
     id: REAL.productId,
     name: 'x',
     active: true,
   };
-  const price = (id: string, active = true): ObservedPrice => ({
+  const price = (
+    id: string,
+    over: Partial<ObservedPrice> = {},
+  ): ObservedPrice => ({
     id,
     productId: REAL.productId,
     amount: 100,
     currency: 'usd',
     lookupKey: REAL.lookupKey,
-    active,
+    active: true,
+    ...over,
   });
   const link = (id: string, over: Partial<ObservedLink> = {}): ObservedLink =>
     ({
@@ -238,18 +264,45 @@ describe('snapshotReal and sameSnapshot', () => {
       active: true,
       limit: 55,
       count: 3,
+      priceId: 'price_real_std',
+      url: 'https://buy.stripe.com/test_a',
+      redirectUrl: 'https://site.example/thanks/',
+      inactiveMessage: 'sold out',
+      paymentMethodTypes: ['card'],
       metadata: { workshop: REAL.lookupKey },
       ...over,
     }) as ObservedLink;
+  const promo = (over: Partial<ObservedPromo> = {}): ObservedPromo => ({
+    id: 'promo_real',
+    active: true,
+    couponId: 'test-real-55',
+    expiresAt: null,
+    maxRedemptions: 5,
+    timesRedeemed: 0,
+    workshop: REAL.lookupKey,
+    ...over,
+  });
+  const coupon: ObservedCoupon = {
+    id: 'test-real-55',
+    percentOff: 100,
+    appliesToProducts: [REAL.productId],
+    maxRedemptions: 5,
+    timesRedeemed: 1,
+    valid: true,
+    managed: true,
+    workshop: REAL.lookupKey,
+  };
   const observed = {
     product,
     prices: [price('price_real_std')],
     links: [link('plink_real_std')],
+    coupon,
+    promos: [promo()],
   };
-  const before = snapshotReal(REAL, observed);
+  const before = snapshotReal(KEY, observed);
 
   it('reads the real workshop only, not a scratch one', () => {
-    const withScratch = snapshotReal(REAL, {
+    const withScratch = snapshotReal(KEY, {
       ...observed,
       links: [
         ...observed.links,
@@ -261,15 +314,48 @@ describe('snapshotReal and sameSnapshot', () => {
   });
 
   it('is the same when nothing changed, whatever the order', () => {
-    const again = snapshotReal(REAL, {
+    const again = snapshotReal(KEY, {
       ...observed,
       links: [link('plink_b'), link('plink_a')].reverse(),
     });
-    const other = snapshotReal(REAL, {
+    const other = snapshotReal(KEY, {
       ...observed,
       links: [link('plink_a'), link('plink_b')],
     });
     expect(sameSnapshot(again, other).same).toBe(true);
+  });
+
+  it('does not depend on the order of the keys inside an entry', () => {
+    const reordered: Snapshot = {
+      ...before,
+      links: before.links.map((l) =>
+        Object.fromEntries(Object.entries(l).reverse()),
+      ) as unknown as Snapshot['links'],
+    };
+    expect(sameSnapshot(before, reordered).same).toBe(true);
+  });
+
+  it('keeps a price on another product that holds the real lookup key', () => {
+    const stray = snapshotReal(KEY, {
+      ...observed,
+      prices: [
+        ...observed.prices,
+        price('price_stray', { productId: 'prod_other' }),
+      ],
+    });
+    expect(stray.prices.map((p) => p.id)).toContain('price_stray');
+    expect(sameSnapshot(before, stray).same).toBe(false);
+  });
+
+  it('leaves out a price of another product with another key', () => {
+    const other = snapshotReal(KEY, {
+      ...observed,
+      prices: [
+        ...observed.prices,
+        price('price_x', { productId: 'prod_other', lookupKey: 'other' }),
+      ],
+    });
+    expect(sameSnapshot(before, other).same).toBe(true);
   });
 
   it.each([
@@ -279,17 +365,281 @@ describe('snapshotReal and sameSnapshot', () => {
     ],
     ['link count up', { links: [link('plink_real_std', { count: 4 })] }],
     ['link limit down', { links: [link('plink_real_std', { limit: 54 })] }],
+    [
+      'link url changed',
+      { links: [link('plink_real_std', { url: 'https://buy.stripe.com/x' })] },
+    ],
+    [
+      'link redirect changed',
+      {
+        links: [link('plink_real_std', { redirectUrl: 'https://o.example/' })],
+      },
+    ],
+    [
+      'link message changed',
+      { links: [link('plink_real_std', { inactiveMessage: 'closed' })] },
+    ],
+    [
+      'link payment methods changed',
+      {
+        links: [link('plink_real_std', { paymentMethodTypes: ['card', 'x'] })],
+      },
+    ],
     ['link added', { links: [link('plink_real_std'), link('plink_new')] }],
     ['link removed', { links: [] }],
-    ['price archived', { prices: [price('price_real_std', false)] }],
+    [
+      'price archived',
+      { prices: [price('price_real_std', { active: false })] },
+    ],
+    [
+      'price amount changed',
+      { prices: [price('price_real_std', { amount: 101 })] },
+    ],
+    [
+      'price lookup key moved',
+      {
+        prices: [
+          price('price_real_std', { lookupKey: `${REAL.lookupKey}-early` }),
+        ],
+      },
+    ],
     ['price added', { prices: [price('price_real_std'), price('price_new')] }],
     ['product archived', { product: { ...product, active: false } }],
+    ['product renamed', { product: { ...product, name: 'y' } }],
     ['product gone', { product: undefined }],
+    ['promotion code switched off', { promos: [promo({ active: false })] }],
+    ['promotion code redeemed', { promos: [promo({ timesRedeemed: 1 })] }],
+    ['promotion code gone', { promos: [] }],
+    ['coupon redeemed', { coupon: { ...coupon, timesRedeemed: 2 } }],
+    ['coupon gone', { coupon: undefined }],
   ])('fails when %s', (_name, change) => {
-    const after = snapshotReal(REAL, { ...observed, ...change });
+    const after = snapshotReal(KEY, { ...observed, ...change });
     const result = sameSnapshot(before, after);
     expect(result.same).toBe(false);
     expect(result.differences.length).toBeGreaterThan(0);
+  });
+
+  it('says the real workshop exists only with a product, a price and a link', () => {
+    expect(realExists(before)).toEqual({
+      product: true,
+      prices: true,
+      links: true,
+    });
+    const empty = snapshotReal(KEY, {
+      product: undefined,
+      prices: [],
+      links: [],
+    });
+    expect(realExists(empty)).toEqual({
+      product: false,
+      prices: false,
+      links: false,
+    });
+  });
+});
+
+function first<T>(items: Iterable<T>): T {
+  for (const item of items) return item;
+  throw new Error('the fake holds nothing of this kind');
+}
+
+describe('scratch sync against the fake', () => {
+  const PREFIX = `${SCRATCH_PREFIX}abc1`;
+  const scratchDesired = (capacity = 2) =>
+    desiredFrom(
+      workshopSchema.parse(scratchWorkshop(workshopInput, 'abc1', capacity)),
+      SITE,
+      BEFORE,
+    );
+  const realState = (fake: FakeStripe) =>
+    JSON.stringify({
+      products: [...fake.state.products.entries()],
+      prices: [...fake.state.prices.entries()],
+      links: [...fake.state.links.entries()],
+      coupons: [...fake.state.coupons.entries()],
+      promos: [...fake.state.promos.entries()],
+    });
+
+  async function realFake() {
+    const fake = new FakeStripe();
+    await sync(fake, desiredFrom(workshopWith(withTestBooking), SITE, BEFORE));
+    expect(activePromos(fake)).toHaveLength(1);
+    return fake;
+  }
+
+  it('would switch off the real promotion code if applied as planned', async () => {
+    const fake = await realFake();
+    const actions = plan(
+      scratchDesired(),
+      await observe(fake, scratchDesired()),
+    );
+    expect(
+      actions.filter((a) => a.kind === 'setPromoActive' && !a.active),
+    ).toHaveLength(1);
+  });
+
+  it('leaves every real object as it was, drops the promotion code switch-off and reports it', async () => {
+    const fake = await realFake();
+    const real = realState(fake);
+    const result = await syncScratch(fake, scratchDesired(), PREFIX);
+    expect(result).toMatchObject({ dropped: 1, refused: [] });
+    expect(result.applied).toBeGreaterThan(0);
+    expect(activePromos(fake)).toHaveLength(1);
+    expect(activePromos(fake)[0]?.active).toBe(true);
+    const state = JSON.parse(realState(fake)) as Record<
+      string,
+      [string, unknown][]
+    >;
+    const was = JSON.parse(real) as Record<string, [string, unknown][]>;
+    for (const [kind, entries] of Object.entries(was)) {
+      for (const [id, value] of entries) {
+        expect(state[kind]?.find(([i]) => i === id)?.[1]).toEqual(value);
+      }
+    }
+    const made = [...fake.state.links.values()].filter((l) =>
+      l.metadata.workshop?.startsWith(PREFIX),
+    );
+    expect(made).toHaveLength(1);
+    expect(made[0]).toMatchObject({ active: true, limit: 2, count: 0 });
+  });
+
+  it('is empty a second time', async () => {
+    const fake = await realFake();
+    await syncScratch(fake, scratchDesired(), PREFIX);
+    const writes = fake.writeCalls;
+    const again = await syncScratch(fake, scratchDesired(), PREFIX);
+    expect(again.applied).toBe(0);
+    expect(fake.writeCalls).toBe(writes);
+  });
+
+  it('refuses a plan that reaches for a real object and writes nothing', async () => {
+    const fake = await realFake();
+    const realLink = first(fake.state.links.values());
+    const realPrice = first(fake.state.prices.values());
+    const realPromo = first(fake.state.promos.values());
+    const coupon = first(fake.state.coupons.values());
+    const gated = scratchOnly(
+      [
+        { kind: 'updateLink', id: realLink.id, changes: { limit: 1 } },
+        { kind: 'deactivateLink', link: realLink },
+        { kind: 'deactivatePrice', price: realPrice },
+        { kind: 'setPromoActive', promo: realPromo, active: true },
+        { kind: 'deleteCoupon', coupon },
+        {
+          kind: 'updateProduct',
+          id: realPrice.productId,
+          from: 'a',
+          name: 'b',
+        },
+      ],
+      PREFIX,
+      [...fake.state.links.values()],
+    );
+    expect(gated.allowed).toEqual([]);
+    expect(gated.dropped).toEqual([]);
+    expect(gated.refused).toHaveLength(6);
+    for (const r of gated.refused) {
+      expect(r.reason).toContain(r.action.kind);
+    }
+  });
+
+  it('applies nothing in a round that holds a refusal', async () => {
+    const fake = await realFake();
+    const writes = fake.writeCalls;
+    const wrong = scratchDesired();
+    const result = await syncScratch(
+      fake,
+      {
+        ...wrong,
+        product: { ...wrong.product, id: `workshop-${workshopInput.slug}` },
+      },
+      PREFIX,
+    );
+    expect(result.refused.length).toBeGreaterThan(0);
+    expect(result.applied).toBe(0);
+    expect(fake.writeCalls).toBe(writes);
+  });
+
+  it('refuses a prefix that is not the scratch prefix', () => {
+    expect(() => scratchOnly([], 'beginner')).toThrow();
+  });
+});
+
+describe('archiveScratch against the fake', () => {
+  const realOf = (fake: FakeStripe): RealIds => ({
+    slug: workshopInput.slug,
+    lookupKey: workshopInput.stripeLookupKey,
+    productId: `workshop-${workshopInput.slug}`,
+    priceIds: [...fake.state.prices.values()].map((p) => p.id),
+    linkIds: [...fake.state.links.values()].map((l) => l.id),
+  });
+
+  it('archives scratch links, prices and products, of this run and an earlier one, and no real object', async () => {
+    const fake = new FakeStripe();
+    await sync(fake, desiredFrom(workshopWith({}), SITE, BEFORE));
+    const real = realOf(fake);
+    const realWas = JSON.stringify([
+      [...fake.state.products.values()],
+      [...fake.state.prices.values()],
+      [...fake.state.links.values()],
+    ]);
+    for (const run of ['abc1', 'old9']) {
+      await syncScratch(
+        fake,
+        desiredFrom(
+          workshopSchema.parse(scratchWorkshop(workshopInput, run, 2)),
+          SITE,
+          BEFORE,
+        ),
+        `${SCRATCH_PREFIX}${run}`,
+      );
+    }
+    const archived = await archiveScratch(fake, SCRATCH_PREFIX, real, [
+      `workshop-${SCRATCH_PREFIX}abc1`,
+    ]);
+    expect(archived.stillActive).toEqual([]);
+    const kinds = archived.ops.map((o) => o.kind);
+    expect(kinds.filter((k) => k === 'link')).toHaveLength(2);
+    expect(kinds.filter((k) => k === 'price')).toHaveLength(2);
+    expect(kinds.filter((k) => k === 'product')).toHaveLength(2);
+    const scratchLinks = [...fake.state.links.values()].filter((l) =>
+      l.metadata.workshop?.startsWith(SCRATCH_PREFIX),
+    );
+    expect(scratchLinks.every((l) => !l.active)).toBe(true);
+    expect(
+      [...fake.state.prices.values()]
+        .filter((p) => p.lookupKey?.startsWith(SCRATCH_PREFIX))
+        .every((p) => !p.active),
+    ).toBe(true);
+    expect(
+      [...fake.state.products.values()]
+        .filter((p) => p.id.startsWith(`workshop-${SCRATCH_PREFIX}`))
+        .every((p) => !p.active),
+    ).toBe(true);
+    const realNow = JSON.stringify([
+      [...fake.state.products.values()].filter((p) => real.productId === p.id),
+      [...fake.state.prices.values()].filter((p) =>
+        real.priceIds.includes(p.id),
+      ),
+      [...fake.state.links.values()].filter((l) => real.linkIds.includes(l.id)),
+    ]);
+    expect(realNow).toBe(realWas);
+  });
+
+  it('names a scratch price or product that stays active', () => {
+    const plan = archivePlan({
+      products: [{ id: 'workshop-capacity-proof-a', name: 'n', active: true }],
+      prices: [
+        { id: 'p1', productId: 'x', lookupKey: 'k', active: true },
+        { id: 'p2', productId: 'x', lookupKey: 'k', active: false },
+      ],
+      links: [{ id: 'l1', metadata: {}, active: true }],
+    });
+    expect(plan.map((o) => `${o.kind}:${o.id}`)).toEqual([
+      'link:l1',
+      'price:p1',
+      'product:workshop-capacity-proof-a',
+    ]);
   });
 });
 
