@@ -4,8 +4,8 @@ const fault = {
   name: 'live setup: placeholder site url accepted',
   file: 'src/stripe/cli.ts',
   edit: {
-    from: "if (protocol !== 'https:' || PLACEHOLDER_HOST.test(hostname)) {",
-    to: "if (protocol !== 'https:') {",
+    from: '    PLACEHOLDER_HOST.test(hostname) ||\n',
+    to: '',
   },
   command: 'test:unit -- tests/unit/live-setup-site-url.test.ts',
 };
