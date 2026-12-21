@@ -164,6 +164,21 @@ export async function sheet(browser, tiles) {
   const page = await context.newPage();
   await page.setContent(html);
   await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() =>
+    Promise.all(
+      [...document.images].map((image) =>
+        image.decode().catch(() => undefined),
+      ),
+    ),
+  );
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(resolve);
+        });
+      }),
+  );
   const png = await page.screenshot({
     fullPage: true,
     scale: 'css',
