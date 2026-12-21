@@ -101,6 +101,7 @@ export const workshopSchema = z
     earlyBird: z
       .strictObject({ price: minorUnits, deadline: instant })
       .optional(),
+    intro: z.strictObject({ heading: text, paragraphs: z.array(text).min(1) }),
     whatToExpect: z
       .array(z.strictObject({ title: text, description: text }))
       .min(1),

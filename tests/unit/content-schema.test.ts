@@ -26,6 +26,7 @@ const base: Json = {
     price: 5000,
     deadline: { at: '2026-12-31T23:59:59', zone },
   },
+  intro: { heading: 'Heading', paragraphs: ['A paragraph.'] },
   whatToExpect: [
     { title: 'Warm up', description: 'Get ready to move.' },
     { title: 'Choreography', description: 'Put it together.' },
@@ -129,6 +130,21 @@ const invalid: { name: string; files: unknown[]; path: Path }[] = [
     path: ['capacity'],
   },
   { name: 'empty hosts', files: [edit(base, ['hosts'], [])], path: ['hosts'] },
+  {
+    name: 'an intro with no paragraphs',
+    files: [edit(base, ['intro', 'paragraphs'], [])],
+    path: ['intro', 'paragraphs'],
+  },
+  {
+    name: 'an intro with no heading',
+    files: [edit(base, ['intro', 'heading'], '')],
+    path: ['intro', 'heading'],
+  },
+  {
+    name: 'no intro',
+    files: [edit(base, ['intro'], undefined)],
+    path: ['intro'],
+  },
   {
     name: 'duplicate slugs',
     files: [base, edit(base, ['stripeLookupKey'], 'another-key')],
@@ -539,6 +555,7 @@ const rawWorkshop = fc
       venue: { name: 'A studio', address: 'To be decided later' },
       price: g.price,
       currency: g.currency,
+      intro: { heading: 'Heading', paragraphs: ['A paragraph.'] },
       whatToExpect: [{ title: 'One thing', description: 'Described.' }],
       tone: 'Calm',
       capacity: g.capacity,
