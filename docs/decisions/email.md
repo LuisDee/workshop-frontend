@@ -139,7 +139,7 @@ The gate is `email-catcher` (`scripts/gates/62-email-catcher.mjs`, script `test:
 1. A Resend account.
 2. An API key for the sandbox in the password store: `pass insert resend/workshop/sandbox`. Make a separate key for production when the time comes.
 3. A sending domain verified in Resend, with SPF, DKIM and DMARC records. Without a verified domain Resend sends from `onboarding@resend.dev` to the Resend account's own address and to `delivered@resend.dev` only, so no real buyer would get a message. Production refuses an `@resend.dev` From.
-4. The From address, on that domain (for example `bookings@<the domain>`), and a reply-to address that Steph and Deja read.
+4. The From address, on that domain (for example `bookings@<the domain>`). No reply-to address: the owner decided on 2026-12-21 that replies are not read, so `EMAIL_REPLY_TO` stays unset and the email tells buyers to message Steph or Deja on Instagram.
 
 ## How to switch it on
 
@@ -149,7 +149,7 @@ Set these on the Worker. They are read once in `src/email/config.ts`.
 | --- | --- | --- |
 | `EMAIL_MODE` | variable | `resend`. Absent, empty or `off` leaves everything as before. |
 | `EMAIL_FROM` | variable | One plain address, such as `bookings@<the domain>`. No name part. |
-| `EMAIL_REPLY_TO` | variable, optional | One plain address. |
+| `EMAIL_REPLY_TO` | variable, optional | Leave unset. The owner chose no-reply on 2026-12-21. |
 | `RESEND_API_KEY` | secret | The key, `re_...`. Read it with `pass show resend/workshop/sandbox`. |
 
 The secret goes in the way the webhook secret does (see `payment-record.md`, "What the owner must switch on", step 4): `pass show resend/workshop/sandbox | head -n 1 | npx wrangler preview base-config secret put RESEND_API_KEY` for the sandbox and `... | npx wrangler secret put RESEND_API_KEY` for live. Not run here. `APP_ENV` must be set as the record already needs it. `MAILPIT_URL` and `EMAIL_MODE=catcher` are for a laptop. The catcher is refused when `APP_ENV` is `production`.
