@@ -240,6 +240,11 @@ factRestrictedSyntax.push({
   message: `A date lives in ${workshopsDir}/*.json. Read it from the content collection.`,
 });
 
+factRestrictedSyntax.push({
+  selector: String.raw`Literal[value=/playground\s+la/i], TemplateElement[value.raw=/playground\s+la/i]`,
+  message: `The venue is named in ${workshopsDir}/*.json. The old venue name is wrong and may not come back.`,
+});
+
 export const rawImgRestrictedSyntax = [
   {
     selector: "JSXElement[openingElement.name.name='img']",

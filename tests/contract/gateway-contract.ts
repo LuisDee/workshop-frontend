@@ -357,6 +357,31 @@ export function gatewayContract(label: string, make: () => ContractRun) {
       });
     });
 
+    describe('link at checkout', () => {
+      const present = async () => {
+        const state = await g().getLinkAtCheckout();
+        if (state.kind !== 'present') throw new Error('no link configuration');
+        return state;
+      };
+
+      it('reads the default configuration with its other methods', async () => {
+        const state = await present();
+        expect(state.configId).toMatch(/^pmc_/);
+        expect(['on', 'off']).toContain(state.value);
+        expect(state.others).not.toHaveProperty('link');
+      });
+
+      it('switches Link off, leaves every other method alone, and does it twice', async () => {
+        const before = await present();
+        await g().switchLinkOff(before.configId, before.others);
+        const once = await present();
+        expect(once.value).toBe('off');
+        expect(once.others).toEqual(before.others);
+        await g().switchLinkOff(once.configId, once.others);
+        expect(await present()).toEqual(once);
+      });
+    });
+
     describe('promotion codes', () => {
       it('lists a promotion code made outside the sync among the active ones, and holds no code value', async () => {
         const names = fresh();

@@ -2,22 +2,53 @@
   "slug": "beginner-heels-workshop",
   "title": "Beginner Heels Workshop",
   "hosts": ["Deja", "Steph"],
-  "start": { "at": "2027-01-23T12:00:00", "zone": "America/Los_Angeles" },
-  "end": { "at": "2027-01-23T16:00:00", "zone": "America/Los_Angeles" },
-  "venue": { "name": "Playground LA", "address": "to be confirmed" },
+  "start": {
+    "at": "2027-01-23T13:00:00",
+    "zone": "America/Los_Angeles"
+  },
+  "end": {
+    "at": "2027-01-23T17:00:00",
+    "zone": "America/Los_Angeles"
+  },
+  "venue": {
+    "name": "Mihran K",
+    "city": "Burbank",
+    "address": "to be confirmed"
+  },
   "price": 6500,
   "currency": "USD",
   "earlyBird": {
     "price": 5000,
-    "deadline": { "at": "2026-12-31T23:59:59", "zone": "America/Los_Angeles" }
+    "deadline": {
+      "at": "2026-12-31T23:59:59",
+      "zone": "America/New_York"
+    }
   },
   "whatToExpect": [
-    "Warm up",
-    "Foundations and technique",
-    "Across-the-floor progressions",
-    "Hands-on feedback",
-    "Choreography",
-    "Filming"
+    {
+      "title": "Warm up",
+      "description": "Warm up your body and prepare for the session with exercises designed to help you feel comfortable and ready to dance."
+    },
+    {
+      "title": "Heels foundations",
+      "description": "Explore the fundamentals of heels dance, from posture and balance to technique, weight placement and movement quality."
+    },
+    {
+      "title": "Across the floor",
+      "description": "Put your foundations into practice. Work on travelling movements, walks, transitions and developing confidence moving in heels."
+    },
+    {
+      "title": "Hands-on feedback",
+      "description": "Time to slow things down, ask questions and get individual guidance. We’ll work through the details, offer encouraging feedback and give you space to practise."
+    },
+    {
+      "title": "Choreography",
+      "description": "Bring everything together in a beginner-friendly routine, building progressively on the techniques and movements you’ve explored throughout the workshop."
+    },
+    {
+      "title": "Filming",
+      "description": "Finish by putting your learning into practice and filming the choreography. A chance to celebrate what you’ve learnt and capture the experience!"
+    }
   ],
   "tone": "A community-building environment",
   "capacity": 55,

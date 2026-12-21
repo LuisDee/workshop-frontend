@@ -107,17 +107,14 @@ Flags after `-i`: `-an -map_metadata -1 -map_chapters -1 -fflags +bitexact -flag
 - Each file is written to `<file>.tmp` and renamed. A `*.tmp` left by a crash is deleted at the next start.
 - Two runs converge to the same bytes. Outputs of loops removed from the manifest are kept and printed as `stale: <path>`.
 
-## The E4 front page reel (task 3.1g, 2026-12-13)
+## The Film in indigo clips (task 3.5, 2026-12-20)
 
-`public/media/reel/` holds the web renditions the E4 front page plays: `hero` and `floor` (AV1 and H.264) and `intro` (H.264 only), each with a poster. `hero` and `floor` have no audio stream and no sound control. `intro.h264.mp4` has one (see "Intro sound" below).
+`public/media/film/` holds the four clips the front page plays, each with a poster: `hero`, `reel` (used in the Tickets card), `heels` and `floor`. They come from the owner's design folder (`designs/media2`) as H.264 only, 720x1280, with no audio stream. The page lists one `<source>` for each, H.264.
 
-Sizes: hero 560,657 B AV1 and 699,800 B H.264, floor 1,004,042 B AV1 and 1,097,766 B H.264, posters 36 to 59 kB. `intro.h264.mp4` is 7,630,446 B, over the 1 MB budget. It stays because the owner wants the full intro on the page, and it costs nothing until a visitor presses play: `preload="none"` with a poster, and it is not in the first paint. The hero loop is the only clip a visitor downloads without asking, and only after script runs. These files are not made by `npm run media`, so the budgets above do not apply to them. Replace them with proper loops when the final design lands.
+Sizes: hero 2,636,373 B, reel 4,235,752 B, floor 1,188,970 B, heels 542,333 B. Posters 35 to 48 kB. Three of the four clips are over the 960,000 B budget of the table above, and the whole set is about 8.6 MB. These files are not made by `npm run media`, so the budgets do not apply to them and `npm run media:check` does not read them. `media/manifest.json` has no loops.
 
-### Intro sound (owner decision, 2026-12-13)
+AV1 decision: no AV1 file ships. The sources are H.264 only, and an AV1 encode from an H.264 source would lose quality for a saving the owner did not ask for. This is open for the owner. When the clips are re-encoded, the table at the top of this file is the target, and the AV1 source goes first in each `<source>` list.
 
-The owner decided that the embedded intro video plays with the reel's own soundtrack (licensed music). Sound is only on the intro. The hero and floor loops stay silent, and the page has no sound control for them. This replaces the older wording that no clip has audio: it no longer applies to the intro, and still applies to every other clip.
+Loading: the three hero clips start once the page runs script, and the Tickets clip only when it comes near the screen (`data-loop="lazy"`). Every video has `preload="none"` and a poster, so the page shows its poster first, and with JavaScript off or reduced motion no clip plays. The buy control never waits for a clip (AGENTS.md rule 1).
 
-- Source: `steph-deja-reel.mp4`, 720x1280, about 75 s, with AAC audio. It stays outside git (kept in the fleet media folder). Only the rendition is committed.
-- Rendition: `public/media/reel/intro.h264.mp4`, the whole reel (same cut as before) at 540x960, H.264 High CRF 28 `veryslow`, plus AAC stereo 96 kbps, `+faststart`. 8,517,117 B (was 7,630,446 B without audio). Exactly one audio stream, checked by `tests/unit/reel-audio.test.ts`, which also checks that every hero and floor file has none.
-- Budget: the old 1 MB budget does not bind the intro. The file is `preload="none"` with a poster, so a visitor downloads it only when they press play.
-- Behaviour (owner, 2026-12-14): the video has no `muted` attribute, so it plays with sound on the visitor's first press of play. It never starts by itself and does not loop. The page has no custom play or sound button; the browser's native controls stay, with script on or off, and the visitor mutes there. Reduced motion changes nothing, since nothing autoplays.
+The intro video with sound (owner decisions of 2026-12-13 and 2026-12-14) is gone with the E4 page: the chosen design has no intro video. `public/media/reel/` is deleted. `tests/unit/reel-audio.test.ts` now checks that all four film clips are silent, H.264 and have a poster.

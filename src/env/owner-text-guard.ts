@@ -1,10 +1,10 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
-  findPlaceholders,
+  draftDocuments,
   OWNER_MARKER,
-  pageSchema,
-} from '../lib/pages-schema';
+  policiesSchema,
+} from '../lib/policies-schema';
 import type { AppEnvironment } from './guard';
 
 export function ownerTextProblem(
@@ -12,17 +12,13 @@ export function ownerTextProblem(
   environment: AppEnvironment,
 ): string | undefined {
   if (environment !== 'production') return undefined;
-  const dir = path.join(root, 'src/content/pages');
-  const pages = readdirSync(dir)
-    .filter((file) => file.endsWith('.json'))
-    .map((name) => ({
-      name,
-      page: pageSchema.parse(
-        JSON.parse(readFileSync(path.join(dir, name), 'utf8')),
-      ),
-    }));
-  const spots = findPlaceholders(pages);
-  if (spots.length === 0) return undefined;
-  const names = [...new Set(spots.map((spot) => spot.name))].join(', ');
-  return `owner text guard: ${String(spots.length)} placeholder(s) remain (${OWNER_MARKER}) in ${names}`;
+  const policies = policiesSchema.parse(
+    JSON.parse(
+      readFileSync(path.join(root, 'src/content/policies.json'), 'utf8'),
+    ),
+  );
+  const drafts = draftDocuments(policies);
+  if (drafts.length === 0) return undefined;
+  const names = drafts.map((document) => document.id).join(', ');
+  return `owner text guard: ${String(drafts.length)} placeholder(s) remain (${OWNER_MARKER}) in policies.json (${names})`;
 }

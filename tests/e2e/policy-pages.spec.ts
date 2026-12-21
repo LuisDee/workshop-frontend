@@ -1,16 +1,18 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { POLICY_LINKS } from '../../src/lib/policy-links';
 import { test, expect } from './fixtures';
 
-interface Block {
-  kind: string;
-  text?: string;
+interface Entry {
+  heading: string;
+  text: string;
 }
 interface PageFile {
-  slug: string;
+  id: string;
   title: string;
-  sections: { heading: string; blocks: Block[] }[];
+  lead?: string;
+  approved: boolean;
+  entries: Entry[];
 }
 interface WorkshopFile {
   price: number;
@@ -20,12 +22,11 @@ interface WorkshopFile {
   venue: { name: string; address: string };
 }
 
-const pages = readdirSync('src/content/pages')
-  .filter((name) => name.endsWith('.json'))
-  .map(
-    (name) =>
-      JSON.parse(readFileSync(`src/content/pages/${name}`, 'utf8')) as PageFile,
-  );
+const pages = (
+  JSON.parse(readFileSync('src/content/policies.json', 'utf8')) as {
+    documents: PageFile[];
+  }
+).documents;
 
 const workshop = JSON.parse(
   readFileSync('src/content/workshops/beginner-heels-workshop.json', 'utf8'),
@@ -77,21 +78,15 @@ function footerLabel(slug: string): string {
   return link.label;
 }
 
-const wordsOf = (page: PageFile) =>
-  page.sections.flatMap((section) => [
-    section.heading,
-    ...section.blocks.flatMap((block) =>
-      block.text === undefined ? [] : [block.text],
-    ),
-  ]);
+const wordsOf = (page: PageFile) => [
+  ...(page.lead === undefined ? [] : [page.lead]),
+  ...page.entries.flatMap((entry) => [entry.heading, entry.text]),
+];
 
-const placeholderCount = (page: PageFile) =>
-  page.sections
-    .flatMap((section) => section.blocks)
-    .filter((block) => block.kind === 'placeholder').length;
+const placeholderCount = (page: PageFile) => (page.approved ? 0 : 1);
 
 test('there are four pages: refund, privacy, terms and the FAQ', () => {
-  expect(pages.map((page) => page.slug).sort()).toEqual([
+  expect(pages.map((page) => page.id).sort()).toEqual([
     'faq',
     'privacy',
     'refund',
@@ -111,33 +106,33 @@ test('the footer on the home page links to every page', async ({ page }) => {
 });
 
 for (const entry of pages) {
-  test.describe(`/${entry.slug}`, () => {
-    test('opens from the footer with one h1, landmarks and the file text', async ({
+  test.describe(`/${entry.id}`, () => {
+    test('opens from the footer of another page with one h1, landmarks and the file text', async ({
       page,
     }) => {
-      await page.goto('/');
+      await page.goto('/thanks/');
       await page
         .getByRole('contentinfo')
-        .getByRole('link', { name: footerLabel(entry.slug) })
+        .getByRole('link', { name: footerLabel(entry.id) })
         .click();
-      await expect(page).toHaveURL(new RegExp(`/${entry.slug}/?$`));
+      await expect(page).toHaveURL(new RegExp(`/${entry.id}/?$`));
       await expect(page).toHaveTitle(entry.title);
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(
         entry.title,
       );
-      await expect(page.getByRole('banner')).toHaveCount(1);
+      await expect(page.getByRole('banner')).toHaveCount(0);
       await expect(page.getByRole('main')).toHaveCount(1);
       await expect(page.getByRole('contentinfo')).toHaveCount(1);
-      for (const section of entry.sections) {
+      for (const item of entry.entries) {
         await expect(
-          page.getByRole('heading', { level: 2, name: section.heading }),
+          page.getByRole('heading', { level: 2, name: item.heading }),
         ).toBeVisible();
       }
     });
 
     test('has no accessibility violations', async ({ page }) => {
-      await page.goto(`/${entry.slug}`);
+      await page.goto(`/${entry.id}`);
       const results = await new AxeBuilder({ page }).analyze();
       expect(results.violations).toEqual([]);
     });
@@ -146,9 +141,9 @@ for (const entry of pages) {
       page,
       request,
     }) => {
-      const response = await request.get(`/${entry.slug}`);
+      const response = await request.get(`/${entry.id}`);
       expect(response.status()).toBe(200);
-      await page.goto(`/${entry.slug}`);
+      await page.goto(`/${entry.id}`);
       const marks = page.getByText('OWNER TO CONFIRM', { exact: true });
       await expect(marks).toHaveCount(placeholderCount(entry));
       for (const mark of await marks.all()) {
@@ -167,7 +162,7 @@ for (const entry of pages) {
     });
 
     test('does not scroll sideways', async ({ page }) => {
-      await page.goto(`/${entry.slug}`);
+      await page.goto(`/${entry.id}`);
       const overflow = await page.evaluate(
         () =>
           document.documentElement.scrollWidth -
@@ -177,7 +172,7 @@ for (const entry of pages) {
     });
 
     test('carries the five security headers', async ({ request }) => {
-      const headers = (await request.get(`/${entry.slug}`)).headers();
+      const headers = (await request.get(`/${entry.id}`)).headers();
       for (const [name, value] of Object.entries(HEADERS)) {
         expect(headers[name], name).toBe(value);
       }
@@ -189,8 +184,8 @@ test.describe('with JavaScript off', () => {
   test.use({ javaScriptEnabled: false });
 
   for (const entry of pages) {
-    test(`/${entry.slug} shows all its text`, async ({ page }) => {
-      await page.goto(`/${entry.slug}`);
+    test(`/${entry.id} shows all its text`, async ({ page }) => {
+      await page.goto(`/${entry.id}`);
       const body = (await page.getByRole('main').innerText()).replace(
         /\s+/g,
         ' ',

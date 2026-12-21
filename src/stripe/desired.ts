@@ -20,6 +20,7 @@ export const MANAGED_BY_KEY = 'managed_by';
 export const MANAGED_BY_VALUE = 'workshop-sync';
 export const TEST_METADATA_KEY = 'test_booking';
 export const GENERATION_KEY = 'generation';
+export const LINK_AT_CHECKOUT = 'off' as const;
 export const SUCCESS_PATH = '/thanks/';
 export const CANCEL_PATH = '/cancelled/';
 

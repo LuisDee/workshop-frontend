@@ -64,6 +64,7 @@ function gateway(
     getCoupon: refuse('getCoupon'),
     listActivePromoCodes: refuse('listActivePromoCodes'),
     listPromoCodes: refuse('listPromoCodes'),
+    getLinkAtCheckout: refuse('getLinkAtCheckout'),
   };
 }
 

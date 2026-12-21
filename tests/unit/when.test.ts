@@ -220,20 +220,20 @@ describe('formatting examples', () => {
   };
 
   vitest(
-    'the beginner heels workshop is Saturday 12 to 4 PM in Los Angeles',
+    'the beginner heels workshop is Saturday 1 to 5 PM in Los Angeles',
     () => {
       expect(plain(formatWhen(heels.start, heels.end))).toBe(
-        'Saturday, January 23, 2027, 12:00 – 4:00 PM PST',
+        'Saturday, January 23, 2027, 1:00 – 5:00 PM PST',
       );
     },
   );
 
   vitest(
-    'the early bird deadline is the last minute of 2026 in Los Angeles',
+    'the early bird deadline is the last minute of 2026 in New York',
     () => {
       expect(
         plain(formatInstant(heels.earlyBird?.deadline ?? heels.start)),
-      ).toBe('Thursday, December 31, 2026 at 11:59 PM PST');
+      ).toBe('Thursday, December 31, 2026 at 11:59 PM EST');
     },
   );
 

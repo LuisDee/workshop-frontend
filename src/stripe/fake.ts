@@ -1,5 +1,10 @@
 import { SANDBOX_ACCOUNT_ID } from '../env/guard';
-import type { NewLink, StripeGateway } from './gateway';
+import {
+  StripePermissionDenied,
+  type NewLink,
+  type StripeGateway,
+} from './gateway';
+import type { LinkAtCheckout } from './link-setting';
 import type {
   LinkChanges,
   ObservedCoupon,
@@ -15,6 +20,11 @@ export interface FakeState {
   links: Map<string, ObservedLink>;
   coupons: Map<string, ObservedCoupon>;
   promos: Map<string, ObservedPromo>;
+  linkSetting: {
+    configId: string;
+    value: 'on' | 'off';
+    others: Record<string, string>;
+  };
 }
 
 export class FakeStripe implements StripeGateway {
@@ -26,7 +36,20 @@ export class FakeStripe implements StripeGateway {
     links: new Map(),
     coupons: new Map(),
     promos: new Map(),
+    linkSetting: {
+      configId: 'pmc_default',
+      value: 'off',
+      others: {
+        card: 'on',
+        apple_pay: 'on',
+        google_pay: 'on',
+        cashapp: 'on',
+        klarna: 'off',
+      },
+    },
   };
+  linkReadDenied = false;
+  linkWriteDenied = false;
   private clock = 1_700_000_000;
   private serial = 0;
   private writesLeft = Infinity;
@@ -380,6 +403,48 @@ export class FakeStripe implements StripeGateway {
       throw new Error('fake: a used up promotion code cannot be reactivated');
     }
     promo.active = active;
+    return Promise.resolve();
+  }
+
+  getLinkAtCheckout(): Promise<LinkAtCheckout> {
+    this.read('getLinkAtCheckout');
+    if (this.linkReadDenied) {
+      return Promise.reject(
+        new StripePermissionDenied(
+          'getLinkAtCheckout',
+          'payment_method_configurations_read',
+        ),
+      );
+    }
+    const { configId, value, others } = this.state.linkSetting;
+    return Promise.resolve({
+      kind: 'present',
+      configId,
+      value,
+      others: { ...others },
+    });
+  }
+
+  switchLinkOff(configId: string, others: Readonly<Record<string, string>>) {
+    this.write('switchLinkOff');
+    if (this.linkWriteDenied) {
+      return Promise.reject(
+        new StripePermissionDenied(
+          'switchLinkOff',
+          'payment_method_configurations_write',
+        ),
+      );
+    }
+    const setting = this.state.linkSetting;
+    if (setting.configId !== configId) {
+      throw new Error(`fake: no payment method configuration ${configId}`);
+    }
+    for (const [method, was] of Object.entries(others)) {
+      if (setting.others[method] !== was) {
+        throw new Error(`refused: Stripe changed ${method}`);
+      }
+    }
+    setting.value = 'off';
     return Promise.resolve();
   }
 }

@@ -4,7 +4,7 @@ summary: Covers the frozen scene, `window.__motion`, reduced motion, JavaScript 
 
 # Scroll scene
 
-The page has several scroll scenes (`data-scene="<name>"`, listed in `e4-front-page.md`). This file keeps the generic checks, written against `hero-parallax` and `expect`. It was written for the placeholder `sample` scene, which task 3.1g removed. The scene must be readable with JavaScript off and with reduced motion, and it can be frozen at a fixed progress for screenshots (AGENTS.md rules 7 and 8).
+The page has several scroll scenes (`data-scene="<name>"`, listed in `film-indigo-front-page.md`). This file keeps the generic checks, written against `hero-parallax` and `expect`. It was written for the placeholder `sample` scene, which is gone. The scene must be readable with JavaScript off and with reduced motion, and it can be frozen at a fixed progress for screenshots (AGENTS.md rules 7 and 8).
 
 ## Sub-features
 
