@@ -123,6 +123,32 @@ describe('a link swap that fails half way', () => {
     );
   });
 
+  it('does not reopen the old link when the create worked but its answer was lost', async () => {
+    const { fake, old } = await withWaiverOff();
+    const create = fake.createLink.bind(fake);
+    fake.createLink = async (input) => {
+      await create(input);
+      throw new Error('timeout');
+    };
+    const error = await failure(syncRun(fake, desired));
+    expect(error.message).toBe('timeout');
+    expect(swap(error).restored).toEqual([]);
+    expect(activeLinkOf(fake, 'early').id).not.toBe(old.id);
+  });
+
+  it('does not reopen a link that a finished sale closed', async () => {
+    const fake = await synced();
+    const cancelled = desiredFrom(
+      workshopWith({ status: 'cancelled' }),
+      SITE,
+      BEFORE,
+    );
+    fake.failOn('setPriceActive');
+    const error = await failure(syncRun(fake, cancelled));
+    expect(error.message).toBe('fake: setPriceActive failed');
+    expect(activeLinks(fake)).toEqual([]);
+  });
+
   it('does the same writes and returns the same result when nothing fails', async () => {
     const a = await synced();
     const b = await synced();
@@ -135,7 +161,10 @@ describe('a link swap that fails half way', () => {
     );
     expect(a.calls).toEqual(b.calls);
     expect(stateOf(a)).toEqual(stateOf(b));
-    expect(done.map((d) => d.action.kind)).toContain('deactivateLink');
+    expect(done.map((d) => d.action.kind)).toEqual([
+      'deactivateLink',
+      'createLink',
+    ]);
   });
 
   it('does not restore the early link that the cut-off closed', async () => {

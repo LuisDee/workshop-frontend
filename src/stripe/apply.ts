@@ -8,10 +8,11 @@ import {
 } from './desired';
 import {
   TIERS,
-  type LinkRole,
   type Action,
   type Desired,
   type Observed,
+  type LinkRole,
+  type ObservedLink,
   type ObservedPrice,
 } from './model';
 import type { ReadGateway, StripeGateway } from './gateway';
@@ -59,11 +60,6 @@ export async function observe(
   return { ...selling, coupon, promos: [...promos.values()] };
 }
 
-export interface Closed {
-  readonly id: string;
-  readonly role: LinkRole;
-}
-
 export interface Done {
   readonly action: Action;
   readonly id: string | undefined;
@@ -72,7 +68,7 @@ export interface Done {
 export async function apply(
   gateway: StripeGateway,
   actions: readonly Action[],
-  deactivated?: Closed[],
+  deactivated?: string[],
 ): Promise<Done[]> {
   const done: Done[] = [];
   const createdPrices = new Map<string, string>();
@@ -152,32 +148,19 @@ export async function apply(
           priceId,
           limit: action.limit,
         });
-        const role = action.kind === 'createLink' ? action.tier : 'test';
-        if (deactivated !== undefined) {
-          deactivated.splice(
-            0,
-            deactivated.length,
-            ...deactivated.filter((c) => c.role !== role),
-          );
-        }
         return id;
       }
       case 'updateLink':
         await gateway.updateLink(action.id, action.changes);
         return action.id;
       case 'deactivateLink':
+        if (action.retire === undefined) deactivated?.push(action.link.id);
         await gateway.updateLink(action.link.id, {
           active: false,
           ...(action.retire === undefined
             ? {}
             : { metadata: { [EARLY_ENDED_KEY]: action.retire } }),
         });
-        if (action.retire === undefined) {
-          deactivated?.push({
-            id: action.link.id,
-            role: roleOfLink(action.link),
-          });
-        }
         return action.link.id;
     }
   }
@@ -231,6 +214,51 @@ export class SyncFailed extends Error {
 const messageOf = (e: unknown): string =>
   e instanceof Error ? e.message : String(e);
 
+/**
+ * Reopens a link this run closed for a swap only when its tier is still on
+ * sale and no link of that tier is live now, read again, so a create that
+ * succeeded but whose answer was lost, or a close made because the sale ended,
+ * never ends in two live links or a link on a finished sale.
+ */
+async function restore(
+  gateway: StripeGateway,
+  desired: Desired,
+  ids: readonly string[],
+) {
+  const restored: string[] = [];
+  const restoreFailures: string[] = [];
+  const failures: string[] = [];
+  const fail = (id: string, error: unknown) => {
+    restoreFailures.push(id);
+    failures.push(`${id}: ${messageOf(error)}`);
+  };
+  let links: ObservedLink[];
+  try {
+    links = (await gateway.listLinks()).filter(
+      (l) => l.metadata[WORKSHOP_METADATA_KEY] === desired.workshop,
+    );
+  } catch (error) {
+    for (const id of ids) fail(id, error);
+    return { restored, restoreFailures, failures };
+  }
+  const onSale = new Set<LinkRole>(desired.tiers.map((t) => t.tier));
+  const live = new Set(links.filter((l) => l.active).map(roleOfLink));
+  for (const id of [...ids].reverse()) {
+    const link = links.find((l) => l.id === id);
+    if (link === undefined || link.active) continue;
+    const role = roleOfLink(link);
+    if (!onSale.has(role) || live.has(role)) continue;
+    try {
+      await gateway.updateLink(id, { active: true });
+      restored.push(id);
+      live.add(role);
+    } catch (error) {
+      fail(id, error);
+    }
+  }
+  return { restored, restoreFailures, failures };
+}
+
 export interface Fence {
   readonly generation: string;
   /** Read only the product, prices and links, so the key needs no coupon or promotion code read. */
@@ -281,7 +309,7 @@ export async function sync(
   };
   let seen = observed ?? (await read());
   if (observed !== undefined) await fenceCheck();
-  const deactivated: Closed[] = [];
+  const deactivated: string[] = [];
   try {
     return await rounds();
   } catch (error) {
@@ -292,18 +320,11 @@ export async function sync(
     ) {
       throw error;
     }
-    const restored: string[] = [];
-    const restoreFailures: string[] = [];
-    const failures: string[] = [];
-    for (const { id } of [...deactivated].reverse()) {
-      try {
-        await gateway.updateLink(id, { active: true });
-        restored.push(id);
-      } catch (restoreError) {
-        restoreFailures.push(id);
-        failures.push(`${id}: ${messageOf(restoreError)}`);
-      }
-    }
+    const { restored, restoreFailures, failures } = await restore(
+      gateway,
+      desired,
+      deactivated,
+    );
     throw new SyncFailed(error, restored, restoreFailures, failures);
   }
 

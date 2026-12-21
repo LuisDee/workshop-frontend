@@ -233,4 +233,4 @@ converges):
   availability endpoint ignore it. A paid purchase through it (no code) is a real booking in the payment record.
 - Script output says only that the code exists and that the account holder reads it in the Stripe Dashboard
   under Coupons. It also does not print the test link address; find it in Dashboard Payment Links.
-- 2026-12-21: A run that fails after it deactivated links for a swap reactivates those links and prints `restored: <link id>` for each, then exits non-zero with the original error. A link closed by the early-bird cut-off is never reactivated, because that would sell the early price after the deadline.
+- 2026-12-21: A run that fails after it closed links reads the links again and reopens a closed link only when its tier is still on sale and no link of that tier is live, then prints `restored: <link id>` for each and exits non-zero with the original error. A link closed by the early-bird cut-off or by a finished sale stays closed, and a create whose answer was lost is never doubled.
