@@ -27,7 +27,7 @@ Markdown under `src/` and `.claude/skills/` is browser-visible. Other markdown, 
 
 ## Why
 
-The free plan runs about 20 jobs at once. The browser and phone matrix is most of the cost of a pull request, and open pull requests queue behind each other. A change to scripts, Stripe code, the payment record, the email code or docs cannot change what a browser sees.
+The free plan runs about 20 jobs at once. The browser and phone matrix is most of the cost of a pull request, and open pull requests queue behind each other. A change to scripts, the payment record, the email code or docs cannot change what a browser sees. Stripe code is not on that list, because the offline checkout page and the availability reader import `src/stripe/`.
 
 ## What never skips
 

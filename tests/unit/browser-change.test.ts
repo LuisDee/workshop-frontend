@@ -17,7 +17,7 @@ const skipping: string[][] = [
   ['README.md', 'evidence/2.37/run.txt'],
   ['scripts/stripe-sync.mjs'],
   ['src/record/ingest.ts'],
-  ['src/stripe/plan.ts', 'tests/unit/plan.test.ts'],
+  ['src/email/render.ts', 'tests/unit/plan.test.ts'],
   ['tests/email/catcher.test.ts', 'src/scheduled.ts'],
 ];
 
@@ -40,6 +40,9 @@ const running: string[][] = [
   ['scripts/gates.mjs'],
   ['scripts/lib/slots.mjs'],
   ['scripts/phones.mjs'],
+  ['scripts/scratch-tmp.mjs'],
+  ['src/stripe/desired.ts'],
+  ['tests/sandbox/sandbox.spec.ts'],
   ['src/content/workshops/a.md'],
   ['.claude/skills/verify-workshop/features/a.md'],
   ['some/unknown/file.bin'],

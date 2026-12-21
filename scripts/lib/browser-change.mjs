@@ -6,14 +6,12 @@ export const BROWSER_FREE = [
   '**/*.md',
   'scripts/**',
   'src/record/**',
-  'src/stripe/**',
   'src/email/**',
   'src/canary/**',
   'src/scheduled.ts',
   'tests/unit/**',
   'tests/email/**',
   'tests/contract/**',
-  'tests/sandbox/**',
 ];
 
 const MARKDOWN_VISIBLE = ['src/**', '.claude/skills/**'];
@@ -27,6 +25,7 @@ export const BROWSER_DRIVERS = [
   'scripts/lighthouse-variance.mjs',
   'scripts/sabotage.mjs',
   'scripts/sabotage/**',
+  'scripts/scratch-tmp.mjs',
   'scripts/filmstrip.mjs',
   'scripts/heavy.mjs',
   'scripts/media.mjs',
