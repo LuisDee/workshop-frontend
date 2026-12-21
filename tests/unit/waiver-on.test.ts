@@ -17,7 +17,7 @@ const workshop = workshopSchema.parse(
 const BEFORE_DEADLINE = new Date('2026-12-21T12:00:00Z');
 const want = desiredFrom(workshop, SITE, BEFORE_DEADLINE);
 
-describe('the owner turned the liability waiver on (2026-12-21)', () => {
+describe('the liability waiver is on', () => {
   it('asks Stripe for the terms tick box on both buy links', () => {
     expect(want.tiers.map((t) => t.tier)).toEqual(['early', 'standard']);
     expect(want.tiers.map((t) => t.link.termsRequired)).toEqual([true, true]);

@@ -723,7 +723,7 @@ const waiverReal = async (k) => {
   const terms = full.consent_collection?.terms_of_service ?? 'none';
   const fileValue = real.waiverRequired;
   return {
-    saw: `read only: the real workshop's active link has consent_collection.terms_of_service = ${terms}; workshop file waiverRequired = ${String(fileValue)}${terms === 'required' && fileValue ? ' (required: owner turned the waiver on 2026-12-21, workshop file has waiverRequired true)' : ''}`,
+    saw: `read only: the real workshop's active link has consent_collection.terms_of_service = ${terms}; workshop file waiverRequired = ${String(fileValue)}${terms === 'required' && fileValue ? ' (required, as the workshop file asks)' : ''}`,
     finalUrl: 'API read, no page opened',
     error:
       terms === 'required' && fileValue
