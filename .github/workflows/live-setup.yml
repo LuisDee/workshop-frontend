@@ -1,9 +1,5 @@
 name: Live set-up
 
-# One-off launch job. It creates the real products, prices and Payment Links in
-# Steph's live Stripe account with the sync script. Only the owner starts it,
-# by hand. The key lives only in the `live` environment secret and is read by
-# the three Stripe steps, never by checkout or npm ci. See docs/handover/live-setup.md.
 on:
   workflow_dispatch:
     inputs:
