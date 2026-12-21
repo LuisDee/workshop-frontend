@@ -1,5 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
@@ -17,6 +25,8 @@ const skipping: string[][] = [
   ['README.md', 'evidence/2.37/run.txt'],
   ['scripts/stripe-sync.mjs'],
   ['src/record/ingest.ts'],
+  ['docs/a.md'],
+  ['README.md'],
   ['src/email/render.ts', 'tests/unit/plan.test.ts'],
   ['tests/email/catcher.test.ts', 'src/scheduled.ts'],
 ];
@@ -37,6 +47,11 @@ const running: string[][] = [
   ['package-lock.json'],
   ['.github/workflows/ci.yml'],
   ['tests/e2e/a.spec.ts'],
+  ['tests/e2e/notes.md'],
+  ['public/a.md'],
+  ['public/x/y.md'],
+  ['src/record/ledger.ts'],
+  ['src/record/row.ts'],
   ['scripts/gates.mjs'],
   ['scripts/lib/slots.mjs'],
   ['scripts/phones.mjs'],
@@ -197,4 +212,62 @@ test('the browser gates declare what they do without a browser', () => {
     sabotage: 'skip',
     test: 'test:unit',
   });
+});
+
+const IMPORT = /(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g;
+const SUFFIXES = ['', '.ts', '.astro', '.mjs', '/index.ts'];
+
+const resolveImport = (from: string, spec: string): string | null => {
+  if (!spec.startsWith('.')) return null;
+  const base = path.join(path.dirname(from), spec);
+  for (const suffix of SUFFIXES) {
+    const file = base + suffix;
+    if (existsSync(file) && statSync(file).isFile()) {
+      return path.relative('.', file);
+    }
+  }
+  return null;
+};
+
+const filesUnder = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory()
+      ? filesUnder(path.join(dir, entry.name))
+      : [path.join(dir, entry.name)],
+  );
+
+const reachedFrom = (roots: string[]): string[] => {
+  const seen = new Set<string>();
+  const queue = [...roots];
+  for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
+    if (seen.has(file) || !/\.(ts|astro|mjs)$/.test(file)) continue;
+    seen.add(file);
+    for (const match of readFileSync(file, 'utf8').matchAll(IMPORT)) {
+      const target = resolveImport(file, match[1] ?? '');
+      if (target !== null) queue.push(target);
+    }
+  }
+  return [...seen].sort();
+};
+
+const pages = filesUnder('src/pages');
+const rendered = pages.filter((page) => !page.startsWith('src/pages/api/'));
+const underPlatform = (file: string) => /^src\/(record|email)\//.test(file);
+
+test('the door-list page reaches record files, so they run the browsers', () => {
+  const reached = reachedFrom([
+    'src/pages/admin/door-list.astro',
+    ...rendered,
+  ]).filter(underPlatform);
+  expect(reached.length).toBeGreaterThan(0);
+  expect(reached.filter((file) => !touchesBrowser([file]))).toEqual([]);
+});
+
+test('no page a browser renders reaches src/email', () => {
+  const reached = reachedFrom(rendered);
+  expect(reached.filter((file) => file.startsWith('src/email/'))).toEqual([]);
+});
+
+test('a record file only the api routes reach still skips the browsers', () => {
+  expect(touchesBrowser(['src/record/ingest.ts'])).toBe(false);
 });
