@@ -320,6 +320,10 @@ section {
   letter-spacing: -0.015em;
   text-wrap: balance;
 }
+.statement__panel {
+  margin: 0 16px;
+  padding: 28px 24px 24px;
+}
 .statement__body {
   margin-top: 28px;
   max-width: 32rem;
@@ -433,10 +437,9 @@ section {
     var(--ink) 100%
   );
 }
-.ticket {
+.ticket,
+.statement__panel {
   position: relative;
-  margin: -17rem 16px 0;
-  padding: 28px 24px 24px;
   border-radius: 28px;
   background: rgba(14, 11, 22, 0.5);
   border: 1px solid rgba(245, 240, 234, 0.26);
@@ -445,6 +448,26 @@ section {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     0 40px 80px -40px rgba(0, 0, 0, 0.8);
+}
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .ticket,
+  .statement__panel {
+    background: rgba(14, 11, 22, 0.9);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .ticket,
+  .statement__panel {
+    background: rgba(14, 11, 22, 0.9);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+.ticket {
+  margin: -17rem 16px 0;
+  padding: 28px 24px 24px;
 }
 .ticket__label {
   font-size: 0.9375rem;
@@ -656,6 +679,11 @@ section {
   }
   .statement {
     padding-top: 176px;
+  }
+  .statement__panel {
+    width: min(100% - 2 * var(--gutter), 76rem);
+    margin-inline: auto;
+    padding: 48px 56px;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 72px;

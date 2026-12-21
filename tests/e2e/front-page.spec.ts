@@ -77,6 +77,22 @@ function checkFacts() {
     await expect(page.getByTestId('sale-note')).toContainText(paid);
   });
 
+  test('the intro sits on a glass panel with the ticket card material and 28px corners', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    const material = (testId: string) =>
+      page.getByTestId(testId).evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { radius: style.borderRadius, filter: style.backdropFilter };
+      });
+    const panel = await material('intro-panel');
+    const ticket = await material('ticket');
+    expect(panel.radius).toBe('28px');
+    expect(panel.radius).toBe(ticket.radius);
+    expect(panel.filter).not.toBe('none');
+  });
+
   test('both buy controls are plain links to the checkout', async ({
     page,
   }) => {
