@@ -51,6 +51,7 @@ function gateway(
     listActivePromoCodes: refuse('listActivePromoCodes'),
     listProducts: refuse('listProducts'),
     listCoupons: refuse('listCoupons'),
+    accountChecks: refuse('accountChecks'),
   };
 }
 

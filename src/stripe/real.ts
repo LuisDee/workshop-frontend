@@ -14,6 +14,7 @@ import type {
   ObservedPrice,
   ObservedProduct,
   ObservedPromo,
+  AccountChecks,
 } from './model';
 
 export const API_VERSION = '2026-11-18.endive';
@@ -116,6 +117,18 @@ export function createRealGateway(
       call('account', async () => ({
         id: (await client.accounts.retrieve(null)).id,
       })),
+
+    accountChecks: () =>
+      call('accountChecks', async (): Promise<AccountChecks> => {
+        const account = await client.accounts.retrieve(null);
+        return {
+          id: account.id,
+          chargesEnabled: account.charges_enabled,
+          payoutsEnabled: account.payouts_enabled,
+          businessName: account.business_profile?.name ?? null,
+          bankOnFile: (account.external_accounts?.data.length ?? 0) > 0,
+        };
+      }),
 
     getProduct: (id: string) =>
       call('getProduct', async () => {

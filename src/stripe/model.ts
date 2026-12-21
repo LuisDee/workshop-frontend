@@ -90,6 +90,15 @@ export interface ObservedPromo {
   workshop: string | null;
 }
 
+/** The only account facts the live job prints: ids and yes/no, nothing personal. */
+export interface AccountChecks {
+  readonly id: string;
+  readonly chargesEnabled: boolean;
+  readonly payoutsEnabled: boolean;
+  readonly businessName: string | null;
+  readonly bankOnFile: boolean;
+}
+
 export interface ObservedCoupon {
   id: string;
 }

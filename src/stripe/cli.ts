@@ -10,7 +10,7 @@ import { desiredFrom, tierOfLink } from './desired';
 import { assertPinned } from './connect';
 import { generationOf } from './generation';
 import { driftOf } from './drift';
-import { readOnly, type StripeGateway } from './gateway';
+import { readOnly, type ReadGateway, type StripeGateway } from './gateway';
 import { plan } from './plan';
 import { archiveStrays } from './strays';
 import { renderBuyLink, renderDrift, renderPlan } from './render';
@@ -177,6 +177,21 @@ async function connect(options: RunOptions) {
   };
 }
 
+const yesNo = (value: boolean) => (value ? 'yes' : 'no');
+
+/** Ids and yes/no only, so the owner can read the account before approving. */
+async function printAccountChecks(
+  gateway: ReadGateway,
+  out: (line: string) => void,
+) {
+  const checks = await gateway.accountChecks();
+  out(`account id: ${checks.id}`);
+  out(`charges enabled: ${yesNo(checks.chargesEnabled)}`);
+  out(`payouts enabled: ${yesNo(checks.payoutsEnabled)}`);
+  out(`business name: ${checks.businessName ?? 'none'}`);
+  out(`bank on file: ${yesNo(checks.bankOnFile)}`);
+}
+
 async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   const { out } = options;
   const now = options.now ?? new Date();
@@ -193,6 +208,7 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   if (flags.check) {
     const reader = readOnly(gateway);
     out(`stripe:verify  env=${environment}  account=${account.id}`);
+    if (flags.live) await printAccountChecks(gateway, out);
     let drifted = 0;
     for (const workshop of workshops) {
       const desired = {
@@ -217,6 +233,7 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
   out(
     `stripe:sync ${flags.apply ? 'apply' : 'dry run'}  env=${environment}  account=${account.id}`,
   );
+  if (flags.live) await printAccountChecks(gateway, out);
 
   for (const workshop of workshops) {
     const desired = {

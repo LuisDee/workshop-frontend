@@ -7,6 +7,7 @@ import type {
   ObservedPrice,
   ObservedProduct,
   ObservedPromo,
+  AccountChecks,
 } from './model';
 
 export interface FakeState {
@@ -36,7 +37,15 @@ export class FakeStripe implements StripeGateway {
     places: number;
   }[] = [];
 
-  constructor(readonly accountId = SANDBOX_ACCOUNT_ID) {}
+  constructor(readonly accountId = SANDBOX_ACCOUNT_ID) {
+    this.accountChecksState = {
+      id: accountId,
+      chargesEnabled: true,
+      payoutsEnabled: true,
+      businessName: 'Fake Dance Studio',
+      bankOnFile: true,
+    };
+  }
 
   crashAfter(writes: number): void {
     this.writesLeft = writes;
@@ -83,6 +92,13 @@ export class FakeStripe implements StripeGateway {
   account(): Promise<{ id: string }> {
     this.read('account');
     return Promise.resolve({ id: this.accountId });
+  }
+
+  accountChecksState: AccountChecks;
+
+  accountChecks(): Promise<AccountChecks> {
+    this.read('accountChecks');
+    return Promise.resolve({ ...this.accountChecksState });
   }
 
   getProduct(id: string) {

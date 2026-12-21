@@ -6,6 +6,7 @@ import type {
   ObservedPrice,
   ObservedProduct,
   ObservedPromo,
+  AccountChecks,
 } from './model';
 
 export interface NewLink extends LinkSettings {
@@ -16,6 +17,7 @@ export interface NewLink extends LinkSettings {
 export interface StripeGateway {
   readonly writeCalls: number;
   account(): Promise<{ id: string }>;
+  accountChecks(): Promise<AccountChecks>;
   getProduct(id: string): Promise<ObservedProduct | undefined>;
   createProduct(input: {
     id: string;
@@ -52,6 +54,7 @@ export interface StripeGateway {
 export type ReadGateway = Pick<
   StripeGateway,
   | 'account'
+  | 'accountChecks'
   | 'getProduct'
   | 'listPrices'
   | 'listLinks'
@@ -63,6 +66,7 @@ export type ReadGateway = Pick<
 export function readOnly(gateway: StripeGateway): ReadGateway {
   return {
     account: () => gateway.account(),
+    accountChecks: () => gateway.accountChecks(),
     getProduct: (id) => gateway.getProduct(id),
     listPrices: (filter) => gateway.listPrices(filter),
     listLinks: () => gateway.listLinks(),
