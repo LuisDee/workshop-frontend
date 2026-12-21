@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import os from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -9,16 +10,13 @@ import { shardFromEnv } from './lib/flake.mjs';
  * @returns {string[][]}
  */
 export function testCommands(shard) {
-  if (shard === null) {
-    return [
-      ['npm', 'run', 'test:unit'],
-      ['npm', 'run', 'test:e2e'],
-    ];
-  }
-  const slice = `--shard=${String(shard.index)}/${String(shard.total)}`;
+  const slice =
+    shard === null
+      ? []
+      : ['--', `--shard=${String(shard.index)}/${String(shard.total)}`];
   return [
-    ['npx', 'vitest', 'run', slice],
-    ['node', 'scripts/heavy.mjs', 'playwright', 'test', slice],
+    ['npm', 'run', 'test:unit', ...slice],
+    ['npm', 'run', 'test:e2e', ...slice],
   ];
 }
 
@@ -30,7 +28,11 @@ if (
 ) {
   for (const [command, ...args] of testCommands(shardFromEnv(GATE_SHARD))) {
     const result = spawnSync(command ?? '', args, { stdio: 'inherit' });
-    const code = result.status ?? 1;
-    if (code !== 0) process.exit(code);
+    if (result.error) {
+      process.stderr.write(`${result.error.message}\n`);
+      process.exit(127);
+    }
+    if (result.signal) process.exit(128 + os.constants.signals[result.signal]);
+    if (result.status !== 0) process.exit(result.status ?? 1);
   }
 }
