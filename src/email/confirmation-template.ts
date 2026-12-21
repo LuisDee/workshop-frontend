@@ -33,7 +33,7 @@ const ARRIVE =
   'Please arrive 10\u201315 minutes early to find parking, get settled and ready to dance. Double-check the address before heading out so you arrive at the correct location.';
 
 const WELCOME_TAIL =
-  'Whether this is your first time dancing in heels or you\u2019re simply looking to try something new, this is your space to learn, move, and build confidence.';
+  "Whether this is your first time dancing in heels or you're simply looking to try something new, this is your space to learn, move, and build confidence.";
 
 const NO_REPLY =
   'Replies to this email are not read. For questions, message Steph or Deja on Instagram.';

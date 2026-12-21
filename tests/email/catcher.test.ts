@@ -85,10 +85,6 @@ const pay = (options: Parameters<typeof bookingEvent>[0]) =>
   stack.deliver(bookingEvent({ amount: WORKSHOP.price, ...options }));
 
 const lines = (text: string) => text.split(/\r?\n/);
-const dateInLosAngeles = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'America/Los_Angeles',
-  dateStyle: 'full',
-}).format(WORKSHOP.start.epoch * 1000);
 
 describe('one paid booking, one email', () => {
   it('lands in the inbox with the right recipient, subject, sender, both parts and the content file facts', async () => {
@@ -103,7 +99,7 @@ describe('one paid booking, one email', () => {
     expect(message.To.map((to) => to.Address)).toEqual(['ana@example.com']);
     expect(message.From.Address).toBe(FROM);
     expect(message.ReplyTo?.map((to) => to.Address)).toEqual([REPLY_TO]);
-    expect(message.Subject).toBe(`Booking confirmed: ${WORKSHOP.title}`);
+    expect(message.Subject).toBe(`You're in! ${WORKSHOP.title}`);
     expect(message.Cc ?? []).toEqual([]);
     expect(message.Bcc ?? []).toEqual([]);
 
@@ -118,12 +114,13 @@ describe('one paid booking, one email', () => {
       expect(part).toContain(WORKSHOP.venue.name);
       expect(part).toContain(WORKSHOP.venue.address);
       expect(part).toContain(price);
-      expect(part).toContain(dateInLosAngeles);
       expect(part).toContain('PST');
       expect(part).not.toMatch(/whatsapp|wa\.me/i);
     }
     expect(lines(message.Text)).toContain(`Paid: ${price}`);
-    expect(lines(message.Text)).toContain(`Hi Ana Example,`);
+    expect(message.HTML).toMatch(/January 23<sup[^>]*>rd<\/sup>, 2027/);
+    expect(message.Text).toContain('Date: Saturday, January 23rd, 2027');
+    expect(lines(message.Text)).toContain('Hi Ana!');
     expect(message.HTML).not.toMatch(/\bundefined\b|\bnull\b|\[object /);
   });
 
@@ -169,7 +166,7 @@ describe('what the buyer types arrives as text in the real message', () => {
   const hebrew = 'שלום';
 
   it('keeps HTML out of the markup, in the HTML part and the raw message', async () => {
-    const markup = '<img src=x onerror=alert(1)><script>alert(2)</script>';
+    const markup = '<img/src=x/onerror=alert(1)><script>alert(2)</script>';
     await pay({
       sessionId: 'cs_test_hostile_1',
       name: markup,
@@ -177,8 +174,7 @@ describe('what the buyer types arrives as text in the real message', () => {
     });
     const message = await theOnlyMessage();
     expect(message.HTML).not.toMatch(/<img|<script|<b /i);
-    expect(message.HTML).toContain('&lt;img src=x onerror=alert(1)&gt;');
-    expect(message.HTML).toContain('&lt;b onmouseover=alert(3)&gt;');
+    expect(message.HTML).toContain('&lt;img/src=x/onerror=alert(1)&gt;');
     expect(message.Text).toContain(markup);
     const header = (await raw(message.ID)).split(/\r?\n\r?\n/)[0] ?? '';
     expect(header).not.toMatch(/<script|onerror/i);
@@ -194,13 +190,10 @@ describe('what the buyer types arrives as text in the real message', () => {
     expect(message.To.map((to) => to.Address)).toEqual(['ana@example.com']);
     expect(message.Bcc ?? []).toEqual([]);
     expect(message.Cc ?? []).toEqual([]);
-    expect(message.Subject).toBe(`Booking confirmed: ${WORKSHOP.title}`);
-    expect(lines(message.Text)).toContain(
-      'Hi Ana Bcc: evil@example.com Subject: free,',
-    );
-    expect(lines(message.Text)).toContain(
-      'Your Instagram: @ana To: evil@example.com',
-    );
+    expect(message.Subject).toBe(`You're in! ${WORKSHOP.title}`);
+    expect(lines(message.Text)).toContain('Hi Ana!');
+    expect(message.Text).not.toContain('evil@example.com');
+    expect(message.HTML).not.toContain('evil@example.com');
 
     const source = await raw(message.ID);
     const header = source.split(/\r?\n\r?\n/)[0] ?? '';
@@ -213,7 +206,7 @@ describe('what the buyer types arrives as text in the real message', () => {
     await pay({ sessionId: 'cs_test_hostile_3', name: longName });
     const message = await theOnlyMessage();
     expect(message.Text).not.toContain('A'.repeat(81));
-    expect(message.Text).toContain(`Hi ${'A'.repeat(80)},`);
+    expect(message.Text).toContain(`Hi ${'A'.repeat(80)}!`);
     expect(message.HTML).not.toContain('A'.repeat(81));
     expect(message.Subject).not.toContain('AAAA');
   });
@@ -223,9 +216,9 @@ describe('what the buyer types arrives as text in the real message', () => {
     await pay({ sessionId: 'cs_test_hostile_4', name });
     const message = await theOnlyMessage();
     expect(message.HTML).toContain(
-      `<span dir="auto" style="unicode-bidi:isolate">${name}</span>`,
+      `<span dir="auto" style="unicode-bidi:isolate">${arabic}</span>`,
     );
-    expect(message.Text).toContain(`Hi ${name},`);
+    expect(message.Text).toContain(`Hi ${arabic}!`);
     expect(message.Subject).not.toContain(arabic);
   });
 });

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+<title>You&#39;re in! Beginner Heels Workshop</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  body { margin:0; padding:0; background:#1a1530; }
+  a { color:#d9cdfb; }
+  @media (max-width:620px) {
+    .container { width:100% !important; }
+    .pad { padding-left:24px !important; padding-right:24px !important; }
+    .h1 { font-size:36px !important; line-height:40px !important; }
+    .label-col { display:block !important; width:100% !important; padding-bottom:2px !important; }
+    .value-col { display:block !important; width:100% !important; padding-top:0 !important; }
+  }
+</style>
+</head>
+<body style="margin:0;padding:0;background:#1a1530;">
+
+<!-- Preheader (hidden preview text) -->
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#1a1530;">
+  Your spot is confirmed. Saturday, January 23rd, 1pm – 5pm PST, Burbank.
+</div>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#1a1530" style="background:#1a1530;background-image:linear-gradient(160deg,#2a2150 0%,#1a1530 55%,#241a3d 100%);">
+<tr><td align="center" style="padding:32px 12px;">
+
+  <table role="presentation" class="container" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px;">
+
+    <!-- Header -->
+    <tr><td align="center" style="padding:8px 0 24px 0;font-family:'Inter Tight',Helvetica,Arial,sans-serif;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#b8a9e8;">
+      Deja &amp; Steph &nbsp;·&nbsp; Presents
+    </td></tr>
+
+    <!-- Hero card -->
+    <tr><td bgcolor="#2e2559" class="pad" style="background:#2e2559;background-image:linear-gradient(135deg,#4a3d8f 0%,#2e2559 60%,#3a2c6b 100%);border:1px solid #5b4da3;border-radius:24px 24px 0 0;padding:48px 40px 40px 40px;">
+      <div style="font-family:'Inter Tight',Helvetica,Arial,sans-serif;font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#d9cdfb;font-weight:600;padding-bottom:14px;">Booking confirmed</div>
+      <div class="h1" style="font-family:'Instrument Serif',Georgia,'Times New Roman',serif;font-size:46px;line-height:50px;color:#ffffff;font-weight:400;">
+        Beginner Heels <em style="font-style:italic;color:#e8dcff;">Workshop</em>
+      </div>
+    </td></tr>
+
+    <!-- Body card -->
+    <tr><td bgcolor="#251d49" class="pad" style="background:#251d49;border:1px solid #5b4da3;border-top:0;border-radius:0 0 24px 24px;padding:36px 40px 40px 40px;font-family:'Inter Tight',Helvetica,Arial,sans-serif;color:#ece6ff;">
+
+      <p style="margin:0 0 16px 0;font-family:'Instrument Serif',Georgia,serif;font-size:28px;line-height:32px;color:#ffffff;">Hi <span dir="auto" style="unicode-bidi:isolate">Ana</span>!</p>
+
+      <p style="margin:0 0 32px 0;font-size:16px;line-height:26px;color:#d9d0f5;">
+        We're so excited to have you joining us for our Beginner Heels Workshop! Whether this is your first time dancing in heels or you&#39;re simply looking to try something new, this is your space to learn, move, and build confidence.
+      </p>
+
+      <!-- Details -->
+      <div style="font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#b8a9e8;font-weight:600;padding-bottom:12px;">The details</div>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#2e2559;border:1px solid #4a3d8f;border-radius:16px;">
+        <tr><td style="padding:8px 24px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:15px;line-height:22px;">
+
+            <tr>
+              <td class="label-col" width="130" valign="top" style="padding:16px 0;border-bottom:1px solid #43377f;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b8a9e8;font-weight:600;">Workshop</td>
+              <td class="value-col" valign="top" style="padding:14px 0;border-bottom:1px solid #43377f;color:#ffffff;">Beginner Heels Workshop</td>
+            </tr>
+            <tr>
+              <td class="label-col" width="130" valign="top" style="padding:16px 0;border-bottom:1px solid #43377f;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b8a9e8;font-weight:600;">Date</td>
+              <td class="value-col" valign="top" style="padding:14px 0;border-bottom:1px solid #43377f;color:#ffffff;">Saturday, January 23<sup style="font-size:10px;line-height:0;">rd</sup>, 2027</td>
+            </tr>
+            <tr>
+              <td class="label-col" width="130" valign="top" style="padding:16px 0;border-bottom:1px solid #43377f;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b8a9e8;font-weight:600;">Time</td>
+              <td class="value-col" valign="top" style="padding:14px 0;border-bottom:1px solid #43377f;color:#ffffff;">1pm – 5pm PST</td>
+            </tr>
+            <tr>
+              <td class="label-col" width="130" valign="top" style="padding:16px 0;border-bottom:1px solid #43377f;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b8a9e8;font-weight:600;">Location</td>
+              <td class="value-col" valign="top" style="padding:14px 0;border-bottom:1px solid #43377f;color:#ffffff;">Mihran K, Burbank</td>
+            </tr>
+            <tr>
+              <td class="label-col" width="130" valign="top" style="padding:16px 0;border-bottom:1px solid #43377f;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b8a9e8;font-weight:600;">Address</td>
+              <td class="value-col" valign="top" style="padding:14px 0;border-bottom:1px solid #43377f;color:#ffffff;">135 N Victory Blvd, Burbank, CA 91502</td>
+            </tr>
+            <tr>
+              <td class="label-col" width="130" valign="top" style="padding:16px 0;border-bottom:1px solid #43377f;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b8a9e8;font-weight:600;">Paid</td>
+              <td class="value-col" valign="top" style="padding:14px 0;border-bottom:1px solid #43377f;color:#ffffff;">$65.00</td>
+            </tr>
+            <tr>
+              <td class="label-col" width="130" valign="top" style="padding:16px 0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#b8a9e8;font-weight:600;">Map</td>
+              <td class="value-col" valign="top" style="padding:12px 0;">
+                <a href="https://maps.apple.com/?q=135+N+Victory+Blvd%2C+Burbank%2C+CA+91502" style="display:inline-block;background:#e8dcff;color:#251d49;text-decoration:none;font-weight:600;font-size:14px;padding:10px 20px;border-radius:999px;">Open in Apple Maps</a>
+              </td>
+            </tr>
+
+          </table>
+        </td></tr>
+      </table>
+
+      <!-- What to bring -->
+      <div style="font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#b8a9e8;font-weight:600;padding:36px 0 12px 0;">What to bring</div>
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="font-size:16px;line-height:26px;color:#ece6ff;">
+        <tr><td valign="top" style="padding:3px 12px 3px 0;color:#b8a9e8;">✦</td><td style="padding:3px 0;">Your favorite pair of heels</td></tr>
+        <tr><td valign="top" style="padding:3px 12px 3px 0;color:#b8a9e8;">✦</td><td style="padding:3px 0;">Knee pads (if you have them)</td></tr>
+        <tr><td valign="top" style="padding:3px 12px 3px 0;color:#b8a9e8;">✦</td><td style="padding:3px 0;">Water bottle</td></tr>
+        <tr><td valign="top" style="padding:3px 12px 3px 0;color:#b8a9e8;">✦</td><td style="padding:3px 0;">Comfortable dancewear you feel confident in</td></tr>
+        <tr><td valign="top" style="padding:3px 12px 3px 0;color:#b8a9e8;">✦</td><td style="padding:3px 0;">An open mind and good energy</td></tr>
+      </table>
+
+      <!-- Before you arrive -->
+      <div style="font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#b8a9e8;font-weight:600;padding:36px 0 12px 0;">Before you arrive</div>
+      <p style="margin:0;font-size:16px;line-height:26px;color:#d9d0f5;">
+        Please arrive 10–15 minutes early to find parking, get settled and ready to dance. Double-check the address before heading out so you arrive at the correct location.
+      </p>
+
+      <!-- Sign off -->
+      <div style="padding-top:40px;">
+        <div style="font-size:12px;letter-spacing:3px;text-transform:uppercase;color:#b8a9e8;font-weight:600;padding-bottom:6px;">With love,</div>
+        <div style="font-family:'Instrument Serif',Georgia,serif;font-style:italic;font-size:32px;line-height:36px;color:#ffffff;">Deja &amp; Steph</div>
+      </div>
+
+    </td></tr>
+
+    <!-- Footer -->
+    <tr><td align="center" style="padding:24px 20px 8px 20px;font-family:'Inter Tight',Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#8f82c4;">
+      You're receiving this because you booked a place at the Beginner Heels Workshop.<br>
+      Replies to this email are not read. For questions, message <a href="https://www.instagram.com/smithayy_">Steph</a> &amp; <a href="https://www.instagram.com/dejadouglas23">Deja</a> on Instagram.
+    </td></tr>
+
+  </table>
+
+</td></tr>
+</table>
+</body>
+</html>

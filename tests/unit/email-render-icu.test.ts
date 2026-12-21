@@ -41,7 +41,7 @@ describe('the date text does not depend on the ICU version of the runtime', () =
     expect(part).not.toMatch(/[\u202f\u2009]/);
   });
 
-  it('keeps the time readable with a plain space before PM', () => {
-    expect(rendered.text).toContain('12:00 – 4:00 PM PST');
+  it('keeps the time readable, from the content file and not from the date formatter', () => {
+    expect(rendered.text).toContain('Time: 1pm \u2013 5pm PST');
   });
 });
