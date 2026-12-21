@@ -417,16 +417,14 @@ const methodsOffered = async (k, shop, email, context) => {
   await page.goto(need(shop).url, { timeout: WAIT });
   await useUsd(page);
   const items = await accordionItems(page);
-  const extra = items.filter(
-    (i) => i !== 'card' && i !== 'cashapp' && i !== 'link_instant_debit',
-  );
+  const extra = items.filter((i) => i !== 'card' && i !== 'cashapp');
   return {
     saw: `US buyer, USD: accordion items: ${items.length === 0 ? 'none (card form only)' : items.join(', ')}`,
     finalUrl: page.url(),
     error:
       extra.length === 0
         ? null
-        : `methods offered besides card, Cash App Pay and Link's bank option: ${extra.join(', ')}`,
+        : `methods offered besides card and Cash App Pay: ${extra.join(', ')}`,
   };
 };
 
@@ -448,11 +446,8 @@ async function findLinkButton(page) {
   return undefined;
 }
 
-const LINK_KEPT =
-  'owner keeps Link for now (2026-12-13) and turns it off later in the Dashboard under Settings, Payment methods, Link; the page shows Link as expected';
-
 /** @type {NonNullable<Spec['drive']>} */
-const linkOffered = async (k, shop, email, context) => {
+const linkNotOffered = async (k, shop, email, context) => {
   const page = await context.newPage();
   await page.goto(need(shop).url, { timeout: WAIT });
   await useUsd(page);
@@ -461,21 +456,22 @@ const linkOffered = async (k, shop, email, context) => {
   await page.waitForTimeout(2000);
   const items = await accordionItems(page);
   const debit = items.includes('link_instant_debit');
+  const loaded = items.includes('card');
   const shown = [
     ...(button === undefined ? [] : [`express button "${button}"`]),
     ...(debit ? ['link_instant_debit accordion item'] : []),
   ];
-  const missing = [
-    ...(button === undefined ? ['Link express button'] : []),
-    ...(debit ? [] : ['link_instant_debit accordion item']),
-  ];
   return {
-    saw: `${shown.length === 0 ? 'Link not shown' : `Link shown: ${shown.join(' and ')}`}; ${LINK_KEPT}`,
+    saw:
+      shown.length === 0
+        ? 'Link not shown'
+        : `Link shown: ${shown.join(' and ')}`,
     finalUrl: page.url(),
-    error:
-      missing.length === 0
+    error: !loaded
+      ? `Checkout offered no card option (items: ${items.length === 0 ? 'none' : items.join(', ')}), so the page did not finish loading and the absence of Link proves nothing`
+      : shown.length === 0
         ? null
-        : `Link is not shown (missing: ${missing.join(' and ')}), so the owner's 2026-12-13 decision to keep Link has changed and this row's text is stale`,
+        : `Link is shown (${shown.join(' and ')}), but the sync turns Link off, so the payment method configuration has drifted`,
   };
 };
 
@@ -893,29 +889,28 @@ const SPECS = [
     id: 'methods-offered-us-usd',
     group: 'payment methods',
     expect: UNPAID,
-    note: 'a US buyer with the USD toggle is offered only card, Cash App Pay and Link (link_instant_debit)',
+    note: 'a US buyer with the USD toggle is offered only card and Cash App Pay',
     shop: 'main',
     expectOpen: true,
     byTime: true,
     drive: methodsOffered,
   },
   {
-    id: 'link-offered',
+    id: 'link-not-offered',
     group: 'payment methods',
     expect: UNPAID,
-    note: 'Link express button and bank option are shown: the owner keeps Link for now',
+    note: 'Link express button and bank option are absent: the owner chose Link off and the sync turns it off',
     shop: 'main',
     expectOpen: true,
     byTime: true,
-    drive: linkOffered,
+    drive: linkNotOffered,
   },
   {
     id: 'link-bank-debit',
     group: 'payment methods',
     expect: PAID,
     note: 'Link instant bank debit',
-    cannot:
-      'Link sign-in rejects the sandbox test emails, so the bank test page is not reachable',
+    cannot: 'Link is off, so Checkout offers no Link bank debit to drive',
   },
   {
     id: 'discount-code-box',
