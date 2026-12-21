@@ -49,6 +49,7 @@
     "receipt": "node scripts/receipt.mjs",
     "doctor": "node scripts/doctor.mjs",
     "preview:deploy": "node scripts/preview-deploy.mjs",
+    "go-live": "node scripts/go-live.mjs",
     "canary": "node scripts/canary.mjs",
     "canary:prove": "node scripts/canary-prove.mjs",
     "sandbox:run": "node scripts/sandbox-run.mjs",

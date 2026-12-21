@@ -13,7 +13,8 @@ A workshop that cannot take money shows no buy control. `saleStateOf` in `src/li
 - `sale-state-words` the hero button label and note read `Cancelled` and `This workshop is cancelled`, `Sold out` and the follow line, or `Sales closed` and `Ticket sales have closed` (`tests/unit/sale-view.test.ts`). The page never reads `Limited places` or a count.
 - `sale-endpoint-closed` `/api/availability/<slug>` answers `{"kind":"closed","readAt":...}` without reading Stripe, cached 30 seconds.
 - `sale-links-closed` `npm run stripe:sync -- --apply` closes both links and prints `not on sale: every buy link is closed`. A second run plans nothing.
-- `sale-selling-unchanged` with status `on-sale` before the start, and with `draft`, `Buy now` in the hero and the ticket card, and the link to Stripe, are present as before. A `draft` workshop shows the same live Buy now as `on-sale`; no sale state produces the comp's `On sale soon` look (open decision for the owner).
+- `sale-selling-unchanged` with status `on-sale` before the start, and with `draft`, `Buy now` in the hero and the ticket card, and the link to Stripe, are present as before. A `draft` workshop shows the same live Buy now as `on-sale`; no sale state in the workshop file produces `On sale soon` (see `sale-soon` for the build setting that does).
+- `sale-soon` a build with `SALES_OPEN=false` shows `On sale soon` in the hero (`sale-status`) and the ticket card (`sale-status-ticket`), with no anchor to `buy.stripe.com`, no terms note, and the price still shown. The page does not ask Stripe for a link (`tests/unit/sales-closed-build.test.ts`, `tests/unit/sale-view.test.ts`). The Go live job sets it from its `sales` choice, so the real site can be up before the Buy button is. The Stripe links themselves stay open: someone given a link directly can still pay.
 
 ## How to get to it (user POV)
 

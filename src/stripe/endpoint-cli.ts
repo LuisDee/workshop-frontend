@@ -24,7 +24,15 @@ export interface EndpointRunOptions extends Pick<
 > {
   readonly createEndpointGateway: (secretKey: string) => EndpointGateway;
   readonly store: SecretStore;
+  /** What to print once the signing secret is saved. The default is the laptop's `pass` note. */
+  readonly savedNote?: (entry: string, live: boolean) => readonly string[];
 }
+
+const passNote = (entry: string, live: boolean): readonly string[] => [
+  `  signing secret stored in pass at ${entry}`,
+  '  put it on the Worker with this command, which prints nothing:',
+  `    ${workerSecretCommand(entry, live)}`,
+];
 
 /** `stripe:endpoint`: the webhook endpoint and its signing secret, apart from the links. */
 export function runEndpoint(options: EndpointRunOptions): Promise<Outcome> {
@@ -33,7 +41,7 @@ export function runEndpoint(options: EndpointRunOptions): Promise<Outcome> {
 
 async function runUnscrubbed(options: EndpointRunOptions): Promise<Outcome> {
   const { out, store } = options;
-  const prepared = prepare(options);
+  const prepared = prepare(options, { liveApplyNeedsDigest: false });
   const { flags, environment } = prepared;
   const { account } = await pinAccount(options, prepared);
   const gateway = options.createEndpointGateway(prepared.key);
@@ -73,9 +81,8 @@ async function runUnscrubbed(options: EndpointRunOptions): Promise<Outcome> {
   if (flags.apply) {
     const result = await syncEndpoint(gateway, store, wanted, flags.recreate);
     if (result.secretSaved) {
-      out(`  signing secret stored in pass at ${store.entry}`);
-      out('  put it on the Worker with this command, which prints nothing:');
-      out(`    ${workerSecretCommand(store.entry, flags.live)}`);
+      const note = options.savedNote ?? passNote;
+      for (const line of note(store.entry, flags.live)) out(line);
     }
   }
   const writeCalls = gateway.writeCalls - writesBefore;

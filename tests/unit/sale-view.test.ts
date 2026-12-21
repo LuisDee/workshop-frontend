@@ -173,3 +173,30 @@ describe('titleParts', () => {
     });
   });
 });
+
+describe('the buy control when sales are switched off', () => {
+  const selling: [SaleState, Workshop, Date][] = cases.filter(([state]) =>
+    isSelling(state),
+  );
+  const notSelling = cases.filter(([state]) => !isSelling(state));
+
+  test.each(selling)('%s: open sales give the Buy now link', (_s, w, now) => {
+    expect(frontPageView(w, now, true).buy).toEqual({
+      kind: 'link',
+      label: 'Buy now',
+    });
+    expect(frontPageView(w, now).buy.kind).toBe('link');
+  });
+
+  test.each(selling)('%s: closed sales say On sale soon', (_s, w, now) => {
+    const page = frontPageView(w, now, false);
+    expect(page.buy).toEqual({ kind: 'soon', label: 'On sale soon' });
+    expect(page.heroNote).toBe(frontPageView(w, now, true).heroNote);
+    expect(page.figure).toEqual(frontPageView(w, now, true).figure);
+  });
+
+  test.each(notSelling)('%s: the switch changes nothing', (_s, w, now) => {
+    expect(frontPageView(w, now, false)).toEqual(frontPageView(w, now, true));
+    expect(frontPageView(w, now, false).buy.kind).toBe('closed');
+  });
+});

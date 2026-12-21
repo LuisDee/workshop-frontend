@@ -18,6 +18,11 @@ export const schema = {
     access: 'public',
     default: true,
   }),
+  SALES_OPEN: envField.boolean({
+    context: 'server',
+    access: 'public',
+    default: true,
+  }),
   STRIPE_SECRET_KEY: envField.string({
     context: 'server',
     access: 'secret',

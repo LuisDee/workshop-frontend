@@ -1027,6 +1027,60 @@ describe('npm run stripe:endpoint', () => {
   });
 });
 
+describe('npm run stripe:endpoint for the live account, as the go-live job runs it', () => {
+  const liveKey = fakeKey('rk_live_', 'ENDPOINTLIVE1234567890');
+  const LIVE_SITE = 'https://heels-studio.com';
+  const liveRun = async (
+    argv: string[],
+    savedNote?: (entry: string, live: boolean) => readonly string[],
+  ) => {
+    const endpoints = new FakeEndpoints();
+    const store = new MemoryStore();
+    const lines: string[] = [];
+    const result = await runEndpoint({
+      argv,
+      env: { APP_ENV: 'production', STRIPE_SECRET_KEY: liveKey },
+      siteFile: siteFileWith({ url: LIVE_SITE }),
+      createGateway: () => new FakeStripe('acct_1UotGCBgKkXm2pI9'),
+      createEndpointGateway: () => endpoints,
+      store,
+      out: (line) => lines.push(line),
+      ...(savedNote === undefined ? {} : { savedNote }),
+    });
+    return { text: lines.join('\n'), endpoints, store, result };
+  };
+
+  it('applies without a plan digest, because the endpoint command has no plan to name', async () => {
+    const { endpoints, store } = await liveRun(['--live', '--apply']);
+    expect(endpoints.held().map((held) => held.url)).toEqual([
+      `${LIVE_SITE}/api/stripe/webhook`,
+    ]);
+    expect(store.record?.endpointId).toBe('we_1');
+  });
+
+  it('prints the laptop command for the live Worker by default', async () => {
+    const { text } = await liveRun(['--live', '--apply']);
+    expect(text).toContain(
+      'pass show memory/webhook-secret | head -n 1 | npx wrangler secret put STRIPE_WEBHOOK_SECRET',
+    );
+  });
+
+  it("prints the caller's note in place of the laptop command, and never the secret", async () => {
+    const { text, store } = await liveRun(
+      ['--live', '--apply'],
+      (entry, live) => [`  kept at ${entry} live=${String(live)}`],
+    );
+    expect(text).toContain('  kept at memory/webhook-secret live=true');
+    expect(text).not.toContain('pass show');
+    expect(text).not.toContain(store.record?.secret ?? 'missing');
+    expect(text).not.toMatch(/whsec_/);
+  });
+
+  it('still refuses a live key without --live', async () => {
+    await expect(liveRun(['--apply'])).rejects.toThrow(/--live/);
+  });
+});
+
 describe('npm run stripe:sync and stripe:verify have nothing to do with the endpoint', () => {
   it('never mention it and never ask a store about it', async () => {
     const lines: string[] = [];

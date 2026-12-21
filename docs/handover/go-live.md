@@ -1,0 +1,46 @@
+# Putting the real site up
+
+The `Go live` job in GitHub Actions builds the site with the live Stripe key and deploys the production Worker to `stephxdeja.com` and `www.stephxdeja.com`. It is the only way the real site is deployed. A live key never reaches a laptop, so there is no command to run locally: `npm run go-live` refuses outside the job.
+
+## Before the first run
+
+1. Run the `Live set-up` job, so the live Stripe links exist. `Go live` checks them against the workshop file and stops when they differ.
+2. Check the real database has every migration: `npx cf d1 migrations list 70ef8875-8128-41b0-a629-c0753504120a` lists none waiting. If it lists any, apply them with `npx cf d1 migrations apply 70ef8875-8128-41b0-a629-c0753504120a`.
+3. Set the Worker's seven private settings in Cloudflare: `ACCESS_TEAM_DOMAIN`, `ACCESS_AUDIENCE`, `ACCESS_ALLOWED_EMAILS`, `EMAIL_MODE`, `EMAIL_FROM`, `RESEND_API_KEY`, `ORGANISER_EMAILS`. Use `npx cf workers secrets bulk-edit --worker workshop-frontend --file <file>` with a file only you can read, so no value appears in a process list. The file is the API request body: `{"secrets": {"NAME": {"name": "NAME", "text": "value", "type": "secret_text"}}}`, one entry per setting. Check with `npx cf workers secrets list --worker workshop-frontend`, which prints names only. `docs/handover/door-list.md` and `docs/decisions/email.md` say what each one holds. The organisers' addresses go here and never into the repository.
+4. In the GitHub environment `live`, set the secret `STRIPE_LIVE_WORKER_KEY` to the restricted live key the Worker runs with. It needs what `docs/decisions/payment-record.md` lists for the webhook endpoint and reconciliation, and what `docs/decisions/early-bird.md` lists for the deadline. The job's first step checks the live links, so the key also needs read access to Coupons and Promotion Codes.
+5. The domain must be free: no other DNS record or redirect rule may hold `stephxdeja.com` or `www.stephxdeja.com`. The deploy token cannot edit DNS, so remove them by hand.
+
+## Running it
+
+Actions, `Go live`, Run workflow, on `main`. Type `put the real site up`. Then approve the deployment to the `live` environment.
+
+| Choice     | Value      | What it does                                                                                                                                       |
+| ---------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sales`    | `closed`   | The page shows `On sale soon` where the Buy button goes. The Stripe links still work for anyone given one directly.                                |
+| `sales`    | `open`     | The page shows the Buy button.                                                                                                                     |
+| `endpoint` | `create`   | First run. Makes the Stripe webhook endpoint for the real site and puts its signing secret on the Worker.                                          |
+| `endpoint` | `keep`     | Later runs. Leaves the endpoint and its secret as they are.                                                                                        |
+| `endpoint` | `recreate` | Replaces the endpoint and its secret. Use it when a run made the endpoint and then failed, because Stripe shows a signing secret only once.        |
+
+Opening sales is the same job again with `sales` set to `open` and `endpoint` set to `keep`.
+
+The `live` environment's required reviewer and its main-only rule are the gate. GitHub keeps them free only while the repository is public; see `docs/handover/live-setup.md` before making it private.
+
+While sales are closed, leave `CANARY_URL` unset. The canary expects a Buy button and would fail every hour.
+
+## What it checks
+
+- The live links match the workshop file (`npm run stripe:verify -- --live`).
+- The key is a restricted live key of the pinned account.
+- After the deploy, the Worker holds every secret it declares. The job fails and names the missing ones otherwise.
+- `https://stephxdeja.com/api/record/status` answers with a record state. A new address can take a few minutes to get its certificate, so the job waits up to about five minutes.
+
+The job itself uploads four settings with the deploy: the Stripe key, the webhook signing secret when it makes one, and `APP_ENV` and `STRIPE_ACCOUNT_ID`. The last two are secrets and not plain text because `cf` hands a text binding's value to every build, where it would override the build's own environment.
+
+The job prints no key and no signing secret. Its scratch files are deleted when it ends.
+
+## Not covered yet
+
+- Migrations are applied by hand. A schema change needs step 2 again before the job.
+- The structured data in the page says the workshop is in stock even while sales are closed.
+- The production Worker also answers at its `workers.dev` address.
