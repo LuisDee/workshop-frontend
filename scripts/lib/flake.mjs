@@ -9,6 +9,20 @@ export const VITEST_FILE_RUN_WEIGHT = 28;
 export const TEST_FILE = /^tests\/.+\.(spec|test)\.ts$/;
 
 /**
+ * The vitest arguments that select the config a test file runs under. The
+ * default config includes only `tests/unit`, so vitest finds no test when it
+ * is given a file under `tests/email` without that folder's own config.
+ *
+ * @param {string} file
+ * @returns {string[]}
+ */
+export function vitestConfigArgs(file) {
+  return file.startsWith('tests/email/')
+    ? ['--config', 'vitest.email.config.ts']
+    : [];
+}
+
+/**
  * @typedef {{ index: number, total: number }} Shard
  */
 
