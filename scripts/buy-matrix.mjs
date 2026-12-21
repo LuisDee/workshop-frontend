@@ -13,11 +13,23 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import Stripe from 'stripe';
 import { createServer, loadEnv } from 'vite';
+import {
+  CARD,
+  WAIT,
+  accordionItems,
+  linkNotOffered as checkLinkNotOffered,
+  fillBuyer,
+  fillCard,
+  pressPay,
+  snippet,
+  useUsd,
+  waitForFrame,
+  waitForText,
+} from './lib/checkout-drive.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const env = loadEnv('development', root, '');
 const secret = env.STRIPE_SECRET_KEY;
-const WAIT = 30_000;
 const APP = 'http://localhost:47321';
 
 class CannotDrive extends Error {
@@ -88,19 +100,6 @@ function standardOf(desiredModule, want) {
   return spec;
 }
 
-const CARD = {
-  visa: { number: '4242424242424242', cvc: '123' },
-  mastercard: { number: '5555555555554444', cvc: '123' },
-  amex: { number: '378282246310005', cvc: '1234' },
-  gb: { number: '4000008260000000', cvc: '123' },
-  generic: { number: '4000000000000002', cvc: '123' },
-  insufficient: { number: '4000000000009995', cvc: '123' },
-  expired: { number: '4000000000000069', cvc: '123' },
-  cvc: { number: '4000000000000127', cvc: '123' },
-  processing: { number: '4000000000000119', cvc: '123' },
-  threeds: { number: '4000002500003155', cvc: '123' },
-};
-
 /** @param {string[]} argv */
 function parseArgs(argv) {
   /** @type {{ out: string; only: string[] | undefined }} */
@@ -120,99 +119,6 @@ function parseArgs(argv) {
 }
 
 /** @param {import('playwright').Page} page */
-async function pageText(page) {
-  const parts = [];
-  for (const frame of page.frames()) {
-    parts.push(
-      await frame
-        .locator('body')
-        .innerText({ timeout: 1000 })
-        .catch(() => ''),
-    );
-  }
-  return parts.join('\n');
-}
-
-/** @param {import('playwright').Page} page */
-async function snippet(page) {
-  const text = await pageText(page).catch(() => '');
-  return text.replace(/\s+/g, ' ').trim().slice(0, 240);
-}
-
-/**
- * @param {import('playwright').Page} page
- * @param {RegExp} pattern
- * @param {number} [timeout]
- */
-async function waitForText(page, pattern, timeout = 20_000) {
-  const deadline = Date.now() + timeout;
-  while (Date.now() < deadline) {
-    const lines = (await pageText(page))
-      .split('\n')
-      .map((line) => line.replace(/\s+/g, ' ').trim())
-      .filter((line) => line.length > 0 && line.length < 200);
-    const hit = lines.find((line) => pattern.test(line));
-    if (hit !== undefined) return hit;
-    await page.waitForTimeout(500);
-  }
-  return undefined;
-}
-
-/** @param {import('playwright').Page} page */
-async function useUsd(page) {
-  await page.waitForSelector('select[name=billingCountry]', {
-    timeout: WAIT,
-  });
-  const toggle = page.getByText(/^\$\d+\.\d\d$/).first();
-  if (
-    await toggle
-      .waitFor({ timeout: 3000 })
-      .then(() => true)
-      .catch(() => false)
-  ) {
-    await toggle.click().catch(() => undefined);
-  }
-  await page.selectOption('select[name=billingCountry]', 'US');
-  await page.waitForTimeout(1500);
-}
-
-/**
- * @param {import('playwright').Page} page
- * @param {{ number: string; cvc: string }} card
- * @param {string} email
- */
-async function fillCard(page, card, email) {
-  await page.waitForSelector('input[name=cardNumber]', { timeout: WAIT });
-  await page.fill('input[name=email]', email);
-  await page.fill('input[name=cardNumber]', card.number);
-  await page.fill('input[name=cardExpiry]', '12 / 34');
-  await page.fill('input[name=cardCvc]', card.cvc);
-  await page.fill('input[name=billingName]', 'Test Buyer');
-  const fullName = page.locator('#individualName');
-  if ((await fullName.count()) > 0) await fullName.fill('Test Buyer');
-  const postcode = page.locator('input[name=billingPostalCode]');
-  if ((await postcode.count()) > 0) await postcode.fill('90210');
-}
-
-/** @param {import('playwright').Page} page */
-async function pressPay(page) {
-  await page.locator('[data-testid="hosted-payment-submit-button"]').click();
-}
-
-/**
- * @param {import('playwright').Page} page
- * @param {string} email
- */
-async function fillBuyer(page, email) {
-  await page.fill('input[name=email]', email);
-  await page.fill('input[name=billingName]', 'Test Buyer');
-  const fullName = page.locator('#individualName');
-  if ((await fullName.count()) > 0) await fullName.fill('Test Buyer');
-  const postcode = page.locator('input[name=billingPostalCode]');
-  if ((await postcode.count()) > 0) await postcode.fill('90210');
-}
-
-/** @param {import('playwright').Page} page */
 async function expectThanks(page) {
   await page.waitForURL(`${APP}/thanks/?session_id=*`, { timeout: WAIT });
   await page.getByRole('heading', { name: /thank you/i }).waitFor({
@@ -225,20 +131,6 @@ function notOnThanks(page) {
   if (page.url().startsWith(`${APP}/thanks/`)) {
     throw new Error('redirected to the thanks page, expected no redirect');
   }
-}
-
-/**
- * @param {import('playwright').Page} page
- * @param {string} part
- */
-async function waitForFrame(page, part) {
-  const deadline = Date.now() + WAIT;
-  while (Date.now() < deadline) {
-    const frame = page.frames().find((f) => f.url().includes(part));
-    if (frame !== undefined) return frame;
-    await page.waitForTimeout(250);
-  }
-  throw new Error(`no frame on ${part}`);
 }
 
 /**
@@ -401,16 +293,6 @@ const methodDrive = (item, authorise, method) => async (k, shop, email) =>
     };
   });
 
-/** @param {import('playwright').Page} page */
-const accordionItems = (page) =>
-  page
-    .locator('[data-testid$="-accordion-item"]')
-    .evaluateAll((nodes) =>
-      nodes.map((n) =>
-        (n.getAttribute('data-testid') ?? '').replace('-accordion-item', ''),
-      ),
-    );
-
 /** @type {NonNullable<Spec['drive']>} */
 const methodsOffered = async (k, shop, email, context) => {
   const page = await context.newPage();
@@ -428,51 +310,14 @@ const methodsOffered = async (k, shop, email, context) => {
   };
 };
 
-/** @param {import('playwright').Page} page */
-async function findLinkButton(page) {
-  const deadline = Date.now() + 10_000;
-  while (Date.now() < deadline) {
-    for (const frame of page.frames()) {
-      if (!frame.url().includes('express-checkout')) continue;
-      const label = await frame
-        .locator('[aria-label*="onelink" i], [title*="onelink" i]')
-        .first()
-        .getAttribute('aria-label', { timeout: 500 })
-        .catch(() => null);
-      if (label !== null) return label;
-    }
-    await page.waitForTimeout(500);
-  }
-  return undefined;
-}
-
 /** @type {NonNullable<Spec['drive']>} */
 const linkNotOffered = async (k, shop, email, context) => {
   const page = await context.newPage();
   await page.goto(need(shop).url, { timeout: WAIT });
   await useUsd(page);
   await page.fill('input[name=email]', email);
-  const button = await findLinkButton(page);
-  await page.waitForTimeout(2000);
-  const items = await accordionItems(page);
-  const debit = items.includes('link_instant_debit');
-  const loaded = items.includes('card');
-  const shown = [
-    ...(button === undefined ? [] : [`express button "${button}"`]),
-    ...(debit ? ['link_instant_debit accordion item'] : []),
-  ];
-  return {
-    saw:
-      shown.length === 0
-        ? 'Link not shown'
-        : `Link shown: ${shown.join(' and ')}`,
-    finalUrl: page.url(),
-    error: !loaded
-      ? `Checkout offered no card option (items: ${items.length === 0 ? 'none' : items.join(', ')}), so the page did not finish loading and the absence of Link proves nothing`
-      : shown.length === 0
-        ? null
-        : `Link is shown (${shown.join(' and ')}), but the sync turns Link off, so the payment method configuration has drifted`,
-  };
+  const { saw, error } = await checkLinkNotOffered(page);
+  return { saw, finalUrl: page.url(), error };
 };
 
 /** @type {NonNullable<Spec['drive']>} */

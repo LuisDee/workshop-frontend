@@ -51,6 +51,7 @@
     "preview:deploy": "node scripts/preview-deploy.mjs",
     "canary": "node scripts/canary.mjs",
     "canary:prove": "node scripts/canary-prove.mjs",
+    "sandbox:run": "node scripts/sandbox-run.mjs",
     "stripe:buy": "node scripts/stripe-buy.mjs",
     "sandbox:capacity": "node scripts/sandbox-capacity.mjs",
     "stripe:sync": "node scripts/stripe-sync.mjs",
