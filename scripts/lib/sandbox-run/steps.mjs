@@ -241,6 +241,34 @@ export async function tickWaiverIfRequired(page, w) {
   await page.getByRole('checkbox', { name: /terms|waiver|agree/i }).check();
 }
 
+/**
+ * Presses pay with the waiver unticked. Returns a problem unless Stripe shows
+ * its required-field error and the page stays off /thanks/ for the whole
+ * window the paid path waits for success.
+ * @param {import('playwright').Page} page
+ * @param {string} site
+ * @returns {Promise<string | null>}
+ */
+export async function waiverRefusal(page, site) {
+  await pressPay(page);
+  const accepted = await page
+    .waitForURL(`${site}/thanks/?session_id=*`, { timeout: 60_000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  if (accepted) return 'checkout accepted payment without the waiver tick';
+  const waiver = page.getByRole('checkbox', { name: /terms|waiver|agree/i });
+  const invalid = (await waiver.getAttribute('aria-invalid')) === 'true';
+  const message = await page
+    .getByText(/required|must (agree|accept)|please (agree|accept)/i)
+    .first()
+    .isVisible();
+  return invalid || message
+    ? null
+    : 'checkout showed no required-field error on the waiver tick';
+}
+
 /** @param {Ctx} ctx @returns {Promise<import('./output.mjs').Row>} */
 async function buy(ctx) {
   const w = ctx.workshop;
@@ -304,13 +332,10 @@ async function buy(ctx) {
           'the workshop requires a waiver but checkout shows no tick',
         );
       } else {
-        await pressPay(page);
-        await page.waitForTimeout(3000);
-        const refused = !page.url().startsWith(`${ctx.site}/thanks/`);
-        if (!refused)
-          problems.push('checkout accepted payment without the waiver tick');
-        waiverSaw = refused ? 'checkout refused without the tick' : waiverSaw;
-        await waiver.check();
+        const refusal = await waiverRefusal(page, ctx.site);
+        if (refusal === null) waiverSaw = 'checkout refused without the tick';
+        else problems.push(refusal);
+        await tickWaiverIfRequired(page, w);
       }
     } else if ((await waiver.count()) > 0) {
       problems.push(
