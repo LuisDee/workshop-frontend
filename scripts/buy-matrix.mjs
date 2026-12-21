@@ -16,9 +16,10 @@ import { createServer, loadEnv } from 'vite';
 import {
   CARD,
   WAIT,
+  accordionItems,
+  linkNotOffered as checkLinkNotOffered,
   fillBuyer,
   fillCard,
-  findLinkButton,
   pressPay,
   snippet,
   useUsd,
@@ -292,16 +293,6 @@ const methodDrive = (item, authorise, method) => async (k, shop, email) =>
     };
   });
 
-/** @param {import('playwright').Page} page */
-const accordionItems = (page) =>
-  page
-    .locator('[data-testid$="-accordion-item"]')
-    .evaluateAll((nodes) =>
-      nodes.map((n) =>
-        (n.getAttribute('data-testid') ?? '').replace('-accordion-item', ''),
-      ),
-    );
-
 /** @type {NonNullable<Spec['drive']>} */
 const methodsOffered = async (k, shop, email, context) => {
   const page = await context.newPage();
@@ -325,27 +316,8 @@ const linkNotOffered = async (k, shop, email, context) => {
   await page.goto(need(shop).url, { timeout: WAIT });
   await useUsd(page);
   await page.fill('input[name=email]', email);
-  const button = await findLinkButton(page);
-  await page.waitForTimeout(2000);
-  const items = await accordionItems(page);
-  const debit = items.includes('link_instant_debit');
-  const loaded = items.includes('card');
-  const shown = [
-    ...(button === undefined ? [] : [`express button "${button}"`]),
-    ...(debit ? ['link_instant_debit accordion item'] : []),
-  ];
-  return {
-    saw:
-      shown.length === 0
-        ? 'Link not shown'
-        : `Link shown: ${shown.join(' and ')}`,
-    finalUrl: page.url(),
-    error: !loaded
-      ? `Checkout offered no card option (items: ${items.length === 0 ? 'none' : items.join(', ')}), so the page did not finish loading and the absence of Link proves nothing`
-      : shown.length === 0
-        ? null
-        : `Link is shown (${shown.join(' and ')}), but the sync turns Link off, so the payment method configuration has drifted`,
-  };
+  const { saw, error } = await checkLinkNotOffered(page);
+  return { saw, finalUrl: page.url(), error };
 };
 
 /** @type {NonNullable<Spec['drive']>} */

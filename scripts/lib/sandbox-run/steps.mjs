@@ -2,7 +2,7 @@ import {
   CARD,
   WAIT,
   fillBuyer,
-  findLinkButton,
+  linkNotOffered,
   pageText,
   pressPay,
   useUsd,
@@ -265,9 +265,8 @@ async function buy(ctx) {
       problems.push(`total due "${total}", expected ${expected}`);
 
     await page.fill('input[name=email]', email);
-    const linkButton = await findLinkButton(page);
-    if (linkButton !== undefined)
-      problems.push(`Link is offered ("${linkButton}")`);
+    const link = await linkNotOffered(page);
+    if (link.error !== null) problems.push(link.error);
 
     await page.waitForSelector('input[name=cardNumber]', { timeout: WAIT });
     await page.fill('input[name=cardNumber]', CARD.visa.number);

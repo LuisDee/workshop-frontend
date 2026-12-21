@@ -137,3 +137,43 @@ export async function findLinkButton(page) {
   }
   return undefined;
 }
+
+/** @param {import('playwright').Page} page */
+export const accordionItems = (page) =>
+  page
+    .locator('[data-testid$="-accordion-item"]')
+    .evaluateAll((nodes) =>
+      nodes.map((n) =>
+        (n.getAttribute('data-testid') ?? '').replace('-accordion-item', ''),
+      ),
+    );
+
+/**
+ * Link must be absent from the express button and from the accordion, and the
+ * card item must have loaded, or the absence proves nothing. The buyer email
+ * must already be filled.
+ * @param {import('playwright').Page} page
+ * @returns {Promise<{ saw: string; error: string | null }>}
+ */
+export async function linkNotOffered(page) {
+  const button = await findLinkButton(page);
+  await page.waitForTimeout(2000);
+  const items = await accordionItems(page);
+  const debit = items.includes('link_instant_debit');
+  const loaded = items.includes('card');
+  const shown = [
+    ...(button === undefined ? [] : [`express button "${button}"`]),
+    ...(debit ? ['link_instant_debit accordion item'] : []),
+  ];
+  return {
+    saw:
+      shown.length === 0
+        ? 'Link not shown'
+        : `Link shown: ${shown.join(' and ')}`,
+    error: !loaded
+      ? `Checkout offered no card option (items: ${items.length === 0 ? 'none' : items.join(', ')}), so the page did not finish loading and the absence of Link proves nothing`
+      : shown.length === 0
+        ? null
+        : `Link is shown (${shown.join(' and ')}), but the sync turns Link off, so the payment method configuration has drifted`,
+  };
+}
