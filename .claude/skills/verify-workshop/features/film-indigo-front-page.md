@@ -15,6 +15,7 @@ The page at `/` is the owner's chosen design (task 3.5). The contract is `DESIGN
 - `film-expect-scrub` as you scroll, each step in What to expect takes its turn near 40% down the window, and every step gets one (`tests/e2e/expect-cards.spec.ts`, `tests/e2e/laptop-layout.spec.ts`; `?freeze=expect:<0..1>`).
 - `film-reduced` with reduced motion What to expect is a plain list with every description shown, nothing moves and no clip plays (`tests/e2e/motion.spec.ts`).
 - `film-nojs` with JavaScript off every section and step shows, the footer links reach the policy pages, and the clips stay on their poster (`tests/e2e/motion.spec.ts`, `tests/e2e/dialogs.spec.ts`).
+- `film-low-power` when the phone refuses to start a clip (iPhone Low Power Mode), the top shows a still of Deja and Steph walking side by side and the tickets section the full-length still of both; the first touch or key press starts the loops (`tests/e2e/low-power.spec.ts`).
 - `film-your-time` a visitor in another zone sees a "Your time" row with the start and end in their zone; one in the venue zone sees none (`tests/e2e/front-page.spec.ts`).
 - `film-dialogs` the four footer links open a pop-up over the page and close on the X, Escape and a press outside, with focus back on the link (`tests/e2e/dialogs.spec.ts`).
 - `film-no-sideways` nothing scrolls sideways on `devices['iPhone 17']`, 1440x900, 1280x640, 1512x830 and 1024x768 (`tests/e2e/visible-at-load.spec.ts`, `tests/e2e/laptop-layout.spec.ts`).
