@@ -9,6 +9,7 @@ The buy link and the places line on `/` in an offline build, and every state of 
 ## Sub-features
 
 - `buy-link` `[data-testid=buy-link]` is a server-rendered `<a href>` to `/offline/checkout/<slug>?tier=early` (`?tier=standard` for a page built after the deadline). A script never changes, hides or disables it.
+- `terms-note` `[data-testid=terms-note]` (hero) and `[data-testid=terms-note-ticket]` (ticket section) are in the server HTML under each buy control. They read `Buying means you agree to the terms.`, with `terms` a link to `/terms/` built from `POLICY_LINKS`. The Stripe link asks for the terms tick box (`waiverRequired` is `true`), so pressing pay without ticking is refused on the hosted checkout. The offline checkout has no tick box. `tests/e2e/buy-flow.spec.ts` checks the notes with JavaScript off.
 - `places-line` `[data-testid=availability]` is in the server HTML with `hidden` and `data-state=limited`. A script reads `/offline/availability/<slug>` and shows it only when the workshop is sold out. The page never prints a count of places or the words `Limited places` (task 3.5).
 - `places-count` a known read with places left keeps the line hidden with `data-state=left`. The count is not shown anywhere.
 - `places-sold-out` `Sold out` only from a fresh known read whose `soldOut` is true, or a fresh `{kind:'closed'}` read (a link closed by hand). After the last payment the endpoint answers known with `soldOut` true, so reloading `/` reads `Sold out`.

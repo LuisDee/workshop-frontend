@@ -1,6 +1,6 @@
 export default {
   name: 'test',
-  script: 'test',
+  script: 'test:gate',
   withoutBrowser: 'test:unit',
   setup: 'playwright ffmpeg',
   reads: [

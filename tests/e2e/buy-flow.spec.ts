@@ -365,6 +365,20 @@ test.describe('the buy control needs no script', () => {
       await expect(screen(page)).toHaveAttribute('data-screen', 'pay');
       await expect(page.getByTestId('tier')).toHaveText('(early price)');
     });
+
+    test('the page says buying means agreeing to the terms, with a link to them, beside both buy controls', async ({
+      page,
+    }) => {
+      await page.goto('/');
+      for (const id of ['terms-note', 'terms-note-ticket']) {
+        const note = page.getByTestId(id);
+        await expect(note).toContainText('Buying means you agree to the');
+        await expect(note.getByRole('link', { name: 'terms' })).toHaveAttribute(
+          'href',
+          '/terms/',
+        );
+      }
+    });
   });
 
   test('the server sends the link to the early link with its address already in it', async ({

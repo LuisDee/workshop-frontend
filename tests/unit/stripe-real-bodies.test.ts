@@ -10,6 +10,21 @@ const key = ['rk', 'test', 'BODYBODYBODY1234567890'].join('_');
 
 type Call = [string, ...unknown[]];
 
+const managed = { managed_by: 'workshop-sync' };
+
+const promoRow = (
+  id: string,
+  coupon: string | { id: string; metadata: Record<string, string> },
+) => ({
+  id,
+  active: true,
+  promotion: { type: 'coupon', coupon },
+  expires_at: null,
+  max_redemptions: null,
+  times_redeemed: 0,
+  metadata: {},
+});
+
 function recordingClient(calls: Call[]): StripeClient {
   let serial = 0;
   const record =
@@ -38,6 +53,17 @@ function recordingClient(calls: Call[]): StripeClient {
         code: 'FAKE-NOT-A-REAL-CODE',
       }),
       update: record('promotionCodes.update'),
+      list: (...args: unknown[]) => {
+        calls.push(['promotionCodes.list', ...args]);
+        return {
+          autoPagingToArray: () =>
+            Promise.resolve([
+              promoRow('promo_ours', { id: 'c1', metadata: managed }),
+              promoRow('promo_dash', { id: 'c2', metadata: {} }),
+              promoRow('promo_bare', 'c3'),
+            ]),
+        };
+      },
     },
     coupons: {
       create: record('coupons.create'),
@@ -106,6 +132,28 @@ describe('the request bodies the real gateway sends', () => {
     expect(JSON.stringify(body)).not.toContain('FAKE-NOT-A-REAL-CODE');
     expect(created).toEqual({ id: 'promo_1' });
     expect(JSON.stringify(created)).not.toContain('FAKE-NOT-A-REAL-CODE');
+  });
+
+  it('expands the coupon when it lists promotion codes, and flags only a coupon our sync made', async () => {
+    const { calls, gateway } = setup();
+    const active = await gateway.listActivePromoCodes();
+    const ofCoupon = await gateway.listPromoCodes({ coupon: 'c1' });
+    expect(calls).toEqual([
+      [
+        'promotionCodes.list',
+        { active: true, limit: 100, expand: ['data.promotion.coupon'] },
+      ],
+      [
+        'promotionCodes.list',
+        { coupon: 'c1', limit: 100, expand: ['data.promotion.coupon'] },
+      ],
+    ]);
+    expect(active.map((p) => [p.id, p.couponId, p.couponManaged])).toEqual([
+      ['promo_ours', 'c1', true],
+      ['promo_dash', 'c2', false],
+      ['promo_bare', 'c3', false],
+    ]);
+    expect(ofCoupon).toEqual(active);
   });
 
   it('asks Stripe to expand applies_to when it reads a coupon, because Stripe leaves it out otherwise', async () => {
