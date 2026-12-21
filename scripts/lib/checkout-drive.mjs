@@ -187,6 +187,7 @@ export async function linkNotOffered(page) {
 export async function promotionBox(page) {
   const box = page
     .locator('input[name=promotionCode], input[id*=promotion i]')
+    .filter({ visible: true })
     .first();
   if (await box.isVisible()) return box;
   const control = page
