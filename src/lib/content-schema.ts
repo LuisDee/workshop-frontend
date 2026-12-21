@@ -90,7 +90,12 @@ export const workshopSchema = z
     hosts: z.array(text).min(1),
     start: instant,
     end: instant,
-    venue: z.strictObject({ name: text, city: text.optional(), address: text }),
+    venue: z.strictObject({
+      name: text,
+      city: text.optional(),
+      address: text,
+      country: text.optional(),
+    }),
     price: minorUnits,
     currency: z.enum(currencies),
     earlyBird: z
