@@ -9,7 +9,7 @@ import { fakeKey } from './fake-keys';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const nodeBin = path.dirname(process.execPath);
-const PINNED = 'acct_1UlmcvDGJ9tJxXeB';
+const PINNED = 'acct_1Uot77PUNjop5cR2';
 const KEY = fakeKey('sk_test_', 'FAKEFAKEFAKE1234');
 
 const notFound = {

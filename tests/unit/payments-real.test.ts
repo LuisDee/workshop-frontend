@@ -12,7 +12,7 @@ import {
 
 const TEST_KEY = fakeKey('rk_test_', 'FAKEFAKEFAKE1234');
 const LIVE_KEY = fakeKey('rk_live_', 'FAKEFAKEFAKE1234');
-const PINNED = 'acct_1UlmcvDGJ9tJxXeB';
+const PINNED = 'acct_1Uot77PUNjop5cR2';
 const SLUG = 'beginner-heels-workshop';
 
 const previewEnv = {
@@ -104,7 +104,7 @@ describe('the real checkout address', () => {
   it('refuses a key from another account', async () => {
     const other = new FakeStripe('acct_other');
     await expect(payments(other).checkoutUrl(SLUG, 'standard')).rejects.toThrow(
-      /pinned to acct_1UlmcvDGJ9tJxXeB/,
+      /pinned to acct_1Uot77PUNjop5cR2/,
     );
   });
 

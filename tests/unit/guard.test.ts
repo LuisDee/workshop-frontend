@@ -9,9 +9,10 @@ import {
   type GuardResult,
   type RuleId,
 } from '../../src/env/guard';
+import { FakeStripe } from '../../src/stripe/fake';
 import { fakeKey } from './fake-keys';
 
-const PINNED = 'acct_1UlmcvDGJ9tJxXeB';
+const PINNED = 'acct_1Uot77PUNjop5cR2';
 const OTHER = 'acct_1AAAAAAAAAAAAAAA';
 const BODY = 'FAKEFAKE1234wxyz';
 
@@ -162,6 +163,57 @@ describe('checkEnvironment, every combination', () => {
       stripeAccountId: PINNED,
     });
     expect(result).toMatchObject({ ok: false, rule: 'account-pinned' });
+  });
+});
+
+describe('the pinned sandbox account', () => {
+  const NEW_ID = 'acct_1Uot77PUNjop5cR2';
+  const OLD_ID = 'acct_1UlmcvDGJ9tJxXeB';
+  const sandboxes = ['preview', 'development', 'test'] as const;
+  const config = (env: AppEnvironment, account: string): EnvironmentConfig => ({
+    environment: env,
+    offline: false,
+    stripeSecretKey: `rk_test_${BODY}`,
+    stripeAccountId: account,
+  });
+
+  it.each(sandboxes)('%s accepts the new sandbox account', (env) => {
+    expect(checkEnvironment(config(env, NEW_ID))).toEqual({ ok: true });
+  });
+
+  it.each(sandboxes)('%s refuses the old sandbox account', (env) => {
+    expect(checkEnvironment(config(env, OLD_ID))).toEqual({
+      ok: false,
+      rule: 'account-pinned',
+      message: `environment guard: rule "account-pinned" broken: ${env} is pinned to ${NEW_ID}, got ${OLD_ID}`,
+    });
+  });
+
+  it.each([NEW_ID, OLD_ID])('production refuses %s as unpinned', (account) => {
+    expect(
+      checkEnvironment({
+        environment: 'production',
+        offline: false,
+        stripeSecretKey: `sk_live_${BODY}`,
+        stripeAccountId: account,
+      }),
+    ).toEqual({
+      ok: false,
+      rule: 'account-pinned',
+      message:
+        'environment guard: rule "account-pinned" broken: no Stripe account is pinned for production yet, so it is refused until launch',
+    });
+  });
+
+  it('the fake gateway default account passes the guard in the test environment', () => {
+    expect(
+      checkEnvironment({
+        environment: 'test',
+        offline: false,
+        stripeSecretKey: `sk_test_${BODY}`,
+        stripeAccountId: new FakeStripe().accountId,
+      }),
+    ).toEqual({ ok: true });
   });
 });
 
