@@ -91,7 +91,8 @@ export function loadSettings(chosen, read, notice) {
 /**
  * @param {Record<string, string>} settings @param {Record<string, string>} fixed
  */
-export const withSettings = (settings, fixed) => ({ ...settings, ...fixed });
+export const secretsFileText = (settings, fixed) =>
+  JSON.stringify({ ...settings, ...fixed });
 
 /** @param {string} text @param {string[]} values */
 export function hideValues(text, values) {

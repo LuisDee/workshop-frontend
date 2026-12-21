@@ -17,7 +17,7 @@ import {
   loadSettings,
   settingsEntriesFrom,
   valuesToHide,
-  withSettings,
+  secretsFileText,
 } from './lib/preview-settings.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -153,13 +153,11 @@ try {
   const secretsFile = path.join(scratch, 'secrets.json');
   writeFileSync(
     secretsFile,
-    JSON.stringify(
-      withSettings(settings, {
-        STRIPE_SECRET_KEY: secret,
-        STRIPE_ACCOUNT_ID: account.id,
-        APP_ENV: 'preview',
-      }),
-    ),
+    secretsFileText(settings, {
+      STRIPE_SECRET_KEY: secret,
+      STRIPE_ACCOUNT_ID: account.id,
+      APP_ENV: 'preview',
+    }),
     { mode: 0o600 },
   );
   chmodSync(secretsFile, 0o600);

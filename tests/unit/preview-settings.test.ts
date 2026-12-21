@@ -9,7 +9,7 @@ import {
   hideValues,
   loadSettings,
   settingsEntriesFrom,
-  withSettings,
+  secretsFileText,
 } from '../../scripts/lib/preview-settings.mjs';
 
 const DOOR = {
@@ -80,7 +80,10 @@ describe('the settings a preview deploy hands the Worker', () => {
     const { settings } = run({
       'cloudflare/workshop/door-list-access': JSON.stringify(DOOR),
     });
-    expect(withSettings(settings, FIXED)).toEqual({ ...DOOR, ...FIXED });
+    expect(JSON.parse(secretsFileText(settings, FIXED))).toEqual({
+      ...DOOR,
+      ...FIXED,
+    });
   });
 
   it('accepts the webhook signing secret from its own entry', () => {
@@ -90,7 +93,7 @@ describe('the settings a preview deploy hands the Worker', () => {
         STRIPE_WEBHOOK_SECRET: 'whsec_fake',
       }),
     });
-    expect(withSettings(settings, FIXED)).toEqual({
+    expect(JSON.parse(secretsFileText(settings, FIXED))).toEqual({
       ...DOOR,
       STRIPE_WEBHOOK_SECRET: 'whsec_fake',
       ...FIXED,
@@ -114,9 +117,14 @@ describe('the settings a preview deploy hands the Worker', () => {
   );
 
   it('lets the Stripe values win even if the merge is handed a clashing key', () => {
-    expect(withSettings({ APP_ENV: 'production' }, FIXED).APP_ENV).toBe(
-      'preview',
-    );
+    expect(
+      (
+        JSON.parse(secretsFileText({ APP_ENV: 'production' }, FIXED)) as Record<
+          string,
+          string
+        >
+      ).APP_ENV,
+    ).toBe('preview');
   });
 
   it('refuses an unknown key and names the key, not the value', () => {
@@ -217,7 +225,10 @@ describe('the names a settings entry may carry', () => {
     const declared = Object.entries(env)
       .filter(([, binding]) => (binding as { type: string }).type === 'secret')
       .map(([name]) => name)
-      .filter((name) => name !== 'STRIPE_SECRET_KEY');
+      .filter(
+        (name) =>
+          !['STRIPE_SECRET_KEY', 'STRIPE_ACCOUNT_ID', 'APP_ENV'].includes(name),
+      );
     expect([...SETTING_NAMES].sort()).toEqual(declared.sort());
   });
 });
