@@ -1121,11 +1121,11 @@ try {
     scratch.products.add(`workshop-${file.slug}`);
     const result = await runSync(shopDir);
     const [workshop] = files.loadWorkshops(shopDir);
-    const want = standardOf(
-      desired,
-      desired.desiredFrom(workshop, APP, new Date()),
-    );
-    const prices = await reader.listPrices({ lookupKey: want.price.lookupKey });
+    const want = desired.desiredFrom(workshop, APP, new Date());
+    const standard = standardOf(desired, want);
+    const prices = await reader.listPrices({
+      lookupKey: standard.price.lookupKey,
+    });
     for (const price of prices) scratch.prices.add(price.id);
     const ids = new Set(prices.map((p) => p.id));
     const link = (await reader.listLinks()).find(
