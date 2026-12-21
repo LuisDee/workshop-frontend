@@ -133,21 +133,27 @@ async function photograph(context, origin, name, progress) {
       'width',
       'height',
       'transform',
-      'objectFit',
-      'objectPosition',
-      'zIndex',
+      'object-fit',
+      'object-position',
+      'z-index',
       'opacity',
-      'borderRadius',
+      'border-radius',
       'filter',
     ];
+    document.querySelector('.grain')?.remove();
     const decoded = [];
-    for (const video of document.querySelectorAll('video[poster]')) {
+    const videos = /** @type {NodeListOf<HTMLVideoElement>} */ (
+      document.querySelectorAll('video[poster]')
+    );
+    for (const video of videos) {
       const box = getComputedStyle(video);
       if (box.display === 'none') continue;
       const image = new Image();
       image.alt = '';
       image.src = video.poster;
-      for (const property of copied) image.style[property] = box[property];
+      for (const property of copied) {
+        image.style.setProperty(property, box.getPropertyValue(property));
+      }
       video.before(image);
       video.style.visibility = 'hidden';
       decoded.push(image.decode());
