@@ -1,12 +1,13 @@
 import { scrubKeys } from '../env/guard';
 import type { Workshop } from '../lib/content-schema';
-import { formatPrice } from '../lib/price';
+import { formatPrice, priceAt } from '../lib/price';
 import { observeSelling } from '../stripe/apply';
 import { readTargetFrom, roleOfLink } from '../stripe/desired';
 import type { ReadGateway } from '../stripe/gateway';
 import { checkAccount, guardKey } from '../stripe/guarded';
 import type { Tier } from '../stripe/model';
-import type { Payments } from './types';
+import { canSell, sellingTier } from '../stripe/offer';
+import type { Offer, Payments } from './types';
 
 export interface RealDeps {
   readonly env: Readonly<Record<string, string | undefined>>;
@@ -17,8 +18,8 @@ export interface RealDeps {
 async function lookUp(
   deps: RealDeps,
   slug: string,
-  tier: Tier,
-): Promise<string> {
+  request: Tier | Date,
+): Promise<Offer> {
   const workshop = deps.workshops.find((candidate) => candidate.slug === slug);
   if (workshop === undefined) {
     throw new Error(`payments: no workshop "${slug}" in src/content/workshops`);
@@ -32,44 +33,67 @@ async function lookUp(
   }
   const want = readTargetFrom(workshop);
   const { links, activePrices } = await observeSelling(gateway, want);
-  const link = links
-    .filter((candidate) => candidate.active && roleOfLink(candidate) === tier)
-    .sort((a, b) => a.created - b.created)[0];
-  if (link === undefined) {
+  const ordered = [...links].sort(
+    (a, b) => a.created - b.created || a.id.localeCompare(b.id),
+  );
+  const find = (tier: Tier) =>
+    ordered.find((l) => roleOfLink(l) === tier && canSell(l));
+  const tier =
+    request instanceof Date
+      ? (sellingTier(
+          ordered,
+          priceAt(workshop, request).tier === 'early',
+          workshop.earlyBird?.places,
+        ) ?? 'standard')
+      : request;
+  const primary = find(tier);
+  if (primary === undefined) {
     throw new Error(
       `payments: no active ${tier} payment link for ${slug} on ${account.id}; run npm run stripe:sync -- --apply`,
     );
   }
-  const printed = tier === 'early' ? workshop.earlyBird?.price : workshop.price;
-  const charged = activePrices.find((price) => price.id === link.priceId);
-  if (
-    printed === undefined ||
-    charged?.amount !== printed ||
-    charged.currency.toLowerCase() !== workshop.currency.toLowerCase()
-  ) {
-    const shown = (amount: number | null | undefined, currency: string) =>
-      amount == null ? 'no readable price' : formatPrice(amount, currency);
-    throw new Error(
-      `payments: the ${tier} link for ${slug} charges ${shown(charged?.amount, charged?.currency ?? workshop.currency)}, but the page prints ${shown(printed, workshop.currency)}; run npm run stripe:sync -- --apply`,
-    );
-  }
-  return link.url;
+  const checked = (link: typeof primary, tier: Tier) => {
+    const printed =
+      tier === 'early' ? workshop.earlyBird?.price : workshop.price;
+    const charged = activePrices.find((price) => price.id === link.priceId);
+    if (
+      printed === undefined ||
+      charged?.amount !== printed ||
+      charged.currency.toLowerCase() !== workshop.currency.toLowerCase()
+    ) {
+      const shown = (amount: number | null | undefined, currency: string) =>
+        amount == null ? 'no readable price' : formatPrice(amount, currency);
+      throw new Error(
+        `payments: the ${tier} link for ${slug} charges ${shown(charged?.amount, charged?.currency ?? workshop.currency)}, but the page prints ${shown(printed, workshop.currency)}; run npm run stripe:sync -- --apply`,
+      );
+    }
+    return link.url;
+  };
+  const href = checked(primary, tier);
+  if (tier === 'standard' || typeof request === 'string') return { tier, href };
+  const standard =
+    find('standard') ?? ordered.findLast((l) => roleOfLink(l) === 'standard');
+  return standard
+    ? { tier, href, standard: checked(standard, 'standard') }
+    : { tier, href };
 }
 
 export function createRealPayments(source: () => Promise<RealDeps>): Payments {
+  const read = async (slug: string, request: Tier | Date) => {
+    const deps = await source();
+    return lookUp(deps, slug, request).catch((error: unknown) => {
+      throw new Error(
+        scrubKeys(
+          error instanceof Error ? error.message : String(error),
+          deps.env.STRIPE_SECRET_KEY,
+        ),
+      );
+    });
+  };
   return {
     describe: () => ({ mode: 'real' }),
-    checkoutUrl: async (slug, tier) => {
-      const deps = await source();
-      return lookUp(deps, slug, tier).catch((error: unknown) => {
-        throw new Error(
-          scrubKeys(
-            error instanceof Error ? error.message : String(error),
-            deps.env.STRIPE_SECRET_KEY,
-          ),
-        );
-      });
-    },
+    offer: (workshop, now) => read(workshop.slug, now),
+    checkoutUrl: async (slug, tier) => (await read(slug, tier)).href,
     availabilityUrl: (workshopSlug) => `/api/availability/${workshopSlug}`,
   };
 }

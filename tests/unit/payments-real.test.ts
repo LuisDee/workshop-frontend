@@ -3,6 +3,8 @@ import { createPayments } from '../../src/payments';
 import { FakeStripe } from '../../src/stripe/fake';
 import { fakeKey } from './fake-keys';
 import {
+  BEFORE,
+  workshopInput,
   activeLinkOf,
   desired,
   sync,
@@ -119,5 +121,65 @@ describe('the real checkout address', () => {
 
   it('says it is real mode', () => {
     expect(payments(new FakeStripe()).describe()).toEqual({ mode: 'real' });
+  });
+});
+
+describe('the build offer from one account read', () => {
+  it('switches to standard at the cap even if Stripe still marks early active', async () => {
+    const fake = new FakeStripe();
+    await sync(fake);
+    const early = activeLinkOf(fake, 'early');
+    const standard = activeLinkOf(fake, 'standard');
+    const workshop = workshopWith({
+      earlyBird: { ...workshopInput.earlyBird, places: 2 },
+    });
+    fake.sell(early.id, 2);
+    expect(
+      await payments(fake, previewEnv, [workshop]).offer(workshop, BEFORE),
+    ).toEqual({ tier: 'standard', href: standard.url });
+  });
+
+  it('resolves a full early link before the deadline and ignores a lagging active flag', async () => {
+    const fake = new FakeStripe();
+    await sync(fake);
+    const early = activeLinkOf(fake, 'early');
+    fake.sell(early.id, desired.capacity - 1);
+    const port = payments(fake);
+    const expected = {
+      tier: 'standard',
+      href: activeLinkOf(fake, 'standard').url,
+    };
+    expect(await port.offer(workshopWith({}), BEFORE)).toEqual(expected);
+    early.active = true;
+    expect(await port.offer(workshopWith({}), BEFORE)).toEqual(expected);
+  });
+
+  it('keeps a correctly priced standby URL and allows it to be missing', async () => {
+    const fake = new FakeStripe();
+    await sync(fake);
+    const early = activeLinkOf(fake, 'early');
+    const standard = activeLinkOf(fake, 'standard');
+    standard.active = false;
+    const port = payments(fake);
+    expect(await port.offer(workshopWith({}), BEFORE)).toEqual({
+      tier: 'early',
+      href: early.url,
+      standard: standard.url,
+    });
+    fake.state.links.delete(standard.id);
+    expect(await port.offer(workshopWith({}), BEFORE)).toEqual({
+      tier: 'early',
+      href: early.url,
+    });
+  });
+
+  it('checks the standby price even when inactive', async () => {
+    const fake = new FakeStripe();
+    await sync(fake);
+    activeLinkOf(fake, 'standard').active = false;
+    const edited = workshopWith({ price: 7000 });
+    await expect(
+      payments(fake, previewEnv, [edited]).offer(edited, BEFORE),
+    ).rejects.toThrow(/standard link.*charges/);
   });
 });

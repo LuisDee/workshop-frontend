@@ -14,6 +14,10 @@ const body = (over: Record<string, unknown> = {}) => ({
 });
 
 describe('what the page accepts from the availability address', () => {
+  it.each(['early', 'standard'])('accepts %s on a sellable answer', (tier) => {
+    expect(parsePlaces(body({ tier }))).toEqual(body({ tier }));
+  });
+
   it('accepts a consistent known answer', () => {
     expect(parsePlaces(body())).toEqual(body());
   });
@@ -42,6 +46,11 @@ describe('what the page accepts from the availability address', () => {
     ['a missing sold out flag', { soldOut: undefined }],
     ['a count that is a string', { count: '14' }],
     ['a negative limit', { limit: -1 }],
+    ['an unknown tier', { tier: 'test' }],
+    [
+      'a tier on a sellout',
+      { tier: 'early', soldOut: true, count: 20, left: 0 },
+    ],
     ['a fractional count', { count: 1.5 }],
   ])('answers unknown for %s', (_name, over) => {
     expect(parsePlaces(body(over))).toEqual({ kind: 'unknown' });
@@ -54,6 +63,7 @@ describe('what the page accepts from the availability address', () => {
   });
 
   it.each([
+    ['a tier', { kind: 'closed', tier: 'early', readAt: READ_AT }],
     ['no read time', { kind: 'closed' }],
     ['a read time that is not a date', { kind: 'closed', readAt: 'later' }],
     ['a read time that is a number', { kind: 'closed', readAt: 5 }],

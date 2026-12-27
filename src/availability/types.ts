@@ -7,6 +7,7 @@ export type Places =
       count: number;
       left: number;
       soldOut: boolean;
+      tier?: 'early' | 'standard';
       readAt: string;
     }
   | { kind: 'closed'; readAt: string }

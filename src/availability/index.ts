@@ -18,6 +18,7 @@ export interface ReaderSource {
   readonly key: string | undefined;
   readonly env: RawEnv;
   readonly workshop: Workshop;
+  readonly now?: Date;
   readonly gateway?: ((key: string) => ReadGateway) | undefined;
 }
 
@@ -52,9 +53,10 @@ export async function createLinkReader({
   key,
   env,
   workshop,
+  now,
   gateway = createRealReader,
 }: ReaderSource): Promise<LinkReader | undefined> {
-  if (offline) return offlineReader(workshop);
+  if (offline) return offlineReader(workshop, now);
   if (key === undefined || key === '') return undefined;
   const guard = guardKey({ ...env, STRIPE_SECRET_KEY: key });
   if (!guard.ok) return undefined;
