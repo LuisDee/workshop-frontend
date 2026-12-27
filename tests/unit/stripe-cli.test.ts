@@ -9,6 +9,7 @@ import { FakeStripe } from '../../src/stripe/fake';
 import { StripePermissionDenied } from '../../src/stripe/gateway';
 import { createRealGateway, type StripeClient } from '../../src/stripe/real';
 import {
+  activeLinkOf,
   AFTER,
   BEFORE,
   siteFileWith,
@@ -302,6 +303,13 @@ describe('the buy links after the cut-off', () => {
     expect([...fake.state.links.values()].filter((l) => l.active)).toHaveLength(
       1,
     );
+  });
+
+  it('distinguishes a closed early link from a missing one', async () => {
+    const { fake } = await sync(['--apply'], sandbox);
+    fake.sell(activeLinkOf(fake, 'early').id, workshopInput.capacity - 1);
+    const { text } = await sync([], sandbox, fake);
+    expect(text).toContain('buy link early: closed');
   });
 
   it('prints a missing tier as not created yet on a dry run', async () => {

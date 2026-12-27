@@ -1,3 +1,4 @@
+import { earlySold } from './offer';
 import {
   EARLY_ENDED_KEY,
   EARLY_SETTLED_KEY,
@@ -96,10 +97,15 @@ function linkDrift(
   return changes;
 }
 
-function shares(wanted: ReadonlySet<Tier>, left: number): Record<Tier, number> {
+function shares(
+  wanted: ReadonlySet<Tier>,
+  left: number,
+  remainingEarly: number,
+): Record<Tier, number> {
   if (!wanted.has('early')) return { early: 0, standard: left };
-  const standard = left >= 2 ? 1 : 0;
-  return { early: left - standard, standard };
+  const reserve = left >= 2 ? 1 : 0;
+  const early = Math.min(remainingEarly, left - reserve);
+  return { early, standard: left - early };
 }
 
 function open(link: ObservedLink, capacity: number): number {
@@ -402,7 +408,12 @@ export function plan(desired: Desired, observed: Observed): Action[] {
 
   const paid = ours.reduce((sum, l) => sum + l.count, 0);
   const sold = Math.max(0, paid - (desired.placesReturned ?? 0));
-  const share = shares(wanted, Math.max(0, capacity - sold));
+  // A returned place increases the pool but never refunds early entitlement.
+  const remainingEarly =
+    desired.earlyPlaces === undefined
+      ? Infinity
+      : Math.max(0, desired.earlyPlaces - earlySold(ours));
+  const share = shares(wanted, Math.max(0, capacity - sold), remainingEarly);
 
   const linkActions: Action[] = [];
   const afterRaises: Action[] = [];

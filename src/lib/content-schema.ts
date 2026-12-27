@@ -99,7 +99,11 @@ export const workshopSchema = z
     price: minorUnits,
     currency: z.enum(currencies),
     earlyBird: z
-      .strictObject({ price: minorUnits, deadline: instant })
+      .strictObject({
+        price: minorUnits,
+        deadline: instant,
+        places: z.int().positive().optional(),
+      })
       .optional(),
     intro: z.strictObject({
       heading: text,
@@ -148,6 +152,9 @@ export const workshopSchema = z
       fail('end must be after start', ['end']);
     }
     if (w.earlyBird) {
+      if (w.earlyBird.places !== undefined && w.earlyBird.places > w.capacity) {
+        fail('early places must not exceed capacity', ['earlyBird', 'places']);
+      }
       if (w.earlyBird.price >= w.price) {
         fail('early price must be below price', ['earlyBird', 'price']);
       }

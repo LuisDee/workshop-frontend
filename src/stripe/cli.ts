@@ -1,3 +1,4 @@
+import { canSell } from './offer';
 import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
 import { readFileSync } from 'node:fs';
@@ -429,10 +430,12 @@ async function runUnscrubbed(options: RunOptions): Promise<Outcome> {
       out('  not on sale: every buy link is closed');
     }
     for (const { tier } of desired.tiers) {
-      const link = links
-        .filter((l) => l.active && roleOfLink(l) === tier)
+      const candidates = links.filter((l) => roleOfLink(l) === tier);
+      const link = candidates
+        .filter(canSell)
         .sort((a, b) => a.created - b.created)[0];
-      out(`  ${renderBuyLink(tier, link?.url)}`);
+      if (!link && candidates.length) out(`  buy link ${tier}: closed`);
+      else out(`  ${renderBuyLink(tier, link?.url)}`);
     }
     for (const line of renderTestBooking(desired, after)) out(`  ${line}`);
   }

@@ -96,3 +96,9 @@ Media: the hero loop (three clips from 1024px, one below it), the tickets loop a
 ### Without script or with reduced motion
 
 Every section is plain content. The step list shows all six titles with their paragraphs open. The "Your time" row is hidden. The parallax scenes do not move anything. The footer links reach the plain pages.
+
+## Early-bird tickets (2026-12-27)
+
+While capped early tickets are available, the hero note adds “limited places” before the deadline. The ticket sentence says “Early-bird places are limited.” and keeps both prices and the date. With no cap the existing early wording stays. When capped early tickets sell out, both Buy links, the hero note and the ticket figure switch to standard and the ticket says “Early bird has sold out.” After the deadline only standard pricing remains. Never print inventory counts.
+
+When early is primary and a standard address exists, include one priced standard link in the ticket fine print. Hide it on fresh confirmation of early availability or when showing standard. Reuse the existing typography, links and spacing without animation.
