@@ -229,6 +229,7 @@ converges):
   owned active codes the lowest id stays. Every other active code on the account is switched off.
 - Switch off (content file, or the workshop not on sale): the test link and the owned code are switched off, the
   coupon stays. A test link Stripe closed at its limit is not drift.
+- 2026-12-28: the workshop file has it off. The real-money test was done on 2026-12-21, and a paid purchase on this link is outside the public place limit. The next `Live set-up` closes the link and the code. A sandbox rehearsal of the free booking needs it on in a local copy of the file.
 - The test link never counts toward capacity: the shares, the places left, the sold-out switch and the
   availability endpoint ignore it. A paid purchase through it (no code) is a real booking in the payment record.
 - Script output says only that the code exists and that the account holder reads it in the Stripe Dashboard

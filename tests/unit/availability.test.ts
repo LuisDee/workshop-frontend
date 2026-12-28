@@ -489,7 +489,7 @@ describe('offline', () => {
       offline: true,
       key: undefined,
       env: {},
-      workshop: file,
+      workshop: { ...file, testBooking: { enabled: true, limit: 4 } },
     });
     const links = (await reader?.listLinks()) ?? [];
     const sold = links.filter((l) => roleOfLink(l) !== 'test');
@@ -498,7 +498,7 @@ describe('offline', () => {
     expect(limits.reduce((sum, limit) => sum + limit, 0)).toBe(file.capacity);
     expect(
       links.filter((l) => roleOfLink(l) === 'test').map((l) => l.limit),
-    ).toEqual([file.testBooking.limit]);
+    ).toEqual([4]);
   });
 });
 

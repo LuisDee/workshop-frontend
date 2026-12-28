@@ -75,6 +75,6 @@
   "waiverRequired": true,
   "paymentMethods": ["card", "cashapp"],
   "stripeLookupKey": "beginner-heels-2027-01-23",
-  "testBooking": { "enabled": true, "limit": 10 },
+  "testBooking": { "enabled": false, "limit": 10 },
   "status": "draft"
 }
