@@ -340,3 +340,31 @@ test('an answer that arrives after a newer read started survives that read faili
   await failed;
   await expectStandard(page);
 });
+
+test('an older read that fails late does not bring the fallback back', async ({
+  page,
+}) => {
+  await control(page, { action: 'reset', earlyPlaces: 2 });
+  const release: (() => void)[] = [];
+  let asked = 0;
+  await page.route(availability, async (route) => {
+    asked += 1;
+    if (asked > 1) return route.continue();
+    await new Promise<void>((resolve) => release.push(resolve));
+    await route.abort();
+  });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => release.length).toBe(1);
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange')),
+  );
+  await expect(page.getByTestId('standard-fallback')).toBeHidden();
+  const reported = page.waitForRequest('**/api/client-error');
+  release[0]?.();
+  await reported;
+  await expect(page.getByTestId('standard-fallback')).toBeHidden();
+  await expect(page.getByTestId('availability')).toHaveAttribute(
+    'data-state',
+    'left',
+  );
+});
