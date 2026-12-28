@@ -1,1 +1,12 @@
-{}
+{
+  "GHSA-42h4-gpjh-8xhf": {
+    "active": true,
+    "notes": "domutils comes in through astro > svgo > css-select and runs only at build, on this repository's own files. It is absent from the built site (searched 2026-12-28). css-select 6 needs domutils 3 and the fix is in 4.1.",
+    "expiry": "2027-01-24"
+  },
+  "GHSA-67qx-9g9r-35qr": {
+    "active": true,
+    "notes": "domutils comes in through astro > svgo > css-select and runs only at build, on this repository's own files. It is absent from the built site (searched 2026-12-28). css-select 6 needs domutils 3 and the fix is in 4.1.",
+    "expiry": "2027-01-24"
+  }
+}
