@@ -6,6 +6,7 @@ import {
   chmodSync,
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -20,6 +21,7 @@ import {
   judgeRealSite,
   liveKeyFrom,
   missingSecrets,
+  refuseManyWorkshops,
   scrubLive,
 } from './lib/go-live.mjs';
 
@@ -108,6 +110,7 @@ async function main() {
   const key = liveKeyFrom(env);
   hidden = [key];
   const { salesOpen, endpoint } = choicesFrom(env);
+  refuseManyWorkshops(readdirSync(path.join(root, 'src/content/workshops')));
   const site = parseSite(
     readFileSync(path.join(root, 'src/content/site.json'), 'utf8'),
   );

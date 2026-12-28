@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import config from '../../cloudflare.config';
 import {
@@ -6,6 +7,7 @@ import {
   judgeRealSite,
   liveKeyFrom,
   missingSecrets,
+  refuseManyWorkshops,
   scrubLive,
 } from '../../scripts/lib/go-live.mjs';
 
@@ -150,4 +152,27 @@ describe('whether the real site is up', () => {
       expect(verdict.say).toContain(`status ${String(answer.status)}`);
     }
   });
+});
+
+describe('how many workshops the real site may carry', () => {
+  it('lets the folder of today through', () => {
+    expect(() => {
+      refuseManyWorkshops(readdirSync('src/content/workshops'));
+    }).not.toThrow();
+  });
+
+  it('ignores a file that is not a workshop', () => {
+    expect(() => {
+      refuseManyWorkshops(['.DS_Store', 'one.json']);
+    }).not.toThrow();
+  });
+
+  it.each([[[]], [['one.json', 'two.json']]])(
+    'refuses %j and says what would stop',
+    (names) => {
+      expect(() => {
+        refuseManyWorkshops(names);
+      }).toThrow(/holds [02]\. .*confirmation emails.*Nothing was deployed/);
+    },
+  );
 });

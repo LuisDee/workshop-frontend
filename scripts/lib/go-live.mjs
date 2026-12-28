@@ -61,6 +61,21 @@ export function liveKeyFrom(env) {
   return key;
 }
 
+/**
+ * The confirmation emails, the payment reconciliation and the door list each
+ * serve one workshop and stop when they find another number of them. The page
+ * would still sell, so the deploy is refused instead.
+ * @param {readonly string[]} names the files in src/content/workshops
+ */
+export function refuseManyWorkshops(names) {
+  const workshops = names.filter((name) => name.endsWith('.json'));
+  if (workshops.length !== 1) {
+    throw new Error(
+      `the site can run one workshop at a time and src/content/workshops holds ${String(workshops.length)}. With any other number the confirmation emails, the payment check and the door list stop. Nothing was deployed.`,
+    );
+  }
+}
+
 const KEY_SHAPE = /\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]+/g;
 const SIGNING_SHAPE = /\bwhsec_[A-Za-z0-9]+/g;
 
