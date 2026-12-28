@@ -39,8 +39,8 @@ export function ticket(element: HTMLElement) {
 
   const update = (tier?: Tier) => {
     const expired = Date.now() > end;
-    // A capped sellout lasts through this build. Uncapped links can rebalance.
-    const restore = tier === 'early' && !fullNote && early;
+    // The reserve can move back to early if the lifetime cap still has room.
+    const restore = tier === 'early' && early;
     const useStandard =
       expired ||
       tier === 'standard' ||

@@ -40,6 +40,7 @@ if (element && url) {
   let read: Read | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   let latest = 0;
+  let newestReadAt = -Infinity;
   const updateTicket = ticket(element);
 
   const render = () => {
@@ -64,7 +65,14 @@ if (element && url) {
     const requestedAt = Date.now();
     const places = await fetchPlaces(url);
     if (mine !== latest) return;
-    read = { places, fetchedAt: requestedAt };
+    // A newer request can hit an older cache entry after a tab returns.
+    const stamp = places.kind === 'unknown' ? NaN : Date.parse(places.readAt);
+    read = {
+      places: stamp < newestReadAt ? UNKNOWN : places,
+      fetchedAt: requestedAt,
+    };
+    if (availabilityLine(read, Date.now()).kind !== 'limited')
+      newestReadAt = stamp;
     render();
     clearTimeout(expiry);
     expiry = setTimeout(render, Math.max(0, staleAt(read) - Date.now() + 1));

@@ -123,3 +123,64 @@ test.describe('without script', () => {
     await expect(page.getByTestId('tier')).toHaveText('(standard price)');
   });
 });
+
+test('a newer offer survives an older cached answer and a failed read', async ({
+  page,
+}) => {
+  const now = Date.now();
+  const answer = (tier: string, at: number) => ({
+    kind: 'known',
+    tier,
+    count: 1,
+    left: 2,
+    limit: 3,
+    soldOut: false,
+    readAt: new Date(at).toISOString(),
+  });
+  const answers = [
+    answer('standard', now),
+    answer('early', now - 10000),
+    { kind: 'unknown' },
+  ];
+  await page.route(availability, (route) =>
+    route.fulfill({ json: answers.shift() }),
+  );
+  await page.goto('/');
+  await expectStandard(page);
+  for (const count of [1, 0]) {
+    await page.evaluate(() =>
+      document.dispatchEvent(new Event('visibilitychange')),
+    );
+    await expect.poll(() => answers.length).toBe(count);
+    await expect(page.getByTestId('availability')).toHaveAttribute(
+      'data-state',
+      'limited',
+    );
+    await expectStandard(page);
+  }
+});
+
+test('the last place can move back to early when the reserve is released', async ({
+  page,
+}) => {
+  await control(page, { action: 'reset', earlyPlaces: workshop.capacity });
+  await sell(page, workshop.capacity - 1);
+  await page.goto('/');
+  await expectStandard(page);
+  await runJob(page);
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange')),
+  );
+  await expect(page.getByTestId('buy-link-ticket')).toHaveAttribute(
+    'href',
+    checkoutPathOf('early'),
+  );
+  await expect(page.getByTestId('buy-link')).toHaveAttribute(
+    'href',
+    checkoutPathOf('early'),
+  );
+  await expect(page.getByTestId('price-today')).toHaveAttribute(
+    'data-tier',
+    'early',
+  );
+});
