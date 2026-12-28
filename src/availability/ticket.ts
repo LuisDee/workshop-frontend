@@ -49,13 +49,19 @@ export function ticket(element: HTMLElement) {
     if (fallback?.parentElement)
       fallback.parentElement.hidden = useStandard || tier !== 'unknown';
     if (!href) return;
-    hero.setAttribute('href', href);
-    card.setAttribute('href', href);
-    price.dataset.tier = useStandard ? 'standard' : 'early';
-    if (document.documentElement.dataset.sale !== 'draft')
-      document.documentElement.dataset.sale = useStandard ? 'on-sale' : 'early';
-    amount.textContent = useStandard ? standardAmount : (early?.amount ?? '');
-    note.textContent = useStandard ? standardNote : (early?.note ?? '');
+    const next = useStandard ? 'standard' : 'early';
+    // Leave the server's links alone until the ticket really changes.
+    if (price.dataset.tier !== next) {
+      hero.setAttribute('href', href);
+      card.setAttribute('href', href);
+      price.dataset.tier = next;
+      if (document.documentElement.dataset.sale !== 'draft')
+        document.documentElement.dataset.sale = useStandard
+          ? 'on-sale'
+          : 'early';
+      amount.textContent = useStandard ? standardAmount : (early?.amount ?? '');
+      note.textContent = useStandard ? standardNote : (early?.note ?? '');
+    }
     if (sentence) {
       const text = expired
         ? undefined

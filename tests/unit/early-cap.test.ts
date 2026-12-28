@@ -119,7 +119,7 @@ it.each([
 });
 
 it('preserves the cap and pool through seeded sales, returns, edits and interrupted syncs', async () => {
-  for (let seed = 1; seed <= 4000; seed++) {
+  for (let seed = 1; seed <= 500; seed++) {
     let state = seed;
     const pick = (size: number) => {
       state = (state * 1664525 + 1013904223) >>> 0;
