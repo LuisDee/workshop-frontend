@@ -1,5 +1,7 @@
+import { driftOf } from '../../src/stripe/drift';
+import { plan } from '../../src/stripe/plan';
 import { expect, it } from 'vitest';
-import { sync } from '../../src/stripe/apply';
+import { observe, sync } from '../../src/stripe/apply';
 import { desiredFrom } from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
 import {
@@ -82,4 +84,36 @@ it('counts replaced links, stays closed on a return, reopens on a raise and reti
   expect(openings(fake)).toEqual([0, 50]);
   await sync(fake, revised(7));
   expect(openings(fake)).toEqual([0, 50]);
+});
+
+it('a sale during replacement reduces the new early limit before any more can sell', async () => {
+  const fake = new FakeStripe();
+  await sync(fake, desiredFrom(capped(3), SITE, BEFORE));
+  const early = activeLinkOf(fake, 'early');
+  fake.sell(early.id, 1);
+  fake.sellAfterWrite(1, early.id, 1);
+  const revised = desiredFrom(capped(3, 4900), SITE, BEFORE);
+  await sync(fake, revised);
+  expect(openings(fake)).toEqual([1, 52]);
+  const replacement = activeLinkOf(fake, 'early');
+  expect(replacement.limit).toBe(1);
+  fake.sell(replacement.id, 1);
+  const seen = await observe(fake, revised);
+  expect(driftOf(plan(revised, seen), seen, revised)).toEqual([]);
+  expect(openings(fake)).toEqual([0, 52]);
+});
+
+it.each([
+  [5, 2],
+  [2, 5],
+])('moving a cap from %i to %i never raises first', async (from, to) => {
+  const fake = new FakeStripe();
+  await sync(fake, desiredFrom(capped(from), SITE, BEFORE));
+  fake.crashAfter(1);
+  const next = desiredFrom(capped(to), SITE, BEFORE);
+  await expect(sync(fake, next)).rejects.toThrow();
+  expect(openings(fake)).toEqual([2, 50]);
+  fake.crashAfter(Infinity);
+  await sync(fake, next);
+  expect(openings(fake)).toEqual([to, 55 - to]);
 });
