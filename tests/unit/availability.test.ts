@@ -115,6 +115,19 @@ describe('an early link that has been retired but not settled', () => {
     );
   });
 
+  it('ignores an old settlement stamp on a manually closed link with no retirement date', async () => {
+    const closed = tiered('early', {
+      active: false,
+      count: 2,
+      metadata: {
+        [WORKSHOP_METADATA_KEY]: KEY,
+        [TIER_METADATA_KEY]: 'early',
+        early_settled: 'D0',
+      },
+    });
+    expect(await read(closed, standardOpen)).toEqual(known(2, 3));
+  });
+
   it('does not read a settled link as in transit after the deadline moved and a price change replaced it', async () => {
     const replaced = retired({ early_settled: 'D1', early_ended: 'D1' });
     const newer = tiered('early', { limit: 4, count: 1 });
@@ -320,6 +333,17 @@ describe.each([
   ['a string count', [tiered('standard', { count: '3' })], 'malformed'],
   ['a float count', [tiered('standard', { count: 1.5 })], 'malformed'],
   ['an unsafe count', [tiered('standard', { count: 2 ** 53 })], 'malformed'],
+  [
+    'a combined capacity too large to count safely',
+    [
+      tiered('early', {
+        count: Number.MAX_SAFE_INTEGER,
+        limit: Number.MAX_SAFE_INTEGER,
+      }),
+      tiered('standard', { count: 0, limit: 1 }),
+    ],
+    'malformed',
+  ],
   ['a NaN count', [tiered('standard', { count: Number.NaN })], 'malformed'],
   [
     'a bad count on an inactive link',
@@ -655,10 +679,52 @@ describe('a booking on the unlisted test link', () => {
     );
   });
 
+  it('leaves the last place open when only another workshop has a paid test booking', async () => {
+    const other = {
+      ...testLink(1),
+      id: 'plink_other',
+      metadata: { [WORKSHOP_METADATA_KEY]: 'other', test_booking: 'true' },
+    };
+    expect(await read(readerWith(1, publicLink, testLink(1), other))).toEqual(
+      known(CAPACITY - 1, 1),
+    );
+  });
+
+  it.each([
+    ['no coupon id', WORKSHOP, readerWith(1, publicLink, testLink(1))],
+    ['no coupon reader', WITH_COUPON, readerOf(publicLink, testLink(1))],
+    [
+      'a negative redemption count',
+      WITH_COUPON,
+      readerWith(-1, publicLink, testLink(1)),
+    ],
+    [
+      'a fractional redemption count',
+      WITH_COUPON,
+      readerWith(0.5, publicLink, testLink(1)),
+    ],
+  ] as const)(
+    'reports malformed data for a test booking with %s',
+    async (_name, workshop, reader) => {
+      const { lines, options } = harness();
+      expect(await readPlaces(reader, workshop, options)).toEqual({
+        kind: 'unknown',
+      });
+      expect(lines).toEqual([
+        { event: 'availability', outcome: 'unknown', reason: 'malformed' },
+      ]);
+    },
+  );
+
   it('reads as unknown when the coupon cannot be read', async () => {
-    expect(await read(readerWith(undefined, publicLink, testLink(1)))).toEqual({
+    const { lines, options } = harness();
+    const reader = readerWith(undefined, publicLink, testLink(1));
+    expect(await readPlaces(reader, WITH_COUPON, options)).toEqual({
       kind: 'unknown',
     });
+    expect(lines).toContainEqual(
+      expect.objectContaining({ reason: 'malformed' }),
+    );
   });
 
   it('needs no coupon read while the test link has no sessions', async () => {

@@ -12,7 +12,7 @@ import {
 } from '../../scripts/lib/fault-registry.mjs';
 
 const REQUIRED_CHECKS = [
-  ['mutation', 'price tests lose their assertions'],
+  ['mutation', 'your-time tests lose their assertions'],
   ['mutation', 'schema tests lose their assertions'],
   ['script', 'credit: a commit message crediting a model is refused'],
   ['script', 'features: a page change with no feature file is refused'],

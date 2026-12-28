@@ -28,6 +28,19 @@ describe('policies schema', () => {
     );
   });
 
+  it('names the order it wants when a document is missing', () => {
+    const result = policiesSchema.safeParse({
+      documents: good.documents.slice(1),
+    });
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({
+        code: 'custom',
+        message: 'documents must be refund, privacy, terms, faq in that order',
+        path: ['documents'],
+      }),
+    ]);
+  });
+
   it.each([
     ['a missing document', { documents: good.documents.slice(1) }],
     [

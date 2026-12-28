@@ -471,12 +471,12 @@ test('the matrix fails when a gate file has an unknown key', () => {
   expect(odd.stderr).toContain('15-odd.mjs');
 });
 
-test('the gate job stops at 45 minutes on a pull request, 60 on the nightly, and names its shard', () => {
+test('the gate job stops at 45 minutes on a pull request, 180 on the nightly, and names its shard', () => {
   const { jobs } = parse(ci) as {
     jobs: Record<string, { name?: string; 'timeout-minutes'?: number }>;
   };
   expect(jobs.gate?.['timeout-minutes']).toBe(
-    "${{ github.event_name == 'schedule' && 60 || github.event_name == 'workflow_dispatch' && 60 || 45 }}",
+    "${{ github.event_name == 'schedule' && 180 || github.event_name == 'workflow_dispatch' && 180 || 45 }}",
   );
   expect(jobs.gate?.name).toContain('matrix.shard');
 });

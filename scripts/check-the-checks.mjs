@@ -277,17 +277,32 @@ async function mutationRow(fault) {
     }
     await writeFile(target, original.replace(change.edit.from, change.edit.to));
   }
-  const seeded = await exec('npm', ['run', 'test:mutation'], dir);
+  // The file whose tests were gutted, and one that must still pass beside it.
+  const seeded = await exec(
+    'npm',
+    [
+      'run',
+      'test:mutation',
+      '--',
+      '--mutate',
+      `${fault.expect},${fault.healthy}`,
+    ],
+    dir,
+  );
+  const passing = seeded.output.includes(
+    `PASS  ${fault.healthy}  mutation score`,
+  );
   const failing = [
     ...seeded.output.matchAll(/^FAIL {2}(\S+) {2}mutation score/gm),
   ]
     .map((match) => match[1] ?? '')
     .sort();
-  const ok = seeded.status !== 0 && failing.join(',') === fault.expect;
+  const ok =
+    seeded.status !== 0 && failing.join(',') === fault.expect && passing;
   return {
     name: fault.name,
     ok,
-    text: `npm run test:mutation  exit ${String(seeded.status)}  FAIL ${failing.join(', ') || 'no file'}${ok ? '' : `, expected ${fault.expect}`}`,
+    text: `npm run test:mutation  exit ${String(seeded.status)}  FAIL ${failing.join(', ') || 'no file'}${ok ? '' : `, expected ${fault.expect} to fail and ${fault.healthy} to pass`}`,
   };
 }
 

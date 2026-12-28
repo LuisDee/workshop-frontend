@@ -41,6 +41,7 @@ The job prints no key and no signing secret. Its scratch files are deleted when 
 
 ## Not covered yet
 
+- One workshop at a time. The confirmation emails, the payment reconciliation and the door list each serve one workshop file and stop when there are two, so the job refuses to deploy with any number but one. Support for two is a task to do before the next workshop is added.
 - Migrations are applied by hand. A schema change needs step 2 again before the job.
 - The structured data in the page says the workshop is in stock even while sales are closed.
 - The production Worker also answers at its `workers.dev` address.

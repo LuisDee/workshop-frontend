@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
 import { workshopSchema, type Workshop } from '../../src/lib/content-schema';
-import { SALE_VIEWS, frontPageView, titleParts } from '../../src/lib/sale-view';
+import {
+  SALE_VIEWS,
+  buyControl,
+  frontPageView,
+  titleParts,
+} from '../../src/lib/sale-view';
 import {
   isSelling,
   saleStateOf,
@@ -77,6 +82,7 @@ describe('what a visitor sees in each sale state', () => {
     expect(page.view.control).toBe('status');
     expect(page.view.label).toBe('Sold out');
     expect(page.figure).toEqual({ kind: 'word', text: 'Sold out' });
+    expect(page.priceLabel).toBe('Tickets');
     expect(page.heroNote).toBeUndefined();
   });
 
@@ -123,6 +129,23 @@ describe('the facts on the page come from the workshop file', () => {
     ]);
   });
 
+  test('the foot line names the workshop, the date and the venue', () => {
+    expect(page.footLine).toBe(
+      'Beginner Heels Workshop, Saturday 23 January 2027, Mihran K Studios, 135 N Victory Blvd, Burbank, CA 91502.',
+    );
+  });
+
+  test('a workshop with no early bird sells at its one price', () => {
+    const single = { ...heels };
+    delete single.earlyBird;
+    const plain = frontPageView(single, BEFORE_CUTOFF);
+    expect(plain.heroNote).toBe('$65 a ticket');
+    expect(plain.figure).toEqual({
+      kind: 'price',
+      money: { amount: '$65', currency: 'USD' },
+    });
+  });
+
   test('the hosts and the title pieces', () => {
     expect(page.withHosts).toBe('with Deja & Steph');
     expect(page.title).toEqual({
@@ -165,6 +188,22 @@ describe('titleParts', () => {
     });
   });
 
+  test('a title of two words is not split', () => {
+    expect(titleParts('Heels Workshop')).toEqual({
+      before: 'Heels Workshop',
+      italic: '',
+      after: '',
+    });
+  });
+
+  test('a double space in a title leaves no empty piece', () => {
+    expect(titleParts('Beginner  Heels Workshop')).toEqual({
+      before: 'Beginner',
+      italic: 'Heels',
+      after: 'Workshop',
+    });
+  });
+
   test('a long title keeps every word', () => {
     expect(titleParts('Advanced Heels Workshop Series')).toEqual({
       before: 'Advanced',
@@ -193,6 +232,17 @@ describe('the buy control when sales are switched off', () => {
     expect(page.buy).toEqual({ kind: 'soon', label: 'On sale soon' });
     expect(page.heroNote).toBe(frontPageView(w, now, true).heroNote);
     expect(page.figure).toEqual(frontPageView(w, now, true).figure);
+  });
+
+  test('a link needs both a sale that is on and a view that sells', () => {
+    expect(buyControl(SALE_VIEWS.early, false, true)).toEqual({
+      kind: 'closed',
+      label: 'Buy now',
+    });
+    expect(buyControl(SALE_VIEWS['sold-out'], true, true)).toEqual({
+      kind: 'closed',
+      label: 'Sold out',
+    });
   });
 
   test.each(notSelling)('%s: the switch changes nothing', (_s, w, now) => {
