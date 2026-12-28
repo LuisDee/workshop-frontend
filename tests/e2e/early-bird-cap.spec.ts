@@ -116,19 +116,25 @@ test.describe('without script', () => {
     await page.goto('/');
     const fallback = page.getByTestId('standard-fallback');
     await expect(fallback).toBeVisible();
-    await expect(fallback).toContainText(
-      formatPrice(workshop.price, workshop.currency),
-    );
+    await expect(fallback).toHaveText(`buy a standard ticket for ${standard}`);
     await fallback.click();
     await expect(page.getByTestId('tier')).toHaveText('(standard price)');
   });
 });
 
-test('a newer offer survives an older cached answer and a failed read', async ({
-  page,
-}) => {
-  const now = Date.now();
-  const answer = (tier: string, at: number) => ({
+async function refresh(page: Page) {
+  const response = page.waitForResponse(availability);
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange')),
+  );
+  await (await response).finished();
+  await page.evaluate(() =>
+    fetch(location.href, { cache: 'no-store' }).then(() => undefined),
+  );
+}
+
+function answer(tier: 'early' | 'standard', at: number) {
+  return {
     kind: 'known',
     tier,
     count: 1,
@@ -136,7 +142,133 @@ test('a newer offer survives an older cached answer and a failed read', async ({
     limit: 3,
     soldOut: false,
     readAt: new Date(at).toISOString(),
+  };
+}
+
+for (const skew of [-6000, 35000]) {
+  test(`a full early allocation switches both links with the clock off by ${String(skew)} ms`, async ({
+    page,
+  }) => {
+    await control(page, { action: 'reset', earlyPlaces: 2 });
+    await sell(page, 2);
+    await runJob(page);
+    await page.clock.install({ time: new Date(Date.now() + skew) });
+    await page.goto('/');
+    await expect(page.getByTestId('availability')).toHaveAttribute(
+      'data-read',
+      'true',
+    );
+    await expectStandard(page);
+    await page.getByTestId('buy-link').click();
+    await expect(page.getByTestId('tier')).toHaveText('(standard price)');
   });
+}
+
+test('a 29.5 s old answer still selects standard after 700 ms in transit', async ({
+  page,
+}) => {
+  const now = Date.now();
+  await page.clock.install({ time: new Date(now) });
+  await page.route(availability, async (route) => {
+    await page.clock.fastForward(700);
+    await route.fulfill({ json: answer('standard', now - 29_500) });
+  });
+  await page.goto('/');
+  await expectStandard(page);
+  await expect(page.getByTestId('availability')).toHaveAttribute(
+    'data-state',
+    'limited',
+  );
+});
+
+test('a skewed read still outranks a cached earlier tier', async ({ page }) => {
+  const now = Date.now();
+  const answers = [answer('standard', now + 10_000), answer('early', now)];
+  await page.route(availability, (route) =>
+    route.fulfill({ json: answers.shift() }),
+  );
+  await page.goto('/');
+  await expectStandard(page);
+  await refresh(page);
+  await expectStandard(page);
+  await expect(page.getByTestId('availability')).toHaveAttribute(
+    'data-state',
+    'limited',
+  );
+});
+
+test('a known answer without a tier keeps the current ticket and hides the fallback', async ({
+  page,
+}) => {
+  await page.route(availability, (route) =>
+    route.fulfill({
+      json: { ...answer('early', Date.now()), tier: undefined },
+    }),
+  );
+  await page.goto('/');
+  await expect(page.getByTestId('availability')).toHaveAttribute(
+    'data-state',
+    'left',
+  );
+  await expect(page.getByTestId('price-today')).toHaveAttribute(
+    'data-tier',
+    'early',
+  );
+  await expect(page.getByTestId('standard-fallback')).toBeHidden();
+});
+
+test('expiring the line after 30 seconds keeps the early fallback hidden', async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date() });
+  await page.goto('/');
+  const line = page.getByTestId('availability');
+  await expect(line).toHaveAttribute('data-state', 'left');
+  await expect(page.getByTestId('standard-fallback')).toBeHidden();
+  await page.clock.fastForward(31_000);
+  await expect(line).toHaveAttribute('data-state', 'limited');
+  await expect(page.getByTestId('standard-fallback')).toBeHidden();
+  await expect(page.getByTestId('price-today')).toHaveAttribute(
+    'data-tier',
+    'early',
+  );
+});
+
+test('total sellout selects standard until early becomes available again', async ({
+  page,
+}) => {
+  await control(page, { action: 'reset', earlyPlaces: 2 });
+  await sell(page, 2);
+  await runJob(page);
+  await sell(page, workshop.capacity - 2, 'standard');
+  await page.goto('/');
+  await expect(page.getByTestId('availability')).toHaveText('Sold out');
+  await expectStandard(page);
+  await control(page, { action: 'reset' });
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange')),
+  );
+  await expect(page.getByTestId('availability')).toHaveAttribute(
+    'data-state',
+    'left',
+  );
+  await expect(page.getByTestId('price-today')).toHaveAttribute(
+    'data-tier',
+    'early',
+  );
+  for (const id of ['buy-link', 'buy-link-ticket']) {
+    await expect(page.getByTestId(id)).toHaveAttribute(
+      'href',
+      checkoutPathOf('early'),
+    );
+  }
+  await expect(page.getByTestId('standard-fallback')).toBeHidden();
+});
+
+test('a newer offer survives an older cached answer and a failed read', async ({
+  page,
+}) => {
+  const now = Date.now();
   const answers = [
     answer('standard', now),
     answer('early', now - 10000),
@@ -147,14 +279,11 @@ test('a newer offer survives an older cached answer and a failed read', async ({
   );
   await page.goto('/');
   await expectStandard(page);
-  for (const count of [1, 0]) {
-    await page.evaluate(() =>
-      document.dispatchEvent(new Event('visibilitychange')),
-    );
-    await expect.poll(() => answers.length).toBe(count);
+  for (const state of ['left', 'limited']) {
+    await refresh(page);
     await expect(page.getByTestId('availability')).toHaveAttribute(
       'data-state',
-      'limited',
+      state,
     );
     await expectStandard(page);
   }

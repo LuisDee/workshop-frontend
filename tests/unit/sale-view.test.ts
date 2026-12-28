@@ -213,7 +213,7 @@ test.each(['on-sale', 'draft'] as const)(
       earlyBird: { ...workshop.earlyBird, places: 2 },
     };
     expect(frontPageView(capped, BEFORE_CUTOFF).heroNote).toBe(
-      '$50 early bird, limited places until 31 December EST',
+      '$50 early bird, limited places, until 31 December EST',
     );
     expect(
       workshopBlockView(capped, unknownPlaces, BEFORE_CUTOFF).earlyBird,

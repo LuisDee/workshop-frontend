@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createPayments } from '../../src/payments';
+import { desiredFrom } from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
 import { fakeKey } from './fake-keys';
 import {
   BEFORE,
+  FIRST_LATE_MOMENT,
+  SITE,
   workshopInput,
   activeLinkOf,
   desired,
@@ -173,13 +176,108 @@ describe('the build offer from one account read', () => {
     });
   });
 
-  it('checks the standby price even when inactive', async () => {
+  it('refuses a wrong open standard price but omits that link once closed', async () => {
     const fake = new FakeStripe();
     await sync(fake);
-    activeLinkOf(fake, 'standard').active = false;
     const edited = workshopWith({ price: 7000 });
-    await expect(
-      payments(fake, previewEnv, [edited]).offer(edited, BEFORE),
-    ).rejects.toThrow(/standard link.*charges/);
+    const port = payments(fake, previewEnv, [edited]);
+    await expect(port.offer(edited, BEFORE)).rejects.toThrow(
+      /standard link.*charges/,
+    );
+    activeLinkOf(fake, 'standard').active = false;
+    expect(await port.offer(edited, BEFORE)).toEqual({
+      tier: 'early',
+      href: activeLinkOf(fake, 'early').url,
+    });
+  });
+
+  it('omits an obsolete closed standard link after repricing the last place', async () => {
+    const fake = new FakeStripe();
+    await sync(fake);
+    const early = activeLinkOf(fake, 'early');
+    fake.sell(early.id, desired.capacity - 1);
+    await sync(fake);
+    const edited = workshopWith({ price: 7000 });
+    await sync(fake, desiredFrom(edited, SITE, BEFORE));
+    const port = payments(fake, previewEnv, [edited]);
+    expect(await port.offer(edited, BEFORE)).toEqual({
+      tier: 'early',
+      href: early.url,
+    });
+    await expect(port.offer(edited, FIRST_LATE_MOMENT)).rejects.toThrow(
+      /no active standard/,
+    );
+  });
+
+  it('bakes the standard link sync reopens after a terms change', async () => {
+    const fake = new FakeStripe();
+    const workshop = workshopWith({ waiverRequired: true });
+    const on = desiredFrom(workshop, SITE, BEFORE);
+    await sync(fake, on);
+    await sync(
+      fake,
+      desiredFrom(workshopWith({ waiverRequired: false }), SITE, BEFORE),
+    );
+    await sync(fake, on);
+    fake.sell(activeLinkOf(fake, 'early').id, workshop.capacity - 1);
+    await sync(fake, on);
+    const port = payments(fake, previewEnv, [workshop]);
+    const offer = await port.offer(workshop, BEFORE);
+    await sync(fake, desiredFrom(workshop, SITE, FIRST_LATE_MOMENT));
+    expect(offer).toMatchObject({
+      tier: 'early',
+      standard: activeLinkOf(fake, 'standard').url,
+    });
+  });
+
+  it('chooses the oldest matching standby and breaks creation ties by id', async () => {
+    const fake = new FakeStripe();
+    await sync(fake);
+    const standard = activeLinkOf(fake, 'standard');
+    standard.active = false;
+    for (const [id, age] of [
+      ['a', 0],
+      ['b', 1],
+      ['c', 1],
+    ] as const) {
+      fake.state.links.set(id, {
+        ...standard,
+        id,
+        url: `${standard.url}_${id}`,
+        created: standard.created - age,
+      });
+    }
+    const workshop = workshopWith({});
+    expect(await payments(fake).offer(workshop, BEFORE)).toMatchObject({
+      tier: 'early',
+      standard: `${standard.url}_b`,
+    });
+  });
+
+  it('uses the closed standard address only during the deadline handover', async () => {
+    const fake = new FakeStripe();
+    const workshop = workshopWith({
+      capacity: 5,
+      earlyBird: { ...workshopInput.earlyBird, places: 5 },
+    });
+    const before = desiredFrom(workshop, SITE, BEFORE);
+    await sync(fake, before);
+    const standard = activeLinkOf(fake, 'standard');
+    fake.sell(activeLinkOf(fake, 'early').id, workshop.capacity - 1);
+    await sync(fake, before);
+    const port = payments(fake, previewEnv, [workshop]);
+    await expect(port.checkoutUrl(SLUG, 'standard')).rejects.toThrow(
+      /no active standard/,
+    );
+    expect(await port.offer(workshop, FIRST_LATE_MOMENT)).toEqual({
+      tier: 'standard',
+      href: standard.url,
+    });
+    fake.sell(activeLinkOf(fake, 'early').id, 1);
+    for (const now of [BEFORE, FIRST_LATE_MOMENT]) {
+      await expect(port.offer(workshop, now)).rejects.toThrow(
+        /no active standard/,
+      );
+    }
   });
 });

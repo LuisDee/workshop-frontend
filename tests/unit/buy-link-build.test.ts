@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { formatPriceShort } from '../../src/lib/price';
 import { Temporal } from 'temporal-polyfill';
 import { buildCopy, removeCopy, type SiteCopy } from './support/build-copy';
 
@@ -86,8 +87,9 @@ describe('the sentence with both prices and the deadline', () => {
     expect(html).toContain(
       `href="/offline/checkout/${file.slug}?tier=standard"`,
     );
-    expect(html).toContain(
-      `buy a standard ticket for $${major(file.price)} ${file.currency}`,
+    const fallback = /data-testid="standard-fallback"[^>]*>([^<]*)</.exec(html);
+    expect(fallback?.[1]?.trim()).toBe(
+      `buy a standard ticket for ${formatPriceShort(file.price, file.currency)}`,
     );
   });
   test('omits the expired sentence and fallback after the deadline', () => {

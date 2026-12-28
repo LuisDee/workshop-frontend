@@ -117,3 +117,88 @@ it.each([
   await sync(fake, next);
   expect(openings(fake)).toEqual([to, 55 - to]);
 });
+
+it('preserves the cap and pool through seeded sales, returns, edits and interrupted syncs', async () => {
+  for (let seed = 1; seed <= 4000; seed++) {
+    let state = seed;
+    const pick = (size: number) => {
+      state = (state * 1664525 + 1013904223) >>> 0;
+      return Math.floor((state / 2 ** 32) * size);
+    };
+    const fake = new FakeStripe();
+    const capacity = 3 + pick(6);
+    let places = 1 + pick(capacity);
+    let price = workshopInput.price;
+    let earlyPrice = workshopInput.earlyBird.price;
+    let waiverRequired = true;
+    let placesReturned = 0;
+    let now = BEFORE;
+    const sold = (tier: 'early' | 'standard') =>
+      linksOf(fake, tier).reduce((n, link) => n + link.count, 0);
+    const paid = () => sold('early') + sold('standard') - placesReturned;
+    const expectShares = () => {
+      const left = capacity - paid();
+      const early =
+        now === AFTER
+          ? 0
+          : Math.min(
+              Math.max(0, places - sold('early')),
+              left >= 2 ? left - 1 : left,
+            );
+      expect(openings(fake), `seed ${String(seed)}`).toEqual([
+        early,
+        left - early,
+      ]);
+    };
+    for (let step = 0; step < 12; step++) {
+      const op = pick(9);
+      const before = sold('early');
+      const previousCap = places;
+      if (op < 3) {
+        const link = linksOf(fake, op < 2 ? 'early' : 'standard').find(
+          (l) => l.active,
+        );
+        if (link) fake.sell(link.id, 1);
+      } else {
+        if (op === 3) places = 1 + pick(capacity);
+        if (op === 4)
+          earlyPrice =
+            earlyPrice === 4900 ? workshopInput.earlyBird.price : 4900;
+        if (op === 5) waiverRequired = !waiverRequired;
+        if (op === 6 && paid() > 0) placesReturned++;
+        if (op === 7 && step > 8) now = AFTER;
+        if (op === 8) price = price === 7000 ? workshopInput.price : 7000;
+        const workshop = workshopWith({
+          capacity,
+          price,
+          waiverRequired,
+          earlyBird: { ...workshopInput.earlyBird, price: earlyPrice, places },
+        });
+        const desired = { ...desiredFrom(workshop, SITE, now), placesReturned };
+        const seen = await observe(fake, desired);
+        const open = seen.links.filter((l) => l.active);
+        const racing = open[pick(open.length)];
+        if (racing && pick(2) && plan(desired, seen).length > 0) {
+          fake.sellAfterWrite(0, racing.id, 1);
+        }
+        if (pick(4) === 0) fake.crashAfter(pick(5));
+        try {
+          await sync(fake, desired, seen);
+        } catch (error) {
+          if (!(
+            error instanceof Error && error.message.includes('fake: crashed')
+          ))
+            throw error;
+          fake.crashAfter(Infinity);
+          await sync(fake, desired);
+        }
+        fake.crashAfter(Infinity);
+        expectShares();
+      }
+      expect(sold('early'), `seed ${String(seed)}`).toBeLessThanOrEqual(
+        Math.max(before, previousCap, places),
+      );
+      expect(paid(), `seed ${String(seed)}`).toBeLessThanOrEqual(capacity);
+    }
+  }
+});
