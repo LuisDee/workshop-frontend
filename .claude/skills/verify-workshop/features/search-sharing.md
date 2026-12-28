@@ -17,7 +17,7 @@ Source: `src/lib/seo.ts`, `src/pages/index.astro`, `src/pages/robots.txt.ts`, `s
 ## How to get to it (user POV)
 
 - A visitor pastes the page link into a chat or a post and sees the card: title, description, image.
-- A search engine reads the canonical link, the Event data, `robots.txt` and the sitemap. Nothing a visitor sees on the page changes, except that the early bird line is gone once its deadline has passed at the build clock.
+- A search engine reads the canonical link, the Event data, `robots.txt` and the sitemap. Nothing a visitor sees on the page changes, except that the early bird line changes to “Early bird has sold out.” (or goes, when early has no limit) once its deadline has passed at the build clock.
 
 ## Driving it with curl and Node
 

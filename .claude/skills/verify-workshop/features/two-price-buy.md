@@ -7,7 +7,7 @@ summary: Drive the capped and uncapped early offers, direct standard fallback, s
 ## Sub-features
 
 - Both Buy links lead straight to the ticket whose price is shown. When early leads and a verified standard address exists, the fallback link reads `buy a standard ticket for $65`. Check it fits one line on the phone without script.
-- Early has the deadline and both prices. The capped hero reads `$50 early bird, limited places, until 31 December EST`. Without a cap it reads `$50 early bird, until 31 December EST`. A full allocation switches to standard and says “Early bird has sold out.” until expiry. At expiry the early sentence disappears in either mode.
+- Early has the deadline and both prices. The capped hero reads `$50 early bird, until 31 December EST or sold out`. Without a cap it reads `$50 early bird, until 31 December EST`. A full allocation or the deadline switches to standard, and the card says “Early bird has sold out.” Without a cap the early sentence disappears at the deadline. The page never says “limited places”.
 - Apply the tier on load, visibility return and history restoration even with a skewed clock. Ignore older server timestamps. A failed or unknown read keeps the price and shows the early offer's fallback. A known answer hides it, even after 30 seconds. The browser clock can expire early without a response.
 - The standard link gets the remaining pool. When one place remains and the early allocation has room, early gets that place. Sellout or closure selects standard and hides the fallback. Only a fresh sellout or closure shows the follow line.
 
