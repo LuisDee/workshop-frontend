@@ -40,6 +40,7 @@ if (element && url) {
   let read: Read | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   let latest = 0;
+  let answered = 0;
   let newestReadAt = -Infinity;
   const updateTicket = ticket(element);
 
@@ -59,13 +60,16 @@ if (element && url) {
     const mine = latest;
     const requestedAt = Date.now();
     const places = await fetchPlaces(url);
-    if (mine !== latest) return;
-    // A newer request can hit an older cache entry after a tab returns.
     if (places.kind === 'unknown') {
+      if (mine !== latest) return;
       updateTicket?.('unknown');
     } else {
+      // A slow good answer counts until a newer request has given one.
+      if (mine < answered) return;
+      // A newer request can hit an older cache entry after a tab returns.
       const stamp = Date.parse(places.readAt);
       if (stamp < newestReadAt) return;
+      answered = mine;
       newestReadAt = stamp;
       updateTicket?.(
         places.kind === 'closed' || places.soldOut ? 'standard' : places.tier,

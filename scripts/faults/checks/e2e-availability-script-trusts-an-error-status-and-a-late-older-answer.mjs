@@ -12,7 +12,7 @@ const fault = {
     },
     {
       file: 'src/availability/client.ts',
-      edit: { from: 'if (mine !== latest) return;', to: '' },
+      edit: { from: 'if (mine < answered) return;', to: '' },
     },
   ],
   spec: 'tests/e2e/buy-flow.spec.ts',

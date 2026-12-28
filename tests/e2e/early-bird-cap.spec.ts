@@ -313,3 +313,30 @@ test('the last place can move back to early when the reserve is released', async
     'early',
   );
 });
+
+test('an answer that arrives after a newer read started survives that read failing', async ({
+  page,
+}) => {
+  await control(page, { action: 'reset', earlyPlaces: 2 });
+  await sell(page, 2);
+  await runJob(page);
+  const release: (() => void)[] = [];
+  await page.route(availability, async (route) => {
+    const first = release.length === 0;
+    await new Promise<void>((resolve) => release.push(resolve));
+    await (first ? route.continue() : route.abort());
+  });
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect.poll(() => release.length).toBe(1);
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange')),
+  );
+  await expect.poll(() => release.length).toBe(2);
+  const slow = page.waitForResponse(availability);
+  release[0]?.();
+  await (await slow).finished();
+  const failed = page.waitForEvent('requestfailed');
+  release[1]?.();
+  await failed;
+  await expectStandard(page);
+});
