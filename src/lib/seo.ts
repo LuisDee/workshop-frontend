@@ -51,21 +51,24 @@ const shareImageUrl = (siteUrl: URL | string) =>
 export const pageTitle = (title: string, siteName: string): string =>
   `${title} | ${siteName}`;
 
-export function description({ workshop, now }: SeoInput): string {
+export function description(
+  { workshop, now }: SeoInput,
+  tier?: 'early' | 'standard',
+): string {
   const hosts = new Intl.ListFormat(LOCALE).format(workshop.hosts);
-  const quote = priceAt(workshop, now);
+  const quote = priceAt(workshop, now, tier);
   return `${workshop.title} with ${hosts}. ${formatWhen(workshop.start, workshop.end)} at ${workshop.venue.name}. ${formatPrice(quote.amount, quote.currency)}. ${workshop.tone}.`;
 }
 
-export function eventJsonLd(input: SeoInput) {
+export function eventJsonLd(input: SeoInput, tier?: 'early' | 'standard') {
   const { workshop, siteUrl, now } = input;
-  const quote = priceAt(workshop, now);
+  const quote = priceAt(workshop, now, tier);
   const { eventStatus, availability } = statusSchema[workshop.status];
   return {
     '@context': 'https://schema.org',
     '@type': 'Event',
     name: workshop.title,
-    description: description(input),
+    description: description(input, tier),
     startDate: isoWithOffset(workshop.start),
     endDate: isoWithOffset(workshop.end),
     eventStatus: `${SCHEMA}${eventStatus}`,

@@ -13,9 +13,14 @@ export type PriceQuote =
 export function priceAt(
   workshop: Pick<Workshop, 'price' | 'currency' | 'earlyBird'>,
   now: Date,
+  tier?: PriceQuote['tier'],
 ): PriceQuote {
   const { earlyBird, price, currency } = workshop;
-  if (earlyBird && now.getTime() <= earlyBird.deadline.epoch * 1000) {
+  if (
+    tier !== 'standard' &&
+    earlyBird &&
+    now.getTime() <= earlyBird.deadline.epoch * 1000
+  ) {
     return {
       tier: 'early',
       amount: earlyBird.price,

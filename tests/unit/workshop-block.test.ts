@@ -159,19 +159,12 @@ describe('the early-bird sentences around the deadline', () => {
   vitest.each([
     ['one second after', 1],
     ['a week after', 7 * 86_400],
-  ])(
-    '%s the deadline the page still states both prices and the deadline',
-    (_name, offset) => {
-      const view = earlyView(offset);
-      expect(plain(view.price)).toBe('$65.00 USD');
-      expect(plain(orEmpty(view.earlyBird))).toBe(
-        plain(
-          `Early-bird price $50.00 USD until ${formatInstant(deadline)}, then $65.00 USD.`,
-        ),
-      );
-      expect(view.priceNote).toBe('The checkout shows the final price.');
-    },
-  );
+  ])('%s the deadline the page omits the early sentence', (_name, offset) => {
+    const view = earlyView(offset);
+    expect(plain(view.price)).toBe('$65.00 USD');
+    expect(view.earlyBird).toBeUndefined();
+    expect(view.priceNote).toBe('The checkout shows the final price.');
+  });
 
   vitest.each([
     ['one second before', -1, '$50.00 USD'],

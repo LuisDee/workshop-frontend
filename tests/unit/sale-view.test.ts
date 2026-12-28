@@ -1,5 +1,7 @@
+import { workshopBlockView } from '../../src/lib/workshop-block';
+import { unknownPlaces } from '../../src/lib/availability';
 import { readFileSync } from 'node:fs';
-import { describe, expect, test } from 'vitest';
+import { assert, describe, expect, test } from 'vitest';
 import { workshopSchema, type Workshop } from '../../src/lib/content-schema';
 import { SALE_VIEWS, frontPageView, titleParts } from '../../src/lib/sale-view';
 import {
@@ -200,3 +202,36 @@ describe('the buy control when sales are switched off', () => {
     expect(frontPageView(w, now, false).buy.kind).toBe('closed');
   });
 });
+
+test.each(['on-sale', 'draft'] as const)(
+  'capped %s follows the selected link until the deadline',
+  (status) => {
+    const workshop = withStatus(status);
+    assert.isDefined(workshop.earlyBird);
+    const capped = {
+      ...workshop,
+      earlyBird: { ...workshop.earlyBird, places: 2 },
+    };
+    expect(frontPageView(capped, BEFORE_CUTOFF).heroNote).toBe(
+      '$50 early bird, limited places until 31 December EST',
+    );
+    expect(
+      workshopBlockView(capped, unknownPlaces, BEFORE_CUTOFF).earlyBird,
+    ).toMatch(/^Early-bird places are limited. .*until .*EST.*then/);
+    const full = frontPageView(capped, BEFORE_CUTOFF, true, 'standard');
+    expect(full.heroNote).toBe('$65 a ticket');
+    expect(full.figure).toEqual({
+      kind: 'price',
+      money: { amount: '$65', currency: 'USD' },
+    });
+    expect(full.sale).toBe(status);
+    expect(
+      workshopBlockView(capped, unknownPlaces, BEFORE_CUTOFF, 'standard')
+        .earlyBird,
+    ).toBe('Early bird has sold out.');
+    expect(
+      workshopBlockView(capped, unknownPlaces, AFTER_CUTOFF, 'standard')
+        .earlyBird,
+    ).toBeUndefined();
+  },
+);

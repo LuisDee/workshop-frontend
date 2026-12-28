@@ -10,13 +10,14 @@ export function saleStateOf(
     'status' | 'start' | 'earlyBird' | 'price' | 'currency'
   >,
   now: Date,
+  tier?: 'early' | 'standard',
 ): SaleState {
   const started = now.getTime() >= workshop.start.epoch * 1000;
   if (workshop.status === 'cancelled') return 'cancelled';
   if (workshop.status === 'past' || started) return 'over';
   if (workshop.status === 'sold-out') return 'sold-out';
   if (workshop.status === 'draft') return 'draft';
-  return priceAt(workshop, now).tier === 'early' ? 'early' : 'on-sale';
+  return priceAt(workshop, now, tier).tier === 'early' ? 'early' : 'on-sale';
 }
 
 const SELLS: Record<SaleState, boolean> = {

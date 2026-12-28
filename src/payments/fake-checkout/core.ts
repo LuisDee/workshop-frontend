@@ -1,3 +1,4 @@
+import { canSell } from '../../stripe/offer';
 import { sync } from '../../stripe/apply';
 import { desiredFrom, isPublicLink, roleOfLink } from '../../stripe/desired';
 import { EARLY_ENDED_MESSAGE } from '../../stripe/desired';
@@ -76,7 +77,7 @@ function redirectTo(link: ObservedLink, sessionId: string): Screen {
 export function open(world: World, path: CheckoutPath, tier: Tier): Screen {
   const link = linkFor(world, tier);
   if (link === undefined) return soldOut(EARLY_ENDED_MESSAGE);
-  if (!link.active) return soldOut(link.inactiveMessage ?? '');
+  if (!canSell(link)) return soldOut(link.inactiveMessage ?? '');
   const id = newSessionId(world);
   if (path === 'expired') {
     world.sessions.set(id, { id, linkId: link.id, state: 'expired' });
@@ -103,7 +104,7 @@ export function submit(
       : world.stripe.state.links.get(session.linkId);
   if (session === undefined || link === undefined) return { kind: 'expired' };
   if (session.state === 'paid') return redirectTo(link, sessionId);
-  if (!link.active) return soldOut(link.inactiveMessage ?? '');
+  if (!canSell(link)) return soldOut(link.inactiveMessage ?? '');
   if (session.state !== 'open') return { kind: 'expired' };
   if (path === 'expired') {
     world.sessions.set(sessionId, { ...session, state: 'expired' });
