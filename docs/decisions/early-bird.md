@@ -1,5 +1,44 @@
 # Early-bird price design
 
+## Decision 2026-12-27 (task 6.41). Optional early-bird places
+
+The owner chooses the lifetime number of early tickets, including tickets already sold. Add a positive whole number named `places` next to `price` inside `earlyBird` in the workshop JSON. It cannot exceed `capacity`. For example, choosing 25 with 19 completed early bookings allows six more. Check how many of the payments were early before choosing. The combined sales figure alone cannot answer that question.
+
+Use the normal reviewed live setup to sync the file, then deploy the same file so the Worker generation agrees. A changed file fences off the previous Worker. The limit takes effect when Stripe receives the update. A smaller cap cannot undo a purchase. At or below the number already sold it closes early on sync. Raising it can reopen early before the deadline. Removing `places` restores the original uncapped split and can also reopen early. Neither change extends the deadline. A refund alone does nothing to either link. A place returned through `livePlacesReturned` adds room to the live pool only.
+
+### How the two limits work
+
+Let E and S count completed sessions on all public early and standard links for this workshop, including inactive and replaced links. Test links are excluded. T is the live return allowance. For capacity C, the remaining pool is R = max(0, C − max(0, E + S − T)).
+
+Before the deadline, reserve one standard place when R is at least two, otherwise reserve zero. The early share is R less the reserve, limited to max(0, places − E) if capped. Standard takes the rest. After the deadline all R go to standard. A closed workshop offers neither ticket.
+
+| C | Cap | E | S | T | R | Early open | Standard open |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 55 | unset | 19 | 0 | 0 | 36 | 35 | 1 |
+| 55 | 25 | 19 | 0 | 0 | 36 | 6 | 30 |
+| 55 | 25 | 19 | 4 | 0 | 32 | 6 | 26 |
+| 55 | 19 | 19 | 0 | 0 | 36 | 0 | 36 |
+| 55 | 15 | 19 | 0 | 0 | 36 | 0 | 36 |
+| 55 | 25 | 24 | 30 | 0 | 1 | 1 | 0 |
+| 55 | 25 | 25 | 29 | 0 | 1 | 0 | 1 |
+| 55 | unset | 54 | 0 | 0 | 1 | 1 | 0 |
+| 55 | 25 | 25 | 30 | 0 | 0 | 0 | 0 |
+| 55 | 55 | 19 | 0 | 0 | 36 | 35 | 1 |
+| 55 | 25 | 19 | 0 | 1 | 37 | 6 | 31 |
+| 55 | 19 | 19 | 0 | 1 | 37 | 0 | 37 |
+| 55 | 25 | 25 | 30 | 1 | 1 | 0 | 1 |
+| 55 | unset | 19 | 0 | 1 | 37 | 36 | 1 |
+
+Each selected Payment Link gets its own completed count plus its share as the absolute limit. Zero closes the link. The cap leaves the early price in place and writes no deadline stamp. The usual closing rounds lower limits before raising others and read the counts again. A matching scheduled Worker can move places and retire early. It cannot create a missing link.
+
+The pool still has a known race. The capped and uncapped two-run models both found the same depth-12 failure of Q1 with two sales during overlapping syncs. One early booking and two standard bookings completed against a pool of two. The cap of one held in that trace. See `formal/sync-planner/capped-two-runs.cfg` and `race2-two-sales.cfg`. The ordinary formal gate runs `capped.cfg` and `capped-race.cfg` with one sync, with and without a concurrent sale.
+
+### What a visitor gets
+
+The static build resolves one offer and checks the price and currency of each checkout address it publishes. The Event uses that offer. Descriptions in the head still use the build clock. A static page and search caches can outlive an offer. While early is primary, the server includes a priced standard link in the ticket card when the address exists. An inactive address may become usable on the next sync. With no standard address at build time there is no fallback or destination to switch to until the link exists and the page is rebuilt.
+
+On load, return to a visible tab or restoration from browser history, a fresh availability answer can move both Buy controls and their wording together. The existing aggregate counts and 30-second cache stay. Only the selling tier is new. A failed or stale read keeps the current price and shows the fallback while early is primary. The browser clock ends the early copy independently. A cached answer, a continuously visible tab or a browser without script can still have old HTML. A saved link may be closed. Each direct checkout has its own fixed price.
+
 ## Decision 2026-12-19 (task 6.19): the clock moves to a Worker Cron Trigger
 
 The GitHub schedule below had a window of up to ten minutes plus GitHub's own delay, and it needed a Stripe key in

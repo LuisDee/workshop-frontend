@@ -13,7 +13,7 @@ The fake Payment Link checkout a buyer reaches from the buy link when the page i
 - `checkout-expired` `data-screen=expired` has the `h1` `Session expired` and no button.
 - `checkout-sold-out` `data-screen=sold-out` has the link's inactive message `<title> is sold out.` and no button.
 - `checkout-back` `[data-testid=back]` goes to the same-origin Referer or `/`.
-- `checkout-control` `GET /offline/checkout-control` returns `{places, links, sessions, charges, now}`. `POST` takes `{action:'reset'}`, `{action:'sell',places,tier}`, `{action:'setNow',epoch}` or `{action:'sync'}`. See `two-price-buy.md`.
+- `checkout-control` `GET /offline/checkout-control` returns `{places, links, sessions, charges, now}`. `POST` takes `{action:'reset'}`, `{action:'reset',earlyPlaces:2}` for a fresh two-place early allocation, `{action:'sell',places,tier}`, `{action:'setNow',epoch}` or `{action:'sync'}`. Reset changes the checkout world. Use the fixture build in `two-price-buy.md` for capped wording too. A bulk sale over a link limit returns 409.
 
 ## How to get to it (user POV)
 

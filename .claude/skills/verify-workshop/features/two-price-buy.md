@@ -1,35 +1,45 @@
 ---
-summary: Covers the two-price buy journey on `/` in an offline build: one plain link per price, the cut-off, and one pool of places across both links.
+summary: Drive the capped and uncapped early offers, direct standard fallback, sellout and deadline on the static home page.
 ---
 
 # Two-price buy
 
-The page states both prices and the deadline, and the buy control is a plain `<a href>` to the early link until the deadline and to the standard link after it. Sources: `src/pages/index.astro`, `src/lib/workshop-block.ts`, `src/payments/offline.ts`, `src/payments/fake-checkout/`, `src/availability/read.ts`.
-
 ## Sub-features
 
-- `price-sentence` `[data-testid=workshop-early-bird]` reads `Early-bird price <early> until <deadline>, then <standard>.` with the currency code. It is there before and after the deadline and says the same.
-- `buy-link-tier` `[data-testid=buy-link]` is `/offline/checkout/<slug>?tier=early` when the page was built at or before the deadline second and `?tier=standard` one second later. No script sets it.
-- `checkout-tier` `[data-testid=tier]` reads `(early price)` or `(standard price)` and `[data-testid=amount]` is that link's price. An address with no `tier` is the standard link.
-- `early-ended` after the cut-off job has run, the early link shows `data-screen=sold-out` with `This early-bird link is closed. See the workshop page for the current price and places.` and no button, also for a buyer who opened it earlier.
-- `one-pool` the places line and `/offline/availability/<slug>` count sales on both links against the capacity. Two links never sell more than the capacity.
-- `control` `POST /offline/checkout-control` also takes `{action:'sell',places,tier}` (tier `early` by default) and `{action:'sync'}` (the cut-off job at the fake clock). `GET` returns `{places:{capacity,sold,left}, links:{early,standard}, sessions, charges, now}`.
+- Both Buy links lead straight to the ticket whose price is shown. The ticket card includes a priced standard fallback while early leads and a standard address exists.
+- Early has the deadline and both prices. Only a capped early offer mentions limited places. A full allocation switches to standard and says “Early bird has sold out.” until expiry. At expiry the early sentence disappears in either mode.
+- A fresh availability answer selects the tier on load, visibility return and history restoration. A failed read keeps the price and makes the early offer's fallback visible. The browser clock can expire early without a response.
+- The standard link gets the remaining pool. When one place remains and the early allocation has room, early gets that place. A total sellout shows the follow line.
 
 ## How to get to it (user POV)
 
-- A visitor reads the two prices, presses `Buy a ticket` and pays the price of the link the page showed. After the deadline the page built then links the standard price. A visitor with a saved early address after the deadline is stopped with the message above.
+Open `/`, read the hero and ticket, and follow each Buy link. With JavaScript off, use the priced standard link in the ticket card if the early checkout has closed.
 
 ## Driving it with Playwright
 
-Preconditions:
+Run `node_modules/.bin/playwright test tests/e2e/early-bird-cap.spec.ts tests/e2e/buy-flow.spec.ts tests/e2e/offline-checkout.spec.ts --project=offline-desktop --project=phone-iphone-17`. The build checks are in `buy-link-build.test.ts` and `fake-checkout-build.test.ts`.
 
-- A preview is running from `SKILL.md`, Launch, built with `OFFLINE=true`.
+For capped wording use Node from `.nvmrc` and make an isolated fixture from the repository root.
 
-- **Specs.** `npx playwright test tests/e2e/buy-flow.spec.ts tests/e2e/offline-checkout.spec.ts tests/e2e/workshop-block.spec.ts --project=offline-desktop --project=phone-iphone-17 --workers=2`. Exit 0.
-- **Build specs.** `npx vitest run tests/unit/buy-link-build.test.ts` builds the page at the last early second and one second later and reads the link and the sentence from the HTML.
-- **Journey.** From `/` pay the early link (50.00). Set the clock to the deadline and run the job: the early link still pays. One second later and after the job: the early link is refused with the message and the standard link pays 65.00. Leave two places and send three buyers, two on the early link and one on the standard link: two pay, one is refused, `places.sold` equals the capacity.
+```sh
+demo=$(node --experimental-strip-types --input-type=module -e '
+import {copySite,editJson} from "./tests/unit/support/build-copy.ts";
+console.log(copySite(dir => editJson(dir+"/src/content/workshops/beginner-heels-workshop.json", w => {w.earlyBird.places=2})))')
+(cd "$demo" && export OFFLINE=true && npm run build && node_modules/.bin/astro preview --host 127.0.0.1 --port 48761 --ignore-lock)
+```
+
+Open http://127.0.0.1:48761/ and use the browser console in that tab.
+
+```js
+const act = data => fetch('/offline/checkout-control', {
+  method: 'POST', headers: {'Content-Type':'application/json'}, body:JSON.stringify(data)
+}).then(r => r.json())
+await act({action:'reset'})
+await act({action:'sell', places:2})
+```
+
+Switch tabs and back. Expect standard on both links, the early sellout line and no counts. Sell the rest with `await act({action:'sell',tier:'standard',places:53})` and switch tabs again. Expect Sold out and the follow line. Reset and reload to start again. For uncapped wording omit the fixture edit and build from the repository root. Stop the preview with Ctrl-C.
 
 ## Gotchas
 
-- Between the deadline and the next run of the job the early link still sells at the early price. The unit test `still takes the early price until the job has run` names it.
-- When one place is left the sync gives it to the standard link only, so the early link the page shows is already closed (see the 6.15 slice B report).
+The fake clock in checkout and the browser clock are separate. To see standard-only HTML use `SOURCE_DATE_EPOCH=1798779600 npm run build` in the fixture with `OFFLINE=true`, then restart preview. Use the clock test in `early-bird-cap.spec.ts` for expiry in an open tab. The availability response may be cached for 30 seconds. A saved early checkout can remain payable until the deadline job actually runs.
