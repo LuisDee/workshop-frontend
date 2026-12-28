@@ -12,6 +12,11 @@ import {
 } from '../../scripts/lib/fault-registry.mjs';
 
 const REQUIRED_CHECKS = [
+  ['command', 'early cap: cap ignored'],
+  ['command', 'early cap: inactive sales forgotten'],
+  ['command', 'early cap: return reopens early'],
+  ['command', 'early cap: build selects a full early link'],
+  ['playwright', 'early cap: ticket link stays behind'],
   ['mutation', 'price tests lose their assertions'],
   ['mutation', 'schema tests lose their assertions'],
   ['script', 'credit: a commit message crediting a model is refused'],
