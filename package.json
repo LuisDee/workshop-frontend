@@ -101,5 +101,8 @@
     "typescript-eslint": "8.75.0",
     "vitest": "5.1.2",
     "yaml": "2.9.1"
+  },
+  "overrides": {
+    "domutils": "4.1.2"
   }
 }
