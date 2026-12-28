@@ -64,15 +64,14 @@ export function report({ result, runUrl, event, ref }, say = console.log) {
   if (!RESULTS.includes(result)) {
     throw new Error(`result must be one of ${RESULTS.join(', ')}`);
   }
-  if (result === 'cancelled') {
-    say('nightly cancelled: leaving the issue as it is');
-    return 'nothing';
-  }
   const writes = mayWrite(event, ref);
   const found = openIssue();
   /** @type {string} */
   let action;
-  if (result === 'red') {
+  // A job that runs into its time limit counts as cancelled. It judged
+  // nothing, so it is reported like a red one.
+  const bad = result !== 'green';
+  if (bad) {
     action = found === null ? 'create' : 'comment';
   } else {
     action = found === null ? 'nothing' : 'close';
@@ -90,10 +89,20 @@ export function report({ result, runUrl, event, ref }, say = console.log) {
       '--title',
       TITLE,
       '--body',
-      `The nightly run is red: ${runUrl}`,
+      result === 'cancelled'
+        ? `The nightly run did not finish: ${runUrl}`
+        : `The nightly run is red: ${runUrl}`,
     ]);
   } else if (action === 'comment' && found !== null) {
-    gh(['issue', 'comment', String(found), '--body', `Still red: ${runUrl}`]);
+    gh([
+      'issue',
+      'comment',
+      String(found),
+      '--body',
+      result === 'cancelled'
+        ? `Did not finish: ${runUrl}`
+        : `Still red: ${runUrl}`,
+    ]);
   } else if (action === 'close' && found !== null) {
     gh([
       'issue',

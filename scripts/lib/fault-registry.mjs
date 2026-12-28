@@ -17,7 +17,7 @@ export const PHONE_FAULTS_DIR = path.join(faultsDir, 'phones');
  *   | { content: string; edit?: undefined }
  *   | { content?: undefined; edit: Edit }
  * )} Change
- * @typedef {{ kind: 'mutation'; name: string; changes: Change[]; expect: string }} MutationFault
+ * @typedef {{ kind: 'mutation'; name: string; changes: Change[]; expect: string; healthy: string }} MutationFault
  * @typedef {{ kind: 'command'; name: string; file: string; edit: Edit; command: string }} CommandFault
  * @typedef {{ kind: 'sync'; name: string; file: string; content: string; says: string }} SyncFault
  * @typedef {{ kind: 'type'; name: string; file: string; content: string; code: string }} TypeFault
@@ -48,7 +48,7 @@ export const PHONE_FAULTS_DIR = path.join(faultsDir, 'phones');
  * @type {Record<CheckFault['kind'], Record<string, FieldType>>}
  */
 const KINDS = {
-  mutation: { changes: 'changes', expect: 'string' },
+  mutation: { changes: 'changes', expect: 'string', healthy: 'string' },
   playwright: {
     changes: 'changes',
     spec: 'string',

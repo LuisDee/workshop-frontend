@@ -81,10 +81,20 @@ describe('the nightly issue', () => {
     expect(out.writes).toEqual([]);
   });
 
-  test('cancelled does nothing, not even a look', () => {
+  test('a run that did not finish opens the issue and says so', () => {
+    const out = run(fakeGh([]), 'cancelled');
+    expect(out.status).toBe(0);
+    expect(out.writes).toHaveLength(1);
+    expect(out.writes[0]).toContain('issue create');
+    expect(out.writes[0]).toContain(`did not finish: ${RUN}`);
+  });
+
+  test('a run that did not finish comments on the open issue and never closes it', () => {
     const out = run(fakeGh(OPEN), 'cancelled');
     expect(out.status).toBe(0);
-    expect(out.calls).toEqual([]);
+    expect(out.writes).toHaveLength(1);
+    expect(out.writes[0]).toContain('issue comment 42');
+    expect(out.writes[0]).toContain(`Did not finish: ${RUN}`);
   });
 
   test('a dispatch from another branch writes nothing and says what it would do', () => {

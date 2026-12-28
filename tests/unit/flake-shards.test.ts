@@ -86,9 +86,15 @@ describe('the sized matrix', () => {
     expect(entries({})).toEqual(GATES.map((gate) => ({ ...gate })));
   });
 
-  test('the nightly matrix is the plain nightly gates in a repository with no test files', () => {
+  test('the nightly matrix is the plain nightly gates in a repository with no test files, beside the mutation shards', () => {
     const dir = repoWithBase();
-    expect(JSON.parse(nightlyMatrix(dir))).toEqual({ include: NIGHTLY_GATES });
+    const { include } = JSON.parse(nightlyMatrix(dir)) as {
+      include: { name: string }[];
+    };
+    const plain = (gates: readonly { name: string }[]) =>
+      gates.filter((gate) => gate.name !== 'mutation-changed');
+    expect(plain(include)).toEqual(plain(NIGHTLY_GATES));
+    expect(include.map((gate) => gate.name)).toContain('mutation-changed');
   }, 30_000);
 
   test('the nightly matrix sizes flake from every test file, not from a diff', () => {

@@ -25,6 +25,7 @@ const fault = {
     },
   ],
   expect: 'src/lib/price.ts',
+  healthy: 'src/lib/when.ts',
 };
 
 export default fault;

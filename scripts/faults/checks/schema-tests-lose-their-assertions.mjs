@@ -10,6 +10,7 @@ const fault = {
     },
   ],
   expect: 'src/lib/content-schema.ts',
+  healthy: 'src/lib/when.ts',
 };
 
 export default fault;

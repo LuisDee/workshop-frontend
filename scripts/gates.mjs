@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { phoneUnitCount } from './lib/phone-units.mjs';
 import { loadRegistry } from './lib/registry.mjs';
 import { selectGates } from './lib/affected.mjs';
+import { MUTATION_SHARDS } from './lib/mutation-shards.mjs';
 import { browserDecision } from './lib/browser-change.mjs';
 import { FLAKE_PATHSPEC, MUTATION_PATHSPEC } from './lib/pathspecs.mjs';
 import {
@@ -285,7 +286,13 @@ if (
     );
   } else if (command === 'nightly-matrix') {
     const sized = flakeShards();
-    console.log(matrixJson(NIGHTLY_GATES, sized.shards, sized.weights));
+    console.log(
+      matrixJson(
+        NIGHTLY_GATES,
+        { ...sized.shards, 'mutation-changed': MUTATION_SHARDS },
+        sized.weights,
+      ),
+    );
   } else if (command === 'has-work') {
     const gate = GATES.find((candidate) => candidate.name === name);
     if (gate === undefined) {

@@ -1,6 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import process from 'node:process';
 import { BASE as base, MUTATION_PATHSPEC } from './gates.mjs';
+import { shardFromEnv } from './lib/flake.mjs';
+import { filesOfShard } from './lib/mutation-shards.mjs';
 
 /**
  * @param {string[]} args
@@ -16,9 +18,21 @@ function git(args) {
 }
 
 if (process.env.GATES_NIGHTLY === '1') {
-  const full = spawnSync('node', ['scripts/mutation-gate.mjs'], {
-    stdio: 'inherit',
-  });
+  const shard = shardFromEnv(process.env.GATE_SHARD);
+  const files = shard === null ? [] : filesOfShard(process.cwd(), shard);
+  if (shard !== null) {
+    console.log(
+      `shard ${String(shard.index)}/${String(shard.total)}: ${files.join(', ')}`,
+    );
+  }
+  const full = spawnSync(
+    'node',
+    [
+      'scripts/mutation-gate.mjs',
+      ...(shard === null ? [] : ['--mutate', files.join(',')]),
+    ],
+    { stdio: 'inherit' },
+  );
   process.exit(full.status ?? 1);
 }
 
