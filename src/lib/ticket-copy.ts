@@ -4,7 +4,7 @@ import { formatInstant } from './when';
 
 export const standardNote = (amount: string) => `${amount} a ticket`;
 export const earlyNote = (amount: string, until: string, capped: boolean) =>
-  `${amount} early bird, ${capped ? 'limited places ' : ''}until ${until}`;
+  `${amount} early bird, ${capped ? 'limited places, ' : ''}until ${until}`;
 
 export const fallbackLead = 'If early bird is closed,';
 export const fallbackLabel = (price: string) =>

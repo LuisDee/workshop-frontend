@@ -237,14 +237,17 @@ describe('the build offer from one account read', () => {
     standard.active = false;
     for (const [id, age] of [
       ['a', 0],
-      ['b', 1],
       ['c', 1],
+      ['b', 1],
+      ['old-terms', 2],
     ] as const) {
       fake.state.links.set(id, {
         ...standard,
         id,
         url: `${standard.url}_${id}`,
         created: standard.created - age,
+        termsRequired:
+          id === 'old-terms' ? !standard.termsRequired : standard.termsRequired,
       });
     }
     const workshop = workshopWith({});

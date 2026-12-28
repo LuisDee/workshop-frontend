@@ -2,11 +2,12 @@ import { scrubKeys } from '../env/guard';
 import type { Workshop } from '../lib/content-schema';
 import { formatPrice, priceAt } from '../lib/price';
 import { observeSelling } from '../stripe/apply';
-import { readTargetFrom, roleOfLink } from '../stripe/desired';
+import { readTargetFrom, roleOfLink, tierLookupKey } from '../stripe/desired';
 import type { ReadGateway } from '../stripe/gateway';
 import { checkAccount, guardKey } from '../stripe/guarded';
 import type { Tier } from '../stripe/model';
 import { canSell, sellingTier } from '../stripe/offer';
+import { oldestFirst } from '../stripe/plan';
 import type { Offer, Payments } from './types';
 
 export interface RealDeps {
@@ -33,20 +34,36 @@ async function lookUp(
   }
   const want = readTargetFrom(workshop);
   const { links, activePrices } = await observeSelling(gateway, want);
-  const ordered = [...links].sort(
-    (a, b) => a.created - b.created || a.id.localeCompare(b.id),
-  );
+  const ordered = [...links].sort(oldestFirst);
   const find = (tier: Tier) =>
     ordered.find((l) => roleOfLink(l) === tier && canSell(l));
+  const earlyAllowed =
+    request instanceof Date && priceAt(workshop, request).tier === 'early';
   const tier =
     request instanceof Date
-      ? (sellingTier(
-          ordered,
-          priceAt(workshop, request).tier === 'early',
-          workshop.earlyBird?.places,
-        ) ?? 'standard')
+      ? (sellingTier(ordered, earlyAllowed, workshop.earlyBird?.places) ??
+        'standard')
       : request;
-  const primary = find(tier);
+  const standby = () => {
+    const price = activePrices.find(
+      (p) =>
+        p.lookupKey === tierLookupKey(want.workshop, 'standard') &&
+        p.amount === workshop.price &&
+        p.currency === workshop.currency.toLowerCase(),
+    );
+    return ordered.find(
+      (link) =>
+        roleOfLink(link) === 'standard' &&
+        link.priceId === price?.id &&
+        link.termsRequired === workshop.waiverRequired,
+    );
+  };
+  const handover =
+    request instanceof Date &&
+    workshop.earlyBird &&
+    !earlyAllowed &&
+    find('early');
+  const primary = find(tier) ?? (handover ? standby() : undefined);
   if (primary === undefined) {
     throw new Error(
       `payments: no active ${tier} payment link for ${slug} on ${account.id}; run npm run stripe:sync -- --apply`,
@@ -71,8 +88,7 @@ async function lookUp(
   };
   const href = checked(primary, tier);
   if (tier === 'standard' || typeof request === 'string') return { tier, href };
-  const standard =
-    find('standard') ?? ordered.findLast((l) => roleOfLink(l) === 'standard');
+  const standard = find('standard') ?? standby();
   return standard
     ? { tier, href, standard: checked(standard, 'standard') }
     : { tier, href };

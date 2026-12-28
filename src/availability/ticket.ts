@@ -37,7 +37,7 @@ export function ticket(element: HTMLElement) {
     fallback?.getAttribute('href') ??
     (early ? null : hero.getAttribute('href'));
 
-  const update = (tier?: Tier) => {
+  const update = (tier?: Tier | 'unknown') => {
     const expired = Date.now() > end;
     // The reserve can move back to early if the lifetime cap still has room.
     const restore = tier === 'early' && early;
@@ -47,7 +47,7 @@ export function ticket(element: HTMLElement) {
       (price.dataset.tier === 'standard' && !restore);
     const href = useStandard ? standardHref : early?.href;
     if (fallback?.parentElement)
-      fallback.parentElement.hidden = useStandard || tier === 'early';
+      fallback.parentElement.hidden = useStandard || tier !== 'unknown';
     if (!href) return;
     hero.setAttribute('href', href);
     card.setAttribute('href', href);

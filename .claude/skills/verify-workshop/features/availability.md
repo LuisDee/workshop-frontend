@@ -4,7 +4,7 @@ summary: Covers `GET /api/availability/<slug>`, with places left, sold out, clos
 
 # Availability endpoint
 
-`GET /api/availability/<slug>` tells the page how many places are left, or that it does not know. A fresh selling tier selects between the verified addresses already on the page. Sources: `src/pages/api/availability/[slug].ts`, `src/availability/handler.ts`, `src/availability/read.ts`, `src/availability/types.ts`.
+`GET /api/availability/<slug>` tells the page how many places are left, or that it does not know. The page applies the selling tier regardless of clock skew and ignores older server timestamps. The freshness check only controls the sellout line and follow links. Sources: `src/pages/api/availability/[slug].ts`, `src/availability/handler.ts`, `src/availability/read.ts`, `src/availability/types.ts`.
 
 ## Sub-features
 

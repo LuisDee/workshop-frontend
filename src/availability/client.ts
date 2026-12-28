@@ -45,11 +45,6 @@ if (element && url) {
 
   const render = () => {
     const line = availabilityLine(read, Date.now());
-    updateTicket?.(
-      line.kind === 'left' && read?.places.kind === 'known'
-        ? read.places.tier
-        : undefined,
-    );
     element.dataset.state = line.kind;
     const soldOut = line.kind === 'sold-out';
     element.textContent = soldOut ? availabilityText(line) : '';
@@ -66,13 +61,17 @@ if (element && url) {
     const places = await fetchPlaces(url);
     if (mine !== latest) return;
     // A newer request can hit an older cache entry after a tab returns.
-    const stamp = places.kind === 'unknown' ? NaN : Date.parse(places.readAt);
-    read = {
-      places: stamp < newestReadAt ? UNKNOWN : places,
-      fetchedAt: requestedAt,
-    };
-    if (availabilityLine(read, Date.now()).kind !== 'limited')
+    if (places.kind === 'unknown') {
+      updateTicket?.('unknown');
+    } else {
+      const stamp = Date.parse(places.readAt);
+      if (stamp < newestReadAt) return;
       newestReadAt = stamp;
+      updateTicket?.(
+        places.kind === 'closed' || places.soldOut ? 'standard' : places.tier,
+      );
+    }
+    read = { places, fetchedAt: requestedAt };
     render();
     clearTimeout(expiry);
     expiry = setTimeout(render, Math.max(0, staleAt(read) - Date.now() + 1));

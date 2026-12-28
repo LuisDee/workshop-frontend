@@ -8,14 +8,14 @@ The buy link and the places line on `/` in an offline build, and every state of 
 
 ## Sub-features
 
-- `buy-link` `[data-testid=buy-link]` is a server-rendered `<a href>` to `/offline/checkout/<slug>?tier=early` (`?tier=standard` for a page built after the deadline). The hero and ticket anchors change together on a fresh tier or deadline. Both remain plain links throughout.
-- `standard-fallback` when early leads and a standard address exists, the ticket has an extra priced standard route. Check that it is visible without script and after a failed read, hidden after a fresh early read or a change to standard.
+- `buy-link` `[data-testid=buy-link]` is a server-rendered `<a href>` to `/offline/checkout/<slug>?tier=early` (`?tier=standard` for a page built after the deadline). The hero and ticket anchors change together on the latest server tier, sellout, closure or deadline. Both remain plain links throughout.
+- `standard-fallback` while early leads, check that `buy a standard ticket for $65` is visible without script and after a failed or unknown read when a verified standard address exists. A known answer hides it. Check it stays hidden after 30 seconds and when showing standard.
 - `terms-note` `[data-testid=terms-note]` (hero) and `[data-testid=terms-note-ticket]` (ticket section) are in the server HTML under each buy control. They read `Buying means you agree to the terms.`, with `terms` a link to `/terms/` built from `POLICY_LINKS`. The Stripe link asks for the terms tick box (`waiverRequired` is `true`), so pressing pay without ticking is refused on the hosted checkout. The offline checkout has no tick box. `tests/e2e/buy-flow.spec.ts` checks the notes with JavaScript off.
 - `places-line` `[data-testid=availability]` is in the server HTML with `hidden` and `data-state=limited`. A script reads `/offline/availability/<slug>` and shows it only when the workshop is sold out. The page never prints a count. Only the capped early offer mentions limited places.
-- `places-count` a known read with places left keeps the line hidden with `data-state=left`. The count is not shown anywhere.
+- `places-count` a fresh known read with places left keeps the line hidden with `data-state=left`. The count is not shown anywhere.
 - `places-sold-out` `Sold out` only from a fresh known read whose `soldOut` is true, or a fresh `{kind:'closed'}` read (a link closed by hand). After the last payment the endpoint answers known with `soldOut` true, so reloading `/` reads `Sold out`.
 - `sold-out-follow` `[data-testid=sold-out-follow]` is in the server HTML with `hidden`. The script shows it while the line reads `Sold out` and hides it again when the line leaves that state. It reads `Follow Steph and Deja on Instagram for the next workshop.`, with one link per host from `site.json`, built like the Contact links. It sits in the hero under the sale note. The Contact section keeps its own links.
-- `places-limited` failed, unknown, garbage, stale or future-stamped reads, and JavaScript off, keep the line hidden with `data-state=limited`. Never `Sold out`.
+- `places-limited` failed, unknown, garbage, stale reads or reads over five seconds ahead, and JavaScript off, keep the line hidden with `data-state=limited`. Never `Sold out`.
 - `checkout-fields` On Stripe's hosted checkout (sandbox only, not offline) a buyer must type an email and a full name, and may type an Instagram handle. Paying with the name empty leaves the buyer on the checkout. The payment gets a Customer and the label `workshop=<lookup key>`. Driven once 2026-12-19 for task 6.16 against the sandbox links, evidence in `docs/evidence/6.16/`.
 
 ## How to get to it (user POV)
@@ -38,5 +38,5 @@ Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.
 ## Gotchas
 
 - `evidence/6.7/drive.json` has `ok:false` for one check only: the iPhone 17 console check. WebKit logs a `style-src` refusal on every page, `/` included (see `status-pages.md`), and again on the checkout page under its own policy. Desktop has no console error. Every other step passed on both engines, including `Sold out` after the last place.
-- After the last place sells the endpoint answers known with `soldOut` true (it also finds a full inactive link), and the page says `Sold out`. The endpoint caches for 30 seconds, so a reload within that window can still show the older count.
+- After the last place sells the endpoint answers known with `soldOut` true (it also finds a full inactive link), and the page says `Sold out`. The endpoint caches for 30 seconds, so a reload within that window can still show the previous offer.
 - Never Read a full-size screenshot. Ask a subagent to describe a copy scaled to 1000 px.

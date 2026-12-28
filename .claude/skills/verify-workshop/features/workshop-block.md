@@ -39,5 +39,5 @@ Re-driven 2026-12-13 (task 7.8) on a local build of `main` (`f9f5250`), Node 22.
 
 - The `/offline/*` paths need a prerendered page. A server-rendered route there answered 404 on the worker (found by the offline checkout task), so these routes are `prerender: true`.
 - WebKit logs a `style-src` refusal on pages with inline styles, here the block's own style. Read the console before you screenshot and ignore that one line.
-- The lab has a fixed clock. On the home page a fresh selling tier or the browser deadline changes the ticket without a build.
+- The lab has a fixed clock. On the home page the latest selling tier, sellout, closure or the browser deadline changes the ticket without a build.
 - Never Read a full-size screenshot. Ask a subagent to describe a copy scaled to 1000 px.

@@ -35,9 +35,13 @@ The pool still has a known race. The capped and uncapped two-run models both fou
 
 ### What a visitor gets
 
-The static build resolves one offer and checks the price and currency of each checkout address it publishes. The Event uses that offer. Descriptions in the head still use the build clock. A static page and search caches can outlive an offer. While early is primary, the server includes a priced standard link in the ticket card when the address exists. An inactive address may become usable on the next sync. With no standard address at build time there is no fallback or destination to switch to until the link exists and the page is rebuilt.
+The static build resolves one offer and checks the price and currency of each checkout address it publishes. The Event uses that offer. Descriptions in the head still use the build clock. A static page and search caches can outlive an offer. While early leads, the ticket card includes a short standard link when a verified address exists. A wrong price on an open standard link fails the build.
 
-On load, return to a visible tab or restoration from browser history, a fresh availability answer can move both Buy controls and their wording together. The existing aggregate counts and 30-second cache stay. Only the selling tier is new. A failed or stale read keeps the current price and shows the fallback while early is primary. The browser clock ends the early copy independently. A cached answer, a continuously visible tab or a browser without script can still have old HTML. A saved link may be closed. Each direct checkout has its own fixed price.
+When no standard link can sell, the build looks for the link sync would reopen. It checks the active standard price, currency and terms setting, then takes the oldest matching link, breaking ties by ID. If none matches, an early build omits the fallback. The page then needs a rebuild to switch addresses. Just after the deadline, if early can still sell and standard cannot, the build uses that same matching standard address. Checkout there may stay closed until sync runs. Otherwise a build with nothing on sale still fails.
+
+On load, return to a visible tab or restoration from browser history, the page applies the selling tier to both Buy links and the price. It ignores answers whose server `readAt` predates the newest applied answer. A sold-out or closed answer selects standard. A later early answer can restore early before the deadline. Only the deadline uses the browser clock to select a ticket.
+
+The 30-second freshness check governs the "Sold out" line and its follow links. Expiry leaves the ticket alone. A failed or unknown read keeps the current price and shows the fallback while early leads. Without script the fallback stays visible. A cached answer or a continuously visible tab can still show a closed link. Each direct checkout has its own fixed price.
 
 ## Decision 2026-12-19 (task 6.19): the clock moves to a Worker Cron Trigger
 
@@ -191,12 +195,7 @@ owner. Task 8.5's canary also fails when an early link is active after the deadl
 the cut-off is the price difference, 15.00 USD. Nothing is oversold, because the capacity rule below holds with no
 clock.
 
-**The page.** The page is static. The server HTML states both prices and the deadline in a sentence that stays true
-after it. Before the deadline the buy control is the early link, after it the standard link, both plain `<a href>`
-(rule 1, no script). A build before the cut-off holds the early link. If the page is stale after the cut-off the
-buyer reaches the dead early link and its message, never a lower price than the page promised. Once a deploy step exists
-the job rebuilds and deploys after each sync, so the HTML switches at the first successful run. Correctness lives in
-Stripe, not in the rebuild.
+**The page.** The static page uses plain links. Task 6.41 above supersedes the original clock-only choice. A page built before the cut-off can already show standard if early has sold out. A saved early link can still lead to a closed checkout.
 
 **One pool of places.** A link's limit counts only its own sessions. Let `sold` be the sum of `count` over every link of
 the workshop, active or not, and `R = capacity - sold`. Each active link gets `limit = its own count + share`, and the

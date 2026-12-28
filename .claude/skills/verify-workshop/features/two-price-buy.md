@@ -6,10 +6,10 @@ summary: Drive the capped and uncapped early offers, direct standard fallback, s
 
 ## Sub-features
 
-- Both Buy links lead straight to the ticket whose price is shown. The ticket card includes a priced standard fallback while early leads and a standard address exists.
-- Early has the deadline and both prices. Only a capped early offer mentions limited places. A full allocation switches to standard and says “Early bird has sold out.” until expiry. At expiry the early sentence disappears in either mode.
-- A fresh availability answer selects the tier on load, visibility return and history restoration. A failed read keeps the price and makes the early offer's fallback visible. The browser clock can expire early without a response.
-- The standard link gets the remaining pool. When one place remains and the early allocation has room, early gets that place. A total sellout shows the follow line.
+- Both Buy links lead straight to the ticket whose price is shown. When early leads and a verified standard address exists, the fallback link reads `buy a standard ticket for $65`. Check it fits one line on the phone without script.
+- Early has the deadline and both prices. The capped hero reads `$50 early bird, limited places, until 31 December EST`. Without a cap it reads `$50 early bird, until 31 December EST`. A full allocation switches to standard and says “Early bird has sold out.” until expiry. At expiry the early sentence disappears in either mode.
+- Apply the tier on load, visibility return and history restoration even with a skewed clock. Ignore older server timestamps. A failed or unknown read keeps the price and shows the early offer's fallback. A known answer hides it, even after 30 seconds. The browser clock can expire early without a response.
+- The standard link gets the remaining pool. When one place remains and the early allocation has room, early gets that place. Sellout or closure selects standard and hides the fallback. Only a fresh sellout or closure shows the follow line.
 
 ## How to get to it (user POV)
 
@@ -38,7 +38,7 @@ await act({action:'reset'})
 await act({action:'sell', places:2})
 ```
 
-Switch tabs and back. Expect standard on both links, the early sellout line and no counts. Sell the rest with `await act({action:'sell',tier:'standard',places:53})` and switch tabs again. Expect Sold out and the follow line. Reset and reload to start again. For uncapped wording omit the fixture edit and build from the repository root. Stop the preview with Ctrl-C.
+Switch tabs and back. Expect standard on both links, the early sellout line and no counts. Sell the rest with `await act({action:'sell',tier:'standard',places:53})` and switch tabs again. Expect Sold out, the follow line, standard on both links and no fallback. Reset and reload to start again. For uncapped wording omit the fixture edit and build from the repository root. Stop the preview with Ctrl-C.
 
 ## Gotchas
 

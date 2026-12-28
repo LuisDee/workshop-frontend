@@ -20,7 +20,7 @@ import {
   type Tier,
 } from './model';
 
-const oldestFirst = (a: ObservedLink, b: ObservedLink) =>
+export const oldestFirst = (a: ObservedLink, b: ObservedLink) =>
   a.created - b.created || a.id.localeCompare(b.id);
 
 export function sameSet(

@@ -33,6 +33,6 @@ Evidence: 2026-12-13 (task 7.8), local build of `main` (`f9f5250`) on port 4388.
 
 ## Gotchas
 
-- A fresh tier can change the visible price while the Event stays at the build offer. Meta descriptions still use the build clock and may be stale.
+- An availability answer can change the visible price while the Event stays at the build offer. Meta descriptions still use the build clock and may be stale.
 - In offline mode `sitemap-0.xml` lists `/offline/workshop-block/<state>/` pages and `/thanks/`, `/cancelled/` as well as `/faq/`, `/privacy/`, `/refund/` and `/terms/`. The hosts are all the site url from `src/content/site.json`, so the "production url only" check holds, but a production build should not list the offline pages. Check that when the live deploy exists.
 - `/sitemap-index.xml` and `/sitemap-0.xml` are written by `src/seo/integration.ts` at build time. A dev server does not serve them.
