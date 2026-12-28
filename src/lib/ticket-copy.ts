@@ -4,7 +4,7 @@ import { formatInstant } from './when';
 
 export const standardNote = (amount: string) => `${amount} a ticket`;
 export const earlyNote = (amount: string, until: string, capped: boolean) =>
-  `${amount} early bird, ${capped ? 'limited places, ' : ''}until ${until}`;
+  `${amount} early bird, until ${until}${capped ? ' or sold out' : ''}`;
 
 export const fallbackLead = 'If early bird is closed,';
 export const fallbackLabel = (price: string) =>
@@ -22,6 +22,6 @@ export function earlySentence(
     return capped ? 'Early bird has sold out.' : undefined;
   const money = (amount: number) =>
     `${formatPrice(amount, workshop.currency)} ${workshop.currency}`;
-  const lead = capped ? 'Early-bird places are limited.' : 'Early-bird price';
-  return `${lead} ${money(quote.amount)} until ${formatInstant(quote.deadline)}, then ${money(workshop.price)}.`;
+  const orSoldOut = capped ? ' or until it sells out' : '';
+  return `Early-bird price ${money(quote.amount)} until ${formatInstant(quote.deadline)}${orSoldOut}, then ${money(workshop.price)}.`;
 }

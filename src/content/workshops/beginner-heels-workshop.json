@@ -19,6 +19,7 @@
   "currency": "USD",
   "earlyBird": {
     "price": 5000,
+    "places": 25,
     "deadline": {
       "at": "2026-12-31T23:59:59",
       "zone": "America/New_York"

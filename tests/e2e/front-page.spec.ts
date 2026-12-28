@@ -31,7 +31,7 @@ if (file.earlyBird === undefined) {
   throw new Error('the workshop file needs an early bird for this page test');
 }
 const earlyPrice = file.earlyBird.price;
-const { deadline, places } = file.earlyBird;
+const { deadline } = file.earlyBird;
 const earlyOpen =
   Date.now() <=
   Temporal.PlainDateTime.from(deadline.at).toZonedDateTime(deadline.zone)
@@ -179,10 +179,7 @@ function checkFacts() {
   test('shows no count of places and no top bar', async ({ page }) => {
     await page.goto('/');
     const text = await page.getByRole('main').innerText();
-    expect(text).not.toMatch(/places? left|\d+ places? sold/i);
-    expect(/limited places/i.test(text)).toBe(
-      earlyOpen && places !== undefined,
-    );
+    expect(text).not.toMatch(/places? left|limited places|\d+ places? sold/i);
     await expect(page.getByRole('banner')).toHaveCount(0);
     await expect(
       page.getByRole('contentinfo').getByText('Contact us'),

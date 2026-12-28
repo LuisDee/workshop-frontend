@@ -49,7 +49,9 @@ describe('what a visitor sees in each sale state', () => {
   test('the early price is on sale before the cut-off, from the file', () => {
     const page = frontPageView(withStatus('on-sale'), BEFORE_CUTOFF);
     expect(page.view.label).toBe('Buy now');
-    expect(page.heroNote).toBe('$50 early bird, until 31 December EST');
+    expect(page.heroNote).toBe(
+      '$50 early bird, until 31 December EST or sold out',
+    );
     expect(page.priceLabel).toBe('Pay today');
     expect(page.figure).toEqual({
       kind: 'price',
@@ -70,7 +72,9 @@ describe('what a visitor sees in each sale state', () => {
     const before = frontPageView(withStatus('draft'), BEFORE_CUTOFF);
     const after = frontPageView(withStatus('draft'), AFTER_CUTOFF);
     expect(before.view.control).toBe('buy');
-    expect(before.heroNote).toBe('$50 early bird, until 31 December EST');
+    expect(before.heroNote).toBe(
+      '$50 early bird, until 31 December EST or sold out',
+    );
     expect(after.heroNote).toBe('$65 a ticket');
   });
 
@@ -213,11 +217,11 @@ test.each(['on-sale', 'draft'] as const)(
       earlyBird: { ...workshop.earlyBird, places: 2 },
     };
     expect(frontPageView(capped, BEFORE_CUTOFF).heroNote).toBe(
-      '$50 early bird, limited places, until 31 December EST',
+      '$50 early bird, until 31 December EST or sold out',
     );
     expect(
       workshopBlockView(capped, unknownPlaces, BEFORE_CUTOFF).earlyBird,
-    ).toMatch(/^Early-bird places are limited. .*until .*EST.*then/);
+    ).toMatch(/^Early-bird price .*until .*EST or until it sells out, then/);
     const full = frontPageView(capped, BEFORE_CUTOFF, true, 'standard');
     expect(full.heroNote).toBe('$65 a ticket');
     expect(full.figure).toEqual({
