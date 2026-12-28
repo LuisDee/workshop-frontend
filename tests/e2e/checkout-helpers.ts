@@ -75,7 +75,16 @@ export const sell = (page: Page, places: number, tier: Tier = 'early') =>
 
 export const runJob = (page: Page) => control(page, { action: 'sync' });
 
+/**
+ * These journeys drain the whole pool through the early link, so they lift the
+ * early limit to the capacity. early-bird-cap.spec.ts covers the limit itself.
+ */
+export async function sellEarlyAllBut(page: Page, left: number) {
+  await control(page, { action: 'reset', earlyPlaces: workshop.capacity });
+  await sell(page, workshop.capacity - left, 'early');
+}
+
 export async function leaveOneEarlyPlace(page: Page) {
-  await sell(page, workshop.capacity - 1, 'early');
+  await sellEarlyAllBut(page, 1);
   await runJob(page);
 }

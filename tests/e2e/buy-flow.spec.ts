@@ -9,6 +9,7 @@ import {
   choosePath,
   control,
   leaveOneEarlyPlace,
+  sellEarlyAllBut,
   redirectPrefix,
   runJob,
   sell,
@@ -198,7 +199,7 @@ test.describe('journeys that start at the page and press the buy link', () => {
     page,
     context,
   }) => {
-    await sell(page, capacity - 2, 'early');
+    await sellEarlyAllBut(page, 2);
     await runJob(page);
     const second = await context.newPage();
     const third = await context.newPage();
@@ -495,7 +496,7 @@ test.describe('the availability line follows what the page may promise', () => {
   test('a failed read keeps limited places and never says sold out', async ({
     page,
   }) => {
-    await control(page, { action: 'sell', places: capacity - 1 });
+    await sellEarlyAllBut(page, 1);
     await page.route(availabilityPath, (route) =>
       route.fulfill({ status: 500, body: 'boom' }),
     );
