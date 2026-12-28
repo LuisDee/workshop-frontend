@@ -92,9 +92,9 @@ describe('the sentence with both prices and the deadline', () => {
       `buy a standard ticket for ${formatPriceShort(file.price, file.currency)}`,
     );
   });
-  test('omits the expired sentence and fallback after the deadline', () => {
+  test('says only that early bird has sold out after the deadline, with no early price or link', () => {
     const html = firstLateSecond.read('index.html');
-    expect(html).not.toContain('workshop-early-bird');
+    expect(sentence(html).trim()).toBe('Early bird has sold out.');
     expect(html).not.toContain('standard-fallback');
     expect(html).not.toContain('?tier=early');
   });

@@ -96,12 +96,16 @@ for (const { path } of states.filter((state) => state.path !== 'closed')) {
   });
 }
 
-test('after the deadline only the standard price remains', async ({ page }) => {
+test('after the deadline early bird reads sold out and only the standard price remains', async ({
+  page,
+}) => {
   await page.goto('/offline/workshop-block/closed/');
   await expect(page.getByTestId('workshop-price')).toHaveText(
     money(file.price),
   );
-  await expect(page.getByTestId('workshop-early-bird')).toHaveCount(0);
+  await expect(page.getByTestId('workshop-early-bird')).toHaveText(
+    'Early bird has sold out.',
+  );
   await expect(page.getByRole('main')).not.toContainText(
     money(file.earlyBird.price),
   );

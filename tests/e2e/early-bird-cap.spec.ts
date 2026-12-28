@@ -83,7 +83,9 @@ test('the clock switches both Buy links even during an availability outage', asy
   await expect(page.getByTestId('standard-fallback')).toBeVisible();
   await page.clock.fastForward(31000);
   await expectStandard(page);
-  await expect(page.getByTestId('workshop-early-bird')).toBeHidden();
+  await expect(page.getByTestId('workshop-early-bird')).toHaveText(
+    'Early bird has sold out.',
+  );
 });
 
 test('an unknown answer restores the fallback and keeps the last price until the deadline', async ({

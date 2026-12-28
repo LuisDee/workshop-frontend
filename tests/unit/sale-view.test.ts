@@ -208,7 +208,7 @@ describe('the buy control when sales are switched off', () => {
 });
 
 test.each(['on-sale', 'draft'] as const)(
-  'capped %s follows the selected link until the deadline',
+  'capped %s follows the selected link, and says sold out from then on',
   (status) => {
     const workshop = withStatus(status);
     assert.isDefined(workshop.earlyBird);
@@ -236,6 +236,6 @@ test.each(['on-sale', 'draft'] as const)(
     expect(
       workshopBlockView(capped, unknownPlaces, AFTER_CUTOFF, 'standard')
         .earlyBird,
-    ).toBeUndefined();
+    ).toBe('Early bird has sold out.');
   },
 );

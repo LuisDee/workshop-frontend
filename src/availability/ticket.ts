@@ -63,11 +63,7 @@ export function ticket(element: HTMLElement) {
       note.textContent = useStandard ? standardNote : (early?.note ?? '');
     }
     if (sentence) {
-      const text = expired
-        ? undefined
-        : useStandard
-          ? fullNote
-          : early?.sentence;
+      const text = useStandard ? fullNote : early?.sentence;
       sentence.textContent = text ?? '';
       sentence.hidden = !text;
     }

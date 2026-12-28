@@ -16,9 +16,8 @@ export function earlySentence(
   tier?: PriceQuote['tier'],
 ): string | undefined {
   const quote = priceAt(workshop, now);
-  if (quote.tier !== 'early') return undefined;
   const capped = workshop.earlyBird?.places !== undefined;
-  if (tier === 'standard')
+  if (quote.tier !== 'early' || tier === 'standard')
     return capped ? 'Early bird has sold out.' : undefined;
   const money = (amount: number) =>
     `${formatPrice(amount, workshop.currency)} ${workshop.currency}`;

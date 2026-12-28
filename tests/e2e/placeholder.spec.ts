@@ -63,8 +63,9 @@ test('the page shows the workshop facts from the content file', async ({
     `${dollars(owed)} ${file.currency}`,
   );
   const sentence = page.getByTestId('workshop-early-bird');
-  await expect(sentence).toHaveCount(earlyOpen ? 1 : 0);
+  await expect(sentence).toHaveCount(1);
   const words = (await sentence.allInnerTexts()).join(' ').replace(/\s+/g, ' ');
+  expect(words === 'Early bird has sold out.').toBe(!earlyOpen);
   expect(words.includes(`${dollars(early.price)}.00 ${file.currency}`)).toBe(
     earlyOpen,
   );
