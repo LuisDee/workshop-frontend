@@ -60,9 +60,10 @@ const SITE = 'https://workshop.example';
 const BEFORE_CUTOFF = new Date('2026-12-20T12:00:00Z');
 const AFTER_CUTOFF = new Date('2027-01-05T12:00:00Z');
 const testBookingOf = (enabled: boolean) => ({ enabled, limit: 10 });
-const wantsFor = (enabled: boolean) => {
+const wantsFor = (enabled: boolean, places?: number) => {
   const workshop = workshopWith({
     capacity: CAPACITY,
+    earlyBird: { ...workshopInput.earlyBird, places },
     testBooking: testBookingOf(enabled),
   });
   return {
@@ -170,7 +171,7 @@ type Watched = InstanceType<typeof FakeStripe> & {
   readonly found: { property: Property; text: string }[];
 };
 
-function makeWatched(): Watched {
+function watchedGateway() {
   class Watching extends FakeStripe {
     readonly writes: string[] = [];
     readonly found: { property: Property; text: string }[] = [];
@@ -305,11 +306,14 @@ function makeWatched(): Watched {
       this.afterWrite(`${what} link ${id}`, before);
     }
   }
-  return new Watching();
+  return Watching;
 }
 
+// Every case gets fresh state. Reuse the class across millions of cases.
+const WatchedGateway = watchedGateway();
+
 function build(start: Start): Watched {
-  const fake = makeWatched();
+  const fake = new WatchedGateway();
   fake.state.products.set(PRODUCT, {
     id: PRODUCT,
     name: full.product.name,
@@ -400,7 +404,16 @@ async function converged(
     0,
     CAPACITY - links.reduce((sum, l) => sum + l.count, 0),
   );
-  const standardShare = late ? left : left >= 2 ? 1 : 0;
+  const gross = links
+    .filter((l) => tierOfLink(l) === 'early')
+    .reduce((sum, l) => sum + l.count, 0);
+  const minimumStandard = left >= 2 ? 1 : 0;
+  const standardShare = late
+    ? left
+    : Math.max(
+        minimumStandard,
+        left - Math.max(0, (want.earlyPlaces ?? Infinity) - gross),
+      );
   const share: Record<TierName, number> = {
     early: late ? 0 : left - standardShare,
     standard: standardShare,
@@ -483,7 +496,7 @@ async function runCase(start: Start, clock: Clock, crashes: readonly number[]) {
     }
   }
   fake.crashAfter(Infinity);
-  const where = `${testBookingOn ? 'test booking on, ' : ''}${clock === 'after' ? 'after' : 'before'} the cut-off: ${describeStart(start)}; each run allowed ${crashes.map(String).join(' then ')} writes before it stops`;
+  const where = `cap ${String(wants.before.earlyPlaces)}, ${testBookingOn ? 'test booking on, ' : ''}${clock === 'after' ? 'after' : 'before'} the cut-off: ${describeStart(start)}; each run allowed ${crashes.map(String).join(' then ')} writes before it stops`;
   const size = startSize(start) + crashes.reduce((sum, c) => sum + c, 0);
   let finalError: string | undefined;
   try {
@@ -578,7 +591,7 @@ async function wrongAccount(start: Start) {
   } catch {
     outcome = 'rejected';
   }
-  const where = `${testBookingOn ? 'test booking on, ' : ''}${describeStart(start)}`;
+  const where = `cap ${String(wants.before.earlyPlaces)}, ${testBookingOn ? 'test booking on, ' : ''}${describeStart(start)}`;
   if (outcome !== 'rejected') {
     record(
       'P3',
@@ -619,21 +632,21 @@ const p3Starts: Start[] = [
   },
 ];
 
-let elapsedMs = 0;
-
-beforeAll(async () => {
-  const began = performance.now();
-  for (const enabled of [false, true]) {
-    testBookingOn = enabled;
-    wants = wantsFor(enabled);
-    for (const start of p3Starts) await wrongAccount(start);
-    await exploreAll();
-  }
-  elapsedMs = performance.now() - began;
-  process.stdout.write(
-    `formal sync harness: ${String(startCount)} start states, ${String(caseCount)} (start, clock, crash point) cases, ${String(Math.round(elapsedMs / 100) / 10)} s, source ${sourceDir}\n`,
-  );
-});
+for (const places of [undefined, 1]) {
+  beforeAll(async () => {
+    const began = performance.now();
+    for (const enabled of [false, true]) {
+      testBookingOn = enabled;
+      wants = wantsFor(enabled, places);
+      for (const start of p3Starts) await wrongAccount(start);
+      await exploreAll();
+    }
+    const elapsedMs = performance.now() - began;
+    process.stdout.write(
+      `formal sync harness through cap ${String(places)}: ${String(startCount)} start states, ${String(caseCount)} (start, clock, crash point) cases, ${String(Math.round(elapsedMs / 100) / 10)} s this pass, source ${sourceDir}\n`,
+    );
+  });
+}
 
 const labels: Record<Property, string> = {
   P1: 'P1 converges to the right prices and links for the clock, with count plus share as each limit, and a further plan is empty',
