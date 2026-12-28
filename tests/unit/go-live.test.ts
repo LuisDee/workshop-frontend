@@ -1,4 +1,15 @@
-import { readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import config from '../../cloudflare.config';
 import {
@@ -175,4 +186,38 @@ describe('how many workshops the real site may carry', () => {
       }).toThrow(/holds [02]\. .*confirmation emails.*Nothing was deployed/);
     },
   );
+
+  // The copy has no site.json, so a job without the check stops there, before
+  // it can reach Stripe or Cloudflare.
+  it('stops the job itself when there are two', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'go-live-two-'));
+    try {
+      cpSync('scripts', path.join(root, 'scripts'), { recursive: true });
+      symlinkSync(
+        path.resolve('node_modules'),
+        path.join(root, 'node_modules'),
+      );
+      const workshops = path.join(root, 'src/content/workshops');
+      mkdirSync(workshops, { recursive: true });
+      for (const name of ['one.json', 'two.json']) {
+        writeFileSync(path.join(workshops, name), '{}');
+      }
+      const job = spawnSync(process.execPath, ['scripts/go-live.mjs'], {
+        cwd: root,
+        encoding: 'utf8',
+        env: {
+          GITHUB_ACTIONS: 'true',
+          STRIPE_SECRET_KEY: ['rk', 'live', 'fake'].join('_'),
+          GO_LIVE_SALES: 'open',
+          GO_LIVE_ENDPOINT: 'keep',
+        },
+      });
+      expect(job.status).toBe(1);
+      expect(job.stdout + job.stderr).toContain(
+        'src/content/workshops holds 2',
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

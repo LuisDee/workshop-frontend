@@ -1,5 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
   filesOfShard,
@@ -79,5 +87,48 @@ describe('the nightly mutation shards', () => {
     ).toEqual(
       shards.map(({ index, total }) => `${String(index)}/${String(total)}`),
     );
+  }, 60_000);
+
+  test('reach Stryker, so the nightly jobs together mutate every file', () => {
+    const work = mkdtempSync(path.join(tmpdir(), 'mutation-shards-'));
+    try {
+      mkdirSync(path.join(work, 'scripts'));
+      mkdirSync(path.join(work, 'src'));
+      writeFileSync(
+        path.join(work, 'scripts/mutation-gate.mjs'),
+        'console.log(`gate ${JSON.stringify(process.argv.slice(2))}`);',
+      );
+      writeFileSync(
+        path.join(work, 'stryker.config.json'),
+        JSON.stringify({ mutate: ['src/*.ts'] }),
+      );
+      const names = ['src/a.ts', 'src/b.ts', 'src/c.ts'];
+      for (const name of names) writeFileSync(path.join(work, name), name);
+
+      const mutated = ['1/2', '2/2'].flatMap((shard) => {
+        const out = execFileSync(
+          process.execPath,
+          [path.join(root, 'scripts/mutation-changed.mjs')],
+          {
+            cwd: work,
+            encoding: 'utf8',
+            env: {
+              PATH: path.dirname(process.execPath),
+              GATES_NIGHTLY: '1',
+              GATE_SHARD: shard,
+            },
+          },
+        );
+        const args = JSON.parse(/^gate (.*)$/m.exec(out)?.[1] ?? '[]') as [
+          string,
+          string,
+        ];
+        expect(args[0]).toBe('--mutate');
+        return args[1].split(',');
+      });
+      expect(mutated.sort()).toEqual(names);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
   }, 60_000);
 });
