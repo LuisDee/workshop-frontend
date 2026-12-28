@@ -91,7 +91,10 @@ const earlyLink = {
   metadata: { workshop: lookupKey, tier: 'early' },
 };
 
-function answer(route: string): { status: number; body: unknown } {
+function answer(
+  route: string,
+  earlySold: number,
+): { status: number; body: unknown } {
   if (route === '/v1/account') return { status: 200, body: { id: PINNED } };
   if (route === `/v1/products/${product.id}`) {
     return { status: 200, body: product };
@@ -120,16 +123,33 @@ function answer(route: string): { status: number; body: unknown } {
   if (route === '/v1/payment_links') {
     return {
       status: 200,
-      body: { ...emptyList(route), data: [paymentLink, earlyLink] },
+      body: {
+        ...emptyList(route),
+        data: [
+          paymentLink,
+          earlySold === 0
+            ? earlyLink
+            : {
+                ...earlyLink,
+                active: false,
+                restrictions: {
+                  completed_sessions: { limit: earlySold, count: earlySold },
+                },
+              },
+        ],
+      },
     };
   }
   return { status: 500, body: { error: { message: `stub: no ${route}` } } };
 }
 
-export function startStripeStub(): Promise<{ server: Server; host: string }> {
+export function startStripeStub(
+  earlySold = 0,
+): Promise<{ server: Server; host: string }> {
   const server = createServer((request, response) => {
     const { status, body } = answer(
       new URL(request.url ?? '/', 'http://stub').pathname,
+      earlySold,
     );
     response.writeHead(status, { 'content-type': 'application/json' });
     response.end(JSON.stringify(body));

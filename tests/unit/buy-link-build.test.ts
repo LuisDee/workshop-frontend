@@ -77,19 +77,23 @@ describe('the buy control in the HTML the server sends', () => {
 });
 
 describe('the sentence with both prices and the deadline', () => {
-  test.each([
-    ['before', () => lastEarlySecond],
-    ['after', () => firstLateSecond],
-  ])('is in the HTML built %s the cut-off and says the same', (_when, copy) => {
-    const text = sentence(copy().read('index.html'));
+  test('shows both prices, zone and a priced standard checkout route while early is on sale', () => {
+    const html = lastEarlySecond.read('index.html');
+    const text = sentence(html);
     expect(text).toContain(`$${major(file.earlyBird.price)} ${file.currency}`);
     expect(text).toContain(`$${major(file.price)} ${file.currency}`);
     expect(text).toContain('EST');
-  });
-
-  test('is word for word the same on both sides of the cut-off', () => {
-    expect(sentence(firstLateSecond.read('index.html'))).toBe(
-      sentence(lastEarlySecond.read('index.html')),
+    expect(html).toContain(
+      `href="/offline/checkout/${file.slug}?tier=standard"`,
     );
+    expect(html).toContain(
+      `buy a standard ticket for $${major(file.price)} ${file.currency}`,
+    );
+  });
+  test('omits the expired sentence and fallback after the deadline', () => {
+    const html = firstLateSecond.read('index.html');
+    expect(html).not.toContain('workshop-early-bird');
+    expect(html).not.toContain('standard-fallback');
+    expect(html).not.toContain('?tier=early');
   });
 });

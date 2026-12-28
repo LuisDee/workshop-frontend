@@ -5,6 +5,7 @@ import {
   type Read,
 } from '../lib/availability-line';
 import { reportError } from '../errors/client';
+import { ticket } from './ticket';
 import { UNKNOWN, parsePlaces } from './parse';
 import type { Places } from './types';
 
@@ -39,9 +40,15 @@ if (element && url) {
   let read: Read | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   let latest = 0;
+  const updateTicket = ticket(element);
 
   const render = () => {
     const line = availabilityLine(read, Date.now());
+    updateTicket?.(
+      line.kind === 'left' && read?.places.kind === 'known'
+        ? read.places.tier
+        : undefined,
+    );
     element.dataset.state = line.kind;
     const soldOut = line.kind === 'sold-out';
     element.textContent = soldOut ? availabilityText(line) : '';
@@ -51,6 +58,7 @@ if (element && url) {
   };
 
   const refresh = async () => {
+    if (latest > 0) render();
     latest += 1;
     const mine = latest;
     const requestedAt = Date.now();
@@ -62,6 +70,9 @@ if (element && url) {
     expiry = setTimeout(render, Math.max(0, staleAt(read) - Date.now() + 1));
   };
 
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) void refresh();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void refresh();
   });

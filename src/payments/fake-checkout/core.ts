@@ -132,6 +132,9 @@ export function submit(
 export function sell(world: World, places: number, tier: Tier): void {
   const link = linkFor(world, tier);
   if (link === undefined) throw new Error(`fake checkout: no ${tier} link`);
+  if (!canSell(link) || link.count + places > (link.limit ?? 0)) {
+    throw new Error(`fake checkout: ${tier} link limit exceeded`);
+  }
   world.stripe.sell(link.id, places);
 }
 

@@ -17,7 +17,10 @@ export const payFormSchema = z.object({
 });
 
 export const controlSchema = z.discriminatedUnion('action', [
-  z.strictObject({ action: z.literal('reset') }),
+  z.strictObject({
+    action: z.literal('reset'),
+    earlyPlaces: z.int().positive().optional(),
+  }),
   z.strictObject({
     action: z.literal('sell'),
     places: z.int().positive(),

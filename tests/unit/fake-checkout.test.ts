@@ -275,3 +275,11 @@ it('refuses a second completed early checkout even with a lagging active flag', 
   expect(open(w, 'success', 'standard').kind).toBe('pay');
   expect(soldOf(w)).toBe(1);
 });
+
+it('rejects a bulk sale beyond the link limit without consuming any places', async () => {
+  const w = await world(4);
+  expect(() => {
+    sell(w, 4, 'early');
+  }).toThrow(/limit/);
+  expect(soldOf(w)).toBe(0);
+});

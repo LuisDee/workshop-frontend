@@ -7,7 +7,14 @@ import { assertUniqueSlugs } from '../lib/content-schema';
 import { buildClock } from '../lib/clock';
 import { POLICY_LINKS } from '../lib/policy-links';
 import { OWNER_MARKER } from '../lib/policies-schema';
-import { priceAt } from '../lib/price';
+import { formatPriceShort, priceAt } from '../lib/price';
+import { isSelling, saleStateOf } from '../lib/sale-state';
+import {
+  earlySentence,
+  standardNote,
+  fallbackLead,
+  fallbackLabel,
+} from '../lib/ticket-copy';
 import { frontPageView } from '../lib/sale-view';
 import { eventJsonLd, headTags, serializeJsonLd } from '../lib/seo';
 import { workshopBlockView } from '../lib/workshop-block';
@@ -37,13 +44,17 @@ const seo = {
   now: buildClock(SOURCE_DATE_EPOCH, new Date()),
 };
 const head = headTags(seo);
-const page = frontPageView(workshop, seo.now, SALES_OPEN);
-const hosts = siteEntry.data.contact.hosts;
-const block = workshopBlockView(workshop, unknownPlaces, seo.now);
-const buyHref =
-  page.buy.kind === 'link'
-    ? await payments.checkoutUrl(workshop.slug, priceAt(workshop, seo.now).tier)
+const offer =
+  SALES_OPEN && isSelling(saleStateOf(workshop, seo.now))
+    ? await payments.offer(workshop, seo.now)
     : undefined;
+const tier = offer?.tier ?? priceAt(workshop, seo.now).tier;
+const page = frontPageView(workshop, seo.now, SALES_OPEN, tier);
+const hosts = siteEntry.data.contact.hosts;
+const block = workshopBlockView(workshop, unknownPlaces, seo.now, tier);
+const buyHref = offer?.href;
+const standard = formatPriceShort(workshop.price, workshop.currency);
+const standby = offer?.tier === 'early' ? offer.standard : undefined;
 const { title: titleParts } = page;
 const [rowDate, rowTime, rowWhere] = page.rows;
 const perks = [
@@ -77,7 +88,7 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
       ))}
     <script
       type="application/ld+json"
-      set:html={serializeJsonLd(eventJsonLd(seo))}
+      set:html={serializeJsonLd(eventJsonLd(seo, tier))}
     />
   </Fragment>
 
@@ -165,6 +176,10 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
             class="hero__note"
             data-testid="availability"
             data-state="limited"
+            data-deadline={workshop.earlyBird?.deadline.epoch}
+            data-standard-note={standardNote(standard)}
+            data-standard-amount={standard}
+            data-full-note={earlySentence(workshop, seo.now, 'standard')}
             data-availability-url={payments.availabilityUrl(workshop.slug)}
             hidden
           />
@@ -253,12 +268,9 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
     <div class="ticket" data-testid="ticket">
       <p class="ticket__label">{page.priceLabel}</p>
       {page.figure.kind === 'price' ? (
-        <p
-          class="ticket__price"
-          data-testid="price-today"
-          data-tier={priceAt(workshop, seo.now).tier}
-        >
-          {page.figure.money.amount} <small>{page.figure.money.currency}</small>
+        <p class="ticket__price" data-testid="price-today" data-tier={tier}>
+          <span>{page.figure.money.amount}</span>{' '}
+          <small>{page.figure.money.currency}</small>
         </p>
       ) : (
         <p class="ticket__price ticket__price--word">{page.figure.text}</p>
@@ -327,6 +339,15 @@ const buy = (testid: string, extra: Record<string, string> = {}) => ({
           <p class="ticket__fine" data-testid="price-note">
             {block.priceNote}
           </p>
+          {standby && (
+            <p class="ticket__fine">
+              {fallbackLead}{' '}
+              <a data-testid="standard-fallback" href={standby}>
+                {fallbackLabel(block.price)}
+              </a>
+              .
+            </p>
+          )}
           {termsHref !== undefined && (
             <p class="ticket__fine" data-testid="terms-note-ticket">
               Buying means you agree to the{' '}
