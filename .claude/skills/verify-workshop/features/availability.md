@@ -4,20 +4,21 @@ summary: Covers `GET /api/availability/<slug>`, with places left, sold out, clos
 
 # Availability endpoint
 
-`GET /api/availability/<slug>` tells the page how many places are left, or that it does not know. It never fails the visitor and never touches the buy link. Sources: `src/pages/api/availability/[slug].ts`, `src/availability/handler.ts`, `src/availability/read.ts`, `src/availability/types.ts`.
+`GET /api/availability/<slug>` tells the page how many places are left, or that it does not know. The page applies the selling tier regardless of clock skew and ignores older server timestamps. The freshness check only controls the sellout line and follow links. Sources: `src/pages/api/availability/[slug].ts`, `src/availability/handler.ts`, `src/availability/read.ts`, `src/availability/types.ts`.
 
 ## Sub-features
 
-- `availability-known` a workshop with a Payment Link answers 200 `{kind:'known', limit, count, left, soldOut, readAt}`, with `left = max(0, limit - count)` and `soldOut = count >= limit`. The response header `cloudflare-cdn-cache-control` is `public, max-age=30`.
-- `availability-sold-out` a link that Stripe closed at its limit (`active=false`, `count >= limit`) answers known with `soldOut: true` and `left: 0`.
-- `availability-closed` a link closed by hand (`active=false`, count below the limit) answers 200 `{kind:'closed', readAt}` with the same 30 second cache. The page reads it as sold out (owner decision, sheet Q37, 2026-12-13). No link of ours at all, or several open links, still answer unknown.
+- `availability-known` a workshop with a Payment Link answers 200 `{kind:'known', limit, count, left, soldOut, readAt, tier?}`, with `left = max(0, limit - count)` and `soldOut = count >= limit`. The response header `cloudflare-cdn-cache-control` is `public, max-age=30`.
+- `availability-tier` a sellable answer names `early` or `standard` when available. No early count or address is public. A full link cannot sell even if still marked active. A handover awaiting settlement answers unknown.
+- `availability-sold-out` only the whole pool running out gives a known answer with `soldOut: true` and `left: 0`. It omits the tier.
+- `availability-closed` the last available link closed by hand (`active=false`, count below the limit) answers 200 `{kind:'closed', readAt}` with the same 30 second cache. The page reads it as sold out (owner decision, sheet Q37, 2026-12-13). No public link for this workshop answers unknown.
 - `availability-unknown` an unknown slug, a missing key, Stripe down, a timeout and malformed data each answer 200 `{kind:'unknown'}` with `cloudflare-cdn-cache-control: no-store`, and one log line `{"event":"availability","outcome":"unknown","reason":...}`.
 - `availability-no-secrets` neither the body nor the log holds the Stripe key.
 - `availability-offline` with `OFFLINE=true` it answers from the fake, seeded from the workshop file: `count` 0 and `limit` equal to the file's capacity.
 
 ## How to get to it (user POV)
 
-- The visitor never types this address. The page script reads it only to flip the hero to Sold out; the page prints no places count (task 3.5).
+- The visitor never types this address. The page script uses it to update both prices and links or show Sold out. The page prints no inventory count.
 - The buy control stays a plain link and does not depend on this endpoint.
 
 ## Driving it with Playwright

@@ -75,10 +75,15 @@ Left(ls) == Max(0, Cap - SumCnt(ls))
 
 StdShare(left) == IF left >= 2 THEN 1 ELSE 0
 
-ShareOf(t, lateNow, left) ==
-    IF ~lateNow
-    THEN (IF t = "s" THEN StdShare(left) ELSE left - StdShare(left))
-    ELSE (IF t = "s" THEN left ELSE 0)
+EarlyCap == 0  \* Zero means omitted. Capped configurations override this.
+EarlyLinks(ls) == SelectSeq(ls, LAMBDA l : l.t = "e")
+
+ShareOf(t, lateNow, ls) ==
+    LET left == Left(ls)
+        room == left - StdShare(left)
+        early == IF lateNow THEN 0 ELSE IF EarlyCap = 0 THEN room
+                 ELSE Min(room, Max(0, EarlyCap - SumCnt(EarlyLinks(ls))))
+    IN IF t = "s" THEN left - early ELSE early
 
 WantedSpec(t, lateNow) == t = "s" \/ ~lateNow
 
@@ -102,8 +107,7 @@ DeactSteps(ls, S, st) ==
                              d |-> 0 - OpenOf(ls[q[i]]), st |-> st]]
 
 LinkStepsFor(ps, ls, t, lateNow) ==
-    LET left == Left(ls)
-        sh == ShareOf(t, lateNow, left)
+    LET sh == ShareOf(t, lateNow, ls)
         mine == {j \in DOMAIN ls : ls[j].t = t}
         hasKept == KeptSet(ps, t) # {}
         kp == CHOOSE i \in KeptSet(ps, t) : TRUE
@@ -181,7 +185,7 @@ PhaseAfterRead(p) == IF FinalCheck /\ p = <<>> THEN "done" ELSE PhaseOf(p)
 Converged(lateNow) ==
     /\ \A t \in Tiers :
         LET ap == {i \in DOMAIN prices : prices[i].act /\ prices[i].t = t}
-            sh == ShareOf(t, lateNow, Left(links))
+            sh == ShareOf(t, lateNow, links)
             al == {j \in DOMAIN links : links[j].act /\ links[j].t = t}
         IN /\ WantedSpec(t, lateNow) =>
                 \E i \in ap : /\ ap = {i}
@@ -393,6 +397,11 @@ P1_Converges ==
     \A r \in RunIds :
         (phase[r] \in {"done", "failed"} /\ ~stale[r]) =>
             (Converged(Eff(clk[r], links)) /\ PlanFor(prices, links, clk[r]) = <<>>)
+
+P6_EarlyLimit ==
+    \A r \in RunIds :
+        (phase[r] = "done" /\ ~stale[r]) =>
+            CommitOf(EarlyLinks(links)) <= Max(EarlyCap, SumCnt(EarlyLinks(links)))
 
 P2a_NoDoubleBuyWindow == ~g2a
 

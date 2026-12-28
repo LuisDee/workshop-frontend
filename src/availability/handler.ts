@@ -1,5 +1,6 @@
 import { scrubKeys } from '../env/guard';
 import type { Workshop } from '../lib/content-schema';
+import { priceAt } from '../lib/price';
 import { isSelling, saleStateOf } from '../lib/sale-state';
 import {
   KeyRefused,
@@ -74,6 +75,7 @@ export function createAvailabilityHandler(deps: HandlerDeps) {
         key: deps.key,
         env: deps.env ?? {},
         workshop,
+        now: at,
       });
       if (reader === undefined) {
         const guard =
@@ -88,6 +90,8 @@ export function createAvailabilityHandler(deps: HandlerDeps) {
         reader,
         {
           lookupKey: workshop.stripeLookupKey,
+          earlyAllowed: priceAt(workshop, at).tier === 'early',
+          earlyPlaces: workshop.earlyBird?.places,
           testCouponId: readTargetFrom(workshop).testBooking.couponId,
         },
         {

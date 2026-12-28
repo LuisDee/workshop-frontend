@@ -1,3 +1,4 @@
+import { earlyNote, standardNote } from './ticket-copy';
 import { availabilityText } from './workshop-block';
 import type { Workshop } from './content-schema';
 import { formatPriceShort, priceAt } from './price';
@@ -18,6 +19,7 @@ export interface Words {
   readonly tier: 'early' | 'standard';
   readonly price: Money;
   readonly early: Money | undefined;
+  readonly capped: boolean;
   readonly earlyUntil: string | undefined;
 }
 
@@ -36,8 +38,8 @@ const openFigure = (words: Words): Figure => ({
 
 const openNote = (words: Words): string =>
   words.tier === 'early' && words.early && words.earlyUntil
-    ? `${words.early.amount} early bird, until ${words.earlyUntil}`
-    : `${words.price.amount} a ticket`;
+    ? earlyNote(words.early.amount, words.earlyUntil, words.capped)
+    : standardNote(words.price.amount);
 
 const OPEN: SaleView = {
   control: 'buy',
@@ -128,10 +130,11 @@ export function frontPageView(
   workshop: Workshop,
   now: Date,
   salesOpen = true,
+  tier?: Words['tier'],
 ): FrontPageView {
-  const sale = saleStateOf(workshop, now);
+  const sale = saleStateOf(workshop, now, tier);
   const view = SALE_VIEWS[sale];
-  const quote = priceAt(workshop, now);
+  const quote = priceAt(workshop, now, tier);
   const money = (minorUnits: number): Money => ({
     amount: formatPriceShort(minorUnits, workshop.currency),
     currency: workshop.currency,
@@ -139,6 +142,7 @@ export function frontPageView(
   const { earlyBird } = workshop;
   const words: Words = {
     tier: quote.tier,
+    capped: earlyBird?.places !== undefined,
     price: money(workshop.price),
     early: earlyBird === undefined ? undefined : money(earlyBird.price),
     earlyUntil:

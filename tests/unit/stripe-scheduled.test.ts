@@ -9,6 +9,8 @@ import {
   SITE,
   withTestBooking,
   workshopWith,
+  workshopInput,
+  activeLinkOf,
 } from './stripe-support';
 
 const MINUTE = 60_000;
@@ -198,4 +200,24 @@ describe('the Stripe calls one tick makes', () => {
     expect(full).toBe(none);
     expect(none).toBeLessThan(FREE_PLAN_SUBREQUESTS);
   });
+});
+
+it('a capped tick keeps a full early link closed and fences the old uncapped worker', async () => {
+  const workshop = workshopWith({
+    earlyBird: { ...workshopInput.earlyBird, places: 3 },
+  });
+  const world = await createWorld(workshop, SITE, LAST_EARLY_MOMENT);
+  world.stripe.sell(activeLinkOf(world.stripe, 'early').id, 3);
+  await expect(
+    tick(world, LAST_EARLY_MOMENT, { workshops: [workshopWith({})] }),
+  ).rejects.toThrow(/stale bundle/);
+  expect((await tick(world, LAST_EARLY_MOMENT)).writeCalls).toBe(0);
+  expect(open(world, 'success', 'early').kind).toBe('soldOut');
+  expect(activeLinkOf(world.stripe, 'standard').limit).toBe(
+    workshop.capacity - 3,
+  );
+  await tick(world, FIRST_LATE_MOMENT);
+  expect(activeLinkOf(world.stripe, 'standard').limit).toBe(
+    workshop.capacity - 3,
+  );
 });

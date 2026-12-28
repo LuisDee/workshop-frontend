@@ -7,10 +7,17 @@ const isCount = (value: unknown): value is number =>
 
 export function parsePlaces(body: unknown): Places {
   if (typeof body !== 'object' || body === null) return UNKNOWN;
-  const { kind, limit, count, left, soldOut, readAt } = body as Record<
+  const { kind, tier, limit, count, left, soldOut, readAt } = body as Record<
     string,
     unknown
   >;
+  if (
+    tier !== undefined &&
+    (kind !== 'known' ||
+      soldOut !== false ||
+      (tier !== 'early' && tier !== 'standard'))
+  )
+    return UNKNOWN;
   if (kind === 'closed') {
     if (typeof readAt !== 'string' || Number.isNaN(Date.parse(readAt))) {
       return UNKNOWN;
@@ -35,5 +42,13 @@ export function parsePlaces(body: unknown): Places {
   ) {
     return UNKNOWN;
   }
-  return { kind, limit, count, left, soldOut, readAt };
+  return {
+    ...(tier === undefined ? {} : { tier }),
+    kind,
+    limit,
+    count,
+    left,
+    soldOut,
+    readAt,
+  };
 }

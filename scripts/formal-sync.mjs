@@ -79,6 +79,14 @@ try {
     );
   }
 
+  for (const name of ['capped', 'capped-race']) {
+    const result = await tlc(name);
+    check(
+      `model, ${name}`,
+      result.status === 0 && result.output.includes('No error has been found'),
+      result.status === 0 ? 'passes' : result.output.slice(-1000),
+    );
+  }
   const race = await tlc('race');
   check(
     'model, sale during run',

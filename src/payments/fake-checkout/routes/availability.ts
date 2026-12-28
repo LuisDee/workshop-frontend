@@ -18,6 +18,8 @@ export const GET: APIRoute = async (context) => {
       world.stripe,
       {
         lookupKey: world.desired.workshop,
+        earlyAllowed: world.desired.tiers.some((t) => t.tier === 'early'),
+        earlyPlaces: world.desired.earlyPlaces,
         testCouponId: world.desired.testBooking.couponId,
       },
       {

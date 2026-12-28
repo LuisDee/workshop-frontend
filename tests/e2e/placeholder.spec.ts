@@ -64,9 +64,14 @@ test('the page shows the workshop facts from the content file', async ({
   );
   const sentence = page.getByTestId('workshop-early-bird');
   await expect(sentence).toHaveCount(1);
-  const words = (await sentence.innerText()).replace(/\s+/g, ' ');
-  expect(words).toContain(`${dollars(early.price)}.00 ${file.currency}`);
-  expect(words).toContain(`${dollars(file.price)}.00 ${file.currency}`);
+  const words = (await sentence.allInnerTexts()).join(' ').replace(/\s+/g, ' ');
+  expect(words === 'Early bird has sold out.').toBe(!earlyOpen);
+  expect(words.includes(`${dollars(early.price)}.00 ${file.currency}`)).toBe(
+    earlyOpen,
+  );
+  expect(words.includes(`${dollars(file.price)}.00 ${file.currency}`)).toBe(
+    earlyOpen,
+  );
   await expect(page.getByRole('main').getByText(zoneRow)).toHaveCount(1);
 });
 

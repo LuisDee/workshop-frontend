@@ -96,3 +96,9 @@ Media: the hero loop (three clips from 1024px, one below it), the tickets loop a
 ### Without script or with reduced motion
 
 Every section is plain content. The step list shows all six titles with their paragraphs open. The "Your time" row is hidden. The parallax scenes do not move anything. The footer links reach the plain pages.
+
+## Early-bird tickets (2026-12-27)
+
+While capped early tickets are available, the hero note reads `$50 early bird, until 31 December EST or sold out` with the price and deadline from the workshop file. The ticket sentence says the price holds until the date “or until it sells out” and keeps both prices. Neither says “limited places”: the front page makes no promise about places. With no cap the existing early wording stays. When capped early tickets sell out, both Buy links, the hero note and the ticket figure switch to standard and the ticket says “Early bird has sold out.” After the deadline only standard pricing remains and the ticket still says “Early bird has sold out.” (owner, 2026-12-28). Never print inventory counts.
+
+When early is primary and a verified standard address exists, the ticket fine print reads "If early bird is closed, buy a standard ticket for $65." The link uses the short standard price. Show it without script and on a failed or unknown read while early leads. Hide it on a known answer or when showing standard. A sold-out or closed answer selects standard. After 30 seconds only the "Sold out" line and follow links expire. Reuse the existing typography, links and spacing without animation.

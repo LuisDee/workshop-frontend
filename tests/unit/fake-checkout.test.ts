@@ -1,5 +1,5 @@
 import { test, fc } from '@fast-check/vitest';
-import { describe, expect, it } from 'vitest';
+import { assert, describe, expect, it } from 'vitest';
 import {
   createWorld,
   linkFor,
@@ -260,4 +260,26 @@ describe('the other paths', () => {
     expect(w.charges).toHaveLength(1);
     expect(snapshot(w, 0).places.sold).toBe(1);
   });
+});
+
+it('refuses a second completed early checkout even with a lagging active flag', async () => {
+  const w = await world(2);
+  const a = sessionOf(open(w, 'success', 'early'));
+  const b = sessionOf(open(w, 'success', 'early'));
+  expect(submit(w, a, 'success').kind).toBe('redirect');
+  const early = linkFor(w, 'early');
+  assert.isDefined(early);
+  early.active = true;
+  expect(submit(w, b, 'success').kind).toBe('soldOut');
+  expect(open(w, 'success', 'early').kind).toBe('soldOut');
+  expect(open(w, 'success', 'standard').kind).toBe('pay');
+  expect(soldOf(w)).toBe(1);
+});
+
+it('rejects a bulk sale beyond the link limit without consuming any places', async () => {
+  const w = await world(4);
+  expect(() => {
+    sell(w, 4, 'early');
+  }).toThrow(/limit/);
+  expect(soldOf(w)).toBe(0);
 });

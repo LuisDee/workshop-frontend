@@ -5,6 +5,7 @@ import {
   roleOfLink,
   WORKSHOP_METADATA_KEY,
 } from '../stripe/desired';
+import { sellingTier } from '../stripe/offer';
 import { StripePermissionDenied } from '../stripe/gateway';
 import { KeyRefused } from '../stripe/guarded';
 import type { ObservedLink } from '../stripe/model';
@@ -35,6 +36,8 @@ function reasonFor(error: unknown): Failure {
 
 export interface WorkshopKey {
   readonly lookupKey: string;
+  readonly earlyAllowed?: boolean;
+  readonly earlyPlaces?: number | undefined;
   /** The 100% coupon of the test link, to tell its free sessions from paid ones. */
   readonly testCouponId?: string | undefined;
 }
@@ -72,7 +75,7 @@ async function paidOnTestLinks(
 
 function placesOf(
   links: readonly ObservedLink[],
-  { lookupKey }: WorkshopKey,
+  { lookupKey, earlyAllowed, earlyPlaces }: WorkshopKey,
   readAt: string,
   paidOnTest: number,
 ): Places {
@@ -99,8 +102,11 @@ function placesOf(
   left = Math.max(0, left - paidOnTest);
   if (!Number.isSafeInteger(sold + left)) throw new Unknown('malformed');
   if (left === 0 && handClosed) return { kind: 'closed', readAt };
+  const tier =
+    left > 0 ? sellingTier(ours, earlyAllowed, earlyPlaces) : undefined;
   return {
     kind: 'known',
+    ...(tier === undefined ? {} : { tier }),
     limit: sold + left,
     count: sold,
     left,

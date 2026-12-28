@@ -62,6 +62,7 @@ describe('a known answer', () => {
       count: 3,
       left: 47,
       soldOut: false,
+      tier: 'standard',
       readAt: '2027-01-02T03:04:05.000Z',
     });
     expect(cache).toEqual([{ maxAge: 30 }]);
@@ -131,6 +132,7 @@ describe('a known answer', () => {
       count: 0,
       left: workshop.capacity,
       soldOut: false,
+      tier: 'standard',
       readAt: '2027-01-02T03:04:05.000Z',
     });
   });

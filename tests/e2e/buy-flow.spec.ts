@@ -9,6 +9,7 @@ import {
   choosePath,
   control,
   leaveOneEarlyPlace,
+  sellEarlyAllBut,
   redirectPrefix,
   runJob,
   sell,
@@ -161,6 +162,9 @@ test.describe('journeys that start at the page and press the buy link', () => {
     await page.getByTestId('buy-link').click();
     await expect(screen(page)).toHaveAttribute('data-screen', 'sold-out');
     await expect(page.getByRole('button')).toHaveCount(0);
+    await page.goto(checkoutPath);
+    await expect(screen(page)).toHaveAttribute('data-screen', 'sold-out');
+    await expect(page.getByRole('button')).toHaveCount(0);
     await page.goto(standardPath);
     await expect(screen(page)).toHaveAttribute('data-screen', 'sold-out');
     await expect(page.getByText(`${title} is sold out.`)).toBeVisible();
@@ -195,7 +199,7 @@ test.describe('journeys that start at the page and press the buy link', () => {
     page,
     context,
   }) => {
-    await sell(page, capacity - 2, 'early');
+    await sellEarlyAllBut(page, 2);
     await runJob(page);
     const second = await context.newPage();
     const third = await context.newPage();
@@ -301,8 +305,13 @@ test.describe('a sold out line points to the hosts', () => {
     await expect(follow(page).getByRole('link')).toHaveCount(hosts.length);
     await expect(page.getByTestId('buy-link')).toHaveAttribute(
       'href',
-      checkoutPath,
+      standardPath,
     );
+    await expect(page.getByTestId('buy-link-ticket')).toHaveAttribute(
+      'href',
+      standardPath,
+    );
+    await expect(page.getByTestId('standard-fallback')).toBeHidden();
   });
 
   test('a stale closed answer goes back to limited places and hides the links', async ({
@@ -487,7 +496,7 @@ test.describe('the availability line follows what the page may promise', () => {
   test('a failed read keeps limited places and never says sold out', async ({
     page,
   }) => {
-    await control(page, { action: 'sell', places: capacity - 1 });
+    await sellEarlyAllBut(page, 1);
     await page.route(availabilityPath, (route) =>
       route.fulfill({ status: 500, body: 'boom' }),
     );
@@ -521,8 +530,13 @@ test.describe('the availability line follows what the page may promise', () => {
     await expectSoldOut(page);
     await expect(page.getByTestId('buy-link')).toHaveAttribute(
       'href',
-      checkoutPath,
+      standardPath,
     );
+    await expect(page.getByTestId('buy-link-ticket')).toHaveAttribute(
+      'href',
+      standardPath,
+    );
+    await expect(page.getByTestId('standard-fallback')).toBeHidden();
   });
 
   test('an answer read more than 30 seconds ago is limited places even when it just arrived', async ({

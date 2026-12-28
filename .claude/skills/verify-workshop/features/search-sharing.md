@@ -10,14 +10,14 @@ Source: `src/lib/seo.ts`, `src/pages/index.astro`, `src/pages/robots.txt.ts`, `s
 
 - `seo-head` the head of `/` has `link[rel="canonical"]`, `meta[property="og:url"]`, `og:image`, `og:site_name` (the site name in `src/content/site.json`), `og:title` (the tab title: workshop title, a bar, the site name), `og:description`, `meta[name="twitter:card"]` and one `script[type="application/ld+json"]` holding an Event.
 - `seo-title` the tab of `/` reads `Beginner Heels Workshop | Steph x Deja` and every other page puts its own title first, then ` | Steph x Deja`. The canonical, sitemap and robots use `https://stephxdeja.com`.
-- `seo-event` the Event name, start, end, venue (name and address, with the country), hosts and offer price come from the content file. The offer price is the price a buyer pays at the build clock (`SOURCE_DATE_EPOCH` when set), with `priceCurrency` and `validThrough` while the early bird runs.
+- `seo-event` the Event name, start, end, venue (name and address, with the country), hosts and offer price come from the content file. The Event uses the resolved build offer, with `priceCurrency` and with `validThrough` only for early. A full early allocation bakes standard even before the deadline. The browser leaves this data alone.
 - `seo-og-image` `/og.png` is a 1200 by 630 PNG.
 - `seo-robots` `/robots.txt` allows crawling and names `sitemap-index.xml` on the site url from `src/content/site.json`. The sitemap lists the production url only.
 
 ## How to get to it (user POV)
 
 - A visitor pastes the page link into a chat or a post and sees the card: title, description, image.
-- A search engine reads the canonical link, the Event data, `robots.txt` and the sitemap. Nothing a visitor sees on the page changes, except that the early bird line is gone once its deadline has passed at the build clock.
+- A search engine reads the canonical link, the Event data, `robots.txt` and the sitemap. Nothing a visitor sees on the page changes, except that the early bird line changes to “Early bird has sold out.” (or goes, when early has no limit) once its deadline has passed at the build clock.
 
 ## Driving it with curl and Node
 
@@ -33,6 +33,6 @@ Evidence: 2026-12-13 (task 7.8), local build of `main` (`f9f5250`) on port 4388.
 
 ## Gotchas
 
-- The early bird deadline moves `offers.price`. Read the price from the content file for the build clock, never from a constant.
+- An availability answer can change the visible price while the Event stays at the build offer. Meta descriptions still use the build clock and may be stale.
 - In offline mode `sitemap-0.xml` lists `/offline/workshop-block/<state>/` pages and `/thanks/`, `/cancelled/` as well as `/faq/`, `/privacy/`, `/refund/` and `/terms/`. The hosts are all the site url from `src/content/site.json`, so the "production url only" check holds, but a production build should not list the offline pages. Check that when the live deploy exists.
 - `/sitemap-index.xml` and `/sitemap-0.xml` are written by `src/seo/integration.ts` at build time. A dev server does not serve them.

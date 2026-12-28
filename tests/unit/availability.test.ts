@@ -61,7 +61,8 @@ const failing = (error: Error): LinkReader => ({
   listLinks: () => Promise.reject(error),
 });
 
-const known = (count: number, left: number) => ({
+const known = (count: number, left: number, tier = 'standard') => ({
+  ...(left > 0 ? { tier } : {}),
   kind: 'known',
   limit: count + left,
   count,
@@ -118,7 +119,9 @@ describe('an early link that has been retired but not settled', () => {
   it('does not read a settled link as in transit after the deadline moved and a price change replaced it', async () => {
     const replaced = retired({ early_settled: 'D1', early_ended: 'D1' });
     const newer = tiered('early', { limit: 4, count: 1 });
-    expect(await read(replaced, newer, standardOpen)).toEqual(known(6, 6));
+    expect(await read(replaced, newer, standardOpen)).toEqual(
+      known(6, 6, 'early'),
+    );
   });
 });
 
@@ -134,7 +137,7 @@ describe('the places left from the two Payment Links', () => {
     fake.sell(standard?.id ?? '', 1);
     const { lines, options } = harness();
     expect(await readPlaces(fake, WORKSHOP, options)).toEqual(
-      known(5, CAPACITY - 5),
+      known(5, CAPACITY - 5, 'early'),
     );
     expect(lines).toEqual([{ event: 'availability', outcome: 'known' }]);
   });
@@ -150,7 +153,7 @@ describe('the places left from the two Payment Links', () => {
         WORKSHOP,
         options,
       ),
-    ).toEqual(known(50, 10));
+    ).toEqual(known(50, 10, 'early'));
   });
 
   it('counts the place on the standard link when the early link is full', async () => {
@@ -446,7 +449,7 @@ describe('offline', () => {
   );
 
   it('answers from the workshop file: its capacity, nobody booked', async () => {
-    const reader = await offlineReader(file);
+    const reader = await offlineReader(file, READ_AT);
     const { options } = harness();
     expect(
       await readPlaces(reader, { lookupKey: file.stripeLookupKey }, options),
@@ -456,6 +459,7 @@ describe('offline', () => {
       count: 0,
       left: file.capacity,
       soldOut: false,
+      tier: 'standard',
       readAt: READ_AT_ISO,
     });
   });
@@ -465,7 +469,7 @@ describe('offline', () => {
     const { options } = harness();
     expect(
       await readPlaces(
-        await offlineReader(other),
+        await offlineReader(other, READ_AT),
         { lookupKey: other.stripeLookupKey },
         options,
       ),
@@ -475,6 +479,7 @@ describe('offline', () => {
       count: 0,
       left: 12,
       soldOut: false,
+      tier: 'standard',
       readAt: READ_AT_ISO,
     });
   });
@@ -484,7 +489,7 @@ describe('offline', () => {
       offline: true,
       key: undefined,
       env: {},
-      workshop: file,
+      workshop: { ...file, testBooking: { enabled: true, limit: 4 } },
     });
     const links = (await reader?.listLinks()) ?? [];
     const sold = links.filter((l) => roleOfLink(l) !== 'test');
@@ -493,7 +498,7 @@ describe('offline', () => {
     expect(limits.reduce((sum, limit) => sum + limit, 0)).toBe(file.capacity);
     expect(
       links.filter((l) => roleOfLink(l) === 'test').map((l) => l.limit),
-    ).toEqual([file.testBooking.limit]);
+    ).toEqual([4]);
   });
 });
 
@@ -568,6 +573,7 @@ describe('a Payment Link as Stripe returns it', () => {
       count: 7,
       left: 43,
       soldOut: false,
+      tier: 'standard',
       readAt: READ_AT_ISO,
     });
     expect(lines).toEqual([{ event: 'availability', outcome: 'known' }]);

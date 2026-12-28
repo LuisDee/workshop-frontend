@@ -19,6 +19,7 @@
   "currency": "USD",
   "earlyBird": {
     "price": 5000,
+    "places": 25,
     "deadline": {
       "at": "2026-12-31T23:59:59",
       "zone": "America/New_York"
@@ -75,6 +76,6 @@
   "waiverRequired": true,
   "paymentMethods": ["card", "cashapp"],
   "stripeLookupKey": "beginner-heels-2027-01-23",
-  "testBooking": { "enabled": true, "limit": 10 },
+  "testBooking": { "enabled": false, "limit": 10 },
   "status": "draft"
 }

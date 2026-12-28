@@ -36,8 +36,12 @@ export interface CanaryInput {
   readonly checkoutTimeoutMs?: number;
 }
 
-export function expectedFor(workshop: Workshop, now: Date): Expected {
-  const quote = priceAt(workshop, now);
+export function expectedFor(
+  workshop: Workshop,
+  now: Date,
+  tier?: Expected['tier'],
+): Expected {
+  const quote = priceAt(workshop, now, tier);
   return {
     title: workshop.title,
     slug: workshop.slug,
@@ -59,8 +63,10 @@ export function isStripeHost(url: string): boolean {
   return STRIPE_HOST.test(url);
 }
 
-export function findBuyHref(html: string): string | null {
-  const tag = /<a\b[^>]*\bdata-testid=["']buy-link["'][^>]*>/i.exec(html);
+export function findBuyHref(html: string, standard = false): string | null {
+  const tag = standard
+    ? /<a\b[^>]*\bdata-testid=["']standard-fallback["'][^>]*>/i.exec(html)
+    : /<a\b[^>]*\bdata-testid=["']buy-link["'][^>]*>/i.exec(html);
   if (tag === null) return null;
   const href = /\bhref=(?:"([^"]*)"|'([^']*)')/i.exec(tag[0]);
   return href?.[1] ?? href?.[2] ?? null;
@@ -102,13 +108,26 @@ export async function runCanary(input: CanaryInput): Promise<string[]> {
   const { workshop, now } = input;
   const timeoutMs = input.timeoutMs ?? FETCH_TIMEOUT_MS;
   const checkoutMs = input.checkoutTimeoutMs ?? CHECKOUT_TIMEOUT_MS;
-  const want = expectedFor(workshop, now);
+
   const failures: string[] = [];
   const sale = saleStateOf(workshop, now);
   const selling = isSelling(sale);
 
   const pageUrl = joinUrl(input.siteUrl, '/');
   const page = await attempt(() => input.fetch(pageUrl), timeoutMs);
+  const availabilityUrl = joinUrl(
+    input.siteUrl,
+    `/api/availability/${workshop.slug}`,
+  );
+  const availability = await attempt(
+    () => input.fetch(availabilityUrl),
+    timeoutMs,
+  );
+  const answer =
+    availability.ok && availability.value.status === 200
+      ? availabilityAnswer(availability.value.text)
+      : undefined;
+  const want = expectedFor(workshop, now, answer?.tier);
   let href: string | null = null;
   if (!page.ok) {
     failures.push(`page: expected 200 from ${pageUrl}, got ${page.error}`);
@@ -118,6 +137,9 @@ export async function runCanary(input: CanaryInput): Promise<string[]> {
     );
   } else {
     href = findBuyHref(page.value.text);
+    if (selling && href && isStripeLink(href) && want.tier === 'standard') {
+      href = findBuyHref(page.value.text, true) ?? href;
+    }
     if (!selling) {
       if (href !== null) {
         failures.push(
@@ -172,14 +194,6 @@ export async function runCanary(input: CanaryInput): Promise<string[]> {
     }
   }
 
-  const availabilityUrl = joinUrl(
-    input.siteUrl,
-    `/api/availability/${want.slug}`,
-  );
-  const availability = await attempt(
-    () => input.fetch(availabilityUrl),
-    timeoutMs,
-  );
   if (!availability.ok) {
     failures.push(
       `availability: expected 200 from ${availabilityUrl}, got ${availability.error}`,
@@ -189,7 +203,7 @@ export async function runCanary(input: CanaryInput): Promise<string[]> {
       `availability: expected 200 from ${availabilityUrl}, got ${String(availability.value.status)}`,
     );
   } else {
-    const kind = availabilityKind(availability.value.text);
+    const kind = answer?.kind;
     if (!selling) {
       if (kind !== 'closed') {
         failures.push(
@@ -247,11 +261,16 @@ export async function runCanary(input: CanaryInput): Promise<string[]> {
   return failures;
 }
 
-function availabilityKind(text: string): string | undefined {
+function availabilityAnswer(text: string) {
   try {
     const parsed: unknown = JSON.parse(text);
     if (typeof parsed === 'object' && parsed !== null && 'kind' in parsed) {
-      return typeof parsed.kind === 'string' ? parsed.kind : undefined;
+      const kind = typeof parsed.kind === 'string' ? parsed.kind : undefined;
+      const tier =
+        kind === 'known' && 'tier' in parsed && parsed.tier === 'standard'
+          ? ('standard' as const)
+          : undefined;
+      return { kind, tier };
     }
   } catch {
     return undefined;

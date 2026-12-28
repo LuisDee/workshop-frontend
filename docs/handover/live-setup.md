@@ -57,7 +57,7 @@ Every line the sync script prints passes through the key scrub before it reaches
 3. Steph creates a restricted live key (it starts `rk_live_`; the job refuses a full secret key, `sk_live_`, and names only the prefix) in her Stripe Dashboard, under **Developers**, then **API keys**, then **Create restricted key**. The job needs read access to **Accounts** and write access to **Products**, **Prices**, **Payment Links** and **Promotion Codes**, and read access to **Coupons** (write is also fine; the sync script already needs it), and no other permission. The key needs no access to **Payment method configurations**. This is the set the sync script ran with in the sandbox (`docs/decisions/stripe.md`). She pastes the key into the `live` environment secret herself. She does not send it in a chat, an email or a file.
 4. The owner opens the **Actions** tab, picks **Live set-up**, chooses **Run workflow** on `main`, types `create live links` and starts it. The owner then approves the run when GitHub asks.
 5. The owner reads the result (below).
-6. Steph or the owner deletes `STRIPE_LIVE_SETUP_KEY` from the `live` environment. Steph also revokes the restricted key in Stripe.
+6. Steph or the owner deletes `STRIPE_LIVE_SETUP_KEY` from the `live` environment. Steph revokes the restricted key in Stripe only when `STRIPE_LIVE_WORKER_KEY` holds a different key. Since 2026-12-21 both secrets hold the same key, so revoking it would stop the live site's Stripe calls: leave it in place.
 
 ## How to read the result
 

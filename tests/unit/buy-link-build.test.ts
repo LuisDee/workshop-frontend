@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { formatPriceShort } from '../../src/lib/price';
 import { Temporal } from 'temporal-polyfill';
 import { buildCopy, removeCopy, type SiteCopy } from './support/build-copy';
 
@@ -77,19 +78,24 @@ describe('the buy control in the HTML the server sends', () => {
 });
 
 describe('the sentence with both prices and the deadline', () => {
-  test.each([
-    ['before', () => lastEarlySecond],
-    ['after', () => firstLateSecond],
-  ])('is in the HTML built %s the cut-off and says the same', (_when, copy) => {
-    const text = sentence(copy().read('index.html'));
+  test('shows both prices, zone and a priced standard checkout route while early is on sale', () => {
+    const html = lastEarlySecond.read('index.html');
+    const text = sentence(html);
     expect(text).toContain(`$${major(file.earlyBird.price)} ${file.currency}`);
     expect(text).toContain(`$${major(file.price)} ${file.currency}`);
     expect(text).toContain('EST');
-  });
-
-  test('is word for word the same on both sides of the cut-off', () => {
-    expect(sentence(firstLateSecond.read('index.html'))).toBe(
-      sentence(lastEarlySecond.read('index.html')),
+    expect(html).toContain(
+      `href="/offline/checkout/${file.slug}?tier=standard"`,
     );
+    const fallback = /data-testid="standard-fallback"[^>]*>([^<]*)</.exec(html);
+    expect(fallback?.[1]?.trim()).toBe(
+      `buy a standard ticket for ${formatPriceShort(file.price, file.currency)}`,
+    );
+  });
+  test('says only that early bird has sold out after the deadline, with no early price or link', () => {
+    const html = firstLateSecond.read('index.html');
+    expect(sentence(html).trim()).toBe('Early bird has sold out.');
+    expect(html).not.toContain('standard-fallback');
+    expect(html).not.toContain('?tier=early');
   });
 });

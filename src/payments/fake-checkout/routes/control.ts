@@ -22,7 +22,7 @@ export const POST: APIRoute = async (context) => {
   if (!body.success) return json({ error: body.error.message }, 400);
   const slug = slugOf(context.url);
   if (body.data.action === 'reset') {
-    return view(await findWorld(context, slug, true));
+    return view(await findWorld(context, slug, true, body.data.earlyPlaces));
   }
   const found = await findWorld(context, slug);
   if (!found.found) return found.response;

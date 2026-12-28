@@ -50,7 +50,8 @@ const transfer = lines(
   '      ),',
 );
 
-const deadTier = '    if (spec === undefined || share[tier] === 0) {';
+const deadTier =
+  "    if (spec === undefined && tier === 'early' && desired.earlyEnds) {";
 
 const updateDelta = '      return after - open(link, capacity);';
 
@@ -110,7 +111,7 @@ export const VARIANTS = [
   },
   {
     id: 'v5-no-pin-check',
-    file: 'stripe/cli.ts',
+    file: 'stripe/connect.ts',
     find: pinCheck,
     replace: '',
     model: 'P3',
@@ -128,12 +129,7 @@ export const VARIANTS = [
     id: 'v7-early-left-open',
     file: 'stripe/plan.ts',
     find: deadTier,
-    replace: lines(
-      '    if (spec === undefined) {',
-      '      continue;',
-      '    }',
-      '    if (share[tier] === 0) {',
-    ),
+    replace: lines('    if (spec === undefined) continue;', deadTier),
     model: 'P5',
     breaks: ['P2b', 'P4', 'P5'],
   },

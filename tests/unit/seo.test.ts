@@ -306,3 +306,15 @@ describe('the whole output for a known workshop', () => {
     expect(decimalPrice(500, 'JPY')).toBe('500');
   });
 });
+
+test('a full early offer uses standard in the Event even before the deadline', () => {
+  const seo = input(
+    workshopWith({ status: 'on-sale' }),
+    new Date('2026-12-20'),
+  );
+  const event = eventJsonLd(seo, 'standard');
+  expect(event.offers.price).toBe('65.00');
+  expect(event.offers.validThrough).toBeUndefined();
+  expect(event.description).toContain('$65.00');
+  expect(headTags(seo).description).toContain('$50.00');
+});

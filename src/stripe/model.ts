@@ -54,6 +54,7 @@ export interface Desired {
   readonly tiers: readonly TierSpec[];
   readonly testBooking: TestBookingSpec;
   readonly earlyEnds?: string;
+  readonly earlyPlaces?: number;
   readonly generation?: string;
 }
 

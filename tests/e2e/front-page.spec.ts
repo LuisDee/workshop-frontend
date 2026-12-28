@@ -10,7 +10,11 @@ interface WorkshopFile {
   price: number;
   start: { at: string };
   end: { at: string };
-  earlyBird?: { price: number };
+  earlyBird?: {
+    price: number;
+    places?: number;
+    deadline: { at: string; zone: string };
+  };
   venue: { name: string; address: string };
   intro: {
     heading: string;
@@ -27,6 +31,11 @@ if (file.earlyBird === undefined) {
   throw new Error('the workshop file needs an early bird for this page test');
 }
 const earlyPrice = file.earlyBird.price;
+const { deadline } = file.earlyBird;
+const earlyOpen =
+  Date.now() <=
+  Temporal.PlainDateTime.from(deadline.at).toZonedDateTime(deadline.zone)
+    .epochMilliseconds;
 const day = Temporal.PlainDateTime.from(file.start.at);
 const longDate = `${day.toPlainDate().toLocaleString('en-GB', { weekday: 'long' })} ${String(day.day)} ${day.toPlainDate().toLocaleString('en-GB', { month: 'long' })} ${String(day.year)}`;
 const dollars = (minorUnits: number) => `$${String(minorUnits / 100)}`;
@@ -44,7 +53,9 @@ function checkFacts() {
     await expect(main).toContainText(longDate);
     await expect(main).toContainText(`with ${file.hosts.join(' & ')}`);
     await expect(main).toContainText(dollars(file.price));
-    await expect(main).toContainText(dollars(earlyPrice));
+    expect((await main.innerText()).includes(dollars(earlyPrice))).toBe(
+      earlyOpen,
+    );
     await expect(main).toContainText(where);
   });
 
@@ -168,7 +179,7 @@ function checkFacts() {
   test('shows no count of places and no top bar', async ({ page }) => {
     await page.goto('/');
     const text = await page.getByRole('main').innerText();
-    expect(text).not.toMatch(/places? left|limited places/i);
+    expect(text).not.toMatch(/places? left|limited places|\d+ places? sold/i);
     await expect(page.getByRole('banner')).toHaveCount(0);
     await expect(
       page.getByRole('contentinfo').getByText('Contact us'),

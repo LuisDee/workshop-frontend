@@ -8,7 +8,7 @@ The page at `/` is the owner's chosen design (task 3.5). The contract is `DESIGN
 
 ## Sub-features
 
-- `film-facts` the title, hosts line, date, "Time (PST)", venue and street address "Mihran K Studios, 135 N Victory Blvd, Burbank, CA 91502", price today, the early-bird sentence ending "11:59 PM EST" and the intro heading "Building on heels basics" with its lead line, three highlights (a title and one line each) and closing line (`intro` in the content file, no hours line or hosts sentence) and the six steps with their descriptions match the content file (`tests/e2e/front-page.spec.ts`).
+- `film-facts` the title, hosts line, date, "Time (PST)", venue and street address "Mihran K Studios, 135 N Victory Blvd, Burbank, CA 91502", price today, the early-bird sentence with "11:59 PM EST" while available and the intro heading "Building on heels basics" with its lead line, three highlights (a title and one line each) and closing line (`intro` in the content file, no hours line or hosts sentence) and the six steps with their descriptions match the content file (`tests/e2e/front-page.spec.ts`).
 - `film-intro-panel` the intro heading, lead, highlights and closing line sit on a frosted glass panel with the ticket card's material and its 28px corners, never a pill (`tests/e2e/front-page.spec.ts`).
 - `film-buy-links` the hero button (`buy-link`) and the ticket button (`buy-link-ticket`) are plain `<a href>` to the checkout URL, with JavaScript off too (`tests/e2e/buy-flow.spec.ts`).
 - `film-sale-states` each sale state shows its own label and note, and a closed state has no link (`tests/unit/sale-view.test.ts`, `tests/unit/home-sale-states.test.ts`).
@@ -21,7 +21,7 @@ The page at `/` is the owner's chosen design (task 3.5). The contract is `DESIGN
 - `film-no-sideways` nothing scrolls sideways on `devices['iPhone 17']`, 1440x900, 1280x640, 1512x830 and 1024x768 (`tests/e2e/visible-at-load.spec.ts`, `tests/e2e/laptop-layout.spec.ts`).
 - `film-resize` crossing 1024px both ways recomputes the step lines with no reload (`tests/e2e/laptop-layout.spec.ts`).
 - `film-contrast` the text over the hero video and the glass cards passes contrast on a frozen page (`tests/e2e/accessibility.spec.ts`).
-- `film-no-places-count` the page shows no places-left count; only a sold out workshop says so, with the Instagram follow line (`tests/e2e/buy-flow.spec.ts`).
+- `film-no-places-count` the page shows no places-left count; early sellout changes the ticket and leaves Buy available. Only total sellout shows the Instagram follow line (`tests/e2e/buy-flow.spec.ts`).
 
 ## How to get to it (user POV)
 

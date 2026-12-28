@@ -57,6 +57,7 @@ export async function findWorld(
   context: Context,
   slug: string | undefined,
   fresh = false,
+  earlyPlaces?: number,
 ): Promise<Found> {
   const workshops = await getCollection('workshops');
   const entry =
@@ -69,10 +70,27 @@ export async function findWorld(
       response: html('<h1>No such workshop</h1>', 404),
     };
   }
+  const workshop = entry.data;
+  if (
+    earlyPlaces !== undefined &&
+    (!workshop.earlyBird || earlyPlaces > workshop.capacity)
+  ) {
+    return {
+      found: false,
+      response: json({ error: 'invalid early places' }, 400),
+    };
+  }
+  const fixture =
+    earlyPlaces !== undefined && workshop.earlyBird
+      ? {
+          ...workshop,
+          earlyBird: { ...workshop.earlyBird, places: earlyPlaces },
+        }
+      : workshop;
   const key = `${worldIdOf(context)}/${entry.data.slug}`;
   if (fresh) forget(key);
   const world = await worldFor(key, () =>
-    createWorld(entry.data, context.url.origin),
+    createWorld(fixture, context.url.origin),
   );
   return { found: true, world };
 }
