@@ -10,6 +10,8 @@ function run(
   checkoutPrice: string,
   workshop = workshopWith({}),
   page?: string,
+  tier?: string,
+  followed: string[] = [],
 ) {
   return runCanary({
     siteUrl: 'https://workshop.example',
@@ -25,17 +27,19 @@ function run(
                 `<p>$50.00</p><a data-testid="buy-link" href="${HREF}">Buy</a>`,
             }
           : url.includes('/api/availability/')
-            ? { status: 200, text: '{"kind":"known"}' }
+            ? { status: 200, text: JSON.stringify({ kind: 'known', tier }) }
             : url.endsWith('/api/record/status')
               ? { status: 200, text: HEALTHY_RECORD }
               : { status: 200, text: workshop.title },
       ),
-    readCheckout: () =>
-      Promise.resolve({
+    readCheckout: (href) => {
+      followed.push(href);
+      return Promise.resolve({
         status: 200,
         finalUrl: 'https://checkout.stripe.com/c/pay/cs_test_1',
         bodyText: `${workshop.title} ${checkoutPrice} Pay`,
-      }),
+      });
+    },
   });
 }
 
@@ -91,4 +95,24 @@ describe('the canary on a workshop that is not selling', () => {
     );
     expect(failures.join('\n')).toContain('"closed"');
   });
+});
+
+it('follows the standard fallback only on a standard answer and checks that price', async () => {
+  const page = `<a data-testid="buy-link" href="${HREF}_early">Buy</a><a data-testid="standard-fallback" href="${HREF}">Standard</a>`;
+  const followed: string[] = [];
+  expect(
+    await run('$65.00', workshopWith({}), page, 'standard', followed),
+  ).toEqual([]);
+  expect(
+    (await run('$50.00', workshopWith({}), page, 'standard', followed)).join(
+      ' ',
+    ),
+  ).toContain('$65.00');
+  expect(
+    await run('$50.00', workshopWith({}), page, 'early', followed),
+  ).toEqual([]);
+  expect(followed).toEqual([HREF, HREF, `${HREF}_early`]);
+  expect(await run('$65.00', workshopWith({}), undefined, 'standard')).toEqual(
+    [],
+  );
 });
