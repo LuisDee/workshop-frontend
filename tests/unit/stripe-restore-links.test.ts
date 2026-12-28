@@ -89,6 +89,91 @@ describe('a link swap that fails half way', () => {
     );
   });
 
+  it('reports every closed link if Stripe cannot list replacements after a failed create', async () => {
+    const { fake, old } = await withWaiverOff();
+    const standard = activeLinkOf(fake, 'standard');
+    standard.termsRequired = false;
+    const cause = new Error('create timed out');
+    fake.createLink = () => {
+      fake.listLinks = () => Promise.reject(new Error('links unavailable'));
+      return Promise.reject(cause);
+    };
+    const failed = swap(await failure(syncRun(fake, desired)));
+    expect(failed.name).toBe('SyncFailed');
+    expect(failed.cause).toBe(cause);
+    expect(failed.restored).toEqual([]);
+    expect([...failed.restoreFailures].sort()).toEqual(
+      [old.id, standard.id].sort(),
+    );
+    for (const link of [old, standard]) {
+      expect(failed.message).toContain(
+        `could not restore ${link.id}: links unavailable`,
+      );
+    }
+    expect(activeLinks(fake)).toEqual([]);
+  });
+
+  it('restores our link even if another workshop has the same tier open', async () => {
+    const { fake, old } = await withWaiverOff();
+    const other = {
+      ...old,
+      id: 'plink_other',
+      metadata: { ...old.metadata, workshop: 'other' },
+    };
+    fake.state.links.set(other.id, other);
+    fake.failOn('createLink');
+    const failed = swap(await failure(syncRun(fake, desired)));
+    expect(failed.restored).toEqual([old.id]);
+    expect(old.active).toBe(true);
+    expect(other.active).toBe(true);
+  });
+
+  it.each([
+    ['another workshop', { workshop: 'another-workshop' }],
+    ['a disabled test booking', { test_booking: 'true' }],
+  ] as const)(
+    'does not reopen a link reassigned to %s during a swap',
+    async (_target, metadata) => {
+      const { fake, old } = await withWaiverOff();
+      fake.createLink = () => {
+        old.metadata = { ...old.metadata, ...metadata };
+        return Promise.reject(new Error('create failed'));
+      };
+      const failed = swap(await failure(syncRun(fake, desired)));
+      expect(failed.restored).toEqual([]);
+      expect(failed.restoreFailures).toEqual([]);
+      expect(old.active).toBe(false);
+    },
+  );
+
+  it('reopens only the last link closed when two links of one tier need replacing', async () => {
+    const { fake, old } = await withWaiverOff();
+    const newer = { ...old, id: 'plink_newer', created: old.created + 1 };
+    fake.state.links.set(newer.id, newer);
+    fake.failOn('createLink');
+    const failed = swap(await failure(syncRun(fake, desired)));
+    expect(failed.restored).toEqual([newer.id]);
+    expect(activeLinkOf(fake, 'early').id).toBe(newer.id);
+  });
+
+  it('stops after ten writes when another editor keeps changing the waiver on every replacement', async () => {
+    const { fake, old } = await withWaiverOff();
+    const create = fake.createLink.bind(fake);
+    fake.createLink = async (input) => {
+      const result = await create(input);
+      activeLinkOf(fake, 'early').termsRequired = false;
+      return result;
+    };
+    const writes = fake.writeCalls;
+    fake.crashAfter(10);
+    const error = await failure(syncRun(fake, desired));
+    expect(error.message).toContain('account kept changing');
+    expect(error).not.toBeInstanceOf(SyncFailed);
+    expect(fake.writeCalls - writes).toBe(10);
+    expect(old.active).toBe(false);
+    expect(activeLinkOf(fake, 'early').id).not.toBe(old.id);
+  });
+
   it('still restores the other links when one restore fails', async () => {
     const fake = await synced();
     const early = activeLinkOf(fake, 'early');

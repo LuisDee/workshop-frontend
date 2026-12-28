@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createWorld } from '../../src/payments/fake-checkout/core';
-import { StaleBundle, sync, SyncFailed } from '../../src/stripe/apply';
+import { observe, StaleBundle, sync, SyncFailed } from '../../src/stripe/apply';
 import { desiredFrom } from '../../src/stripe/desired';
 import { FakeStripe } from '../../src/stripe/fake';
 import { generationOf } from '../../src/stripe/generation';
@@ -62,6 +62,47 @@ describe('the Worker holds a generation stamp', () => {
     await expect(tick(world.stripe, FIRST_LATE_MOMENT)).rejects.toThrow(
       new RegExp(`account generation other, this Worker ${mine}`),
     );
+  });
+
+  it('refuses a previously observed account if its product has disappeared', async () => {
+    const { stripe } = await createWorld(workshop, SITE, LAST_EARLY_MOMENT);
+    const generation = await generationOf(workshop, SITE);
+    const want = desiredFrom(workshop, SITE, FIRST_LATE_MOMENT);
+    const seen = await observe(stripe, want);
+    stripe.state.products.delete(want.product.id);
+    const writes = stripe.writeCalls;
+    const run = sync(stripe, want, seen, {
+      generation,
+      restrict: clockOnly(want),
+    });
+    await expect(run).rejects.toMatchObject({ name: 'StaleBundle' });
+    await expect(run).rejects.toThrow(
+      `account generation none, this Worker ${generation}`,
+    );
+    expect(stripe.writeCalls).toBe(writes);
+    expect(activeLinkOf(stripe, 'early').active).toBe(true);
+  });
+
+  it('leaves a swap alone if another generation takes over after the close', async () => {
+    const { stripe } = await createWorld(workshop, SITE, LAST_EARLY_MOMENT);
+    const generation = await generationOf(workshop, SITE);
+    const want = desiredFrom(workshop, SITE, LAST_EARLY_MOMENT);
+    const old = activeLinkOf(stripe, 'early');
+    old.termsRequired = false;
+    const update = stripe.updateLink.bind(stripe);
+    stripe.updateLink = async (id, changes) => {
+      await update(id, changes);
+      theProduct(stripe).generation = 'new-owner';
+    };
+    const writes = stripe.writeCalls;
+    await expect(
+      sync(stripe, want, undefined, {
+        generation,
+        restrict: (action) => action,
+      }),
+    ).rejects.toBeInstanceOf(StaleBundle);
+    expect(stripe.writeCalls - writes).toBe(1);
+    expect(old.active).toBe(false);
   });
 
   it('with a matching stamp closes the early link and moves its places', async () => {

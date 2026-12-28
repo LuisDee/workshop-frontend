@@ -12,6 +12,7 @@ import type { Desired, ObservedCoupon } from '../../src/stripe/model';
 import { plan } from '../../src/stripe/plan';
 import { createRealGateway, type StripeClient } from '../../src/stripe/real';
 import {
+  renderAction,
   renderDrift,
   renderPlan,
   renderTestBooking,
@@ -282,6 +283,48 @@ describe('what stripe:verify refuses', () => {
         renderTestBooking(on, { ...seen, promos: [] }).join('\n'),
       ).not.toContain('left alone');
     });
+
+    it('lists only active unrelated codes in id order, even with test booking off', async () => {
+      const fake = await settled();
+      const seen = {
+        links: links(fake),
+        promos: [
+          ...promos(fake),
+          unrelated,
+          { ...unrelated, id: 'promo_archived', active: false },
+          { ...unrelated, id: 'promo_bonus' },
+        ],
+      };
+      const lines = renderTestBooking(off, seen);
+      expect(lines).toContain('test booking: off');
+      expect(lines.filter((line) => line.startsWith('left alone:'))).toEqual([
+        'left alone: promo_bonus',
+        'left alone: promo_dashboard',
+      ]);
+    });
+
+    it('distinguishes a missing workshop code from a closed test link', async () => {
+      const fake = await settled();
+      const test = present(testLinks(fake)[0], 'test link');
+      const open = renderTestBooking(on, {
+        links: links(fake),
+        promos: [unrelated],
+      });
+      expect(open).toContain('test booking: no promotion code yet');
+      expect(open).toContain(
+        'test booking: the test link is open. Find it in the Stripe Dashboard under Payment Links.',
+      );
+
+      test.active = false;
+      const closed = renderTestBooking(on, {
+        links: links(fake),
+        promos: [unrelated, ...promos(fake)],
+      });
+      expect(closed).toContain(
+        'test booking: the promotion code exists. Read it in the Stripe Dashboard under Coupons.',
+      );
+      expect(closed).toContain('test booking: no open test link yet');
+    });
   });
 
   it.each([
@@ -384,7 +427,46 @@ describe('a coupon observed with the right terms', () => {
       coupon: present(seen.coupon, 'coupon'),
     };
     blind.coupon = { ...blind.coupon, appliesToProducts: [] };
-    expect(plan(on, blind).map((a) => a.kind)).toContain('deleteCoupon');
+    const actions = plan(on, blind);
+    expect(actions.map((a) => a.kind)).toContain('deleteCoupon');
+    expect(renderPlan(actions)).toContain(
+      `- coupon  ${COUPON}  delete (its terms differ from the workshop file)`,
+    );
+  });
+});
+
+describe('the printed test booking plan', () => {
+  it('shows the expiry at workshop start in UTC and the checkout requirements', async () => {
+    const lines = renderPlan(await planFor(new FakeStripe(), on));
+    const promo = lines.find((line) => line.startsWith('+ promo code'));
+    const expiry = present(promo?.match(/expires (\S+Z)/)?.[1], 'UTC expiry');
+    expect(Date.parse(expiry) / 1000).toBe(
+      workshopWith(withTestBooking).start.epoch,
+    );
+    const test = lines.find((line) => line.startsWith('+ link test'));
+    expect(test).toContain('waiver=required');
+    expect(test).toContain('payment_methods=card,cashapp');
+    expect(test).toContain('custom_fields=instagram');
+  });
+
+  it('prints waiver=none and separates multiple field names', () => {
+    const link = on.testBooking.link;
+    const test = renderAction({
+      kind: 'createTestLink',
+      priceId: null,
+      priceLookupKey: KEY,
+      limit: on.testBooking.limit,
+      settings: {
+        ...link,
+        termsRequired: false,
+        customFields: [
+          ...link.customFields,
+          { key: 'studio', label: 'Studio', type: 'text', optional: true },
+        ],
+      },
+    });
+    expect(test).toContain('waiver=none');
+    expect(test).toContain('custom_fields=instagram,studio');
   });
 });
 
