@@ -22,6 +22,8 @@ Actions, `Go live`, Run workflow, on `main`. Type `put the real site up`. Then a
 | `endpoint` | `keep`     | Later runs. Leaves the endpoint and its secret as they are.                                                                                        |
 | `endpoint` | `recreate` | Replaces the endpoint and its secret. Use it when a run made the endpoint and then failed, because Stripe shows a signing secret only once.        |
 
+After any change to the workshop file, run `Live set-up` and then `Go live` straight after it, from the same commit. Between the two, the old Worker refuses to write to Stripe, so it moves no places and does not close the early link at the deadline. Do not start the pair close to the deadline.
+
 Opening sales is the same job again with `sales` set to `open` and `endpoint` set to `keep`.
 
 The `live` environment's required reviewer and its main-only rule are the gate. GitHub keeps them free only while the repository is public; see `docs/handover/live-setup.md` before making it private.
