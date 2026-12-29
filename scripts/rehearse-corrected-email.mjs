@@ -152,6 +152,14 @@ const made = {};
 /** @type {Stripe | undefined} */
 let stripe;
 
+/**
+ * A restricted key may read customers only. With --dashboard a person makes the
+ * edit, so the rehearsal goes on without writing them.
+ * @param {unknown} error
+ */
+const mayNotWriteCustomers = (error) =>
+  flags.dashboard && error instanceof Stripe.errors.StripePermissionError;
+
 async function putAway() {
   const client = stripe;
   if (client === undefined || made.product === undefined) return;
@@ -200,9 +208,15 @@ async function putAway() {
   for (const customer of customers) {
     if (flags.keep) done.push(`customer ${customer} kept (--keep)`);
     else {
-      await attempt(`customer ${customer} deleted`, () =>
-        client.customers.del(customer),
-      );
+      try {
+        await client.customers.del(customer);
+        done.push(`customer ${customer} deleted`);
+      } catch (error) {
+        if (!mayNotWriteCustomers(error)) run.failed = true;
+        done.push(
+          `customer ${customer} NOT deleted, delete it by hand: ${messageOf(error)}`,
+        );
+      }
     }
   }
   say(`cleanup: ${done.join('; ')}`);
@@ -614,10 +628,16 @@ async function rehearse() {
       await context.close();
     }
     made.customer = customerId;
-    await client.customers.update(customerId, {
-      metadata: { rehearsal: runId },
-    });
-    return `${wrong} paid: session ${sessionId}, customer ${customerId}`;
+    const paid = `${wrong} paid: session ${sessionId}, customer ${customerId}`;
+    try {
+      await client.customers.update(customerId, {
+        metadata: { rehearsal: runId },
+      });
+    } catch (error) {
+      if (!mayNotWriteCustomers(error)) throw error;
+      return `${paid} (not labelled: the key cannot write customers)`;
+    }
+    return paid;
   });
 
   await step('step 4 confirmation to the wrong address', async () => {
@@ -669,10 +689,7 @@ async function rehearse() {
     try {
       await client.customers.update(customerId, change);
     } catch (error) {
-      if (
-        flags.dashboard &&
-        error instanceof Stripe.errors.StripePermissionError
-      ) {
+      if (mayNotWriteCustomers(error)) {
         throw new Skip('the key cannot write customers');
       }
       throw error;
