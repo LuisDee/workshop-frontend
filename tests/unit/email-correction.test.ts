@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildDoorList } from '../../src/admin/door-list';
 import { doorWorkshop } from '../../src/admin/workshop';
 import { drainDue } from '../../src/email/drain';
-import { POLICY } from '../../src/email/ports';
+import { POLICY, type EmailLogEvent } from '../../src/email/ports';
 import { buildEmailRuntime } from '../../src/email/runtime';
 import { selectLedgerRows } from '../../src/record/d1-ledger';
 import {
@@ -384,6 +384,111 @@ describe('must hold 2: one confirmation for each corrected address of a booking'
   });
 });
 
+describe('must hold 2 and 4: what changes while a drain is working', () => {
+  /** Runs `meanwhile` once, just before the first corrected send is claimed. */
+  const pausedAtClaim = (meanwhile: () => Promise<unknown>) => {
+    let done = false;
+    return {
+      ...stack.deps,
+      store: {
+        ...stack.deps.store,
+        append: async (event: EmailLogEvent) => {
+          if (!done && event.kind === 'corrected-confirmation') {
+            done = true;
+            await meanwhile();
+          }
+          return stack.deps.store.append(event);
+        },
+      },
+    };
+  };
+
+  it('does not send to an address a newer edit replaced, and does when it returns', async () => {
+    await pay();
+    await drain();
+    await record(edit(OLD, RIGHT, { created: NOW_S - 90 }));
+    await drainDue(
+      pausedAtClaim(async () => {
+        await record(edit(RIGHT, THIRD, { created: NOW_S - 60 }));
+        await drain();
+      }),
+    );
+    expect(sentTo()).toEqual([OLD, THIRD]);
+    await record(edit(THIRD, RIGHT, { created: NOW_S - 30 }));
+    await drain();
+    expect(sentTo()).toEqual([OLD, THIRD, RIGHT]);
+  });
+
+  it('does not send a corrected confirmation for a booking refunded during the batch', async () => {
+    const other = { sessionId: 'cs_2', customer: 'cus_2' };
+    await pay();
+    await record(booking({ ...other, email: 'bo@example.com' }));
+    await drain();
+    await record(edit(OLD, RIGHT));
+    await record(
+      edit('bo@example.com', 'bo.right@example.com', { customerId: 'cus_2' }),
+    );
+    const { sender } = stack.deps;
+    let refunded = false;
+    await drainDue({
+      ...stack.deps,
+      sender: {
+        send: async (message) => {
+          if (!refunded) {
+            refunded = true;
+            await record(refundEvent({ paymentIntent: 'pi_cs_2' }));
+          }
+          return sender.send(message);
+        },
+      },
+    });
+    expect(sentTo()).toContain(RIGHT);
+    expect(sentTo()).not.toContain('bo.right@example.com');
+  });
+
+  it('never sends to the checkout address when the note that it stood down was lost', async () => {
+    await record(edit(OLD, RIGHT));
+    await pay();
+    let lost = false;
+    await drainDue({
+      ...stack.deps,
+      store: {
+        ...stack.deps.store,
+        append: (event: EmailLogEvent) => {
+          if (!lost && event.event === 'skipped') {
+            lost = true;
+            return Promise.reject(new Error('D1 gone'));
+          }
+          return stack.deps.store.append(event);
+        },
+      },
+    });
+    stack.time.advance(POLICY.leaseSeconds + 1);
+    await drain();
+    expect(sentTo()).toEqual([RIGHT]);
+    expect(await originalLog()).toEqual([
+      ['claimed', null],
+      ['claimed', null],
+      ['skipped', 'email-corrected'],
+    ]);
+  });
+
+  it('sends to an address that was once too old when it is typed in again', async () => {
+    await pay();
+    await drain();
+    const stale = NOW_S - POLICY.maxAgeSeconds - 60;
+    await record(edit(OLD, RIGHT, { created: stale }));
+    await drain();
+    expect(sentTo()).toEqual([OLD]);
+    await record(edit(RIGHT, OLD, { created: NOW_S - 90 }));
+    await record(edit(OLD, RIGHT, { created: NOW_S - 60 }));
+    await drain();
+    expect(sentTo()).toEqual([OLD, RIGHT]);
+    await drain();
+    expect(sentTo()).toEqual([OLD, RIGHT]);
+  });
+});
+
 describe('must hold 3: other edits and edits back send nothing', () => {
   it('ignores a phone or name edit, and still acts on the email edit after it', async () => {
     const web = app();
@@ -433,6 +538,8 @@ describe('must hold 3: other edits and edits back send nothing', () => {
     await record(edit(RIGHT, OLD, { created: NOW_S - 30 }));
     await drain();
     expect(sentTo()).toEqual([OLD, RIGHT]);
+    // The provider is not even asked: it forgets a key after a day.
+    expect(stack.sender.calls).toHaveLength(2);
     expect(await doorEmails()).toEqual([OLD]);
   });
 

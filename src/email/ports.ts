@@ -37,6 +37,7 @@ export const SKIP_REASONS = [
   'no-recipients',
   'before-notice',
   'email-corrected',
+  'superseded',
 ] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];
 

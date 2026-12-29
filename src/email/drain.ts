@@ -8,7 +8,7 @@ import {
 } from '../record/derive';
 import type { Ledger } from '../record/ledger';
 import type { LedgerEntry, PaymentRow } from '../record/row';
-import { emailCorrected, readOwed } from './corrections';
+import { emailCorrected, readOwed, superseded } from './corrections';
 import {
   POLICY,
   type DrainReport,
@@ -69,9 +69,15 @@ function skipReason(
   row: PaymentRow,
   rows: readonly LedgerEntry[],
   view: LedgerView,
-  firstAttempt: boolean,
+  log: { first: boolean; unsent: boolean },
 ): SkipReason | null {
   const { workshop } = run.deps;
+  if (
+    intent.kind === 'corrected-confirmation' &&
+    superseded(rows, row, intent.address)
+  ) {
+    return 'superseded';
+  }
   if (row.mode !== 'payment' || row.workshop !== workshop.stripeLookupKey) {
     return 'other-product';
   }
@@ -80,7 +86,7 @@ function skipReason(
     intent.kind === 'corrected-confirmation'
       ? intent.createdAt
       : row.eventCreated;
-  if (firstAttempt && run.deps.now() - since > POLICY.maxAgeSeconds) {
+  if (log.first && run.deps.now() - since > POLICY.maxAgeSeconds) {
     return 'too-old';
   }
   const state = view.attendees.find(
@@ -88,9 +94,10 @@ function skipReason(
   )?.state;
   if (state === 'refunded') return 'refunded';
   if (state === 'disputed') return 'disputed';
-  // Only before the first send: a retry must keep one body under its key.
+  // Only while no send is on record: standing down sends nothing, and a claim
+  // left behind by a lost write must not let the old address through.
   if (
-    firstAttempt &&
+    log.unsent &&
     intent.kind === 'confirmation' &&
     emailCorrected(rows, row)
   ) {
@@ -167,7 +174,7 @@ async function attemptIntent(
     log(event, extra.reason);
   };
 
-  const state = foldIntent(events, deps.now());
+  const state = foldIntent(events, deps.now(), intent.createdAt);
   if (state.state === 'failed' && !state.recorded) {
     await finish(state.nextSeq, 'failed', 'failed', { reason: state.reason });
     return;
@@ -181,7 +188,12 @@ async function attemptIntent(
   }
   const outcomeSeq = state.nextSeq + 1;
 
-  const rows = await loadRows(run);
+  // A correction is checked against the record as it is after the claim, not
+  // as it was for the batch: the address may have changed since.
+  const rows =
+    intent.kind === 'corrected-confirmation'
+      ? await deps.ledger.all()
+      : await loadRows(run);
   const payment = earliestPayment(rows, sessionId);
   if (payment === undefined) {
     await finish(outcomeSeq, 'failed', 'failed', { reason: 'no-payment-row' });
@@ -192,24 +204,26 @@ async function attemptIntent(
     workshop: deps.workshop.stripeLookupKey,
   };
   const view = ledgerView(rows, scope);
-  const skip = skipReason(
-    run,
-    intent,
-    payment,
-    rows,
-    view,
-    events.length === 0,
-  );
+  const skip = skipReason(run, intent, payment, rows, view, {
+    first: state.attempt === 1,
+    unsent: events.every((e) => e.event === 'claimed'),
+  });
   if (skip !== null) {
     await finish(outcomeSeq, 'skipped', 'skipped', { reason: skip });
     return;
   }
-  const spec = KINDS[intent.kind];
+  // A correction back to the checkout address is the first confirmation itself,
+  // so it goes out under that one's key: a send taken but never confirmed is
+  // then dropped by the provider instead of arriving twice.
+  const toCheckout =
+    intent.kind === 'corrected-confirmation' &&
+    intent.address === (payment.buyerEmail ?? '').toLowerCase();
+  const spec = KINDS[toCheckout ? 'confirmation' : intent.kind];
   const context: KindContext = {
     workshop: deps.workshop,
     site: deps.site,
     payment:
-      intent.kind === 'corrected-confirmation'
+      intent.kind === 'corrected-confirmation' && !toCheckout
         ? { ...payment, buyerEmail: intent.address }
         : payment,
     organisers: deps.organisers,
@@ -265,7 +279,11 @@ async function drainIntents(
     const perKind = new Map<EmailKind, number>();
     const chosen = pick(intents)
       .filter((intent) => {
-        const folded = foldIntent(eventsOf(grouped, intent), now);
+        const folded = foldIntent(
+          eventsOf(grouped, intent),
+          now,
+          intent.createdAt,
+        );
         return (
           folded.state === 'due' ||
           (folded.state === 'failed' && !folded.recorded)

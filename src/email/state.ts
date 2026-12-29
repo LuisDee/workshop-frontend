@@ -18,13 +18,28 @@ export type IntentState =
     }
   | { readonly state: 'skipped'; readonly reason: string | null };
 
+/**
+ * A skip that stops holding: a newer edit replaced the address and it has come
+ * back, or the address was too old and has been typed in again since. A skip
+ * sends nothing, so trying again cannot double a message.
+ */
+const lapsed = (event: EmailLogEvent, since: number): boolean =>
+  event.event === 'skipped' &&
+  (event.reason === 'superseded' ||
+    (event.reason === 'too-old' && since >= event.at - POLICY.maxAgeSeconds));
+
 export function foldIntent(
   events: readonly EmailLogEvent[],
   now: number,
+  since = 0,
 ): IntentState {
-  const log = [...events].sort((a, b) => a.seq - b.seq);
+  const all = [...events].sort((a, b) => a.seq - b.seq);
+  // Only what came after the last lapsed skip counts towards the attempts.
+  const log = all.slice(all.findLastIndex((e) => lapsed(e, since)) + 1);
   const last = log.at(-1);
-  if (last === undefined) return { state: 'due', nextSeq: 1, attempt: 1 };
+  if (last === undefined) {
+    return { state: 'due', nextSeq: (all.at(-1)?.seq ?? 0) + 1, attempt: 1 };
+  }
 
   if (last.event === 'sent') {
     return { state: 'sent', providerId: last.providerId };
@@ -108,7 +123,11 @@ export function countsFor(
   let pending = 0;
   let failed = 0;
   for (const intent of intents) {
-    const { state } = foldIntent(eventsOf(grouped, intent), now);
+    const { state } = foldIntent(
+      eventsOf(grouped, intent),
+      now,
+      intent.createdAt,
+    );
     if (state === 'failed') failed += 1;
     else if (state === 'due' || state === 'waiting' || state === 'in_flight') {
       pending += 1;

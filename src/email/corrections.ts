@@ -26,6 +26,19 @@ export function emailCorrected(
   return change !== undefined && differs(change, payment);
 }
 
+/** Whether a newer edit has replaced the address this correction is for. */
+export function superseded(
+  entries: readonly LedgerEntry[],
+  payment: PaymentRow,
+  address: string,
+): boolean {
+  const change =
+    payment.customerId === null
+      ? undefined
+      : latestEmailChanges(entries).get(payment.customerId);
+  return change === undefined || addressOf(change.email) !== address;
+}
+
 /**
  * The confirmations owed to a corrected address, worked out from the record at
  * drain time. The checkout address belongs to the first confirmation, unless
