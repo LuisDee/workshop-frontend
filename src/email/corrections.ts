@@ -57,7 +57,6 @@ export function correctionIntents(
       kind: 'corrected-confirmation',
       sessionId,
       address: addressOf(change.email),
-      to: change.email ?? '',
       createdAt: change.eventCreated,
     });
   }

@@ -349,6 +349,19 @@ describe('must hold 2: one confirmation for each corrected address of a booking'
     ]);
   });
 
+  it('sends one copy when the address is retyped in capitals while a send is unconfirmed', async () => {
+    await pay();
+    await drain();
+    await record(edit(OLD, 'Ana.Right@Example.com', { created: NOW_S - 60 }));
+    stack.sender.script('accepted-then-timeout');
+    await drain();
+    await record(edit('Ana.Right@Example.com', RIGHT, { created: NOW_S - 30 }));
+    stack.time.advance(POLICY.backoffSeconds[0]);
+    await drain();
+    expect(sentTo()).toEqual([OLD, RIGHT]);
+    expect((await correctionLog()).at(-1)?.event).toBe('sent');
+  });
+
   it('counts a failed corrected confirmation, and one still waiting, in the status counts', async () => {
     const web = app();
     await web.deliver(booking());

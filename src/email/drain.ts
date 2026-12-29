@@ -210,7 +210,7 @@ async function attemptIntent(
     site: deps.site,
     payment:
       intent.kind === 'corrected-confirmation'
-        ? { ...payment, buyerEmail: intent.to }
+        ? { ...payment, buyerEmail: intent.address }
         : payment,
     organisers: deps.organisers,
     bookingNumber: bookingNumber(rows, scope, sessionId),

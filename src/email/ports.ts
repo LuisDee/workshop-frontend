@@ -43,6 +43,8 @@ export type SkipReason = (typeof SKIP_REASONS)[number];
 /**
  * What one email is about, beside its booking. A corrected confirmation is one
  * for each address, lower-cased, so the address is part of which email it is.
+ * It is also where the email is sent: an address retyped in capitals must not
+ * change a body already sent under one idempotency key.
  */
 export type Subject =
   | { readonly kind: TriggeredKind }
@@ -57,9 +59,8 @@ export interface TriggeredIntent {
 export interface CorrectionIntent {
   readonly sessionId: string;
   readonly kind: 'corrected-confirmation';
+  /** Empty when the email was cleared. */
   readonly address: string;
-  /** The corrected address as Stripe holds it, empty when it was cleared. */
-  readonly to: string;
   readonly createdAt: number;
 }
 
