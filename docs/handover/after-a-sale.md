@@ -196,6 +196,38 @@ Warning. The sync treats a link closed by hand, with places left, as drift, and 
 4. If not, tap **Counter dispute**, attach the checkout record and any messages with the buyer, and send once. You cannot edit it afterward.
 5. Stripe charges a dispute fee whichever way it ends. The card issuer can take up to 3 months to decide.
 
+## 7. A buyer typed the wrong email
+
+Change the email once, on the buyer's page in Stripe. The site then does the rest.
+
+On your phone
+
+1. Open the Stripe app and tap the **Customer** icon.
+2. Tap the buyer. Search by name if the list is long.
+3. At the bottom, edit their details.
+4. Change the email and save.
+
+On a computer
+
+1. Go to **Customers** and click the buyer's name.
+2. Choose **Actions**, then **Edit information**.
+3. Change the email and click **Update customer**.
+
+What happens
+
+- Within about half an hour, the door list and `npm run attendees` show the new email.
+- The confirmation goes to the new email, one time. Editing again to another email sends one confirmation to that one too. Going back to an email that already got it sends nothing.
+- Changing a name, a phone number or anything else sends nothing.
+- A refunded or disputed booking gets no email. The list still shows the new address.
+- A change that the site first reads more than 2 days later updates the list and sends nothing.
+
+Good to know
+
+- Edit the existing buyer. Do not add a new customer or delete one. A new customer is not tied to any booking.
+- Each checkout makes its own customer. A person who bought twice has two entries. Edit each one.
+- We are not told yet when an email bounces. Ask the buyer to say when it arrives.
+- If the site already shows the right email after half an hour but nothing arrived, ask them to check spam, then tell the owner.
+
 ## If something looks wrong
 
 - The page says "limited places" and shows no number. Stripe could not be read. Wait a minute and reload. The Buy button still works.

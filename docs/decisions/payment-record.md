@@ -115,7 +115,7 @@ Tests: `tests/unit/record-scope.test.ts` runs the three repro sessions through t
 
 **Idiom.** Reconciliation by polling the source of truth: Stripe lists what exists, and every fact is replayed through the one idempotent consumer, `recordEvent` in `src/record/ingest.ts`, the same code path as the webhook. The webhook and the poll cannot disagree about what a row is, and a fact stored twice is refused by the same guard (event id, or object key and type). The run reads the whole ledger once, plans in memory, and a healthy run makes no insert. A second run changes nothing.
 
-**What it reads.** `events.list` over the 30 days Stripe keeps, with the 12 handled types (the limit is 20); the completed checkout sessions of each of the workshop's payment links; refunds and disputes created since the earliest of those sessions. The links come from the same link listing the availability route uses, filtered by the workshop label.
+**What it reads.** `events.list` over the 30 days Stripe keeps, with the 12 money types (the limit is 20), and in a second call, made last, `customer.updated` (task 6.42, `corrected-email.md`); the completed checkout sessions of each of the workshop's payment links; refunds and disputes created since the earliest of those sessions. The links come from the same link listing the availability route uses, filtered by the workshop label.
 
 **Synthetic events.** A session, refund or dispute read directly is wrapped as an event: `recon:<type>:<object id>[:status]`, type `checkout.session.completed`, `refund.updated` or `charge.dispute.updated`, stamped with `observedAt`, the moment the run looked. A state read at T is newer than anything stored before T and older than anything that happens after, so a real event that arrives late still sorts on the right side of it, and the total order of `compareRows` stays the only judge. A synthetic row is skipped when the record already holds a row with the same object key under any event type. A real event of the same type that arrives later is then a duplicate. A real event of another type for the same state (`refund.created` after a synthetic `refund.updated`) adds a row and changes no answer. `charge.refunded` snapshots are not rebuilt: refund objects cover them, and the snapshot only speaks when no refund object exists.
 
@@ -123,10 +123,10 @@ Tests: `tests/unit/record-scope.test.ts` runs the three repro sessions through t
 
 | Limit | Value | Why |
 | --- | --- | --- |
-| `stripeCalls` | 20 | the link lookup (2) plus up to 3 pages each of events, refunds, disputes and of sessions per link |
+| `stripeCalls` | 20 | the link lookup (2) plus up to 3 pages each of money events, customer events, refunds, disputes and of sessions per link |
 | `d1Queries` | 24 | 1 read, at most `inserts` appends, 1 run-log row |
 | `pagesPerList` | 3 | 300 objects a list; a list with more is `complete = false` |
-| `inserts` | 20 | the rest is left, in a fixed order (payments, failures, refunds, disputes), for the next run |
+| `inserts` | 20 | the rest is left, in a fixed order (payments, failures, refunds, disputes, email edits newest first), for the next run |
 
 20 + 24 stays under the 50 subrequests of a free Worker invocation. Cloudflare's two limit pages disagree on whether D1 queries count (`workers/platform/limits` against `d1/platform/limits`), so the sum is what is budgeted. The cut-off tick is a separate invocation on its own cron, so the two never share a limit. `tests/unit/record-reconcile.test.ts` counts the Stripe calls and the D1 queries of a worst case and of 0, 25, 49 and 50 buyers.
 

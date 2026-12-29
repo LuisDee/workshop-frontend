@@ -1,5 +1,7 @@
 # The confirmation email and the organiser notice
 
+A buyer's corrected address gets one more confirmation (task 6.42, `corrected-email.md`).
+
 **Decision (owner, 2026-12-20).** Every paid booking gets one confirmation email with the workshop details. Stripe's own receipt stays on as the fallback. `PLAN.md` listed a custom email as out of scope. The owner moved it in scope as task 6.20.
 
 ## The idiom
@@ -63,7 +65,7 @@ A permanent provider answer (400, 401, 403, 404, 422, the invalid-idempotency 40
 
 ## Who gets nothing, and the record of why
 
-`skipped` carries a reason: `refunded`, `disputed`, `no-address`, `invalid-address`, `other-product`, `too-old`. The refund and dispute decision reads the payment ledger at send time with `ledgerView`, so a refund that lands before the first attempt, or between two attempts, stops the email. A part refund still gets one.
+`skipped` carries a reason: `refunded`, `disputed`, `no-address`, `invalid-address`, `other-product`, `too-old`, `email-corrected` (the first confirmation, not yet tried, gives way to the corrected address). The refund and dispute decision reads the payment ledger at send time with `ledgerView`, so a refund that lands before the first attempt, or between two attempts, stops the email. A part refund still gets one.
 
 `other-product` means the payment row does not carry this workshop's label or is not in payment mode. The brief says a lesson bought on the same account must not get a workshop email. The check uses the label only, because the drain holds no Stripe key and cannot read the link ids.
 
