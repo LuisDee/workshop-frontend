@@ -29,7 +29,7 @@ Read 2026-12-29:
 - One corrected confirmation for each booking and address. The address is compared and sent in lower case.
 - It is the same message as the first confirmation, under the key `corrected-confirmation:<session>:<hash of the address>`.
 - While no send of the first confirmation is on record, it stands down with the reason `email-corrected`. Once one is on record, its retries keep the checkout address, so the body under its key never changes.
-- A correction back to the checkout address goes out under the first confirmation's key. A send that was taken but never confirmed is then dropped by Resend instead of arriving twice.
+- A correction back to the checkout address goes out under the first confirmation's key. A send that was taken but never confirmed is then dropped by Resend instead of arriving twice. If the first one may have gone more than 6 hours before the edit, nothing is sent.
 - A correction is checked against the record as it stands after its claim. If a newer edit replaced the address, it is skipped as `superseded`, and sent if the address comes back.
 - An address skipped as `too-old` is tried again when it is typed in again later. A skip sends nothing, so neither retry can double a message.
 - The 48 hour age limit counts from the edit.
@@ -65,13 +65,13 @@ The same steps by hand, if the script cannot run: buy a test ticket with a wrong
 - **More than 300 `customer.updated` events in 30 days** hits the list cap and the status reads `drift`. The newest are still read first.
 - **A send replaced mid-retry** and restored more than 6 hours later is recorded `failed` with no new try.
 - **Two edits that undo each other within one second** cannot be ordered: Stripe stamps whole seconds. The greatest event id wins.
-- **A return to the checkout address more than a day after** a first send that was never confirmed can arrive twice: Resend has forgotten the key.
+- **A return to the checkout address more than 6 hours after** a first send that was never noted sends nothing, though that send may not have arrived.
 - **The first confirmation and the organiser notice** read the record once for a batch, as before this task. A refund recorded during a batch can miss them. A correction reads it again.
 - **A bounce still counts as sent** (task 6.43). `correction_log.provider_id` holds the Resend message id, as `email_log` does, so a bounce can be tied to a booking.
 
 ## Found in review
 
-The cross-review (Codex, 2026-12-29) found these. Each has its own test in `tests/unit/email-correction.test.ts`. `tests/unit/email-correction-stories.test.ts` runs 6000 random orders of payments, edits, refunds, drains and faults, about 3 seconds.
+The cross-review (Codex, 2026-12-29) found these. Each has its own test in `tests/unit/email-correction.test.ts`. `tests/unit/email-correction-stories.test.ts` runs 4000 random orders of payments, edits, refunds, drains, faults and days passing (`fast-check`, one seed), about 2 seconds. A second round reviewed the fixes and found the last three.
 
 | Finding | Kind | Caught now by |
 | --- | --- | --- |
@@ -79,4 +79,7 @@ The cross-review (Codex, 2026-12-29) found these. Each has its own test in `test
 | A booking refunded during a batch could get the corrected email | the same | the read after the claim, `email-correction-stale-record.mjs` |
 | A lost skip let the old address through on the next run | "a second attempt" read as "something was sent" | the send log is read for what was sent, not for how many attempts there were |
 | An address once too old was never sent to again | a skip that sent nothing kept after its reason lapsed | `foldIntent` drops a lapsed skip |
+| A payment stored days late reopened its skips on every drain | a rule for one kind of email applied to all, two times under one name | `editedAt` is its own field, only a correction has one |
+| A replaced correction could be sent twice a day apart | a reset that forgot sends that may have gone | only a claim answered by a skip counts as nothing sent |
+| A return to checkout could repeat a send that was never noted | the same | the 6 hour window on the first key |
 
