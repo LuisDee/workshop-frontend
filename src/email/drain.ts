@@ -24,7 +24,7 @@ import {
 } from './ports';
 import type { EmailAddress } from './config';
 import { KINDS, type KindContext } from './kinds';
-import { eventsOf, foldIntent, groupEvents } from './state';
+import { eventsOf, foldFor, groupEvents } from './state';
 
 export interface DrainDeps {
   readonly store: EmailStore;
@@ -84,7 +84,7 @@ function skipReason(
   // A correction has its own clock: the edit's time, not the payment's.
   const since =
     intent.kind === 'corrected-confirmation'
-      ? intent.createdAt
+      ? intent.editedAt
       : row.eventCreated;
   if (log.first && run.deps.now() - since > POLICY.maxAgeSeconds) {
     return 'too-old';
@@ -174,7 +174,7 @@ async function attemptIntent(
     log(event, extra.reason);
   };
 
-  const state = foldIntent(events, deps.now(), intent.createdAt);
+  const state = foldFor(intent, events, deps.now());
   if (state.state === 'failed' && !state.recorded) {
     await finish(state.nextSeq, 'failed', 'failed', { reason: state.reason });
     return;
@@ -279,11 +279,7 @@ async function drainIntents(
     const perKind = new Map<EmailKind, number>();
     const chosen = pick(intents)
       .filter((intent) => {
-        const folded = foldIntent(
-          eventsOf(grouped, intent),
-          now,
-          intent.createdAt,
-        );
+        const folded = foldFor(intent, eventsOf(grouped, intent), now);
         return (
           folded.state === 'due' ||
           (folded.state === 'failed' && !folded.recorded)

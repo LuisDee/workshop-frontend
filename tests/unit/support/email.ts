@@ -55,16 +55,22 @@ export interface FakeSender extends EmailSender {
   script(...steps: Script[]): void;
 }
 
-export function fakeSender(): FakeSender {
+/** With a clock, a key is forgotten after a day, as Resend does. */
+export function fakeSender(now?: () => number): FakeSender {
   const calls: EmailMessage[] = [];
   const delivered: EmailMessage[] = [];
   const ids = new Map<string, string>();
+  const since = new Map<string, number>();
   const queue: Script[] = [];
 
   const accept = (message: EmailMessage): SendResult => {
+    const first = since.get(message.idempotencyKey);
+    if (now && first !== undefined && now() - first >= 86_400) {
+      ids.delete(message.idempotencyKey);
+    }
     const known = ids.get(message.idempotencyKey);
     if (known !== undefined) {
-      const first = delivered.find(
+      const first = delivered.findLast(
         (m) => m.idempotencyKey === message.idempotencyKey,
       );
       const same =
@@ -79,6 +85,7 @@ export function fakeSender(): FakeSender {
     }
     const id = `msg_${String(delivered.length + 1)}`;
     ids.set(message.idempotencyKey, id);
+    if (now) since.set(message.idempotencyKey, now());
     delivered.push(message);
     return { ok: true, providerId: id };
   };

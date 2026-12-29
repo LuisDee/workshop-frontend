@@ -62,7 +62,8 @@ export interface CorrectionIntent {
   readonly kind: 'corrected-confirmation';
   /** Empty when the email was cleared. */
   readonly address: string;
-  readonly createdAt: number;
+  /** When the edit was made. A confirmation's age is its payment's instead. */
+  readonly editedAt: number;
 }
 
 export type Intent = TriggeredIntent | CorrectionIntent;

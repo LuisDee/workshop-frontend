@@ -20,31 +20,42 @@ export type IntentState =
 
 /**
  * A skip that stops holding: a newer edit replaced the address and it has come
- * back, or the address was too old and has been typed in again since. A skip
- * sends nothing, so trying again cannot double a message.
+ * back, or a correction was too old and the address has been typed in again.
  */
-const lapsed = (event: EmailLogEvent, since: number): boolean =>
-  event.event === 'skipped' &&
-  (event.reason === 'superseded' ||
-    (event.reason === 'too-old' && since >= event.at - POLICY.maxAgeSeconds));
+const lapsed = (event: EmailLogEvent, editedAt: number | undefined): boolean =>
+  event.reason === 'superseded' ||
+  (event.reason === 'too-old' &&
+    editedAt !== undefined &&
+    editedAt >= event.at - POLICY.maxAgeSeconds);
+
+/** The claims that may have reached the provider: all but those answered by a skip. */
+export const mayHaveSent = (
+  events: readonly EmailLogEvent[],
+  sentNothing: (answer: EmailLogEvent) => boolean = (answer) =>
+    answer.event === 'skipped',
+): EmailLogEvent[] =>
+  [...events]
+    .sort((a, b) => a.seq - b.seq)
+    .filter((e, i, log) => {
+      const answer = log[i + 1];
+      return (
+        e.event === 'claimed' && !(answer !== undefined && sentNothing(answer))
+      );
+    });
 
 export function foldIntent(
   events: readonly EmailLogEvent[],
   now: number,
-  since = 0,
+  editedAt?: number,
 ): IntentState {
-  const all = [...events].sort((a, b) => a.seq - b.seq);
-  // Only what came after the last lapsed skip counts towards the attempts.
-  const log = all.slice(all.findLastIndex((e) => lapsed(e, since)) + 1);
+  const log = [...events].sort((a, b) => a.seq - b.seq);
   const last = log.at(-1);
-  if (last === undefined) {
-    return { state: 'due', nextSeq: (all.at(-1)?.seq ?? 0) + 1, attempt: 1 };
-  }
+  if (last === undefined) return { state: 'due', nextSeq: 1, attempt: 1 };
 
   if (last.event === 'sent') {
     return { state: 'sent', providerId: last.providerId };
   }
-  if (last.event === 'skipped') {
+  if (last.event === 'skipped' && !lapsed(last, editedAt)) {
     return { state: 'skipped', reason: last.reason };
   }
   if (last.event === 'failed') {
@@ -58,7 +69,10 @@ export function foldIntent(
   }
 
   const nextSeq = last.seq + 1;
-  const claims = log.filter((e) => e.event === 'claimed');
+  const claims = mayHaveSent(
+    log,
+    (answer) => answer.event === 'skipped' && lapsed(answer, editedAt),
+  );
   const first = claims[0];
 
   if (last.event === 'claimed' && now - last.at < POLICY.leaseSeconds) {
@@ -114,6 +128,18 @@ export const eventsOf = (
   intent: Identity,
 ): readonly EmailLogEvent[] => grouped.get(keyOf(intent)) ?? [];
 
+/** `foldIntent` for one intent: only a correction has an edit to date it by. */
+export const foldFor = (
+  intent: Intent,
+  events: readonly EmailLogEvent[],
+  now: number,
+): IntentState =>
+  foldIntent(
+    events,
+    now,
+    intent.kind === 'corrected-confirmation' ? intent.editedAt : undefined,
+  );
+
 export function countsFor(
   intents: readonly Intent[],
   events: readonly EmailLogEvent[],
@@ -123,11 +149,7 @@ export function countsFor(
   let pending = 0;
   let failed = 0;
   for (const intent of intents) {
-    const { state } = foldIntent(
-      eventsOf(grouped, intent),
-      now,
-      intent.createdAt,
-    );
+    const { state } = foldFor(intent, eventsOf(grouped, intent), now);
     if (state === 'failed') failed += 1;
     else if (state === 'due' || state === 'waiting' || state === 'in_flight') {
       pending += 1;

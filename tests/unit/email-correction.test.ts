@@ -473,6 +473,74 @@ describe('must hold 2 and 4: what changes while a drain is working', () => {
     ]);
   });
 
+  /** Loses the first write of this outcome, as a D1 outage would. */
+  const losing = (outcome: EmailLogEvent['event']) => {
+    let lost = false;
+    return {
+      ...stack.deps,
+      store: {
+        ...stack.deps.store,
+        append: (event: EmailLogEvent) => {
+          if (!lost && event.event === outcome) {
+            lost = true;
+            return Promise.reject(new Error('D1 gone'));
+          }
+          return stack.deps.store.append(event);
+        },
+      },
+    };
+  };
+  const askedFor = (address: string) =>
+    stack.sender.calls.filter((m) => m.to.includes(address)).length;
+  const DAY_LATER = 25 * 60 * 60;
+
+  it('settles for a payment that reached the record days late', async () => {
+    await pay({ created: NOW_S - POLICY.maxAgeSeconds - 60 });
+    expect((await drain()).skipped).toBeGreaterThan(0);
+    stack.time.advance(60);
+    expect((await drain()).skipped).toBe(0);
+  });
+
+  it('does not try again a day later what the provider may have taken before the address was replaced', async () => {
+    await pay();
+    await drain();
+    await record(edit(OLD, RIGHT, { created: NOW_S - 90 }));
+    stack.sender.script('accepted-then-timeout');
+    await drain();
+    stack.time.advance(POLICY.backoffSeconds[0]);
+    await drainDue(
+      pausedAtClaim(() => record(edit(RIGHT, THIRD, { created: NOW_S }))),
+    );
+    stack.time.advance(DAY_LATER);
+    await record(edit(THIRD, RIGHT, { created: stack.time.now() }));
+    await drain();
+    expect(askedFor(RIGHT)).toBe(1);
+  });
+
+  it('does not send the checkout address a second copy a day after a send it never noted', async () => {
+    await pay();
+    await drainDue(losing('sent'));
+    await record(edit(OLD, RIGHT, { created: NOW_S - 30 }));
+    stack.time.advance(POLICY.leaseSeconds + 1);
+    await drain();
+    stack.time.advance(DAY_LATER);
+    await record(edit(RIGHT, OLD, { created: stack.time.now() }));
+    await drain();
+    expect(askedFor(OLD)).toBe(1);
+    expect(sentTo()).toEqual([OLD, RIGHT]);
+  });
+
+  it('still reaches the checkout address when the edit is undone at once', async () => {
+    await record(edit(OLD, RIGHT, { created: NOW_S - 30 }));
+    await pay();
+    await drainDue(losing('skipped'));
+    stack.time.advance(POLICY.leaseSeconds + 1);
+    await drain();
+    await record(edit(RIGHT, OLD, { created: stack.time.now() }));
+    await drain();
+    expect(sentTo()).toEqual([RIGHT, OLD]);
+  });
+
   it('sends to an address that was once too old when it is typed in again', async () => {
     await pay();
     await drain();
