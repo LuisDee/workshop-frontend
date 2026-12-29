@@ -45,7 +45,6 @@ const INSERT_CHANGE_SQL = `INSERT INTO email_changes
 SELECT ?1, ?2, ?3, ?4, ?5, ?6
 WHERE NOT EXISTS (SELECT 1 FROM email_changes WHERE event_id = ?1)`;
 
-/** Where an email change sits among the columns of a payment row. */
 const CHANGE_AS: Partial<Record<(typeof COLUMNS)[number], string>> = {
   event_id: 'event_id',
   event_type: "'customer.updated'",

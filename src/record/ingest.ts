@@ -24,7 +24,6 @@ export async function recordEvent(
   }
 }
 
-/** Whether the event records an edit of a customer's email. */
 export function changesEmail(event: StripeEventLike): boolean {
   const classified = classify(event, 0);
   return (

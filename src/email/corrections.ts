@@ -14,7 +14,6 @@ const addressOf = (email: string | null): string => (email ?? '').toLowerCase();
 const differs = (change: EmailChangeRow, payment: PaymentRow): boolean =>
   addressOf(change.email) !== addressOf(payment.buyerEmail);
 
-/** Whether the buyer's address now differs from the one typed at checkout. */
 export function emailCorrected(
   entries: readonly LedgerEntry[],
   payment: PaymentRow,
@@ -26,7 +25,6 @@ export function emailCorrected(
   return change !== undefined && differs(change, payment);
 }
 
-/** Whether a newer edit has replaced the address this correction is for. */
 export function superseded(
   entries: readonly LedgerEntry[],
   payment: PaymentRow,
@@ -76,7 +74,6 @@ export function correctionIntents(
   return [...intents.values()];
 }
 
-/** Every email there is to account for: the stored intents and the corrections. */
 export async function readOwed(
   store: EmailStore,
   ledger: Ledger,
