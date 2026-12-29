@@ -1,24 +1,18 @@
-$ npm run rehearse:corrected-email -- --standin --dashboard
-<claude-code-hint v="1" type="plugin" value="stripe@claude-plugins-official" />
-rehearsal my9580zl1c2c74 against the stand-in
+rehearsal my964fosd4b669 against the stand-in
 PASS step 1 refuse all but a sandbox test key: a test key of acct_1Uot77PUNjop5cR2 (the stand-in, not Stripe)
-PASS setup: the built Worker is running with lookup key rehearsal-my9580zl1c2c74, a fresh D1 and Mailpit
+PASS setup: the built Worker is running with lookup key rehearsal-my964fosd4b669, a fresh D1 and Mailpit
 PASS step 2 create a product, price and payment link: product_standin_000001, price_standin_000002, plink_standin_000003
-PASS step 3 pay through the link with a wrong address: wrong-my9580zl1c2c74@example.com paid: session cs_test_standin_000006, customer cus_standin_000005
-PASS step 4 confirmation to the wrong address: after 1 reconcile run(s), 1 message(s) in Mailpit, 1 to wrong-my9580zl1c2c74@example.com
-now open https://dashboard.stripe.com/test/customers/cus_standin_000005 and change the email to right-my9580zl1c2c74@example.com (waiting up to 15 minutes)
-the stand-in's dashboard: curl -sS -X POST http://127.0.0.1:50688/dashboard/customers/cus_standin_000005 --data-urlencode email=right-my9580zl1c2c74@example.com
-PASS step 5 change the email on the customer: a person changed it to right-my9580zl1c2c74@example.com
-PASS step 6 read the edit back from Stripe: evt_standin_000010 customer.updated, previous_attributes: {"email":"wrong-my9580zl1c2c74@example.com"}
-PASS step 7 one corrected confirmation and door list: 1 message(s) to right-my9580zl1c2c74@example.com, 2 in all; door list shows new address: true, old address: false
-PASS step 8 the same event by signed webhook: the webhook answered 200 "duplicate"; 2 message(s) in all, 1 to right-my9580zl1c2c74@example.com
-PASS step 9 a name edit sends nothing: evt_standin_000011 changed name; 2 message(s) in all, 1 to right-my9580zl1c2c74@example.com
-PASS step 10 back to the first address sends nothing: 2 message(s) in all, 1 to right-my9580zl1c2c74@example.com; door list shows first address: true, corrected: false
+PASS step 3 pay through the link with a wrong address: wrong-my964fosd4b669@example.com paid: session cs_test_standin_000006, customer cus_standin_000005
+PASS step 4 confirmation to the wrong address: after 1 reconcile run(s), 1 message(s) in Mailpit, 1 to wrong-my964fosd4b669@example.com
+now open https://dashboard.stripe.com/test/customers/cus_standin_000005 and change the email to right-my964fosd4b669@example.com (waiting up to 15 minutes)
+the stand-in's dashboard: curl -sS -X POST http://127.0.0.1:57299/dashboard/customers/cus_standin_000005 --data-urlencode email=right-my964fosd4b669@example.com
+PASS step 5 change the email on the customer: a person changed it to right-my964fosd4b669@example.com
+PASS step 6 read the edit back from Stripe: evt_standin_000010 customer.updated, previous_attributes: {"email":"wrong-my964fosd4b669@example.com"}
+PASS step 7 one corrected confirmation and door list: 1 message(s) to right-my964fosd4b669@example.com, 2 in all; door list shows new address: true, old address: false
+PASS step 8 the same event by signed webhook: the webhook answered 200 "duplicate"; 2 message(s) in all, 1 to right-my964fosd4b669@example.com
+PASS step 9 a name edit sends nothing: evt_standin_000011 changed name; 2 message(s) in all, 1 to right-my964fosd4b669@example.com
+PASS step 10 back to the first address sends nothing: 2 message(s) in all, 1 to right-my964fosd4b669@example.com; door list shows first address: true, corrected: false
 cleanup: payment link plink_standin_000003 active=false; price price_standin_000002 active=false; product product_standin_000001 active=false; customer cus_standin_000005 deleted
-cleanup: checkout sessions and payment intents cannot be archived; they carry rehearsal=my9580zl1c2c74
+cleanup: checkout sessions and payment intents cannot be archived; they carry rehearsal=my964fosd4b669
 note: refused or unknown, 14 time(s): stand-in: 404 GET /v1/products/workshop-beginner-heels-workshop
 result: PASS
-
-# run in a second shell while the script waited:
-$ curl -sS -X POST http://127.0.0.1:50688/dashboard/customers/cus_standin_000005 --data-urlencode email=right-my9580zl1c2c74@example.com
-# exit 0
