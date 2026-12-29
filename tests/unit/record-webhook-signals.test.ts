@@ -12,7 +12,7 @@ import {
 const memoryLedger = (result: AppendResult = 'inserted') => {
   const appended: Row[] = [];
   const ledger: Ledger = {
-    append: (row) => {
+    append: (row: Row) => {
       appended.push(row);
       return Promise.resolve(result);
     },

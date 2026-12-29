@@ -9,7 +9,7 @@ import {
   type ReasonCode,
 } from './access-verify';
 import { buildDoorList, type DoorList, type DoorWorkshop } from './door-list';
-import type { Row } from '../record/row';
+import type { LedgerEntry } from '../record/row';
 
 export type DoorDecision =
   | { readonly kind: 'refuse'; readonly reason: ReasonCode }
@@ -20,7 +20,7 @@ export interface DoorDeps {
   readonly request: Request;
   readonly env: RawAccessEnv;
   readonly keysFor: (config: AccessConfig) => AccessKeys;
-  readonly readRows: () => Promise<readonly Row[]>;
+  readonly readRows: () => Promise<readonly LedgerEntry[]>;
   readonly workshop: () => DoorWorkshop;
   readonly log: (line: Record<string, unknown>) => void;
 }

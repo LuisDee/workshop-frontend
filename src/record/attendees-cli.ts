@@ -5,6 +5,7 @@ import { renderAttendees, renderUnmatched, toCsv } from './attendees-render';
 import { parseStoredRows } from './d1-ledger';
 import { inScope, ledgerView } from './derive';
 import { RecordUnreadable, type RecordReader } from './reader';
+import { isMoneyRow } from './row';
 
 export interface AttendeesWorkshop {
   readonly slug: string;
@@ -181,9 +182,9 @@ export async function runAttendees(deps: AttendeesDeps): Promise<number> {
     token: deps.env[ENV_NAMES.token] ?? '',
   };
 
-  let rows;
+  let entries;
   try {
-    rows = parseStoredRows(await deps.createReader(config).selectRows());
+    entries = parseStoredRows(await deps.createReader(config).selectRows());
   } catch (error) {
     if (error instanceof RecordUnreadable) {
       return fail(deps, EXIT_CANNOT_ANSWER, error.message);
@@ -195,6 +196,8 @@ export async function runAttendees(deps: AttendeesDeps): Promise<number> {
     );
   }
 
+  // The counts are of payment rows. An email edit only changes an address shown.
+  const rows = entries.filter(isMoneyRow);
   if (rows.length === 0) {
     return fail(
       deps,
@@ -204,7 +207,7 @@ export async function runAttendees(deps: AttendeesDeps): Promise<number> {
   }
 
   const scope = { linkIds: [], workshop: workshop.label };
-  const view = ledgerView(rows, scope);
+  const view = ledgerView(entries, scope);
   const currencies = new Map(rows.map((row) => [row.objectId, row.currency]));
   const options = {
     slug: workshop.slug,

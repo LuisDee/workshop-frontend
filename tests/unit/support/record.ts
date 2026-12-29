@@ -8,7 +8,11 @@ import { createD1Ledger } from '../../../src/record/d1-ledger';
 import { createD1RunLog } from '../../../src/record/d1-run-log';
 import type { Ledger } from '../../../src/record/ledger';
 import type { RunLog } from '../../../src/record/run-log';
-import type { Row } from '../../../src/record/row';
+import {
+  isMoneyRow,
+  type LedgerEntry,
+  type Row,
+} from '../../../src/record/row';
 import { ledgerView, type WorkshopScope } from '../../../src/record/derive';
 import { createWebhookHandler } from '../../../src/record/webhook';
 import { fakeKey } from '../fake-keys';
@@ -74,6 +78,8 @@ export async function openDatabase(): Promise<TestDatabase> {
   );
   const db = (await mf.getD1Database('DB')) as unknown as TestDatabase['db'];
   const reset = async () => {
+    await db.prepare('DROP TABLE IF EXISTS correction_log').run();
+    await db.prepare('DROP TABLE IF EXISTS email_changes').run();
     await db.prepare('DROP TABLE IF EXISTS email_log').run();
     await db.prepare('DROP TABLE IF EXISTS email_outbox').run();
     await db.prepare('DROP TABLE IF EXISTS payment_events').run();
@@ -95,8 +101,9 @@ export const SCOPE: WorkshopScope = {
   workshop: 'wk-test',
 };
 
-export const viewIn = (rows: readonly Row[]) => ledgerView(rows, SCOPE);
-export const attendeesIn = (rows: readonly Row[]) => viewIn(rows).attendees;
+export const viewIn = (rows: readonly LedgerEntry[]) => ledgerView(rows, SCOPE);
+export const attendeesIn = (rows: readonly LedgerEntry[]) =>
+  viewIn(rows).attendees;
 
 export interface Signing {
   readonly secret?: string;
@@ -154,7 +161,9 @@ export const d1RunLog = (database: TestDatabase): RunLog =>
 
 export const rowOf = (event: StripeEventLike): Row => {
   const result = classify(event, NOW_MS);
-  if (result.action !== 'record') throw new Error('expected a row');
+  if (result.action !== 'record' || !isMoneyRow(result.row)) {
+    throw new Error('expected a payment row');
+  }
   return result.row;
 };
 
@@ -180,6 +189,7 @@ export function sessionEvent(
     mode?: string;
     workshop?: string | null;
     testBooking?: boolean;
+    customer?: string | null;
   } = {},
 ) {
   const sessionId = options.sessionId ?? `cs_test_${next()}`;
@@ -197,7 +207,7 @@ export function sessionEvent(
           options.paymentIntent === undefined
             ? `pi_${sessionId}`
             : options.paymentIntent,
-        customer: null,
+        customer: options.customer ?? null,
         payment_link:
           options.paymentLink === undefined
             ? 'plink_early'
@@ -228,6 +238,36 @@ export function sessionEvent(
                 },
               ],
       },
+    },
+  };
+}
+
+/**
+ * What Stripe sends when a customer is edited. `previous` holds the old values
+ * of the edited fields, so an email edit carries `previous.email`.
+ */
+export function customerEvent(options: {
+  customerId: string;
+  email: string | null;
+  previous?: Record<string, unknown>;
+  eventId?: string;
+  created?: number;
+}) {
+  return {
+    id: options.eventId ?? `evt_${next()}`,
+    object: 'event',
+    type: 'customer.updated',
+    created: options.created ?? NOW_S - 5,
+    data: {
+      object: {
+        id: options.customerId,
+        object: 'customer',
+        name: 'Ana Dancer',
+        email: options.email,
+      },
+      ...(options.previous === undefined
+        ? {}
+        : { previous_attributes: options.previous }),
     },
   };
 }
@@ -323,17 +363,19 @@ export function disputeEvent(
   };
 }
 
-export function memoryLedger(): Ledger & { readonly rows: Row[] } {
-  const rows: Row[] = [];
+const sameFact = (a: LedgerEntry, b: LedgerEntry): boolean =>
+  a.eventId === b.eventId ||
+  (isMoneyRow(a) &&
+    isMoneyRow(b) &&
+    a.objectKey === b.objectKey &&
+    a.eventType === b.eventType);
+
+export function memoryLedger(): Ledger & { readonly rows: LedgerEntry[] } {
+  const rows: LedgerEntry[] = [];
   return {
     rows,
     append(row) {
-      const seen = rows.some(
-        (stored) =>
-          stored.eventId === row.eventId ||
-          (stored.objectKey === row.objectKey &&
-            stored.eventType === row.eventType),
-      );
+      const seen = rows.some((stored) => sameFact(stored, row));
       if (!seen) rows.push(row);
       return Promise.resolve(seen ? 'duplicate' : 'inserted');
     },

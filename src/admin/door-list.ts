@@ -1,7 +1,7 @@
 import { LOCALE } from '../lib/locale';
 import { formatPrice } from '../lib/price';
 import { compareRows, ledgerView } from '../record/derive';
-import type { Row } from '../record/row';
+import type { LedgerEntry, PaymentRow } from '../record/row';
 
 export interface DoorWorkshop {
   readonly label: string;
@@ -42,7 +42,7 @@ function ticketFor(paid: number, currency: string, w: DoorWorkshop): Ticket {
 }
 
 export function buildDoorList(
-  rows: readonly Row[],
+  rows: readonly LedgerEntry[],
   workshop: DoorWorkshop,
 ): DoorList {
   const view = ledgerView(rows, { linkIds: [], workshop: workshop.label });
@@ -57,7 +57,10 @@ export function buildDoorList(
   });
   const paidAt = (sessionId: string): string => {
     const [payment] = rows
-      .filter((row) => row.kind === 'payment' && row.sessionId === sessionId)
+      .filter(
+        (row): row is PaymentRow =>
+          row.kind === 'payment' && row.sessionId === sessionId,
+      )
       .sort(compareRows);
     return payment ? when.format(payment.eventCreated * 1000) : '';
   };

@@ -11,7 +11,7 @@ import {
 import type { WorkshopScope } from '../../src/record/derive';
 import type { Ledger } from '../../src/record/ledger';
 import { BUDGET, runReconcile } from '../../src/record/reconcile';
-import type { Row } from '../../src/record/row';
+import { isMoneyRow, type Row } from '../../src/record/row';
 import type { Run, RunLog } from '../../src/record/run-log';
 import { StripePermissionDenied } from '../../src/stripe/gateway';
 import {
@@ -498,7 +498,9 @@ describe('an append that fails in the middle of a run', () => {
     expect(second).toMatchObject({ inserted: 1, unhealed: 0 });
     const rows = await storedRows();
     expect(rows).toHaveLength(4);
-    expect(new Set(rows.map((row) => row.objectKey)).size).toBe(4);
+    expect(new Set(rows.filter(isMoneyRow).map((r) => r.objectKey)).size).toBe(
+      4,
+    );
   });
 });
 
@@ -545,7 +547,9 @@ describe('the window of events it asks for', () => {
       return events(query);
     };
     await reconcile(reader);
-    expect(asked).toEqual([NOW_S - 30 * 24 * 60 * 60]);
+    // The money events, then the customer edits, over one window.
+    const start = NOW_S - 30 * 24 * 60 * 60;
+    expect(asked).toEqual([start, start]);
   });
 });
 
@@ -833,7 +837,7 @@ describe('what one run may spend', () => {
       observedAt: NOW_S,
       baseCalls: 2,
     });
-    expect(run.stripeCalls).toBe(2 + 2);
+    expect(run.stripeCalls).toBe(2 + 3);
   });
 });
 

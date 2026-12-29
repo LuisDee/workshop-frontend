@@ -1,16 +1,20 @@
 import { z } from 'astro/zod';
 import { isHandled, type HandledEvent } from './events';
-import type { Row } from './row';
+import type { LedgerEntry } from './row';
 
 export interface StripeEventLike {
   readonly id: string;
   readonly type: string;
   readonly created: number;
-  readonly data: { readonly object: unknown };
+  readonly data: {
+    readonly object: unknown;
+    /** On an `.updated` event, the old values of the fields that changed. */
+    readonly previous_attributes?: unknown;
+  };
 }
 
 export type Classified =
-  | { readonly action: 'record'; readonly row: Row }
+  | { readonly action: 'record'; readonly row: LedgerEntry }
   | { readonly action: 'ignore'; readonly reason: string };
 
 export class UnreadableEvent extends Error {
@@ -91,14 +95,19 @@ const dispute = z.object({
   charge: optionalId,
 });
 
+const customer = z.object({ id: z.string().min(1), email: text });
+
+const emailEdit = z.object({ email: text });
+
 const INSTAGRAM_FIELD = 'instagram';
 const WORKSHOP_LABEL = 'workshop';
 
 function parse<T extends z.ZodType>(
   schema: T,
   event: StripeEventLike,
+  value: unknown = event.data.object,
 ): z.output<T> {
-  const parsed = schema.safeParse(event.data.object);
+  const parsed = schema.safeParse(value);
   if (!parsed.success) throw new UnreadableEvent(event.id, event.type);
   return parsed.data;
 }
@@ -226,6 +235,34 @@ function recordDispute(
   };
 }
 
+/** A phone, name or other edit has no old email, and records nothing. */
+function recordEmailChange(
+  event: StripeEventLike,
+  storedAt: number,
+): Classified {
+  const previous = event.data.previous_attributes;
+  if (
+    typeof previous !== 'object' ||
+    previous === null ||
+    !('email' in previous)
+  ) {
+    return { action: 'ignore', reason: 'the email did not change' };
+  }
+  const object = parse(customer, event);
+  return {
+    action: 'record',
+    row: {
+      kind: 'email_change',
+      eventId: event.id,
+      customerId: object.id,
+      email: object.email,
+      previousEmail: parse(emailEdit, event, previous).email,
+      eventCreated: event.created,
+      storedAt,
+    },
+  };
+}
+
 export function classify(event: StripeEventLike, storedAt: number): Classified {
   const eventType = event.type;
   if (!isHandled(eventType)) {
@@ -239,6 +276,9 @@ export function classify(event: StripeEventLike, storedAt: number): Classified {
   }
   if (eventType === 'charge.refunded') {
     return recordChargeRefunded(event, storedAt);
+  }
+  if (eventType === 'customer.updated') {
+    return recordEmailChange(event, storedAt);
   }
   return recordDispute(event, eventType, storedAt);
 }

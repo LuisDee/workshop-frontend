@@ -174,7 +174,16 @@ describe('which Stripe events become a row', () => {
     (type) => {
       expect(() =>
         classify(
-          { id: 'evt_bad', type, created: 1, data: { object: { id: 5 } } },
+          {
+            id: 'evt_bad',
+            type,
+            created: 1,
+            data: {
+              object: { id: 5 },
+              // A customer edit is read only when the email changed.
+              previous_attributes: { email: 'old@example.test' },
+            },
+          },
           NOW_MS,
         ),
       ).toThrow(UnreadableEvent);

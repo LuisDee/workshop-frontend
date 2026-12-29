@@ -2,7 +2,7 @@ import { fc, test } from '@fast-check/vitest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { compareRows } from '../../src/record/derive';
 import type { Ledger } from '../../src/record/ledger';
-import type { Row } from '../../src/record/row';
+import { isMoneyRow, type Row } from '../../src/record/row';
 import {
   NOW_S,
   attendeesIn as attendees,
@@ -677,7 +677,7 @@ async function deliver(
       await ledger.append(rowOf(event as Parameters<typeof rowOf>[0]));
     }
   }
-  return ledger.all();
+  return (await ledger.all()).filter(isMoneyRow);
 }
 
 const forget = (rows: readonly Row[]) =>
@@ -691,7 +691,7 @@ const keysOf = (rows: readonly Row[]) =>
 function memoryLedger(): Ledger {
   const rows: Row[] = [];
   return {
-    append: (row) => {
+    append: (row: Row) => {
       const seen = rows.some(
         (r) =>
           r.eventId === row.eventId ||

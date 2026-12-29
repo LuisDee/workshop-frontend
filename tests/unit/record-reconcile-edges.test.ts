@@ -112,7 +112,7 @@ describe('the call budget that earlier calls of the invocation already spent', (
   it('logs no budget stop and reads every list when the calls are not short', async () => {
     const { calls, wrapped } = counting(emptyReader());
     const { run, logs } = await reconcile(wrapped);
-    expect(calls).toEqual(['sessions', 'events']);
+    expect(calls).toEqual(['sessions', 'events', 'events']);
     expect(run).toMatchObject({ complete: true, unhealed: 0 });
     expect(logs).toEqual([]);
   });
@@ -133,9 +133,11 @@ describe('a list Stripe cannot give', () => {
     const second = await reconcile(broken);
     expect(first.logs).toEqual([
       { event: 'reconcile', list: 'events', outcome: 'permission' },
+      { event: 'reconcile', list: 'customer-events', outcome: 'permission' },
     ]);
     expect(second.logs).toEqual([
       { event: 'reconcile', list: 'events', outcome: 'error' },
+      { event: 'reconcile', list: 'customer-events', outcome: 'error' },
     ]);
     expect(first.run.complete).toBe(false);
     expect(second.run.complete).toBe(false);
@@ -155,9 +157,13 @@ describe('a list Stripe cannot give', () => {
 
   it('logs the page cap for a list that never ends, and not for one that ends on the last page allowed', async () => {
     let served = 0;
+    // Only the money list is long here; the customer list is empty.
+    const moneyList = (types: readonly string[]) =>
+      !types.includes('customer.updated');
     const endless: StripeRecordReader = {
       ...emptyReader(),
-      events: () => {
+      events: (query) => {
+        if (!moneyList(query.types)) return nothing<StripeEventLike>();
         served += 1;
         return Promise.resolve({
           items: [
@@ -182,7 +188,8 @@ describe('a list Stripe cannot give', () => {
     let pages = 0;
     const exact: StripeRecordReader = {
       ...emptyReader(),
-      events: () => {
+      events: (query) => {
+        if (!moneyList(query.types)) return nothing<StripeEventLike>();
         pages += 1;
         return Promise.resolve({
           items: [

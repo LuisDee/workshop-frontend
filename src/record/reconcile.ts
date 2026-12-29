@@ -1,10 +1,10 @@
 import { StripePermissionDenied } from '../stripe/gateway';
 import { classify, type StripeEventLike } from './classify';
 import { isTestBooking, ledgerView, type WorkshopScope } from './derive';
-import { HANDLED_EVENTS } from './events';
+import { CUSTOMER_EVENTS, MONEY_EVENTS } from './events';
 import { recordEvent } from './ingest';
 import type { Ledger } from './ledger';
-import type { Row } from './row';
+import { isMoneyRow, type LedgerEntry } from './row';
 import type { Run, RunLog } from './run-log';
 
 /**
@@ -67,11 +67,13 @@ export interface Observation {
   readonly sessions: readonly ListedObject[];
   readonly refunds: readonly ListedObject[];
   readonly disputes: readonly ListedObject[];
+  readonly customerEvents: readonly StripeEventLike[];
   readonly incompleteLists: number;
   readonly stripeCalls: number;
 }
 
-type ListName = 'events' | 'sessions' | 'refunds' | 'disputes';
+type ListName =
+  'events' | 'sessions' | 'refunds' | 'disputes' | 'customer-events';
 
 type Log = (line: Record<string, unknown>) => void;
 
@@ -146,19 +148,21 @@ export async function observe(input: ObserveInput): Promise<Observation> {
   }
   const sessionsIncomplete = incomplete > 0;
 
-  const events = await drain(
-    'events',
-    (after) =>
-      reader.events({
-        types: HANDLED_EVENTS,
-        createdGte: observedAt - EVENT_WINDOW_SECONDS,
-        limit: PAGE_SIZE,
-        after,
-      }),
-    meter,
-    baseCalls,
-    log,
-  );
+  const listEvents = (list: ListName, types: readonly string[]) =>
+    drain(
+      list,
+      (after) =>
+        reader.events({
+          types,
+          createdGte: observedAt - EVENT_WINDOW_SECONDS,
+          limit: PAGE_SIZE,
+          after,
+        }),
+      meter,
+      baseCalls,
+      log,
+    );
+  const events = await listEvents('events', MONEY_EVENTS);
   note(events.complete);
 
   let refunds: ListedObject[] = [];
@@ -191,11 +195,15 @@ export async function observe(input: ObserveInput): Promise<Observation> {
   } else if (sessionsIncomplete) {
     incomplete += 2;
   }
+  // Last, so it takes no call from the money lists.
+  const customerEvents = await listEvents('customer-events', CUSTOMER_EVENTS);
+  note(customerEvents.complete);
   return {
     events: events.items,
     sessions,
     refunds,
     disputes,
+    customerEvents: customerEvents.items,
     incompleteLists: incomplete,
     stripeCalls: meter.calls,
   };
@@ -203,7 +211,7 @@ export async function observe(input: ObserveInput): Promise<Observation> {
 
 export interface Candidate {
   readonly event: StripeEventLike;
-  readonly row: Row;
+  readonly row: LedgerEntry;
 }
 
 export interface Plan {
@@ -213,13 +221,18 @@ export interface Plan {
   readonly stripePlaceIds: ReadonlySet<string>;
 }
 
-const KIND_ORDER: Readonly<Record<Row['kind'], number>> = {
+const KIND_ORDER: Readonly<Record<LedgerEntry['kind'], number>> = {
   payment: 0,
   payment_failed: 1,
   refund: 2,
   dispute: 3,
   charge_refunded: 4,
+  email_change: 5,
 };
+
+/** Oldest first. Edits newest first, so a capped run stores the one that counts. */
+const age = (row: LedgerEntry): number =>
+  row.kind === 'email_change' ? -row.eventCreated : row.eventCreated;
 
 function synthetic(
   type: string,
@@ -237,15 +250,19 @@ function synthetic(
 
 export function planHeal(
   observed: Observation,
-  ledgerRows: readonly Row[],
+  entries: readonly LedgerEntry[],
   observedAt: number,
   limit: number = BUDGET.inserts,
 ): Plan {
+  const ledgerRows = entries.filter(isMoneyRow);
   const eventIds = new Set(ledgerRows.map((row) => row.eventId));
   const typed = new Set(
     ledgerRows.map((row) => `${row.objectKey}\u0000${row.eventType}`),
   );
   const keys = new Set(ledgerRows.map((row) => row.objectKey));
+  const editIds = new Set(
+    entries.flatMap((e) => (e.kind === 'email_change' ? [e.eventId] : [])),
+  );
   const candidates: Candidate[] = [];
   const stripePlaceIds = new Set<string>();
   let unreadable = 0;
@@ -260,6 +277,12 @@ export function planHeal(
     }
     if (classified.action === 'ignore') return;
     const { row } = classified;
+    if (row.kind === 'email_change') {
+      if (editIds.has(row.eventId)) return;
+      editIds.add(row.eventId);
+      candidates.push({ event, row });
+      return;
+    }
     if (eventIds.has(row.eventId)) return;
     if (wasSynthetic && keys.has(row.objectKey)) return;
     const typedKey = `${row.objectKey}\u0000${row.eventType}`;
@@ -270,7 +293,10 @@ export function planHeal(
   };
 
   for (const event of observed.events) admit(event, false);
-  for (const candidate of candidates) keys.add(candidate.row.objectKey);
+  for (const { row } of candidates) {
+    if (isMoneyRow(row)) keys.add(row.objectKey);
+  }
+  for (const event of observed.customerEvents) admit(event, false);
 
   const seenSessions = new Set<string>();
   for (const session of observed.sessions) {
@@ -289,7 +315,7 @@ export function planHeal(
       unreadable += 1;
       continue;
     }
-    if (classified.action === 'ignore') continue;
+    if (classified.action === 'ignore' || !isMoneyRow(classified.row)) continue;
     if (!isTestBooking(classified.row)) stripePlaceIds.add(session.id);
     admit(event, true);
   }
@@ -319,7 +345,7 @@ export function planHeal(
   const ordered = [...candidates].sort(
     (a, b) =>
       KIND_ORDER[a.row.kind] - KIND_ORDER[b.row.kind] ||
-      a.row.eventCreated - b.row.eventCreated ||
+      age(a.row) - age(b.row) ||
       (a.row.eventId < b.row.eventId
         ? -1
         : a.row.eventId > b.row.eventId
@@ -365,7 +391,7 @@ export async function runReconcile(deps: ReconcileDeps): Promise<Run> {
   });
   const plan = planHeal(observed, rows, deps.observedAt);
 
-  const stored: Row[] = [];
+  const stored: LedgerEntry[] = [];
   let inserted = 0;
   let failed = 0;
   for (const candidate of plan.toInsert) {

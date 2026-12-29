@@ -50,6 +50,22 @@ export type Row =
 
 export type RowKind = Row['kind'];
 
+/** A Stripe customer's email was edited. It holds no money and no place. */
+export interface EmailChangeRow {
+  readonly kind: 'email_change';
+  readonly eventId: string;
+  readonly customerId: string;
+  readonly email: string | null;
+  readonly previousEmail: string | null;
+  readonly eventCreated: number;
+  readonly storedAt: number;
+}
+
+export type LedgerEntry = Row | EmailChangeRow;
+
+export const isMoneyRow = (entry: LedgerEntry): entry is Row =>
+  entry.kind !== 'email_change';
+
 export const ROW_KINDS = [
   'payment',
   'payment_failed',

@@ -1,7 +1,12 @@
 import { fc, test } from '@fast-check/vitest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { inScope, ledgerView, type Unmatched } from '../../src/record/derive';
-import type { PaymentRow, Row } from '../../src/record/row';
+import {
+  isMoneyRow,
+  type LedgerEntry,
+  type PaymentRow,
+  type Row,
+} from '../../src/record/row';
 import {
   SCOPE,
   blockNetwork,
@@ -16,7 +21,7 @@ import {
   type TestDatabase,
 } from './support/record';
 
-const attendees = (rows: readonly Row[], scope = SCOPE) =>
+const attendees = (rows: readonly LedgerEntry[], scope = SCOPE) =>
   ledgerView(rows, scope).attendees;
 
 describe('who counts as a place, against the real database', () => {
@@ -57,11 +62,12 @@ describe('who counts as a place, against the real database', () => {
     ];
     for (const event of sent) expect((await h.deliver(event)).status).toBe(200);
     const stored = await d1Ledger(database).all();
-    expect(stored.map((row) => row.objectId).sort()).toEqual([
-      'cs_dashboard',
-      'cs_lesson',
-      'cs_setup',
-    ]);
+    expect(
+      stored
+        .filter(isMoneyRow)
+        .map((row) => row.objectId)
+        .sort(),
+    ).toEqual(['cs_dashboard', 'cs_lesson', 'cs_setup']);
     expect(attendees(stored, SCOPE)).toEqual([]);
   });
 
