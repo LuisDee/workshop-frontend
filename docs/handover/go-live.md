@@ -65,7 +65,7 @@ An organizer can correct a buyer's email on the customer's page in Stripe (`docs
 
    Type the address exactly as the organizer will type it in Stripe. Capital letters do not matter. Do not write the session or the address in any file in this repository.
 3. Run `Go live` with `endpoint` set to `keep`, and `sales` as it is now.
-4. After the next half-hour run, open `https://stephxdeja.com/api/record/status`. `complete` must be `true`. If it is `false`, the Worker's Stripe key cannot list customer events. Give the live restricted key **Customers: Read**, then look again.
+4. After the next half-hour run, open `https://stephxdeja.com/api/record/status`. `complete` must be `true`. If it is `false`, some list did not finish, not always the new one. Open the Worker's logs in Cloudflare and find the `reconcile` line that names a `list`. `list` `customer-events` with `outcome` `permission` means the key cannot list customer events: give the live restricted key **Customers: Read**, then look again. Any other list or outcome is a different fault.
 5. Ask the organizer to correct that one booking now. Within about half an hour the door list shows the right address and no email arrives. If the address does not change, the key cannot see the change. Give it **Customers: Read**.
 
 Later, and only if half an hour is too slow, run `Go live` once with `endpoint` set to `recreate`. The webhook then hears the change in seconds.
