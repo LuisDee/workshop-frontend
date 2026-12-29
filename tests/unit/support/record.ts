@@ -3,6 +3,7 @@ import path from 'node:path';
 import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
 import Stripe from 'stripe';
 import { vi } from 'vitest';
+import { statementsOf } from '../../../scripts/lib/sql-statements.mjs';
 import { classify, type StripeEventLike } from '../../../src/record/classify';
 import { createD1Ledger } from '../../../src/record/d1-ledger';
 import { createD1RunLog } from '../../../src/record/d1-run-log';
@@ -30,21 +31,7 @@ export function blockNetwork(): void {
   });
 }
 
-export function statementsOf(sql: string): string[] {
-  const statements: string[] = [];
-  let buffer: string[] = [];
-  for (const line of sql.split('\n')) {
-    if (line.trim().startsWith('--') || line.trim() === '') continue;
-    buffer.push(line);
-    const inTrigger = /^\s*CREATE TRIGGER/i.test(buffer[0] ?? '');
-    const done = inTrigger ? line.trim() === 'END;' : line.trim().endsWith(';');
-    if (done) {
-      statements.push(buffer.join('\n'));
-      buffer = [];
-    }
-  }
-  return statements;
-}
+export { statementsOf };
 
 export const migrationFiles = (): string[] =>
   readdirSync(MIGRATIONS)
