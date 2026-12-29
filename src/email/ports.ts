@@ -1,4 +1,11 @@
-export const EMAIL_KINDS = ['confirmation', 'organiser-notice'] as const;
+/** The kinds whose intent the payment row's trigger writes into the outbox. */
+export const TRIGGERED_KINDS = ['confirmation', 'organiser-notice'] as const;
+export type TriggeredKind = (typeof TRIGGERED_KINDS)[number];
+
+export const EMAIL_KINDS = [
+  ...TRIGGERED_KINDS,
+  'corrected-confirmation',
+] as const;
 export type EmailKind = (typeof EMAIL_KINDS)[number];
 
 export const POLICY = {
@@ -29,27 +36,46 @@ export const SKIP_REASONS = [
   'too-old',
   'no-recipients',
   'before-notice',
+  'email-corrected',
 ] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];
 
-export interface Intent {
+/**
+ * What one email is about, beside its booking. A corrected confirmation is one
+ * for each address, lower-cased, so the address is part of which email it is.
+ */
+export type Subject =
+  | { readonly kind: TriggeredKind }
+  | { readonly kind: 'corrected-confirmation'; readonly address: string };
+
+export interface TriggeredIntent {
   readonly sessionId: string;
-  readonly kind: EmailKind;
+  readonly kind: TriggeredKind;
   readonly createdAt: number;
 }
 
-export interface EmailLogEvent {
+export interface CorrectionIntent {
   readonly sessionId: string;
-  readonly kind: EmailKind;
+  readonly kind: 'corrected-confirmation';
+  readonly address: string;
+  /** The corrected address as Stripe holds it, empty when it was cleared. */
+  readonly to: string;
+  readonly createdAt: number;
+}
+
+export type Intent = TriggeredIntent | CorrectionIntent;
+
+export type EmailLogEvent = Subject & {
+  readonly sessionId: string;
   readonly seq: number;
   readonly event: EmailEvent;
   readonly at: number;
   readonly providerId: string | null;
   readonly reason: string | null;
-}
+};
 
 export interface EmailStore {
-  intents(): Promise<Intent[]>;
+  intents(): Promise<TriggeredIntent[]>;
   events(): Promise<EmailLogEvent[]>;
   append(event: EmailLogEvent): Promise<'inserted' | 'taken'>;
 }

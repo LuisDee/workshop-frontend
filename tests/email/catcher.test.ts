@@ -9,6 +9,7 @@ import {
 import { formatPrice } from '../../src/lib/price';
 import { fakeKey } from '../unit/fake-keys';
 import { SITE, WORKSHOP } from '../unit/support/email';
+import { customerEvent } from '../unit/support/record';
 import {
   FROM,
   ORGANISERS,
@@ -157,6 +158,38 @@ describe('one paid booking, one email', () => {
     await pay({ sessionId: 'cs_test_catcher_5', email: 'zed@example.com' });
     expect(JSON.stringify(stack.logs)).not.toContain('zed@example.com');
     expect(JSON.stringify(stack.logs)).toContain('cs_test_catcher_5');
+  });
+});
+
+describe('an email corrected on the Stripe customer', () => {
+  it('sends the same message to the new address, once', async () => {
+    await pay({
+      sessionId: 'cs_test_corrected',
+      customer: 'cus_test_corrected',
+      email: 'ana@example.com',
+    });
+    const edit = customerEvent({
+      customerId: 'cus_test_corrected',
+      email: 'ana.right@example.com',
+      previous: { email: 'ana@example.com' },
+      created: Math.floor(Date.now() / 1000),
+    });
+    expect((await stack.deliver(edit)).status).toBe(200);
+    expect(await (await stack.deliver(edit)).text()).toBe('duplicate');
+
+    const messages = await inbox();
+    expect(messages.map((m) => m.To.map((to) => to.Address)).sort()).toEqual([
+      ['ana.right@example.com'],
+      ['ana@example.com'],
+    ]);
+    const [first, second] = await Promise.all(
+      ['ana@example.com', 'ana.right@example.com'].map((address) =>
+        detail(messages.find((m) => m.To[0]?.Address === address)?.ID ?? ''),
+      ),
+    );
+    expect(second?.Subject).toBe(first?.Subject);
+    expect(second?.Text).toBe(first?.Text);
+    expect(second?.HTML).toBe(first?.HTML);
   });
 });
 

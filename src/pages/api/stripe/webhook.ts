@@ -30,6 +30,9 @@ export const POST = (context: APIContext): Promise<Response> => {
           afterStored: async ({ sessionId }) => {
             await email.drainSession(sessionId);
           },
+          afterEmailChange: async () => {
+            await email.drainDue();
+          },
           ...waitUntilHook(context.locals),
         }),
   })(context.request);

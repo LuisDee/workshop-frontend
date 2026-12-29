@@ -9,8 +9,9 @@ import {
   type EmailMessage,
   type EmailSender,
   type EmailStore,
-  type Intent,
   type SendResult,
+  type TriggeredIntent,
+  type TriggeredKind,
 } from '../../../src/email/ports';
 import {
   siteSchema,
@@ -113,11 +114,11 @@ export function fakeSender(): FakeSender {
 
 export interface MemoryEmailStore extends EmailStore {
   readonly log: EmailLogEvent[];
-  addIntent(sessionId: string, createdAt?: number, kind?: EmailKind): void;
+  addIntent(sessionId: string, createdAt?: number, kind?: TriggeredKind): void;
 }
 
 export function memoryEmailStore(): MemoryEmailStore {
-  const intentList: Intent[] = [];
+  const intentList: TriggeredIntent[] = [];
   const log: EmailLogEvent[] = [];
   return {
     log,
@@ -127,10 +128,12 @@ export function memoryEmailStore(): MemoryEmailStore {
     intents: () => Promise.resolve([...intentList]),
     events: () => Promise.resolve([...log]),
     append: (event) => {
+      const which = (row: EmailLogEvent) =>
+        row.kind === 'corrected-confirmation' ? row.address : row.kind;
       const taken = log.some(
         (row) =>
           row.sessionId === event.sessionId &&
-          row.kind === event.kind &&
+          which(row) === which(event) &&
           row.seq === event.seq,
       );
       if (!taken) log.push(event);
@@ -189,6 +192,7 @@ export interface Booking {
   readonly mode?: string;
   readonly created?: number;
   readonly amount?: number;
+  readonly customer?: string;
 }
 
 export function bookingEvent(booking: Booking) {
@@ -208,6 +212,7 @@ export function bookingEvent(booking: Booking) {
     ...(booking.mode === undefined ? {} : { mode: booking.mode }),
     ...(booking.created === undefined ? {} : { created: booking.created }),
     ...(booking.amount === undefined ? {} : { amount: booking.amount }),
+    ...(booking.customer === undefined ? {} : { customer: booking.customer }),
   });
 }
 

@@ -1,9 +1,4 @@
-import {
-  POLICY,
-  type EmailLogEvent,
-  type EmailKind,
-  type Intent,
-} from './ports';
+import { POLICY, type EmailLogEvent, type Intent, type Subject } from './ports';
 
 export type IntentState =
   | {
@@ -81,8 +76,12 @@ export interface Counts {
   readonly failed: number;
 }
 
-const keyOf = (item: { sessionId: string; kind: EmailKind }): string =>
-  `${item.kind}:${item.sessionId}`;
+type Identity = Subject & { readonly sessionId: string };
+
+const keyOf = (item: Identity): string =>
+  item.kind === 'corrected-confirmation'
+    ? `${item.kind}:${item.sessionId}:${item.address}`
+    : `${item.kind}:${item.sessionId}`;
 
 export function groupEvents(
   events: readonly EmailLogEvent[],
@@ -97,7 +96,7 @@ export function groupEvents(
 
 export const eventsOf = (
   grouped: ReadonlyMap<string, readonly EmailLogEvent[]>,
-  intent: Intent,
+  intent: Identity,
 ): readonly EmailLogEvent[] => grouped.get(keyOf(intent)) ?? [];
 
 export function countsFor(

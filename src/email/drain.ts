@@ -7,7 +7,8 @@ import {
   type LedgerView,
 } from '../record/derive';
 import type { Ledger } from '../record/ledger';
-import type { PaymentRow } from '../record/row';
+import type { LedgerEntry, PaymentRow } from '../record/row';
+import { emailCorrected, readOwed } from './corrections';
 import {
   POLICY,
   type DrainReport,
@@ -19,6 +20,7 @@ import {
   type Intent,
   type SendResult,
   type SkipReason,
+  type Subject,
 } from './ports';
 import type { EmailAddress } from './config';
 import { KINDS, type KindContext } from './kinds';
@@ -50,7 +52,7 @@ interface Run {
 const loadRows = (run: Run) => (run.rows ??= run.deps.ledger.all());
 
 function earliestPayment(
-  rows: readonly Awaited<ReturnType<Ledger['all']>>[number][],
+  rows: readonly LedgerEntry[],
   sessionId: string,
 ): PaymentRow | undefined {
   return rows
@@ -63,7 +65,9 @@ function earliestPayment(
 
 function skipReason(
   run: Run,
+  intent: Intent,
   row: PaymentRow,
+  rows: readonly LedgerEntry[],
   view: LedgerView,
   firstAttempt: boolean,
 ): SkipReason | null {
@@ -71,10 +75,12 @@ function skipReason(
   if (row.mode !== 'payment' || row.workshop !== workshop.stripeLookupKey) {
     return 'other-product';
   }
-  if (
-    firstAttempt &&
-    run.deps.now() - row.eventCreated > POLICY.maxAgeSeconds
-  ) {
+  // A correction has its own clock: the edit's time, not the payment's.
+  const since =
+    intent.kind === 'corrected-confirmation'
+      ? intent.createdAt
+      : row.eventCreated;
+  if (firstAttempt && run.deps.now() - since > POLICY.maxAgeSeconds) {
     return 'too-old';
   }
   const state = view.attendees.find(
@@ -82,6 +88,14 @@ function skipReason(
   )?.state;
   if (state === 'refunded') return 'refunded';
   if (state === 'disputed') return 'disputed';
+  // Only before the first send: a retry must keep one body under its key.
+  if (
+    firstAttempt &&
+    intent.kind === 'confirmation' &&
+    emailCorrected(rows, row)
+  ) {
+    return 'email-corrected';
+  }
   return null;
 }
 
@@ -111,6 +125,10 @@ async function attemptIntent(
 ): Promise<void> {
   const { deps, report } = run;
   const { sessionId } = intent;
+  const subject: Subject =
+    intent.kind === 'corrected-confirmation'
+      ? { kind: intent.kind, address: intent.address }
+      : { kind: intent.kind };
   const log = (outcome: string, reason?: string) => {
     deps.log({
       event: 'email-drain',
@@ -127,7 +145,7 @@ async function attemptIntent(
   ) =>
     deps.store.append({
       sessionId,
-      kind: intent.kind,
+      ...subject,
       seq,
       event,
       at: deps.now(),
@@ -174,7 +192,14 @@ async function attemptIntent(
     workshop: deps.workshop.stripeLookupKey,
   };
   const view = ledgerView(rows, scope);
-  const skip = skipReason(run, payment, view, events.length === 0);
+  const skip = skipReason(
+    run,
+    intent,
+    payment,
+    rows,
+    view,
+    events.length === 0,
+  );
   if (skip !== null) {
     await finish(outcomeSeq, 'skipped', 'skipped', { reason: skip });
     return;
@@ -183,7 +208,10 @@ async function attemptIntent(
   const context: KindContext = {
     workshop: deps.workshop,
     site: deps.site,
-    payment,
+    payment:
+      intent.kind === 'corrected-confirmation'
+        ? { ...payment, buyerEmail: intent.to }
+        : payment,
     organisers: deps.organisers,
     bookingNumber: bookingNumber(rows, scope, sessionId),
     placesTaken: placesTaken(view),
@@ -205,7 +233,7 @@ async function attemptIntent(
     subject: rendered.subject,
     html: rendered.html,
     text: rendered.text,
-    idempotencyKey: spec.idempotencyKey(sessionId),
+    idempotencyKey: await spec.idempotencyKey(sessionId, to),
   });
   if (result.ok) {
     await finish(outcomeSeq, 'sent', 'sent', { providerId: result.providerId });
@@ -231,10 +259,7 @@ async function drainIntents(
     rows: undefined,
   };
   try {
-    const [intents, events] = await Promise.all([
-      deps.store.intents(),
-      deps.store.events(),
-    ]);
+    const { intents, events } = await readOwed(deps.store, deps.ledger);
     const grouped = groupEvents(events);
     const now = deps.now();
     const perKind = new Map<EmailKind, number>();
