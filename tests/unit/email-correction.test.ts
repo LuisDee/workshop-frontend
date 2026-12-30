@@ -372,15 +372,106 @@ describe('must hold 2: one confirmation for each corrected address of a booking'
     expect(await web.runtime.counts()).toEqual({ pending: 0, failed: 1 });
   });
 
-  it('keeps retrying an already claimed first confirmation to the checkout address', async () => {
+  it('sends nothing more to the checkout address when a refused first try is followed by a correction', async () => {
     await pay();
-    stack.sender.script({ ok: false, retryable: true, reason: 'http-503' });
+    stack.sender.script({ ok: false, retryable: true, reason: 'http-429' });
     await drain();
     await record(edit(OLD, RIGHT));
     stack.time.advance(POLICY.backoffSeconds[0]);
     await drain();
-    expect([...sentTo()].sort()).toEqual([OLD, RIGHT].sort());
-    expect((await originalLog()).at(-1)).toEqual(['sent', null]);
+    await drain();
+    expect(stack.sender.calls.flatMap((m) => m.to)).toEqual([OLD, RIGHT]);
+    expect(sentTo()).toEqual([RIGHT]);
+    expect(await originalLog()).toEqual([
+      ['claimed', null],
+      ['retry', 'http-429'],
+      ['claimed', null],
+      ['skipped', 'email-corrected'],
+    ]);
+  });
+});
+
+/**
+ * A correction back to the checkout address repeats the first confirmation
+ * under its key, which the provider holds for 24 hours. The limit is on when
+ * we send, counted from the first try that may have arrived.
+ */
+describe('must hold 2: the way back to the checkout address', () => {
+  const HOUR = 3600;
+  const refused = { ok: false, retryable: true, reason: 'http-429' } as const;
+  /** The first try, a correction, and the retry that stands down. */
+  const correctedAfter = async (firstTry: () => Promise<unknown>) => {
+    await pay();
+    await firstTry();
+    await record(edit(OLD, RIGHT, { created: stack.time.now() }));
+    stack.time.advance(POLICY.leaseSeconds + 1);
+    await drain();
+  };
+  const unanswered = async () => {
+    stack.sender.script('accepted-then-timeout');
+    await drain();
+  };
+  const backToOld = (created: number) => record(edit(RIGHT, OLD, { created }));
+
+  it.each([
+    ['a send that timed out', unanswered],
+    [
+      'a send that was never noted',
+      async () => {
+        let lost = false;
+        await drainDue({
+          ...stack.deps,
+          store: {
+            ...stack.deps.store,
+            append: (event: EmailLogEvent) => {
+              if (!lost && event.event === 'sent') {
+                lost = true;
+                return Promise.reject(new Error('D1 gone'));
+              }
+              return stack.deps.store.append(event);
+            },
+          },
+        });
+      },
+    ],
+  ])(
+    'gives it one copy when the poll is down a day after %s',
+    async (_name, firstTry) => {
+      await correctedAfter(firstTry);
+      const changedBack = stack.time.now();
+      stack.time.advance(25 * HOUR);
+      await backToOld(changedBack);
+      await drain();
+      await drain();
+      expect(sentTo()).toEqual([OLD, RIGHT]);
+    },
+  );
+
+  it('reaches it ten hours after a try that never arrived', async () => {
+    await correctedAfter(async () => {
+      stack.sender.script(refused);
+      await drain();
+    });
+    stack.time.advance(10 * HOUR);
+    await backToOld(stack.time.now());
+    await drain();
+    expect(sentTo()).toEqual([RIGHT, OLD]);
+  });
+
+  it('does not retry it at 25 hours when the send at 22 hours failed', async () => {
+    await correctedAfter(unanswered);
+    stack.time.advance(22 * HOUR);
+    await backToOld(stack.time.now());
+    stack.sender.script(refused);
+    await drain();
+    stack.time.advance(3 * HOUR);
+    await drain();
+    await drain();
+    expect(sentTo()).toEqual([OLD, RIGHT]);
+    expect((await correctionLog()).slice(-2).map((r) => r.reason)).toEqual([
+      null,
+      'key-expired',
+    ]);
   });
 });
 
@@ -845,6 +936,26 @@ describe('must hold 9: a confirmation already sent by hand', () => {
   /** The exact statement an operator runs, before editing the customer in Stripe. */
   const MARKER =
     "INSERT INTO correction_log (session_id, address, seq, event, at, reason) VALUES ('<session id>', lower('<address>'), 1, 'skipped', unixepoch(), 'sent-by-hand')";
+
+  /** The check the operator runs after it: a mistyped session must show. */
+  const READ_BACK =
+    "SELECT count(DISTINCT c.session_id) AS marked FROM correction_log c JOIN payment_events p ON p.session_id = c.session_id WHERE c.reason = 'sent-by-hand'";
+
+  it('reads the mark back only when it names a real payment', async () => {
+    await pay();
+    const mark = (session: string) =>
+      database.db
+        .prepare(
+          MARKER.replace('<session id>', session).replace('<address>', RIGHT),
+        )
+        .run();
+    const marked = async () =>
+      (await database.db.prepare(READ_BACK).all()).results;
+    await mark('cs_mistyped');
+    expect(await marked()).toEqual([{ marked: 0 }]);
+    await mark('cs_1');
+    expect(await marked()).toEqual([{ marked: 1 }]);
+  });
 
   it('lets a later edit update the door list and send nothing', async () => {
     await pay();

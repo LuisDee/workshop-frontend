@@ -28,8 +28,8 @@ Read 2026-12-29:
 
 - One corrected confirmation for each booking and address. The address is compared and sent in lower case.
 - It is the same message as the first confirmation, under the key `corrected-confirmation:<session>:<hash of the address>`.
-- While no send of the first confirmation is on record, it stands down with the reason `email-corrected`. Once one is on record, its retries keep the checkout address, so the body under its key never changes.
-- A correction back to the checkout address goes out under the first confirmation's key. A send that was taken but never confirmed is then dropped by Resend instead of arriving twice. If the first one may have gone more than 6 hours before the edit, nothing is sent.
+- The first confirmation stands down with the reason `email-corrected` whenever the record shows a corrected address, before its first try and before each retry. The checkout address is then known to be wrong and may be a stranger's. Standing down sends nothing, so the body under its key does not change.
+- A correction back to the checkout address goes out under the first confirmation's key, so Resend drops it if it already took one. Resend holds a key 24 hours. After a first try that may have arrived, the correction is therefore sent only within 23 hours of that try, and later skipped as `key-expired`. The limit is on the time of sending and holds for every attempt, whenever the edit was made.
 - A correction is checked against the record as it stands after its claim. If a newer edit replaced the address, it is skipped as `superseded`, and sent if the address comes back.
 - An address skipped as `too-old` is tried again when it is typed in again later. A skip sends nothing, so neither retry can double a message.
 - The 48 hour age limit counts from the edit.
@@ -65,13 +65,14 @@ The same steps by hand, if the script cannot run: buy a test ticket with a wrong
 - **More than 300 `customer.updated` events in 30 days** hits the list cap and the status reads `drift`. The newest are still read first.
 - **A send replaced mid-retry** and restored more than 6 hours later is recorded `failed` with no new try.
 - **Two edits that undo each other within one second** cannot be ordered: Stripe stamps whole seconds. The greatest event id wins.
-- **A return to the checkout address more than 6 hours after** a first send that was never noted sends nothing, though that send may not have arrived.
-- **The first confirmation and the organiser notice** read the record once for a batch, as before this task. A refund recorded during a batch can miss them. A correction reads it again.
+- **A return to the checkout address more than 23 hours after a first try** that was refused or got no clear answer sends nothing there, though the buyer may never have had it at that address. They did get the corrected one.
+- **An edit more than 48 hours old when its payment row is first stored** leaves that buyer with no email: the corrected confirmation is too old, and the first one is too old or stands down. The door list shows the new address.
+- **The first confirmation and the organiser notice** read the record once for a batch, as before this task. A refund or an edit recorded during a batch can miss them. A correction reads it again.
 - **A bounce still counts as sent** (task 6.43). `correction_log.provider_id` holds the Resend message id, as `email_log` does, so a bounce can be tied to a booking.
 
 ## Found in review
 
-The cross-review (Codex, 2026-12-29) found these. Each has its own test in `tests/unit/email-correction.test.ts`. `tests/unit/email-correction-stories.test.ts` runs 4000 random orders of payments, edits, refunds, drains, faults and days passing (`fast-check`, one seed), about 2 seconds. A second round reviewed the fixes and found the last three.
+Independent review of this change found these. Each has its own test in `tests/unit/email-correction.test.ts`. `tests/unit/email-correction-stories.test.ts` runs 4000 random orders of payments, edits, refunds, drains, faults and time passing (`fast-check`, one seed), about 2 seconds. Some of them start after a first send that was not confirmed.
 
 | Finding | Kind | Caught now by |
 | --- | --- | --- |
@@ -81,5 +82,7 @@ The cross-review (Codex, 2026-12-29) found these. Each has its own test in `test
 | An address once too old was never sent to again | a skip that sent nothing kept after its reason lapsed | `foldIntent` drops a lapsed skip |
 | A payment stored days late reopened its skips on every drain | a rule for one kind of email applied to all, two times under one name | `editedAt` is its own field, only a correction has one |
 | A replaced correction could be sent twice a day apart | a reset that forgot sends that may have gone | only a claim answered by a skip counts as nothing sent |
-| A return to checkout could repeat a send that was never noted | the same | the 6 hour window on the first key |
+| A return to checkout could repeat a send that was never noted | the same | the 23 hour limit on the first key |
+| A refused first try was retried to the address we knew was wrong | a rule for the first attempt where the rule was about the email | the stand-down before every attempt, the stories test |
+| A return to checkout could arrive twice once Resend had forgotten the key | a time limit on when the edit was made, not on when we send | the `key-expired` check at each send, the stories test |
 

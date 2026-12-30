@@ -65,7 +65,7 @@ A permanent provider answer (400, 401, 403, 404, 422, the invalid-idempotency 40
 
 ## Who gets nothing, and the record of why
 
-`skipped` carries a reason: `refunded`, `disputed`, `no-address`, `invalid-address`, `other-product`, `too-old`, `email-corrected` (the first confirmation, not yet tried, gives way to the corrected address). The refund and dispute decision reads the payment ledger at send time with `ledgerView`, so a refund that lands before the first attempt, or between two attempts, stops the email. A part refund still gets one.
+`skipped` carries a reason: `refunded`, `disputed`, `no-address`, `invalid-address`, `other-product`, `too-old`, `email-corrected` (the first confirmation, before a try or a retry, gives way to the corrected address), `superseded` (a newer edit replaced a corrected address), `key-expired` (a correction back to the checkout address that could repeat the first confirmation after Resend forgot its key). The refund and dispute decision reads the payment ledger at send time with `ledgerView`, so a refund that lands before the first attempt, or between two attempts, stops the email. A part refund still gets one.
 
 `other-product` means the payment row does not carry this workshop's label or is not in payment mode. The brief says a lesson bought on the same account must not get a workshop email. The check uses the label only, because the drain holds no Stripe key and cannot read the link ids.
 

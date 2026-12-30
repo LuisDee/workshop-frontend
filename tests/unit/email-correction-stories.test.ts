@@ -22,7 +22,8 @@ import {
 /**
  * Stories in random order: payments, edits, refunds and drains, with the
  * things that go wrong between them (a second drain at the moment of a claim,
- * a send taken but not confirmed, a lost write, days passing). What must hold
+ * a send refused or taken but not confirmed, a lost write, the poll down for a
+ * day, hours and days passing). What must hold
  * is checked at every delivery and again once everything has settled.
  */
 
@@ -36,13 +37,22 @@ const DAY = 86_400;
 
 const buyer = fc.constantFrom<Buyer>(...BUYERS);
 const address = fc.constantFrom('checkout', 'right', 'third', 'Right');
-const edit = fc.record({ do: fc.constant('edit' as const), buyer, address });
+const editSeenAfter = (lag: fc.Arbitrary<number>) =>
+  fc.record({
+    do: fc.constant('edit' as const),
+    buyer,
+    address,
+    /** How long the poll was down before the record heard of it. */
+    seenAfter: lag,
+  });
+const edit = editSeenAfter(fc.constantFrom(0, 0, 0, DAY + 60));
 const refund = fc.record({ do: fc.constant('refund' as const), buyer });
 /** What can happen while one Worker run is between two statements. */
-const meanwhile = fc.oneof(edit, edit, refund);
+const editNow = editSeenAfter(fc.constant(0));
+const meanwhile = fc.oneof(editNow, editNow, refund);
 const wait = fc.record({
   do: fc.constant('wait' as const),
-  seconds: fc.constantFrom(2, 90, POLICY.leaseSeconds + 1, DAY + 60),
+  seconds: fc.constantFrom(2, 90, POLICY.leaseSeconds + 1, DAY / 2, DAY + 60),
 });
 const step = fc.oneof(
   {
@@ -66,7 +76,11 @@ const step = fc.oneof(
       do: fc.constant('rough drain' as const),
       /** Which outcome write is lost, or none. */
       loses: fc.constantFrom(null, 'sent' as const, 'skipped' as const),
-      unconfirmed: fc.boolean(),
+      sendFails: fc.constantFrom(
+        null,
+        'accepted-then-timeout' as const,
+        'refused' as const,
+      ),
       atClaim: fc.array(meanwhile, { maxLength: 2 }),
       drainsAgain: fc.boolean(),
     }),
@@ -89,7 +103,8 @@ async function tell(steps: readonly Step[]): Promise<string[]> {
   );
   let edits = 0;
   let lostWrites = 0;
-  const passed = { days: false };
+  /** Set once a gap is long enough for a retry window to close. */
+  const passed = { hours: false };
 
   const record = (event: Parameters<typeof recordEvent>[1]) =>
     recordEvent(ledger, event, NOW_MS);
@@ -98,20 +113,30 @@ async function tell(steps: readonly Step[]): Promise<string[]> {
       latestEmailChanges(ledger.rows).get(who.customer)?.email ?? who.email
     ).toLowerCase();
 
+  const check = (message: Parameters<DrainDeps['sender']['send']>[0]) => {
+    const who = BUYERS.find((b) =>
+      message.idempotencyKey.split(':').includes(b.sessionId),
+    );
+    if (who && message.idempotencyKey.startsWith('corrected-')) {
+      const to = message.to.join();
+      if (to !== currentOf(who)) {
+        broken.push(`sent to ${to}, replaced by ${currentOf(who)}`);
+      }
+      if (refunded.has(who.sessionId)) {
+        broken.push(`sent to ${to} for a refunded booking`);
+      }
+    }
+    // The first confirmation, and a correction back to checkout, share a key.
+    if (who && message.idempotencyKey.startsWith('confirmation:')) {
+      const to = message.to.join().toLowerCase();
+      if (to !== currentOf(who)) {
+        broken.push(`checkout ${to} tried, replaced by ${currentOf(who)}`);
+      }
+    }
+  };
   const checking: DrainDeps['sender'] = {
     send: (message) => {
-      const who = BUYERS.find((b) =>
-        message.idempotencyKey.split(':').includes(b.sessionId),
-      );
-      if (who && message.idempotencyKey.startsWith('corrected-')) {
-        const to = message.to.join();
-        if (to !== currentOf(who)) {
-          broken.push(`sent to ${to}, replaced by ${currentOf(who)}`);
-        }
-        if (refunded.has(who.sessionId)) {
-          broken.push(`sent to ${to} for a refunded booking`);
-        }
-      }
+      check(message);
       return sender.send(message);
     },
   };
@@ -143,15 +168,16 @@ async function tell(steps: readonly Step[]): Promise<string[]> {
       emails.set(customer, email);
       time.advance(1);
       edits += 1;
-      await record(
-        customerEvent({
-          customerId: customer,
-          email,
-          previous: { email: previous },
-          created: time.now(),
-          eventId: `evt_edit_${String(edits).padStart(3, '0')}`,
-        }),
-      );
+      const event = customerEvent({
+        customerId: customer,
+        email,
+        previous: { email: previous },
+        created: time.now(),
+        eventId: `evt_edit_${String(edits).padStart(3, '0')}`,
+      });
+      if (todo.seenAfter > POLICY.retryWindowSeconds) passed.hours = true;
+      time.advance(todo.seenAfter);
+      await record(event);
     } else if (todo.do === 'refund') {
       const { sessionId } = todo.buyer;
       if (!paid.has(sessionId)) return;
@@ -164,16 +190,34 @@ async function tell(steps: readonly Step[]): Promise<string[]> {
         }),
       );
     } else if (todo.do === 'wait') {
-      if (todo.seconds > DAY) passed.days = true;
+      if (todo.seconds > POLICY.retryWindowSeconds) passed.hours = true;
       time.advance(todo.seconds);
     } else if (todo.do === 'drain') {
       await drain();
     } else {
-      if (todo.unconfirmed) sender.script('accepted-then-timeout');
+      if (todo.sendFails === 'accepted-then-timeout') {
+        sender.script(todo.sendFails);
+      }
+      // A refusal hits this drain's first send and never waits for a later one:
+      // piled up, five of them would rightly end the attempts.
+      let refuses = todo.sendFails === 'refused';
+      const refusing: DrainDeps['sender'] = {
+        send: (message) => {
+          if (!refuses) return checking.send(message);
+          refuses = false;
+          check(message);
+          return Promise.resolve({
+            ok: false,
+            retryable: true,
+            reason: 'http-429',
+          });
+        },
+      };
       let interrupted = false;
       let lost = false;
       await drainDue({
         ...plain,
+        sender: refusing,
         store: {
           ...store,
           append: async (event: EmailLogEvent) => {
@@ -216,8 +260,8 @@ async function tell(steps: readonly Step[]): Promise<string[]> {
       broken.push(`one address twice: ${addresses.join(', ')}`);
     }
     const attendee = view.attendees.find((a) => a.sessionId === who.sessionId);
-    // After days, retry windows and age limits may rightly have closed.
-    if (attendee?.state !== 'paid' || passed.days || late.has(who.sessionId)) {
+    // After hours, retry windows and key and age limits may rightly have closed.
+    if (attendee?.state !== 'paid' || passed.hours || late.has(who.sessionId)) {
       continue;
     }
     if (!addresses.includes(currentOf(who))) {
@@ -229,15 +273,38 @@ async function tell(steps: readonly Step[]): Promise<string[]> {
   return broken;
 }
 
+/**
+ * How a story starts: from nothing, or with a first confirmation that was tried
+ * and not confirmed, where the paths through retries and keys begin.
+ */
+const opening = fc.constantFrom<Step[]>(
+  [],
+  ...(['accepted-then-timeout', 'refused'] as const).map(
+    (sendFails): Step[] => [
+      { do: 'pay', buyer: BUYERS[0], daysAgo: 0 },
+      {
+        do: 'rough drain',
+        loses: null,
+        sendFails,
+        atClaim: [],
+        drainsAgain: false,
+      },
+    ],
+  ),
+);
+
 describe('any order of payments, edits, refunds, drains and faults', () => {
-  test.prop([fc.array(step, { minLength: 6, maxLength: 16, size: 'max' })], {
-    numRuns: 4000,
-    // One seed, so a run is the same on every machine.
-    seed: 642,
-  })(
+  test.prop(
+    [opening, fc.array(step, { minLength: 6, maxLength: 16, size: 'max' })],
+    {
+      numRuns: 4000,
+      // One seed, so a run is the same on every machine.
+      seed: 642,
+    },
+  )(
     'sends each address once at most, never a replaced one, and settles',
-    async (steps) => {
-      expect(await tell(steps)).toEqual([]);
+    async (start, steps) => {
+      expect(await tell([...start, ...steps])).toEqual([]);
     },
     60_000,
   );

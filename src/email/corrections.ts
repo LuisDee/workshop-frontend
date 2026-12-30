@@ -2,13 +2,12 @@ import { compareRows, latestEmailChanges } from '../record/derive';
 import type { Ledger } from '../record/ledger';
 import type { EmailChangeRow, LedgerEntry, PaymentRow } from '../record/row';
 import {
-  POLICY,
   type CorrectionIntent,
   type EmailLogEvent,
   type EmailStore,
   type Intent,
 } from './ports';
-import { eventsOf, foldIntent, groupEvents, mayHaveSent } from './state';
+import { eventsOf, foldIntent, groupEvents } from './state';
 
 const addressOf = (email: string | null): string => (email ?? '').toLowerCase();
 
@@ -49,17 +48,11 @@ export function correctionIntents(
 ): CorrectionIntent[] {
   const changes = latestEmailChanges(entries);
   const grouped = groupEvents(events);
-  // A first confirmation that may already have been sent can only be repeated
-  // while the provider still holds its key.
-  const stoodDown = (sessionId: string, editedAt: number): boolean => {
+  // Whether it can still be sent without a repeat is the drain's decision.
+  const stoodDown = (sessionId: string): boolean => {
     const log = eventsOf(grouped, { sessionId, kind: 'confirmation' });
     const first = foldIntent(log, 0);
-    const [tried] = mayHaveSent(log);
-    return (
-      first.state === 'skipped' &&
-      first.reason === 'email-corrected' &&
-      (tried === undefined || editedAt - tried.at <= POLICY.retryWindowSeconds)
-    );
+    return first.state === 'skipped' && first.reason === 'email-corrected';
   };
   const payments = entries
     .filter((entry): entry is PaymentRow => entry.kind === 'payment')
@@ -69,8 +62,7 @@ export function correctionIntents(
     const { sessionId, customerId } = payment;
     const change = customerId === null ? undefined : changes.get(customerId);
     if (change === undefined || intents.has(sessionId)) continue;
-    if (!differs(change, payment) && !stoodDown(sessionId, change.eventCreated))
-      continue;
+    if (!differs(change, payment) && !stoodDown(sessionId)) continue;
     intents.set(sessionId, {
       kind: 'corrected-confirmation',
       sessionId,

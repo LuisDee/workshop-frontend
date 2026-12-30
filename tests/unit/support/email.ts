@@ -243,8 +243,8 @@ export function d1Stack(
 ): Stack {
   const ledger = d1Ledger(database);
   const store = createD1EmailStore(database.db);
-  const sender = fakeSender();
   const time = clock();
+  const sender = fakeSender(time.now);
   const logs: Record<string, unknown>[] = [];
   return {
     ledger,

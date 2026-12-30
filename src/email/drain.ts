@@ -24,7 +24,7 @@ import {
 } from './ports';
 import type { EmailAddress } from './config';
 import { KINDS, type KindContext } from './kinds';
-import { eventsOf, foldFor, groupEvents } from './state';
+import { eventsOf, foldFor, groupEvents, mayHaveSent } from './state';
 
 export interface DrainDeps {
   readonly store: EmailStore;
@@ -69,7 +69,7 @@ function skipReason(
   row: PaymentRow,
   rows: readonly LedgerEntry[],
   view: LedgerView,
-  log: { first: boolean; unsent: boolean },
+  first: boolean,
 ): SkipReason | null {
   const { workshop } = run.deps;
   if (
@@ -86,7 +86,7 @@ function skipReason(
     intent.kind === 'corrected-confirmation'
       ? intent.editedAt
       : row.eventCreated;
-  if (log.first && run.deps.now() - since > POLICY.maxAgeSeconds) {
+  if (first && run.deps.now() - since > POLICY.maxAgeSeconds) {
     return 'too-old';
   }
   const state = view.attendees.find(
@@ -94,16 +94,24 @@ function skipReason(
   )?.state;
   if (state === 'refunded') return 'refunded';
   if (state === 'disputed') return 'disputed';
-  // Only while no send is on record: standing down sends nothing, and a claim
-  // left behind by a lost write must not let the old address through.
-  if (
-    log.unsent &&
-    intent.kind === 'confirmation' &&
-    emailCorrected(rows, row)
-  ) {
+  // Before a retry too: the checkout address is known to be wrong, and it may
+  // be a stranger's.
+  if (intent.kind === 'confirmation' && emailCorrected(rows, row)) {
     return 'email-corrected';
   }
   return null;
+}
+
+/**
+ * A correction back to the checkout address repeats the first confirmation
+ * under its key. After a try that may have arrived, it may go only while the
+ * provider still holds that key and would drop the repeat.
+ */
+function keyMayBeGone(run: Run, firstLog: readonly EmailLogEvent[]): boolean {
+  const [tried] = mayHaveSent(firstLog);
+  return (
+    tried !== undefined && run.deps.now() - tried.at > POLICY.providerKeySeconds
+  );
 }
 
 async function sendWithTimeout(
@@ -128,10 +136,11 @@ async function sendWithTimeout(
 async function attemptIntent(
   run: Run,
   intent: Intent,
-  events: readonly EmailLogEvent[],
+  grouped: ReadonlyMap<string, readonly EmailLogEvent[]>,
 ): Promise<void> {
   const { deps, report } = run;
   const { sessionId } = intent;
+  const events = eventsOf(grouped, intent);
   const subject: Subject =
     intent.kind === 'corrected-confirmation'
       ? { kind: intent.kind, address: intent.address }
@@ -204,20 +213,20 @@ async function attemptIntent(
     workshop: deps.workshop.stripeLookupKey,
   };
   const view = ledgerView(rows, scope);
-  const skip = skipReason(run, intent, payment, rows, view, {
-    first: state.attempt === 1,
-    unsent: events.every((e) => e.event === 'claimed'),
-  });
-  if (skip !== null) {
-    await finish(outcomeSeq, 'skipped', 'skipped', { reason: skip });
-    return;
-  }
   // A correction back to the checkout address is the first confirmation itself,
   // so it goes out under that one's key: a send taken but never confirmed is
   // then dropped by the provider instead of arriving twice.
   const toCheckout =
     intent.kind === 'corrected-confirmation' &&
     intent.address === (payment.buyerEmail ?? '').toLowerCase();
+  const firstLog = eventsOf(grouped, { sessionId, kind: 'confirmation' });
+  const skip =
+    skipReason(run, intent, payment, rows, view, state.attempt === 1) ??
+    (toCheckout && keyMayBeGone(run, firstLog) ? 'key-expired' : null);
+  if (skip !== null) {
+    await finish(outcomeSeq, 'skipped', 'skipped', { reason: skip });
+    return;
+  }
   const spec = KINDS[toCheckout ? 'confirmation' : intent.kind];
   const context: KindContext = {
     workshop: deps.workshop,
@@ -292,7 +301,7 @@ async function drainIntents(
       });
     for (const intent of chosen) {
       try {
-        await attemptIntent(run, intent, eventsOf(grouped, intent));
+        await attemptIntent(run, intent, grouped);
       } catch (error) {
         deps.log({
           event: 'email-drain',

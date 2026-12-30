@@ -16,6 +16,11 @@ export const POLICY = {
   retryWindowSeconds: 6 * 3600,
   maxAgeSeconds: 48 * 3600,
   sendTimeoutMs: 10_000,
+  /**
+   * How long after a first try another send may go under the same key: an hour
+   * short of the 24 Resend holds it, so that it still drops a repeat.
+   */
+  providerKeySeconds: 23 * 3600,
 } as const;
 
 export const EMAIL_EVENTS = [
@@ -38,6 +43,7 @@ export const SKIP_REASONS = [
   'before-notice',
   'email-corrected',
   'superseded',
+  'key-expired',
 ] as const;
 export type SkipReason = (typeof SKIP_REASONS)[number];
 
