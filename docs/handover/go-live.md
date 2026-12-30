@@ -56,16 +56,26 @@ The job prints no key and no signing secret. Its scratch files are deleted when 
 
 An organizer can correct a buyer's email on the customer's page in Stripe (`docs/handover/after-a-sale.md`, section 7). Do these in order.
 
-1. Apply migration `0006_email_corrections.sql` to the sandbox database, then to the real one (step 2 under "Before the first run"). It only adds two tables. The Worker that is live now keeps working.
+Steps 1 and 2 write to a database, which needs write access to D1. The token that `after-a-sale.md` puts in `.env` has only **D1 Read**, and `cf` loads `.env` by itself and uses that token ahead of your own sign-in. So sign in once with `env CLOUDFLARE_API_TOKEN= npx cf auth login`, and start every `cf` command in these two steps with `env CLOUDFLARE_API_TOKEN=`. The empty value stops `cf` taking the token from `.env`.
+
+1. Apply migration `0006_email_corrections.sql` to the sandbox database, then to the real one. These are the two commands of step 2 under "Before the first run": once with `b7d94b57-f117-4ea5-87d1-f583d55077f3` (`workshop-payments-sandbox`), once with `70ef8875-8128-41b0-a629-c0753504120a` (`workshop-payments`). The migration only adds two tables. The Worker that is live now keeps working.
 2. One booking already got its confirmation by hand. Mark it before anyone edits that customer. Run `npm run attendees` and copy that buyer's `session`. Then run this, with the session and the right address in place of the two placeholders:
 
    ```
-   npx cf d1 query 70ef8875-8128-41b0-a629-c0753504120a --sql "INSERT INTO correction_log (session_id, address, seq, event, at, reason) VALUES ('<session id>', lower('<right address>'), 1, 'skipped', unixepoch(), 'sent-by-hand')"
+   env CLOUDFLARE_API_TOKEN= npx cf d1 query 70ef8875-8128-41b0-a629-c0753504120a --sql "INSERT INTO correction_log (session_id, address, seq, event, at, reason) VALUES ('<session id>', lower('<right address>'), 1, 'skipped', unixepoch(), 'sent-by-hand')"
    ```
 
    Type the address exactly as the organizer will type it in Stripe. Capital letters do not matter. Do not write the session or the address in any file in this repository.
-3. Run `Go live` with `endpoint` set to `keep`, and `sales` as it is now.
+
+   Then check that the mark names a real payment:
+
+   ```
+   env CLOUDFLARE_API_TOKEN= npx cf d1 query 70ef8875-8128-41b0-a629-c0753504120a --sql "SELECT count(DISTINCT c.session_id) AS marked FROM correction_log c JOIN payment_events p ON p.session_id = c.session_id WHERE c.reason = 'sent-by-hand'"
+   ```
+
+   `marked` must be `1` before step 3. `0` means the session id matches no payment: run the first command again with the right one. The wrong row stays and does nothing.
+3. Run `Go live` with `endpoint` set to `keep`. While tickets are on sale, set `sales` to `open`: the form offers `closed` first, and a run with `closed` takes the Buy button off the live site.
 4. After the next half-hour run, open `https://stephxdeja.com/api/record/status`. `complete` must be `true`. If it is `false`, some list did not finish, not always the new one. Open the Worker's logs in Cloudflare and find the `reconcile` line that names a `list`. `list` `customer-events` with `outcome` `permission` means the key cannot list customer events: give the live restricted key **Customers: Read**, then look again. Any other list or outcome is a different fault.
 5. Ask the organizer to correct that one booking now. Within about half an hour the door list shows the right address and no email arrives. If the address does not change, the key cannot see the change. Give it **Customers: Read**.
 
-Later, and only if half an hour is too slow, run `Go live` once with `endpoint` set to `recreate`. The webhook then hears the change in seconds.
+Later, and only if half an hour is too slow, run `Go live` once with `endpoint` set to `recreate`. Set `sales` as in step 3: `open` while tickets are on sale, or the Buy button leaves the live site. The webhook then hears the change in seconds.
