@@ -222,6 +222,21 @@ describe('the poll that brings edits without the webhook', () => {
     expect(run).toMatchObject({ complete: true, unhealed: 0 });
   });
 
+  it('reads on past a first page of other edits', async () => {
+    const made = world();
+    const names = Array.from({ length: MAX_PAGE }, () =>
+      customerEvent({
+        customerId: 'cus_1',
+        email: 'old@example.com',
+        previous: { name: 'Prior' },
+        created: T + 1,
+      }),
+    );
+    made.events.push(...names);
+    await reconcile(new StrictStripe(made));
+    expect(changesIn(await d1Ledger(database).all())).toHaveLength(1);
+  });
+
   it('asks for the edits on their own, after payments, refunds and disputes', async () => {
     const asked: string[][] = [];
     const reader = new StrictStripe(world());

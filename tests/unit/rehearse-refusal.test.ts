@@ -30,20 +30,45 @@ net.Socket.prototype.connect = function (...args) {
 globalThis.fetch = async (input) => record('fetch ' + String(input));
 `;
 
+// The same trap, but Stripe's account answer is another account. Nothing else
+// is answered.
+const OTHER_ACCOUNT = `
+import './trap.mjs';
+import https from 'node:https';
+import { Readable, Writable } from 'node:stream';
+import { syncBuiltinESMExports } from 'node:module';
+https.request = (options) => {
+  if (options.path !== '/v1/account') throw new Error('unexpected request');
+  const request = new Writable({ write: (chunk, encoding, done) => done() });
+  request.setTimeout = () => request;
+  request.on('finish', () => {
+    const answer = Readable.from([
+      Buffer.from('{"id":"acct_unrelated","object":"account"}'),
+    ]);
+    answer.statusCode = 200;
+    answer.headers = { 'content-type': 'application/json' };
+    request.emit('response', answer);
+  });
+  return request;
+};
+syncBuiltinESMExports();
+`;
+
 let dir: string;
 beforeAll(() => {
   dir = mkdtempSync(path.join(tmpdir(), 'rehearse-refusal-'));
   writeFileSync(path.join(dir, 'trap.mjs'), TRAP);
+  writeFileSync(path.join(dir, 'other-account.mjs'), OTHER_ACCOUNT);
 });
 afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-function run(name: string, env: Record<string, string>) {
+function run(name: string, env: Record<string, string>, preload = 'trap.mjs') {
   const log = path.join(dir, `${name}.log`);
   const result = spawnSync(
     process.execPath,
-    ['--import', pathToFileURL(path.join(dir, 'trap.mjs')).href, script],
+    ['--import', pathToFileURL(path.join(dir, preload)).href, script],
     {
       cwd: root,
       encoding: 'utf8',
@@ -73,6 +98,18 @@ describe('the corrected-email rehearsal refuses before any request', () => {
     expect(result.printed).toContain('FAIL step 1');
     expect(result.printed).not.toContain(BODY);
     expect(result.network).toBe('');
+  });
+
+  it('refuses a test key of any other account', () => {
+    const result = run(
+      'another account',
+      { STRIPE_SECRET_KEY: fakeKey('sk_test_', BODY) },
+      'other-account.mjs',
+    );
+    expect(result.status).toBe(1);
+    expect(result.printed).toContain('FAIL step 1');
+    expect(result.printed).toContain('not the pinned sandbox account');
+    expect(result.printed).not.toContain(BODY);
   });
 
   it('asks Stripe whose key a test key is, and prints no key when that fails', () => {
