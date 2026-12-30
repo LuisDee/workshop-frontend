@@ -256,12 +256,14 @@ describe('must hold 2: one confirmation for each corrected address of a booking'
     expect(sentTo()).toEqual([OLD, RIGHT]);
   });
 
-  it('sends once when two drains race', async () => {
+  it('sends once for each booking when drains race', async () => {
     await pay();
+    await pay({ sessionId: 'cs_2' });
     await drain();
     await record(edit(OLD, RIGHT));
     await Promise.all([drain(), drain(), drain()]);
-    expect(sentTo()).toEqual([OLD, RIGHT]);
+    await drain();
+    expect([...sentTo()].sort()).toEqual([OLD, OLD, RIGHT, RIGHT].sort());
   });
 
   it('lets one of many racing claims on the log take a step', async () => {
@@ -444,6 +446,38 @@ describe('must hold 2: the way back to the checkout address', () => {
       await drain();
       await drain();
       expect(sentTo()).toEqual([OLD, RIGHT]);
+    },
+  );
+
+  it.each([
+    [
+      'the payment reached the record three days late',
+      async () => {
+        await pay({ created: NOW_S - 72 * HOUR });
+        await drain();
+      },
+    ],
+    [
+      'every retry of the first send ran out',
+      async () => {
+        await pay();
+        stack.sender.script(refused);
+        await drain();
+        stack.time.advance(7 * HOUR);
+        await drain();
+      },
+    ],
+  ])(
+    'sends to it when the first confirmation never went because %s',
+    async (_why, firstFails) => {
+      await firstFails();
+      await record(edit(OLD, RIGHT, { created: stack.time.now() }));
+      await drain();
+      stack.time.advance(60);
+      await record(edit(RIGHT, OLD, { created: stack.time.now() }));
+      await drain();
+      await drain();
+      expect(sentTo()).toEqual([RIGHT, OLD]);
     },
   );
 
@@ -744,6 +778,68 @@ describe('must hold 4: who gets no corrected confirmation', () => {
     });
   });
 
+  it.each([
+    [
+      'a dispute is won',
+      () => disputeEvent({ paymentIntent: 'pi_cs_1', disputeId: 'dp_1' }),
+      () =>
+        disputeEvent({
+          paymentIntent: 'pi_cs_1',
+          disputeId: 'dp_1',
+          type: 'charge.dispute.closed',
+          status: 'won',
+          created: NOW_S,
+        }),
+    ],
+    [
+      'a refund fails',
+      () =>
+        refundEvent({
+          paymentIntent: 'pi_cs_1',
+          refundId: 're_1',
+          status: 'pending',
+        }),
+      () =>
+        refundEvent({
+          paymentIntent: 'pi_cs_1',
+          refundId: 're_1',
+          type: 'refund.failed',
+          status: 'failed',
+          created: NOW_S,
+        }),
+    ],
+  ])(
+    'sends to an address that is typed in again after %s',
+    async (_when, open, settle) => {
+      const editNow = async (from: string, to: string) => {
+        stack.time.advance(30);
+        await record(edit(from, to, { created: stack.time.now() }));
+        await drain();
+      };
+      await pay();
+      await drain();
+      await record(open());
+      await editNow(OLD, RIGHT);
+      expect(sentTo()).toEqual([OLD]);
+      await record(settle());
+      await editNow(RIGHT, THIRD);
+      // Settling alone sends nothing to the skipped address.
+      expect(sentTo()).toEqual([OLD, THIRD]);
+      await editNow(THIRD, RIGHT);
+      await drain();
+      expect(sentTo()).toEqual([OLD, THIRD, RIGHT]);
+    },
+  );
+
+  it('still sends for a booking refunded only in part', async () => {
+    await pay();
+    await drain();
+    await record(refundEvent({ paymentIntent: 'pi_cs_1', amount: 100 }));
+    await record(edit(OLD, RIGHT));
+    await drain();
+    expect(sentTo()).toEqual([OLD, RIGHT]);
+  });
+
   it('skips a payment for another product', async () => {
     await pay({ workshop: 'a-private-lesson' });
     await record(edit(OLD, RIGHT));
@@ -805,7 +901,8 @@ describe('must hold 4: who gets no corrected confirmation', () => {
 describe('must hold 5: a correction that arrives before its payment', () => {
   it('takes effect: one email, to the corrected address', async () => {
     const web = app();
-    await web.deliver(edit(OLD, RIGHT));
+    // The poll stored the edit 15 seconds before the payment arrived.
+    await recordEvent(stack.ledger, edit(OLD, RIGHT), NOW_MS - 15_000);
     await web.deliver(booking());
     await drain();
     expect(sentTo()).toEqual([RIGHT]);
@@ -845,6 +942,16 @@ describe('must hold 6: an address that cannot be sent to', () => {
       reason: 'no-address',
     });
     expect(await doorEmails()).toEqual([null]);
+    // Cleared before anything went out: the checkout address gets nothing.
+    await pay({
+      sessionId: 'cs_2',
+      customer: 'cus_2',
+      email: 'bo@example.com',
+    });
+    await record(edit('bo@example.com', null, { customerId: 'cus_2' }));
+    await drain();
+    expect(sentTo()).toEqual([OLD]);
+    expect(await doorEmails()).toEqual([null, null]);
   });
 });
 
@@ -937,24 +1044,35 @@ describe('must hold 9: a confirmation already sent by hand', () => {
   const MARKER =
     "INSERT INTO correction_log (session_id, address, seq, event, at, reason) VALUES ('<session id>', lower('<address>'), 1, 'skipped', unixepoch(), 'sent-by-hand')";
 
-  /** The check the operator runs after it: a mistyped session must show. */
+  /** The check run after it: the session and the address must both be right. */
   const READ_BACK =
-    "SELECT count(DISTINCT c.session_id) AS marked FROM correction_log c JOIN payment_events p ON p.session_id = c.session_id WHERE c.reason = 'sent-by-hand'";
+    "SELECT count(DISTINCT c.session_id) AS marked, count(DISTINCT CASE WHEN c.address = lower('<address>') THEN c.session_id END) AS same_address FROM correction_log c JOIN payment_events p ON p.session_id = c.session_id AND p.kind = 'payment' WHERE c.reason = 'sent-by-hand'";
 
-  it('reads the mark back only when it names a real payment', async () => {
+  const mark = (session: string, address: string) =>
+    database.db
+      .prepare(
+        MARKER.replace('<session id>', session).replace('<address>', address),
+      )
+      .run();
+  const readBack = async (address: string) =>
+    (await database.db.prepare(READ_BACK.replace('<address>', address)).all())
+      .results;
+
+  it('reads the mark back only when it names a paid session and the address meant', async () => {
     await pay();
-    const mark = (session: string) =>
-      database.db
-        .prepare(
-          MARKER.replace('<session id>', session).replace('<address>', RIGHT),
-        )
-        .run();
-    const marked = async () =>
-      (await database.db.prepare(READ_BACK).all()).results;
-    await mark('cs_mistyped');
-    expect(await marked()).toEqual([{ marked: 0 }]);
-    await mark('cs_1');
-    expect(await marked()).toEqual([{ marked: 1 }]);
+    await pay({
+      sessionId: 'cs_failed',
+      type: 'checkout.session.async_payment_failed',
+    });
+    await mark('cs_mistyped', RIGHT);
+    await mark('cs_failed', RIGHT);
+    expect(await readBack(RIGHT)).toEqual([{ marked: 0, same_address: 0 }]);
+    await mark('cs_1', THIRD);
+    expect(await readBack(RIGHT)).toEqual([{ marked: 1, same_address: 0 }]);
+    await mark('cs_1', RIGHT);
+    expect(await readBack('Ana.Right@Example.com')).toEqual([
+      { marked: 1, same_address: 1 },
+    ]);
   });
 
   it('lets a later edit update the door list and send nothing', async () => {
@@ -974,5 +1092,6 @@ describe('must hold 9: a confirmation already sent by hand', () => {
     expect(sentTo()).toEqual([OLD]);
     expect(await doorEmails()).toEqual(['Ana.Right@example.com']);
     expect(await correctionLog()).toHaveLength(1);
+    expect(await app().runtime.counts()).toEqual({ pending: 0, failed: 0 });
   });
 });

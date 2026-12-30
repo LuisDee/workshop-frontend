@@ -29,9 +29,9 @@ Read 2026-12-29:
 - One corrected confirmation for each booking and address. The address is compared and sent in lower case.
 - It is the same message as the first confirmation, under the key `corrected-confirmation:<session>:<hash of the address>`.
 - The first confirmation stands down with the reason `email-corrected` whenever the record shows a corrected address, before its first try and before each retry. The checkout address is then known to be wrong and may be a stranger's. Standing down sends nothing, so the body under its key does not change.
-- A correction back to the checkout address goes out under the first confirmation's key, so Resend drops it if it already took one. Resend holds a key 24 hours. After a first try that may have arrived, the correction is therefore sent only within 23 hours of that try, and later skipped as `key-expired`. The limit is on the time of sending and holds for every attempt, whenever the edit was made.
+- A correction back to the checkout address is owed whenever the first confirmation ended without being sent: it stood down, was too old, was skipped, or ran out of retries. It goes out under the first confirmation's key, so Resend drops it if it already took one. Resend holds a key 24 hours. After a first try that may have arrived, the correction is therefore sent only within 23 hours of that try, and later skipped as `key-expired`. The limit is on the time of sending and holds for every attempt, whenever the edit was made.
 - A correction is checked against the record as it stands after its claim. If a newer edit replaced the address, it is skipped as `superseded`, and sent if the address comes back.
-- An address skipped as `too-old` is tried again when it is typed in again later. A skip sends nothing, so neither retry can double a message.
+- An address skipped as `too-old`, `refunded` or `disputed` is checked again when it is typed in again later, against the money as it then stands. A skip sends nothing, so none of these retries can double a message.
 - The 48 hour age limit counts from the edit.
 - Refunded and disputed bookings, other products and unsendable addresses are recorded as skipped. Test bookings behave as for the first confirmation.
 - No organiser notice changes or repeats.
@@ -68,6 +68,12 @@ The same steps by hand, if the script cannot run: buy a test ticket with a wrong
 - **A return to the checkout address more than 23 hours after a first try** that was refused or got no clear answer sends nothing there, though the buyer may never have had it at that address. They did get the corrected one.
 - **An edit more than 48 hours old when its payment row is first stored** leaves that buyer with no email: the corrected confirmation is too old, and the first one is too old or stands down. The door list shows the new address.
 - **The first confirmation and the organiser notice** read the record once for a batch, as before this task. A refund or an edit recorded during a batch can miss them. A correction reads it again.
+- **After a rollback** the earlier Worker knows nothing of corrections. A first confirmation still waiting for a retry goes to the old address, and the door list shows the old address. `docs/handover/go-live.md` says to check `emailsPending` first.
+- **Two edits of one customer in one second, with the poll at its limit of 20 rows.** If the limit falls between them, the replaced address can get an email before the next poll stores the other one.
+- **Several edits of one customer in one second that return to an earlier address** (wrong, right, next, other, right): every address also appears as a previous one, so the greatest event id wins, which may not be the last edit.
+- **A lost write of a `too-old` skip** lets that one correction go out late, once, to the right address.
+- **The send limit is per kind.** With 25 of each of three kinds due in one minute, the drain passes 50 requests, and the rest are retried under the same keys. Two kinds could already reach 50 before this change.
+- **The address check** in `src/email/kinds.ts` is older than this change and lets some malformed addresses through to Resend, such as one with a doubled or leading dot, or a colon.
 - **A bounce still counts as sent** (task 6.43). `correction_log.provider_id` holds the Resend message id, as `email_log` does, so a bounce can be tied to a booking.
 
 ## Found in review
@@ -85,4 +91,7 @@ Independent review of this change found these. Each has its own test in `tests/u
 | A return to checkout could repeat a send that was never noted | the same | the 23 hour limit on the first key |
 | A refused first try was retried to the address we knew was wrong | a rule for the first attempt where the rule was about the email | the stand-down before every attempt, the stories test |
 | A return to checkout could arrive twice once Resend had forgotten the key | a time limit on when the edit was made, not on when we send | the `key-expired` check at each send, the stories test |
+| A return to checkout sent nothing when the first email was too old or out of retries | one reason for "not sent" taken for all of them | the listing reads whether it ended unsent, the drain decides the rest |
+| A settled dispute or failed refund never let a fresh edit send | the same as the too-old row | `foldIntent` drops a lapsed skip |
+| The read-back passed a failed checkout, and could not show a wrong address | a check that asked less than its sentence claimed | the statement in the must-hold 9 tests |
 

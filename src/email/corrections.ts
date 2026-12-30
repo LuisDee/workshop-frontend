@@ -40,7 +40,7 @@ export function superseded(
 /**
  * The confirmations owed to a corrected address, worked out from the record at
  * drain time. The checkout address belongs to the first confirmation, unless
- * that one stood down because of the correction and so never reached it.
+ * that one ended without being sent and so never reached it.
  */
 export function correctionIntents(
   entries: readonly LedgerEntry[],
@@ -48,11 +48,12 @@ export function correctionIntents(
 ): CorrectionIntent[] {
   const changes = latestEmailChanges(entries);
   const grouped = groupEvents(events);
-  // Whether it can still be sent without a repeat is the drain's decision.
-  const stoodDown = (sessionId: string): boolean => {
+  // The first confirmation ended without being sent, for whatever reason.
+  // Whether the checkout address may have one now is the drain's decision.
+  const endedUnsent = (sessionId: string): boolean => {
     const log = eventsOf(grouped, { sessionId, kind: 'confirmation' });
-    const first = foldIntent(log, 0);
-    return first.state === 'skipped' && first.reason === 'email-corrected';
+    const { state } = foldIntent(log, 0);
+    return state === 'skipped' || state === 'failed';
   };
   const payments = entries
     .filter((entry): entry is PaymentRow => entry.kind === 'payment')
@@ -62,7 +63,7 @@ export function correctionIntents(
     const { sessionId, customerId } = payment;
     const change = customerId === null ? undefined : changes.get(customerId);
     if (change === undefined || intents.has(sessionId)) continue;
-    if (!differs(change, payment) && !stoodDown(sessionId)) continue;
+    if (!differs(change, payment) && !endedUnsent(sessionId)) continue;
     intents.set(sessionId, {
       kind: 'corrected-confirmation',
       sessionId,

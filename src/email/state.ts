@@ -18,15 +18,25 @@ export type IntentState =
     }
   | { readonly state: 'skipped'; readonly reason: string | null };
 
+/** Money states that can be settled in the buyer's favor afterwards. */
+const MONEY_SKIPS: readonly (string | null)[] = ['refunded', 'disputed'];
+
 /**
  * A skip that stops holding: a newer edit replaced the address and it has come
- * back, or a correction was too old and the address has been typed in again.
+ * back; or a correction was too old, or was skipped over money, and the address
+ * has been typed in again. The drain then checks again.
  */
-const lapsed = (event: EmailLogEvent, editedAt: number | undefined): boolean =>
-  event.reason === 'superseded' ||
-  (event.reason === 'too-old' &&
-    editedAt !== undefined &&
-    editedAt >= event.at - POLICY.maxAgeSeconds);
+const lapsed = (
+  event: EmailLogEvent,
+  editedAt: number | undefined,
+): boolean => {
+  if (event.reason === 'superseded') return true;
+  if (editedAt === undefined) return false;
+  if (event.reason === 'too-old') {
+    return editedAt >= event.at - POLICY.maxAgeSeconds;
+  }
+  return MONEY_SKIPS.includes(event.reason) && editedAt > event.at;
+};
 
 /** The claims that may have reached the provider: all but those answered by a skip. */
 export const mayHaveSent = (
