@@ -24,6 +24,13 @@ export async function recordEvent(
   }
 }
 
+export function changesEmail(event: StripeEventLike): boolean {
+  const classified = classify(event, 0);
+  return (
+    classified.action === 'record' && classified.row.kind === 'email_change'
+  );
+}
+
 /**
  * The checkout session a stored event paid for, or undefined when the event
  * is not a payment (a refund, a dispute, an unpaid session, an unhandled type).

@@ -7,7 +7,8 @@ import {
   type LedgerView,
 } from '../record/derive';
 import type { Ledger } from '../record/ledger';
-import type { PaymentRow } from '../record/row';
+import type { LedgerEntry, PaymentRow } from '../record/row';
+import { emailCorrected, readOwed, superseded } from './corrections';
 import {
   POLICY,
   type DrainReport,
@@ -19,10 +20,11 @@ import {
   type Intent,
   type SendResult,
   type SkipReason,
+  type Subject,
 } from './ports';
 import type { EmailAddress } from './config';
 import { KINDS, type KindContext } from './kinds';
-import { eventsOf, foldIntent, groupEvents } from './state';
+import { eventsOf, foldFor, groupEvents, mayHaveSent } from './state';
 
 export interface DrainDeps {
   readonly store: EmailStore;
@@ -50,7 +52,7 @@ interface Run {
 const loadRows = (run: Run) => (run.rows ??= run.deps.ledger.all());
 
 function earliestPayment(
-  rows: readonly Awaited<ReturnType<Ledger['all']>>[number][],
+  rows: readonly LedgerEntry[],
   sessionId: string,
 ): PaymentRow | undefined {
   return rows
@@ -63,18 +65,28 @@ function earliestPayment(
 
 function skipReason(
   run: Run,
+  intent: Intent,
   row: PaymentRow,
+  rows: readonly LedgerEntry[],
   view: LedgerView,
-  firstAttempt: boolean,
+  first: boolean,
 ): SkipReason | null {
   const { workshop } = run.deps;
+  if (
+    intent.kind === 'corrected-confirmation' &&
+    superseded(rows, row, intent.address)
+  ) {
+    return 'superseded';
+  }
   if (row.mode !== 'payment' || row.workshop !== workshop.stripeLookupKey) {
     return 'other-product';
   }
-  if (
-    firstAttempt &&
-    run.deps.now() - row.eventCreated > POLICY.maxAgeSeconds
-  ) {
+  // A correction has its own clock: the edit's time, not the payment's.
+  const since =
+    intent.kind === 'corrected-confirmation'
+      ? intent.editedAt
+      : row.eventCreated;
+  if (first && run.deps.now() - since > POLICY.maxAgeSeconds) {
     return 'too-old';
   }
   const state = view.attendees.find(
@@ -82,7 +94,24 @@ function skipReason(
   )?.state;
   if (state === 'refunded') return 'refunded';
   if (state === 'disputed') return 'disputed';
+  // Before a retry too: the checkout address is known to be wrong, and it may
+  // be a stranger's.
+  if (intent.kind === 'confirmation' && emailCorrected(rows, row)) {
+    return 'email-corrected';
+  }
   return null;
+}
+
+/**
+ * A correction back to the checkout address repeats the first confirmation
+ * under its key. After a try that may have arrived, it may go only while the
+ * provider still holds that key and would drop the repeat.
+ */
+function keyMayBeGone(run: Run, firstLog: readonly EmailLogEvent[]): boolean {
+  const [tried] = mayHaveSent(firstLog);
+  return (
+    tried !== undefined && run.deps.now() - tried.at > POLICY.providerKeySeconds
+  );
 }
 
 async function sendWithTimeout(
@@ -107,10 +136,15 @@ async function sendWithTimeout(
 async function attemptIntent(
   run: Run,
   intent: Intent,
-  events: readonly EmailLogEvent[],
+  grouped: ReadonlyMap<string, readonly EmailLogEvent[]>,
 ): Promise<void> {
   const { deps, report } = run;
   const { sessionId } = intent;
+  const events = eventsOf(grouped, intent);
+  const subject: Subject =
+    intent.kind === 'corrected-confirmation'
+      ? { kind: intent.kind, address: intent.address }
+      : { kind: intent.kind };
   const log = (outcome: string, reason?: string) => {
     deps.log({
       event: 'email-drain',
@@ -127,7 +161,7 @@ async function attemptIntent(
   ) =>
     deps.store.append({
       sessionId,
-      kind: intent.kind,
+      ...subject,
       seq,
       event,
       at: deps.now(),
@@ -149,7 +183,7 @@ async function attemptIntent(
     log(event, extra.reason);
   };
 
-  const state = foldIntent(events, deps.now());
+  const state = foldFor(intent, events, deps.now());
   if (state.state === 'failed' && !state.recorded) {
     await finish(state.nextSeq, 'failed', 'failed', { reason: state.reason });
     return;
@@ -163,7 +197,12 @@ async function attemptIntent(
   }
   const outcomeSeq = state.nextSeq + 1;
 
-  const rows = await loadRows(run);
+  // A correction is checked against the record as it is after the claim, not
+  // as it was for the batch: the address may have changed since.
+  const rows =
+    intent.kind === 'corrected-confirmation'
+      ? await deps.ledger.all()
+      : await loadRows(run);
   const payment = earliestPayment(rows, sessionId);
   if (payment === undefined) {
     await finish(outcomeSeq, 'failed', 'failed', { reason: 'no-payment-row' });
@@ -174,16 +213,28 @@ async function attemptIntent(
     workshop: deps.workshop.stripeLookupKey,
   };
   const view = ledgerView(rows, scope);
-  const skip = skipReason(run, payment, view, events.length === 0);
+  // A correction back to the checkout address is the first confirmation itself,
+  // so it goes out under that one's key: a send taken but never confirmed is
+  // then dropped by the provider instead of arriving twice.
+  const toCheckout =
+    intent.kind === 'corrected-confirmation' &&
+    intent.address === (payment.buyerEmail ?? '').toLowerCase();
+  const firstLog = eventsOf(grouped, { sessionId, kind: 'confirmation' });
+  const skip =
+    skipReason(run, intent, payment, rows, view, state.attempt === 1) ??
+    (toCheckout && keyMayBeGone(run, firstLog) ? 'key-expired' : null);
   if (skip !== null) {
     await finish(outcomeSeq, 'skipped', 'skipped', { reason: skip });
     return;
   }
-  const spec = KINDS[intent.kind];
+  const spec = KINDS[toCheckout ? 'confirmation' : intent.kind];
   const context: KindContext = {
     workshop: deps.workshop,
     site: deps.site,
-    payment,
+    payment:
+      intent.kind === 'corrected-confirmation' && !toCheckout
+        ? { ...payment, buyerEmail: intent.address }
+        : payment,
     organisers: deps.organisers,
     bookingNumber: bookingNumber(rows, scope, sessionId),
     placesTaken: placesTaken(view),
@@ -205,7 +256,7 @@ async function attemptIntent(
     subject: rendered.subject,
     html: rendered.html,
     text: rendered.text,
-    idempotencyKey: spec.idempotencyKey(sessionId),
+    idempotencyKey: await spec.idempotencyKey(sessionId, to),
   });
   if (result.ok) {
     await finish(outcomeSeq, 'sent', 'sent', { providerId: result.providerId });
@@ -231,16 +282,13 @@ async function drainIntents(
     rows: undefined,
   };
   try {
-    const [intents, events] = await Promise.all([
-      deps.store.intents(),
-      deps.store.events(),
-    ]);
+    const { intents, events } = await readOwed(deps.store, deps.ledger);
     const grouped = groupEvents(events);
     const now = deps.now();
     const perKind = new Map<EmailKind, number>();
     const chosen = pick(intents)
       .filter((intent) => {
-        const folded = foldIntent(eventsOf(grouped, intent), now);
+        const folded = foldFor(intent, eventsOf(grouped, intent), now);
         return (
           folded.state === 'due' ||
           (folded.state === 'failed' && !folded.recorded)
@@ -253,7 +301,7 @@ async function drainIntents(
       });
     for (const intent of chosen) {
       try {
-        await attemptIntent(run, intent, eventsOf(grouped, intent));
+        await attemptIntent(run, intent, grouped);
       } catch (error) {
         deps.log({
           event: 'email-drain',

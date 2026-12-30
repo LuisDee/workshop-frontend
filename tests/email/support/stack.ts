@@ -20,6 +20,7 @@ export interface BookingOptions {
   readonly email?: string | null;
   readonly instagram?: string | null;
   readonly amount?: number;
+  readonly customer?: string;
 }
 
 export function bookingEvent(options: BookingOptions) {
@@ -70,6 +71,9 @@ export async function buildStack(options: {
     log,
     afterStored: async ({ sessionId }) => {
       await email.drainSession(sessionId);
+    },
+    afterEmailChange: async () => {
+      await email.drainDue();
     },
     waitUntil: (work) => {
       pending.push(work);

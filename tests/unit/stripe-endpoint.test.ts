@@ -845,7 +845,7 @@ async function endpoint(
 describe('npm run stripe:endpoint', () => {
   it('a dry run shows the plan and writes nothing at Stripe or in the store', async () => {
     const { text, endpoints, store } = await endpoint([]);
-    expect(text).toContain(`+ webhook endpoint  ${desired.url}  (12 events)`);
+    expect(text).toContain(`+ webhook endpoint  ${desired.url}  (13 events)`);
     expect(endpoints.writeCalls).toBe(0);
     expect(store.record).toBeUndefined();
   });

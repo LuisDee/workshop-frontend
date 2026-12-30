@@ -36,8 +36,22 @@ export interface KindContext {
   readonly placesTaken: number;
 }
 
+async function fingerprint(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(text),
+  );
+  return [...new Uint8Array(digest)]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
+    .slice(0, 32);
+}
+
 export interface KindSpec {
-  readonly idempotencyKey: (sessionId: string) => string;
+  readonly idempotencyKey: (
+    sessionId: string,
+    to: readonly string[],
+  ) => string | Promise<string>;
   readonly recipients: (context: KindContext) => readonly string[] | SkipReason;
   readonly render: (context: KindContext) => RenderedEmail | undefined;
 }
@@ -66,5 +80,12 @@ export const KINDS: Readonly<Record<EmailKind, KindSpec>> = {
             bookingNumber,
             placesTaken,
           }),
+  },
+  // The same message as the confirmation, under a key of its own for each address.
+  'corrected-confirmation': {
+    idempotencyKey: async (sessionId, to) =>
+      `corrected-confirmation:${sessionId}:${await fingerprint(to.join(','))}`,
+    recipients: (context) => KINDS.confirmation.recipients(context),
+    render: (context) => KINDS.confirmation.render(context),
   },
 };

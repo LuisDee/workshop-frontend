@@ -2,17 +2,19 @@ import { z } from 'astro/zod';
 import type { D1Like } from '../record/d1-ledger';
 import {
   EMAIL_EVENTS,
-  EMAIL_KINDS,
+  TRIGGERED_KINDS,
   type EmailLogEvent,
   type EmailStore,
-  type Intent,
+  type TriggeredIntent,
 } from './ports';
 
 const INTENTS_SQL =
   'SELECT session_id, kind, created_at FROM email_outbox ORDER BY id';
 
-const EVENTS_SQL = `SELECT session_id, kind, seq, event, at, provider_id, reason
-FROM email_log ORDER BY id`;
+const EVENTS_SQL = `SELECT session_id, kind, NULL AS address, seq, event, at, provider_id, reason, 0 AS source, id FROM email_log
+UNION ALL
+SELECT session_id, 'corrected-confirmation', address, seq, event, at, provider_id, reason, 1, id FROM correction_log
+ORDER BY source, id`;
 
 const APPEND_SQL = `INSERT INTO email_log
   (session_id, kind, seq, event, at, provider_id, reason)
@@ -21,15 +23,21 @@ WHERE NOT EXISTS (
   SELECT 1 FROM email_log WHERE session_id = ?1 AND kind = ?2 AND seq = ?3
 )`;
 
+const APPEND_CORRECTION_SQL = `INSERT INTO correction_log
+  (session_id, address, seq, event, at, provider_id, reason)
+SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+WHERE NOT EXISTS (
+  SELECT 1 FROM correction_log WHERE session_id = ?1 AND address = ?2 AND seq = ?3
+)`;
+
 const intentRow = z.object({
   session_id: z.string(),
-  kind: z.enum(EMAIL_KINDS),
+  kind: z.enum(TRIGGERED_KINDS),
   created_at: z.number(),
 });
 
-const eventRow = z.object({
+const logColumns = z.object({
   session_id: z.string(),
-  kind: z.enum(EMAIL_KINDS),
   seq: z.number().int().positive(),
   event: z.enum(EMAIL_EVENTS),
   at: z.number(),
@@ -37,9 +45,17 @@ const eventRow = z.object({
   reason: z.string().nullable(),
 });
 
+const eventRow = z.discriminatedUnion('kind', [
+  logColumns.extend({ kind: z.enum(TRIGGERED_KINDS) }),
+  logColumns.extend({
+    kind: z.literal('corrected-confirmation'),
+    address: z.string(),
+  }),
+]);
+
 export function createD1EmailStore(db: D1Like): EmailStore {
   return {
-    async intents(): Promise<Intent[]> {
+    async intents(): Promise<TriggeredIntent[]> {
       const { results } = await db.prepare(INTENTS_SQL).all();
       return results.map((record) => {
         const row = intentRow.parse(record);
@@ -56,7 +72,9 @@ export function createD1EmailStore(db: D1Like): EmailStore {
         const row = eventRow.parse(record);
         return {
           sessionId: row.session_id,
-          kind: row.kind,
+          ...(row.kind === 'corrected-confirmation'
+            ? { kind: row.kind, address: row.address }
+            : { kind: row.kind }),
           seq: row.seq,
           event: row.event,
           at: row.at,
@@ -66,11 +84,15 @@ export function createD1EmailStore(db: D1Like): EmailStore {
       });
     },
     async append(event: EmailLogEvent): Promise<'inserted' | 'taken'> {
+      const [sql, which] =
+        event.kind === 'corrected-confirmation'
+          ? [APPEND_CORRECTION_SQL, event.address]
+          : [APPEND_SQL, event.kind];
       const result = await db
-        .prepare(APPEND_SQL)
+        .prepare(sql)
         .bind(
           event.sessionId,
-          event.kind,
+          which,
           event.seq,
           event.event,
           event.at,

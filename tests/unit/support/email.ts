@@ -9,8 +9,9 @@ import {
   type EmailMessage,
   type EmailSender,
   type EmailStore,
-  type Intent,
   type SendResult,
+  type TriggeredIntent,
+  type TriggeredKind,
 } from '../../../src/email/ports';
 import {
   siteSchema,
@@ -54,16 +55,22 @@ export interface FakeSender extends EmailSender {
   script(...steps: Script[]): void;
 }
 
-export function fakeSender(): FakeSender {
+/** With a clock, a key is forgotten after a day, as Resend does. */
+export function fakeSender(now?: () => number): FakeSender {
   const calls: EmailMessage[] = [];
   const delivered: EmailMessage[] = [];
   const ids = new Map<string, string>();
+  const since = new Map<string, number>();
   const queue: Script[] = [];
 
   const accept = (message: EmailMessage): SendResult => {
+    const first = since.get(message.idempotencyKey);
+    if (now && first !== undefined && now() - first >= 86_400) {
+      ids.delete(message.idempotencyKey);
+    }
     const known = ids.get(message.idempotencyKey);
     if (known !== undefined) {
-      const first = delivered.find(
+      const first = delivered.findLast(
         (m) => m.idempotencyKey === message.idempotencyKey,
       );
       const same =
@@ -78,6 +85,7 @@ export function fakeSender(): FakeSender {
     }
     const id = `msg_${String(delivered.length + 1)}`;
     ids.set(message.idempotencyKey, id);
+    if (now) since.set(message.idempotencyKey, now());
     delivered.push(message);
     return { ok: true, providerId: id };
   };
@@ -113,11 +121,11 @@ export function fakeSender(): FakeSender {
 
 export interface MemoryEmailStore extends EmailStore {
   readonly log: EmailLogEvent[];
-  addIntent(sessionId: string, createdAt?: number, kind?: EmailKind): void;
+  addIntent(sessionId: string, createdAt?: number, kind?: TriggeredKind): void;
 }
 
 export function memoryEmailStore(): MemoryEmailStore {
-  const intentList: Intent[] = [];
+  const intentList: TriggeredIntent[] = [];
   const log: EmailLogEvent[] = [];
   return {
     log,
@@ -127,10 +135,12 @@ export function memoryEmailStore(): MemoryEmailStore {
     intents: () => Promise.resolve([...intentList]),
     events: () => Promise.resolve([...log]),
     append: (event) => {
+      const which = (row: EmailLogEvent) =>
+        row.kind === 'corrected-confirmation' ? row.address : row.kind;
       const taken = log.some(
         (row) =>
           row.sessionId === event.sessionId &&
-          row.kind === event.kind &&
+          which(row) === which(event) &&
           row.seq === event.seq,
       );
       if (!taken) log.push(event);
@@ -189,6 +199,7 @@ export interface Booking {
   readonly mode?: string;
   readonly created?: number;
   readonly amount?: number;
+  readonly customer?: string;
 }
 
 export function bookingEvent(booking: Booking) {
@@ -208,6 +219,7 @@ export function bookingEvent(booking: Booking) {
     ...(booking.mode === undefined ? {} : { mode: booking.mode }),
     ...(booking.created === undefined ? {} : { created: booking.created }),
     ...(booking.amount === undefined ? {} : { amount: booking.amount }),
+    ...(booking.customer === undefined ? {} : { customer: booking.customer }),
   });
 }
 
@@ -231,8 +243,8 @@ export function d1Stack(
 ): Stack {
   const ledger = d1Ledger(database);
   const store = createD1EmailStore(database.db);
-  const sender = fakeSender();
   const time = clock();
+  const sender = fakeSender(time.now);
   const logs: Record<string, unknown>[] = [];
   return {
     ledger,

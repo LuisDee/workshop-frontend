@@ -11,6 +11,7 @@ import { describeFailure } from '../record/failure-reason';
 import type { Ledger } from '../record/ledger';
 import type { EmailCounts } from '../record/status';
 import { parseEmailConfig, type RawEmailEnv } from './config';
+import { readOwed } from './corrections';
 import { drainDue, drainSession, type DrainDeps } from './drain';
 import type { DrainReport, EmailMode, EmailSender } from './ports';
 import { senderFor } from './select';
@@ -73,10 +74,10 @@ export function buildEmailRuntime(
   const now = overrides.now ?? (() => Math.floor(Date.now() / 1000));
   const store = createD1EmailStore(env.DB);
   const counts = async (): Promise<EmailCounts> => {
-    const [intents, events] = await Promise.all([
-      store.intents(),
-      store.events(),
-    ]);
+    const { intents, events } = await readOwed(
+      store,
+      overrides.ledger ?? createD1Ledger(env.DB),
+    );
     return countsFor(intents, events, now());
   };
 

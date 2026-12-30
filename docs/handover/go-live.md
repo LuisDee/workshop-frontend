@@ -51,3 +51,37 @@ The job prints no key and no signing secret. Its scratch files are deleted when 
 - Migrations are applied by hand. A schema change needs step 2 again before the job.
 - The structured data in the page says the workshop is in stock even while sales are closed.
 - The production Worker also answers at its `workers.dev` address.
+
+## Turning on corrected emails (task 6.42)
+
+An organizer can correct a buyer's email on the customer's page in Stripe (`docs/handover/after-a-sale.md`, section 7). Do these in order.
+
+Steps 1 and 2 write to a database, which needs write access to D1. The token that `after-a-sale.md` puts in `.env` has only **D1 Read**, and `cf` loads `.env` by itself and uses that token ahead of your own sign-in. So sign in once with `env CLOUDFLARE_API_TOKEN= npx cf auth login`, and start every `cf` command in these two steps with `env CLOUDFLARE_API_TOKEN=`. The empty value stops `cf` taking the token from `.env`.
+
+1. Apply migration `0006_email_corrections.sql` to the sandbox database, then to the real one. These are the two commands of step 2 under "Before the first run": once with `b7d94b57-f117-4ea5-87d1-f583d55077f3` (`workshop-payments-sandbox`), once with `70ef8875-8128-41b0-a629-c0753504120a` (`workshop-payments`). The migration only adds two tables. The Worker that is live now keeps working.
+2. One booking already got its confirmation by hand. Mark it before anyone edits that customer. Run `npm run attendees` and copy that buyer's `session`.
+
+   The two commands here are only for a right address made of plain letters, digits and `. _ + - @`. The shell changes `$` and similar characters before the database sees them, and the database does not put accented letters in lower case. For any other address, stop and ask the owner.
+
+   Run this, with the session and the right address in place of the two placeholders:
+
+   ```
+   env CLOUDFLARE_API_TOKEN= npx cf d1 query 70ef8875-8128-41b0-a629-c0753504120a --sql "INSERT INTO correction_log (session_id, address, seq, event, at, reason) VALUES ('<session id>', lower('<right address>'), 1, 'skipped', unixepoch(), 'sent-by-hand')"
+   ```
+
+   Type the address exactly as the organizer will type it in Stripe. Capital letters do not matter. Do not write the session or the address in any file in this repository.
+
+   Then read the mark back. Type the right address again here, from where you got it, and do not copy it from the first command:
+
+   ```
+   env CLOUDFLARE_API_TOKEN= npx cf d1 query 70ef8875-8128-41b0-a629-c0753504120a --sql "SELECT count(DISTINCT c.session_id) AS marked, count(DISTINCT CASE WHEN c.address = lower('<right address>') THEN c.session_id END) AS same_address FROM correction_log c JOIN payment_events p ON p.session_id = c.session_id AND p.kind = 'payment' WHERE c.reason = 'sent-by-hand'"
+   ```
+
+   Both `marked` and `same_address` must be `1` before step 3. `marked` `0` means the session matches no paid booking. `same_address` `0` means the stored address is not the one you meant. In either case run the first command again with the right value. The wrong row stays and does nothing.
+3. Run `Go live` with `endpoint` set to `keep`. While tickets are on sale, set `sales` to `open`: the form offers `closed` first, and a run with `closed` takes the Buy button off the live site.
+4. After the next half-hour run, open `https://stephxdeja.com/api/record/status`. `complete` must be `true`. If it is `false`, some list did not finish, not always the new one. Open the Worker's logs in Cloudflare and find the `reconcile` line that names a `list`. `list` `customer-events` with `outcome` `permission` means the key cannot list customer events: give the live restricted key **Customers: Read**, then look again. Any other list or outcome is a different fault.
+5. Ask the organizer to correct that one booking now. Within about half an hour the door list shows the right address and no email arrives. If the address does not change, the key cannot see the change. Give it **Customers: Read**.
+
+Before you put an earlier version of the site back (a rollback), open `https://stephxdeja.com/api/record/status`. `emailsPending` must be `0`: if it is not, wait and look again. The earlier version knows nothing of corrections, so an email still waiting to be sent again would go to the old address. After a rollback the door list shows the old addresses too.
+
+Later, and only if half an hour is too slow, run `Go live` once with `endpoint` set to `recreate`. Set `sales` as in step 3: `open` while tickets are on sale, or the Buy button leaves the live site. The webhook then hears the change in seconds.

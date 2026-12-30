@@ -1,8 +1,8 @@
-import type { Row } from './row';
+import type { LedgerEntry } from './row';
 
 export type AppendResult = 'inserted' | 'duplicate';
 
 export interface Ledger {
-  append(row: Row): Promise<AppendResult>;
-  all(): Promise<Row[]>;
+  append(row: LedgerEntry): Promise<AppendResult>;
+  all(): Promise<LedgerEntry[]>;
 }

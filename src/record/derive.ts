@@ -1,5 +1,12 @@
 import { EVENT_RANK } from './events';
-import type { PaymentFailedRow, PaymentRow, Row } from './row';
+import {
+  isMoneyRow,
+  type EmailChangeRow,
+  type LedgerEntry,
+  type PaymentFailedRow,
+  type PaymentRow,
+  type Row,
+} from './row';
 
 export type AttendeeState =
   'paid' | 'refunded' | 'part_refunded' | 'disputed' | 'failed';
@@ -151,6 +158,47 @@ function stateOf(paid: number, money: Money): AttendeeState {
   return money.refunded >= paid ? 'refunded' : 'part_refunded';
 }
 
+const addressKey = (email: string | null): string =>
+  (email ?? '').toLowerCase();
+
+/**
+ * The edit that stands for each customer. Stripe stamps whole seconds and
+ * delivers in any order, so within the newest second the winner is the address
+ * that no other edit replaced, and the greatest event id when that does not
+ * single one out.
+ */
+export function latestEmailChanges(
+  entries: readonly LedgerEntry[],
+): Map<string, EmailChangeRow> {
+  const newest = new Map<string, EmailChangeRow[]>();
+  for (const entry of entries) {
+    if (entry.kind !== 'email_change') continue;
+    const held = newest.get(entry.customerId);
+    const second = held?.[0]?.eventCreated;
+    if (second === undefined || entry.eventCreated > second) {
+      newest.set(entry.customerId, [entry]);
+    } else if (entry.eventCreated === second) {
+      held?.push(entry);
+    }
+  }
+  const latest = new Map<string, EmailChangeRow>();
+  for (const [customerId, rows] of newest) {
+    const standing = rows.filter(
+      (row) =>
+        !rows.some(
+          (other) =>
+            other !== row &&
+            addressKey(other.previousEmail) === addressKey(row.email),
+        ),
+    );
+    const winner = (standing.length > 0 ? standing : rows).reduce((a, b) =>
+      compareText(a.eventId, b.eventId) >= 0 ? a : b,
+    );
+    latest.set(customerId, winner);
+  }
+  return latest;
+}
+
 export type UnmatchedKind = 'refund' | 'charge_refunded' | 'dispute';
 
 export interface Unmatched {
@@ -169,9 +217,16 @@ export interface LedgerView {
 }
 
 export function ledgerView(
-  rows: readonly Row[],
+  entries: readonly LedgerEntry[],
   scope: WorkshopScope,
 ): LedgerView {
+  const rows = entries.filter(isMoneyRow);
+  const changes = latestEmailChanges(entries);
+  const emailOf = (row: PaymentRow | PaymentFailedRow): string | null => {
+    const change =
+      row.customerId === null ? undefined : changes.get(row.customerId);
+    return change === undefined ? row.buyerEmail : change.email;
+  };
   const groupOf = groupResolver(rows);
   const sorted = [...rows].sort(compareRows);
 
@@ -202,7 +257,7 @@ export function ledgerView(
       testBookings.push({
         sessionId: payment.sessionId,
         name: payment.buyerName,
-        email: payment.buyerEmail,
+        email: emailOf(payment),
         instagram: payment.instagram,
         currency: payment.currency,
         link: payment.paymentLinkId,
@@ -218,7 +273,7 @@ export function ledgerView(
       attendee: {
         sessionId: payment.sessionId,
         name: payment.buyerName,
-        email: payment.buyerEmail,
+        email: emailOf(payment),
         instagram: payment.instagram,
         paidAmount: payment.amount,
         refundedAmount: Math.min(money.refunded, payment.amount),
@@ -235,7 +290,7 @@ export function ledgerView(
       attendee: {
         sessionId: row.sessionId,
         name: row.buyerName,
-        email: row.buyerEmail,
+        email: emailOf(row),
         instagram: row.instagram,
         paidAmount: 0,
         refundedAmount: 0,
@@ -282,14 +337,14 @@ export function placesTaken(view: LedgerView): number {
 }
 
 export function bookingNumber(
-  rows: readonly Row[],
+  entries: readonly LedgerEntry[],
   scope: WorkshopScope,
   sessionId: string,
 ): number | undefined {
   const first = new Map<string, PaymentRow>();
   const stored = (a: Row, b: Row) =>
     a.storedAt - b.storedAt || compareRows(a, b);
-  for (const row of [...rows].sort(stored)) {
+  for (const row of entries.filter(isMoneyRow).sort(stored)) {
     if (row.kind !== 'payment' || !inScope(row, scope)) continue;
     if (!first.has(row.sessionId)) first.set(row.sessionId, row);
   }

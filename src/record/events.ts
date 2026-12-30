@@ -1,4 +1,5 @@
-export const HANDLED_EVENTS = [
+/** What says who paid and what came back. The poll lists these together. */
+export const MONEY_EVENTS = [
   'checkout.session.completed',
   'checkout.session.async_payment_succeeded',
   'checkout.session.async_payment_failed',
@@ -12,6 +13,14 @@ export const HANDLED_EVENTS = [
   'charge.dispute.funds_withdrawn',
   'charge.dispute.funds_reinstated',
 ] as const;
+
+/**
+ * Listed on their own: a key that may not read customers must not lose the
+ * money events with them.
+ */
+export const CUSTOMER_EVENTS = ['customer.updated'] as const;
+
+export const HANDLED_EVENTS = [...MONEY_EVENTS, ...CUSTOMER_EVENTS] as const;
 
 export type HandledEvent = (typeof HANDLED_EVENTS)[number];
 
@@ -32,4 +41,5 @@ export const EVENT_RANK: Readonly<Record<HandledEvent, number>> = {
   'charge.dispute.funds_withdrawn': 2,
   'charge.dispute.funds_reinstated': 3,
   'charge.dispute.closed': 4,
+  'customer.updated': 0,
 };
